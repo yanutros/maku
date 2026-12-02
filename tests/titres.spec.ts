@@ -62,8 +62,10 @@ test("sans logo, le titre garde la police de l'application : livres, BD, mangas"
   await verifier(page, "À la une");
 });
 
-test("un titre long tient sur la fiche d'un film (trois lignes), sans être coupé", async ({ page }, info) => {
+test("un titre long tient en entier sur la fiche d'un film", async ({ page }, info) => {
   await ouvrir(page, info, "fiche");
+  // Texte élargi, comme avec les polices plus larges de Linux.
+  await page.addStyleTag({ content: ".title-text { letter-spacing: 0.1em !important; }" });
   const titre = page.locator("h1 .title-text");
   await expect(titre).toBeVisible();
   const coupe = await titre.evaluate((el) => {

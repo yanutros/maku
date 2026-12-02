@@ -1240,6 +1240,7 @@
   }
 
   :global(html.phone) h1 {
+    --title-lines: 4;
     --logo-h: 120px;
   }
 </style>
