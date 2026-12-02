@@ -573,7 +573,7 @@
           <!-- Épisode ou saison : le logo de la série, qui y ramène, puis la saison (ou l'épisode). -->
           <h1>
             <button class="show-logo" tabindex={device.tv ? -1 : 0} onclick={() => go({ name: "item", ratingKey: item!.showKey! })} title={item.showTitle ?? ""}>
-              <TitleLogo logo={null} guid={item.logoGuid} genres={item.genres} title={item.showTitle ?? item.title} />
+              <TitleLogo logo={null} guid={item.logoGuid} title={item.showTitle ?? item.title} />
             </button>
           </h1>
           <div class="line">
@@ -584,7 +584,7 @@
             {/if}
           </div>
         {:else}
-          <h1><TitleLogo logo={item.logo} guid={item.logoGuid} genres={item.genres} title={item.title} /></h1>
+          <h1><TitleLogo logo={item.logo} guid={item.logoGuid} title={item.title} /></h1>
           {#if item.originalTitle}<div class="line original">{item.originalTitle}</div>{/if}
         {/if}
 
@@ -1232,6 +1232,7 @@
 
   /* Logo du titre sur la fiche. */
   h1 {
+    --title-lines: 3;
     --logo-h: 230px;
     --logo-w: min(760px, 100%);
     --logo-pos: center bottom;

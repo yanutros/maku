@@ -168,7 +168,7 @@
       </button>
       <div class="info">
         <div class="eyebrow">{kindLabel}</div>
-        <h1 class="title" style:--logo-h="150px" style:--logo-w="min(520px, 100%)"><TitleLogo logo={art.logo} title={detail.series.name} genres={detail.genres} /></h1>
+        <h1 class="title" style:--title-lines="3" style:--logo-h="150px" style:--logo-w="min(520px, 100%)"><TitleLogo logo={art.logo} title={detail.series.name} /></h1>
         {#if facts.length}<div class="facts">{#each facts as f, i (i)}<span>{f}</span>{/each}</div>{/if}
         <div class="meta">
           {#if detail.series.pages}<span>{t("books.pages", { count: detail.series.pages })}</span>{/if}

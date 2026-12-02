@@ -280,7 +280,7 @@
       <img class="hero-art" class:cover-art={!featured.art.backdrop} src={featured.art.backdrop ?? d.series.cover} alt="" />
       <div class="hero-body">
         <div class="eyebrow">{t("books.featured")}</div>
-        <h2 class="hero-title" style:--logo-h="110px" style:--logo-w="min(420px, 100%)"><TitleLogo logo={featured.art.logo} title={d.series.name} genres={d.genres} /></h2>
+        <h2 class="hero-title" style:--logo-h="110px" style:--logo-w="min(420px, 100%)"><TitleLogo logo={featured.art.logo} title={d.series.name} /></h2>
         <div class="hero-facts">
           {#if d.writers.length}<span>{d.writers.slice(0, 2).join(", ")}</span>{/if}
           {#if d.series.pages > 0}<span>{t("books.readPercent", { percent: Math.round((Math.min(d.series.pagesRead, d.series.pages) / d.series.pages) * 100) })}</span>{/if}

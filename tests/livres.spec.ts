@@ -841,24 +841,6 @@ test("lecteur : barres à la manière des sites de mangas, qui se rétractent qu
   await expect(lecteur.getByRole("button", { name: "Affichage" })).toBeVisible();
 });
 
-test("titre stylisé : les jambages (p, q, g) ne sont pas coupés", async ({ page }, info) => {
-  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
-  await ouvrir(page, info, "accueil&kavita");
-  await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts")).go({ name: "book", id: 301 }));
-  const titre = page.locator("h1 .styled");
-  await expect(titre).toHaveText("Aube 1");
-  await page.evaluate(() => document.fonts.ready);
-  // La place que la police donne au texte (jambages compris) tient dans la partie visible du titre.
-  const debord = await titre.evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const texte = range.getBoundingClientRect();
-    const boite = el.getBoundingClientRect();
-    return Math.round(texte.bottom - boite.bottom);
-  });
-  expect(debord).toBeLessThanOrEqual(0);
-});
-
 test("bibliothèque Kavita : « À la une », recherche, tri et couvertures alignés à droite, avant la barre des lettres", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavita");

@@ -353,7 +353,7 @@ traduisez les valeurs sans toucher aux clés ni aux `{{variables}}`, puis décla
 | `src/views/` | pages : accueil, bibliothèques, fiches, musique, découverte, statistiques, réglages ; les rubriques des réglages sont dans `src/views/settings/` (styles communs dans `settings.css`), les panneaux, épisodes et distribution d'une fiche dans `src/views/item/` |
 | `src/components/` | bandeau, cartes, lecteur vidéo, barre de musique… |
 | `src/lib/demo.ts` | mode démo (bibliothèque fictive) |
-| `src/components/TitleLogo.svelte`, `src/lib/logos.ts` | logos des titres : serveur, service en ligne de Plex, sinon titre stylisé selon le genre |
+| `src/components/TitleLogo.svelte`, `src/lib/logos.ts` | logos des titres : serveur, service en ligne de Plex, sinon le titre en texte |
 | `src/lib/i18n.ts`, `src/locales/`, `src-tauri/src/i18n.rs`, `src-tauri/locales/` | traductions (voir ci-dessus) |
 | `src/lib/theme.ts`, `src-tauri/icons/themes/` | couleurs de l'interface et icônes assorties, fonds au choix (`data-background`, nuances dans `src/app.css`) ; `docs/logo.html?theme=…` et `docs/tv-banner.html?theme=…` les produisent |
 | `src/lib/prefs.ts` | préférences de l'interface (`plexr.*`, `maku.*` du stockage du navigateur) recopiées dans `config.json` (`ui`) et remises au démarrage, avant le chargement des modules qui les lisent : elles survivent à un stockage vidé ou non écrit à temps |
@@ -484,7 +484,7 @@ En résumé, chacun peut utiliser, étudier, modifier et redistribuer Maku, y co
 d'auteur. Maku est fourni **sans aucune garantie**.
 
 Les bibliothèques utilisées gardent leur propre licence (Tauri, Svelte et qrcode-generator sous MIT, jsQR et
-hls.js sous Apache-2.0, les polices Bebas Neue, Cinzel, Orbitron, Fredoka, Playfair Display et Creepster sous
+hls.js sous Apache-2.0, la police Bebas Neue sous
 SIL Open Font License via Fontsource, notamment ; le logo Jellyfin de l'écran de connexion sous CC BY-SA 4.0,
 projet Jellyfin) ; Plex est une marque de Plex, Inc. et Emby une marque d'Emby LLC : leur nom désigne seulement le service, leur logo n'est pas utilisé ; mpv est un
 programme séparé, lancé par Maku, et reste sous sa licence. L'installeur Windows en inclut une version

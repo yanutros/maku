@@ -109,7 +109,6 @@
     title: t("mix.title"),
     logo: null,
     logoGuid: null,
-    genres: [],
     line: mix.playlists.map((p) => p.title).join(" · "),
     summary: null,
     backdrop: null,

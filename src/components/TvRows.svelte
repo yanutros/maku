@@ -107,7 +107,7 @@
       <div class="eyebrow">{current.eyebrow}</div>
       <!-- Musique (pochettes carrées, artistes ronds) : pas de logo officiel, le titre en texte simple. -->
       <h1>
-        {#if current.shape === "square" || current.shape === "round"}{current.title}{:else}<TitleLogo logo={current.logo} guid={current.logoGuid} genres={current.genres} title={current.title} />{/if}
+        {#if current.shape === "square" || current.shape === "round"}{current.title}{:else}<TitleLogo logo={current.logo} guid={current.logoGuid} title={current.title} />{/if}
       </h1>
       {#if current.line}<div class="line">{current.line}</div>{/if}
       {#if current.summary}<p>{current.summary}</p>{/if}
@@ -372,7 +372,9 @@
   }
 
   /* Logo du titre dans la fiche du haut. */
+  /* Titre en texte sans ombre : le fond est déjà sombre dessous, et le cadre du titre la rognerait. */
   h1 {
+    --title-shadow: none;
     --logo-h: 104px;
     --logo-w: 70%;
   }
