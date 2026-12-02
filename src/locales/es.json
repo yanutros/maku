@@ -711,11 +711,13 @@
       "genres": "Géneros",
       "cover": "Portada",
       "poster": "Póster",
-      "background": "Fondo"
+      "background": "Fondo",
+      "logo": "Logo"
     },
     "title": "Editar {{title}}",
     "posterUpdated": "Póster actualizado",
     "backgroundUpdated": "Fondo actualizado",
+    "logoUpdated": "Logo actualizado",
     "invalidImageUrl": "Indica la dirección web de una imagen (https://…)",
     "saved": "Cambios guardados",
     "lockedHint": "Bloqueado: Plex no sustituirá este valor",

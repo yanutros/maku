@@ -258,6 +258,11 @@ function genres(key: string): Genre[] {
   });
 }
 
+/** Logo de démo (texte sur fond transparent), et celui qu'on a choisi dans « Modifier ». */
+const demoLogo = (color: string, text = "LOGO CHOISI") =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='600' height='120'><text x='10' y='95' font-size='90' font-weight='800' textLength='580' fill='${color}'>${text}</text></svg>`)}`;
+let chosenLogo: string | null = null;
+
 function findItem(key: string): Item | undefined {
   return [...movies, ...shows, ...collections, ...artists, ...albums, ...playlists, ...[...showSeasons.values()].flat(), ...[...seasonEpisodes.values()].flat()].find(
     (i) => i.ratingKey === key,
@@ -928,6 +933,30 @@ function handle(cmd: string, a: Args): unknown {
     }
     case "plex_unmatch":
       return null;
+    // « Modifier » : le titre et le résumé, et les logos proposés (un seul peut être choisi).
+    case "plex_edit_info": {
+      const it = findItem(a.ratingKey);
+      const field = (name: string, label: string, input: string, value: string) => ({ name, label, input, value, locked: false });
+      return {
+        ratingKey: a.ratingKey,
+        kind: it?.kind ?? "movie",
+        title: it?.title ?? "",
+        fields: [field("title", "Titre", "text", it?.title ?? ""), field("summary", "Résumé", "long", it?.summary ?? "")],
+        genres: it?.genres ?? [],
+        genresLocked: false,
+      };
+    }
+    case "plex_images":
+      if (a.kind !== "clearLogos") return [];
+      return ["#fff", "#f4c542", "#111"].map((color) => ({ key: demoLogo(color), preview: demoLogo(color), selected: demoLogo(color) === (chosenLogo ?? findItem(a.ratingKey)?.logo), provider: "tmdb" }));
+    case "plex_set_image": {
+      const it = findItem(a.ratingKey);
+      if (it && a.kind === "clearLogos") it.logo = chosenLogo = String(a.url);
+      return null;
+    }
+    // Logo en ligne : partout, sauf à la place de celui qu'on a choisi.
+    case "plex_remote_logo":
+      return a.logo && a.logo === chosenLogo ? null : demoLogo("#f00", "EN LIGNE");
     case "plex_metadata":
       return detail(a.ratingKey);
     // Épisodes voisins dans leur saison (bouton suivant, écran de fin).
@@ -1159,6 +1188,11 @@ function handle(cmd: string, a: Args): unknown {
 
 /** Installe la simulation puis, une fois l'interface montée, ouvre la vue demandée. */
 export async function installDemo(view: string): Promise<() => Promise<void>> {
+  // `&logos` : les films ont un logo sur le serveur, et un autre en ligne ; les saisons et les épisodes, celui de leur série.
+  if (new URLSearchParams(location.search).has("logos")) {
+    for (const m of movies) Object.assign(m, { logo: demoLogo("#fff"), logoGuid: `plex://movie/${m.ratingKey}` });
+    for (const e of [...showSeasons.values(), ...seasonEpisodes.values()].flat()) e.logo = demoLogo("#fff", "SERIE");
+  }
   mockWindows("main");
   // Barres des lecteurs : toujours là (captures, tests) ; le test des barres qui se rétractent règle son délai.
   (window as unknown as { __readerIdleMs?: number }).__readerIdleMs ??= 0;
@@ -1222,6 +1256,9 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
         break;
       case "fiche":
         go({ name: "item", ratingKey: movies[0].ratingKey });
+        break;
+      case "episode":
+        go({ name: "item", ratingKey: seasonEpisodes.get(showSeasons.get(shows[0].ratingKey)![1].ratingKey)![1].ratingKey });
         break;
       case "decouvrir":
         go({ name: "discover" });

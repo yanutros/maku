@@ -1,7 +1,8 @@
 <script lang="ts">
   import ErrorCard from "./ErrorCard.svelte";
   import { onMount } from "svelte";
-  import { api, errorText, type EditInfo, type ImageChoice } from "../lib/api";
+  import { api, errorText, type EditInfo, type ImageChoice, type ImageKind } from "../lib/api";
+  import { forgetRemoteLogos } from "../lib/logos";
   import { genreLabel } from "../lib/genres";
   import { nav, reload, toast } from "../lib/nav.svelte";
   import Icon from "./Icon.svelte";
@@ -11,14 +12,15 @@
   // Fenêtre « Modifier » d'un film, d'une série, d'un épisode ou d'un élément musical.
   const item = nav.editing!;
 
-  type Tab = "general" | "genres" | "posters" | "arts";
+  type Tab = "general" | "genres" | ImageKind;
+  const isImages = (tab: Tab): tab is ImageKind => tab === "posters" || tab === "arts" || tab === "clearLogos";
   let tab = $state<Tab>("general");
   let info = $state<EditInfo | null>(null);
   let values = $state<Record<string, string>>({});
   let locks = $state<Record<string, boolean>>({});
   let genres = $state<string[]>([]);
   let newGenre = $state("");
-  let images = $state<Record<string, ImageChoice[] | null>>({ posters: null, arts: null });
+  let images = $state<Record<string, ImageChoice[] | null>>({ posters: null, arts: null, clearLogos: null });
   let imageUrl = $state("");
   let saving = $state(false);
   let error = $state<string | null>(null);
@@ -30,12 +32,19 @@
       ...(info?.genres ? [{ id: "genres" as Tab, label: t("editDialog.tabs.genres"), icon: "tag" as const }] : []),
       { id: "posters" as Tab, label: isMusicItem ? t("editDialog.tabs.cover") : t("editDialog.tabs.poster"), icon: "image" as const },
       ...(item.kind !== "track" ? [{ id: "arts" as Tab, label: t("editDialog.tabs.background"), icon: "image" as const }] : []),
+      ...(item.kind === "movie" || item.kind === "show" ? [{ id: "clearLogos" as Tab, label: t("editDialog.tabs.logo"), icon: "image" as const }] : []),
     ],
   );
 
   // Une image changée (choisie, ajoutée par adresse ou envoyée) : la page se met à jour à la fermeture, même
   // sans « Enregistrer », pour montrer la nouvelle affiche.
   let imageChanged = false;
+
+  function changed(kind: ImageKind) {
+    imageChanged = true;
+    if (kind === "clearLogos") forgetRemoteLogos();
+    toast(t(kind === "posters" ? "editDialog.posterUpdated" : kind === "arts" ? "editDialog.backgroundUpdated" : "editDialog.logoUpdated"));
+  }
 
   function close() {
     nav.editing = null;
@@ -54,7 +63,7 @@
     newGenre = "";
   }
 
-  async function loadImages(kind: "posters" | "arts") {
+  async function loadImages(kind: ImageKind) {
     if (images[kind]) return;
     try {
       images[kind] = await api.images(item.ratingKey, kind);
@@ -64,10 +73,10 @@
     }
   }
 
-  async function chooseImage(kind: "posters" | "arts", key: string) {
+  async function chooseImage(kind: ImageKind, key: string) {
     try {
       await api.setImage(item.ratingKey, kind, key);
-      imageChanged = true;
+      changed(kind);
       // Image d'un morceau : copiée chez Plex, elle devient une nouvelle pochette de l'album ; la liste est relue.
       if (key.startsWith("track:")) {
         images[kind] = null;
@@ -75,7 +84,6 @@
       } else {
         images[kind] = (images[kind] ?? []).map((i) => ({ ...i, selected: i.key === key }));
       }
-      toast(kind === "posters" ? t("editDialog.posterUpdated") : t("editDialog.backgroundUpdated"));
     } catch (e) {
       toast(errorText(e), true);
     }
@@ -87,13 +95,12 @@
   let picker = $state<HTMLInputElement>();
 
   async function upload(file: { data?: string; path?: string }) {
-    if (tab !== "posters" && tab !== "arts") return;
+    if (!isImages(tab)) return;
     const kind = tab;
     uploading = true;
     try {
       await api.uploadImage(item.ratingKey, kind, file);
-      imageChanged = true;
-      toast(kind === "posters" ? t("editDialog.posterUpdated") : t("editDialog.backgroundUpdated"));
+      changed(kind);
       images[kind] = null;
       await loadImages(kind);
     } catch (e) {
@@ -118,7 +125,7 @@
     import("@tauri-apps/api/webview")
       .then(({ getCurrentWebview }) =>
         getCurrentWebview().onDragDropEvent((e) => {
-          const images = tab === "posters" || tab === "arts";
+          const images = isImages(tab);
           if (e.payload.type === "over" || e.payload.type === "enter") dragOver = images;
           else if (e.payload.type === "leave") dragOver = false;
           else if (e.payload.type === "drop") {
@@ -134,7 +141,7 @@
     return () => stop?.();
   });
 
-  async function addImageFromUrl(kind: "posters" | "arts") {
+  async function addImageFromUrl(kind: ImageKind) {
     const url = imageUrl.trim();
     if (!/^https?:\/\//.test(url)) {
       toast(t("editDialog.invalidImageUrl"), true);
@@ -167,7 +174,7 @@
   }
 
   $effect(() => {
-    if (tab === "posters" || tab === "arts") loadImages(tab);
+    if (isImages(tab)) loadImages(tab);
   });
 
   onMount(async () => {
@@ -270,7 +277,7 @@
               <input bind:this={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={(e) => (uploadFile(e.currentTarget.files?.[0]), (e.currentTarget.value = ""))} />
             </div>
           {/if}
-          <div class="images" class:wide={kind === "arts"}>
+          <div class="images" class:wide={kind !== "posters"} class:logos={kind === "clearLogos"}>
             {#if !images[kind]}
               {#each Array(8) as _, i (i)}<div class="skeleton img-skeleton"></div>{/each}
             {:else}
@@ -294,7 +301,7 @@
     </div>
 
     <footer>
-      {#if tab === "posters" || tab === "arts"}
+      {#if isImages(tab)}
         <span class="hint">{t("editDialog.clickToApply")}</span>
       {/if}
       <button class="btn" onclick={close}>{t("common.c1.cancel")}</button>
@@ -586,6 +593,16 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* Logos : entiers, sur un fond neutre qui laisse voir les clairs comme les sombres. */
+  .logos .choice {
+    padding: 14px;
+    background: #5a6070;
+  }
+
+  .logos .choice img {
+    object-fit: contain;
   }
 
   .tick {

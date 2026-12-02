@@ -573,7 +573,7 @@
           <!-- Épisode ou saison : le logo de la série, qui y ramène, puis la saison (ou l'épisode). -->
           <h1>
             <button class="show-logo" tabindex={device.tv ? -1 : 0} onclick={() => go({ name: "item", ratingKey: item!.showKey! })} title={item.showTitle ?? ""}>
-              <TitleLogo logo={null} guid={item.logoGuid} title={item.showTitle ?? item.title} />
+              <TitleLogo logo={item.logo} guid={item.logoGuid} title={item.showTitle ?? item.title} />
             </button>
           </h1>
           <div class="line">

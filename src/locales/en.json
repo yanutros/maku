@@ -711,11 +711,13 @@
       "genres": "Genres",
       "cover": "Cover",
       "poster": "Poster",
-      "background": "Background"
+      "background": "Background",
+      "logo": "Logo"
     },
     "title": "Edit {{title}}",
     "posterUpdated": "Poster updated",
     "backgroundUpdated": "Background updated",
+    "logoUpdated": "Logo updated",
     "invalidImageUrl": "Enter an image web address (https://…)",
     "saved": "Changes saved",
     "lockedHint": "Locked: Plex won't replace this value",

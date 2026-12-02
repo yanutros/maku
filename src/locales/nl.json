@@ -711,11 +711,13 @@
       "genres": "Genres",
       "cover": "Hoes",
       "poster": "Poster",
-      "background": "Achtergrond"
+      "background": "Achtergrond",
+      "logo": "Logo"
     },
     "title": "{{title}} bewerken",
     "posterUpdated": "Poster bijgewerkt",
     "backgroundUpdated": "Achtergrond bijgewerkt",
+    "logoUpdated": "Logo bijgewerkt",
     "invalidImageUrl": "Vul een webadres van een afbeelding in (https://…)",
     "saved": "Wijzigingen opgeslagen",
     "lockedHint": "Vergrendeld: Plex vervangt deze waarde niet",

@@ -86,11 +86,16 @@ pub async fn plex_metadata(state: State<'_, AppState>, rating_key: String) -> Cm
     Ok(state.server()?.metadata(&rating_key).await?)
 }
 
-/// Logo d'un titre absent du serveur, cherché sur le service en ligne de Plex (une fois par titre).
+/// Logo d'un titre absent du serveur, cherché sur le service en ligne de Plex (une fois par titre). `logo` : celui du
+/// serveur, gardé s'il est déjà dans la langue de l'interface ou choisi par l'administrateur.
 #[tauri::command]
-pub async fn plex_remote_logo(state: State<'_, AppState>, guid: String, fallback: Option<bool>) -> CmdResult<Option<String>> {
+pub async fn plex_remote_logo(state: State<'_, AppState>, guid: String, fallback: Option<bool>, logo: Option<String>) -> CmdResult<Option<String>> {
     let fallback = fallback.unwrap_or(true);
-    let cache_key = format!("{guid}|{fallback}");
+    // Le logo du serveur est déjà celui qu'on chercherait : rien à demander.
+    if !fallback && i18n::language() == "en" {
+        return Ok(None);
+    }
+    let cache_key = format!("{guid}|{fallback}|{}", logo.as_deref().unwrap_or_default());
     if let Some(known) = state.remote_logos.lock().unwrap().get(&cache_key) {
         return Ok(known.clone());
     }
@@ -100,6 +105,16 @@ pub async fn plex_remote_logo(state: State<'_, AppState>, guid: String, fallback
     let _slot = state.logo_slots.acquire().await;
     if let Some(known) = state.remote_logos.lock().unwrap().get(&cache_key) {
         return Ok(known.clone());
+    }
+    if let (Some(url), Ok(media::MediaServer::Plex(server))) = (&logo, state.server()) {
+        match server.keeps_logo(url, i18n::language()).await {
+            Ok(false) => {}
+            Ok(true) => {
+                state.remote_logos.lock().unwrap().insert(cache_key, None);
+                return Ok(None);
+            }
+            Err(_) => return Ok(None),
+        }
     }
     // Un échec (réseau, limite de requêtes) n'est pas retenu : le logo sera redemandé plus tard.
     let Ok(logo) = plex::remote_logo(&state.http, &c.client_id, &token, &guid, fallback, c.tmdb_key.as_deref()).await else {

@@ -63,12 +63,16 @@ pub async fn plex_upload_image(state: State<'_, AppState>, rating_key: String, k
     if !image || bytes.len() > 25 * 1024 * 1024 {
         return Err(anyhow::anyhow!(i18n::tr("admin.badImage")).into());
     }
-    Ok(state.admin_plex().await?.upload_image(&rating_key, &kind, bytes).await?)
+    state.admin_plex().await?.upload_image(&rating_key, &kind, bytes).await?;
+    state.remote_logos.lock().unwrap().clear();
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn plex_set_image(state: State<'_, AppState>, rating_key: String, kind: String, url: String) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.set_image(&rating_key, &kind, &url).await?)
+    state.admin_plex().await?.set_image(&rating_key, &kind, &url).await?;
+    state.remote_logos.lock().unwrap().clear();
+    Ok(())
 }
 
 #[tauri::command]

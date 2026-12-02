@@ -12,13 +12,13 @@
   let fetched = $state<string | null>(null);
   let failed = $state(false);
 
-  // Avec un logo du serveur, on cherche seulement sa version traduite ; sans, n'importe lequel.
+  // Avec un logo du serveur, on cherche seulement sa version traduite (sauf s'il l'est déjà, ou a été choisi) ; sans, n'importe lequel.
   $effect(() => {
     fetched = null;
     failed = false;
     if (!guid) return;
     let current = true;
-    remoteLogo(guid, !logo).then((url) => current && (fetched = url));
+    remoteLogo(guid, logo).then((url) => current && (fetched = url));
     return () => (current = false);
   });
 

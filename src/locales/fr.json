@@ -711,11 +711,13 @@
       "genres": "Genres",
       "cover": "Pochette",
       "poster": "Affiche",
-      "background": "Fond d'écran"
+      "background": "Fond d'écran",
+      "logo": "Logo"
     },
     "title": "Modifier {{title}}",
     "posterUpdated": "Affiche mise à jour",
     "backgroundUpdated": "Fond d'écran mis à jour",
+    "logoUpdated": "Logo mis à jour",
     "invalidImageUrl": "Indique une adresse web d'image (https://…)",
     "saved": "Modifications enregistrées",
     "lockedHint": "Verrouillé : Plex ne remplacera pas cette valeur",

@@ -89,6 +89,15 @@ fn has_genres(kind: &str) -> bool {
 }
 
 /// Identifiant Plex (que des chiffres), sûr à placer dans une adresse.
+/// Chemins de Plex pour une sorte d'images : la liste des propositions, et celle qui est choisie.
+fn image_paths(kind: &str) -> (&'static str, &'static str) {
+    match kind {
+        "arts" => ("arts", "art"),
+        "clearLogos" => ("clearLogos", "clearLogo"),
+        _ => ("posters", "poster"),
+    }
+}
+
 fn digits(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
 }
@@ -443,9 +452,9 @@ impl PlexServer {
         self.send(Method::PUT, &format!("/library/sections/{section}/all?{query}")).await
     }
 
-    /// Affiches (`posters`) ou fonds d'écran (`arts`) proposés pour un élément.
+    /// Affiches (`posters`), fonds d'écran (`arts`) ou logos (`clearLogos`) proposés pour un élément.
     pub async fn images(&self, rating_key: &str, kind: &str) -> Result<Vec<ImageChoice>> {
-        let kind = if kind == "arts" { "arts" } else { "posters" };
+        let (kind, _) = image_paths(kind);
         let c = self.json(Method::GET, &format!("/library/metadata/{rating_key}/{kind}")).await?;
         let (w, h) = if kind == "arts" { (480, 270) } else { (240, 360) };
         let mut list: Vec<ImageChoice> = c["MediaContainer"]["Metadata"]
@@ -453,9 +462,20 @@ impl PlexServer {
             .into_iter()
             .flatten()
             .filter_map(|i| {
-                let key = i["key"].as_str()?.to_owned();
+                let mut key = i["key"].as_str()?.to_owned();
                 let thumb = i["thumb"].as_str().unwrap_or(&key);
-                let preview = if thumb.starts_with('/') { self.image(thumb, w, h) } else { thumb.to_owned() };
+                // Un logo se montre entier et transparent : celui du serveur tel quel, celui d'un service à sa source (son
+                // aperçu est agrandi pour remplir un cadre, donc recadré).
+                let preview = match (kind, thumb.starts_with('/')) {
+                    ("clearLogos", true) => self.logo(thumb),
+                    ("clearLogos", false) => key.clone(),
+                    (_, true) => self.image(thumb, w, h),
+                    (_, false) => thumb.to_owned(),
+                };
+                // Plex choisit un logo par son identifiant (« metadata://… »), pas par le chemin de son fichier.
+                if kind == "clearLogos" {
+                    key = i["ratingKey"].as_str().map_or(key, str::to_owned);
+                }
                 Some(ImageChoice {
                     selected: i["selected"].as_bool().unwrap_or(false),
                     provider: i["provider"].as_str().map(str::to_owned),
@@ -504,13 +524,29 @@ impl PlexServer {
         if let Some(track) = url.strip_prefix(TRACK_COVER) {
             return self.copy_track_cover(rating_key, track).await;
         }
-        let (list, one) = if kind == "arts" { ("arts", "art") } else { ("posters", "poster") };
+        let (list, one) = image_paths(kind);
         let url = urlencoding::encode(url);
         if url.starts_with("http") {
             // Une image extérieure est d'abord ajoutée à la liste de l'élément.
             self.send(Method::POST, &format!("/library/metadata/{rating_key}/{list}?url={url}")).await?;
         }
-        self.send(Method::PUT, &format!("/library/metadata/{rating_key}/{one}?url={url}")).await
+        self.send(Method::PUT, &format!("/library/metadata/{rating_key}/{one}?url={url}")).await?;
+        self.lock_logo(rating_key, list).await
+    }
+
+    /// Verrouille le logo qu'on vient de choisir : Plex ne le changera plus de lui-même, et Maku sait qu'aucun logo en
+    /// ligne ne doit le remplacer (voir `PlexServer::keeps_logo`).
+    async fn lock_logo(&self, rating_key: &str, list: &str) -> Result<()> {
+        if list != "clearLogos" {
+            return Ok(());
+        }
+        let (container, m) = self.metadata_value(rating_key).await?;
+        let type_id = type_id(m["type"].as_str().unwrap_or_default()).ok_or_else(|| anyhow!(crate::i18n::tr("admin.notEditable")))?;
+        let section = m["librarySectionID"]
+            .as_u64()
+            .or_else(|| container["librarySectionID"].as_u64())
+            .ok_or_else(|| anyhow!(crate::i18n::tr("admin.libraryNotFound")))?;
+        self.send(Method::PUT, &format!("/library/sections/{section}/all?type={type_id}&id={rating_key}&clearLogo.locked=1")).await
     }
 
     /// L'image du morceau `track`, envoyée à Plex comme pochette de l'album `album`.
@@ -525,15 +561,15 @@ impl PlexServer {
         self.upload_image(album, "posters", bytes).await
     }
 
-    /// Envoie une image (affiche ou fond d'écran) depuis l'ordinateur, comme « Choisir une image » de Plex :
+    /// Envoie une image (affiche, fond d'écran ou logo) depuis l'ordinateur, comme « Choisir une image » de Plex :
     /// elle rejoint la liste des images de l'élément et devient celle affichée.
     pub async fn upload_image(&self, rating_key: &str, kind: &str, bytes: Vec<u8>) -> Result<()> {
-        let list = if kind == "arts" { "arts" } else { "posters" };
+        let (list, _) = image_paths(kind);
         let resp = self.request(Method::POST, &format!("/library/metadata/{rating_key}/{list}")).body(bytes).send().await?;
         match resp.status() {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(crate::i18n::tr("admin.adminOnly")),
             s if !s.is_success() => bail!(crate::i18n::tr_with("admin.serverReplied", &[("status", &s.to_string())])),
-            _ => Ok(()),
+            _ => self.lock_logo(rating_key, list).await,
         }
     }
 

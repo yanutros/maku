@@ -196,6 +196,19 @@ pub async fn remote_logo(
     Ok(None)
 }
 
+/// Titre (clé Plex) auquel appartient un logo du serveur, d'après son adresse (voir `PlexServer::logo`).
+fn logo_owner<'a>(base: &str, url: &'a str) -> Option<&'a str> {
+    let query = url.strip_prefix(base)?.strip_prefix("/photo/:/transcode?")?;
+    let path = query.split('&').find_map(|p| p.strip_prefix("url="))?;
+    let key = path.strip_prefix("%2Flibrary%2Fmetadata%2F")?.split('%').next()?;
+    (!key.is_empty() && key.bytes().all(|b| b.is_ascii_digit())).then_some(key)
+}
+
+/// Le logo de cette fiche a-t-il été choisi par l'administrateur du serveur ? Plex verrouille alors le champ.
+fn logo_chosen(metadata: &serde_json::Value) -> bool {
+    metadata["Field"].as_array().is_some_and(|f| f.iter().any(|f| f["name"] == "clearLogo" && f["locked"] == true))
+}
+
 /// Requête TMDB avec la clé de l'utilisateur : clé d'API (v3) ou jeton d'accès en lecture (v4).
 pub(crate) fn tmdb_get(http: &Client, key: &str, path: &str) -> RequestBuilder {
     let url = format!("https://api.themoviedb.org/3{path}");
@@ -1267,13 +1280,47 @@ impl PlexServer {
     }
 
     /// Logo d'un titre : réduit sans être recadré, en PNG pour garder la transparence.
-    fn logo(&self, path: &str) -> String {
+    pub(crate) fn logo(&self, path: &str) -> String {
         format!(
             "{}/photo/:/transcode?width=800&height=320&format=png&url={}&X-Plex-Token={}",
             self.base,
             urlencoding::encode(path),
             self.token
         )
+    }
+
+    /// Faut-il garder ce logo du serveur (adresse donnée par `logo`) plutôt qu'en chercher un en ligne dans la langue
+    /// `ui` ? Oui quand sa bibliothèque est dans cette langue : Plex y a mis le logo traduit, ou l'administrateur en a
+    /// choisi un autre. Oui aussi quand il est verrouillé, mais Plex ne montre le verrou qu'à l'administrateur.
+    pub async fn keeps_logo(&self, url: &str, ui: &str) -> Result<bool> {
+        let Some(key) = logo_owner(&self.base, url) else { return Ok(false) };
+        let languages = self.library_languages().await?;
+        if !languages.is_empty() && languages.values().all(|l| l == ui) {
+            return Ok(true);
+        }
+        let v: serde_json::Value = self.get(&format!("/library/metadata/{key}")).send().await?.error_for_status()?.json().await?;
+        let m = &v["MediaContainer"]["Metadata"][0];
+        let section = m["librarySectionID"].as_u64().or_else(|| v["MediaContainer"]["librarySectionID"].as_u64());
+        Ok(logo_chosen(m) || section.is_some_and(|s| languages.get(&s).is_some_and(|l| l == ui)))
+    }
+
+    /// Langue (« fr ») de chaque bibliothèque de films ou de séries, par numéro ; demandée une fois par serveur.
+    async fn library_languages(&self) -> Result<std::collections::HashMap<u64, String>> {
+        static KNOWN: std::sync::Mutex<Option<(String, std::collections::HashMap<u64, String>)>> = std::sync::Mutex::new(None);
+        let server = format!("{}|{}", self.base, self.token);
+        if let Some((_, known)) = KNOWN.lock().unwrap().as_ref().filter(|(s, _)| *s == server) {
+            return Ok(known.clone());
+        }
+        let v: serde_json::Value = self.get("/library/sections").send().await?.error_for_status()?.json().await?;
+        let languages: std::collections::HashMap<u64, String> = v["MediaContainer"]["Directory"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|d| d["type"] == "movie" || d["type"] == "show")
+            .filter_map(|d| Some((d["key"].as_str()?.parse().ok()?, d["language"].as_str()?.split('-').next()?.to_owned())))
+            .collect();
+        *KNOWN.lock().unwrap() = Some((server, languages.clone()));
+        Ok(languages)
     }
 
     /// Image du serveur (chemin Plex « /library/metadata/… »), redimensionnée.
@@ -2616,6 +2663,91 @@ mod tests {
         // Une clé qui n'est pas un numéro de morceau est refusée, sans rien envoyer.
         assert!(server.set_image("50", "posters", "track:../51").await.is_err());
         assert_eq!(sent.lock().unwrap().len(), 1);
+    }
+
+    /// « Modifier › Logo » : les logos proposés sont montrés entiers, celui choisi est envoyé par son identifiant et
+    /// verrouillé ; verrouillé, aucun logo en ligne ne le remplace.
+    #[tokio::test]
+    async fn logo_choisi_par_l_administrateur() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = sent.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                if !line.starts_with("GET") {
+                    log.lock().unwrap().push(line.clone());
+                }
+                let body = match line.as_str() {
+                    "GET /library/sections" => r#"{"MediaContainer":{"Directory":[{"key":"3","type":"movie","language":"en-US"},{"key":"4","type":"show","language":"fr-FR"}]}}"#,
+                    "GET /library/metadata/63" => r#"{"MediaContainer":{"Metadata":[{"ratingKey":"63","type":"show","librarySectionID":4}]}}"#,
+                    "GET /library/metadata/60" => r#"{"MediaContainer":{"librarySectionID":3,"Metadata":[{"ratingKey":"60","type":"movie","Field":[{"name":"clearLogo","locked":true}]}]}}"#,
+                    "GET /library/metadata/61" => r#"{"MediaContainer":{"Metadata":[{"ratingKey":"61","type":"movie","Field":[{"name":"clearLogo","locked":false},{"name":"title","locked":true}]}]}}"#,
+                    "GET /library/metadata/62" => r#"{"MediaContainer":{"Metadata":[{"ratingKey":"62","type":"movie"}]}}"#,
+                    "GET /library/metadata/60/clearLogos" => r#"{"MediaContainer":{"Metadata":[
+                        {"key":"/library/metadata/60/file?url=metadata%3A%2F%2FclearLogos%2Fa","ratingKey":"metadata://clearLogos/a","thumb":"/library/metadata/60/file?url=metadata%3A%2F%2FclearLogos%2Fa","selected":true},
+                        {"key":"https://exemple.test/logo.png","ratingKey":"https://exemple.test/logo.png","thumb":"https://exemple.test/reduit.png","selected":false}]}}"#,
+                    _ => "{}",
+                };
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base: base.clone(), token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let choices = server.images("60", "clearLogos").await.unwrap();
+        assert_eq!(choices.iter().map(|c| c.key.as_str()).collect::<Vec<_>>(), ["metadata://clearLogos/a", "https://exemple.test/logo.png"]);
+        // Ni recadré par le serveur, ni par le service (son aperçu remplit un cadre).
+        assert!(choices[0].preview.contains("format=png") && !choices[0].preview.contains("minSize"), "{}", choices[0].preview);
+        assert_eq!(choices[1].preview, "https://exemple.test/logo.png");
+
+        server.set_image("60", "clearLogos", &choices[0].key).await.unwrap();
+        let lock = "PUT /library/sections/3/all?type=1&id=60&clearLogo.locked=1".to_owned();
+        assert_eq!(std::mem::take(&mut *sent.lock().unwrap()), vec!["PUT /library/metadata/60/clearLogo?url=metadata%3A%2F%2FclearLogos%2Fa".to_owned(), lock.clone()]);
+        server.upload_image("60", "clearLogos", b"LOGO".to_vec()).await.unwrap();
+        assert_eq!(std::mem::take(&mut *sent.lock().unwrap()), vec!["POST /library/metadata/60/clearLogos".to_owned(), lock]);
+        // Une affiche ne verrouille pas le logo.
+        server.set_image("60", "posters", "metadata://posters/a").await.unwrap();
+        assert_eq!(std::mem::take(&mut *sent.lock().unwrap()), vec!["PUT /library/metadata/60/poster?url=metadata%3A%2F%2Fposters%2Fa".to_owned()]);
+
+        let logo = |key: u32| server.logo(&format!("/library/metadata/{key}/clearLogo/1700000000"));
+        assert!(server.keeps_logo(&logo(60), "fr").await.unwrap());
+        assert!(!server.keeps_logo(&logo(61), "fr").await.unwrap(), "un autre champ verrouillé ne suffit pas");
+        assert!(!server.keeps_logo(&logo(62), "fr").await.unwrap());
+        // Sans verrou (un invité ne le voit pas) : gardé quand sa bibliothèque est dans la langue de Maku.
+        assert!(server.keeps_logo(&logo(63), "fr").await.unwrap());
+        assert!(!server.keeps_logo(&logo(63), "de").await.unwrap());
+        // Logo venu d'ailleurs que de ce serveur : rien à lui demander.
+        assert!(!server.keeps_logo("https://exemple.test/logo.png", "fr").await.unwrap());
+        assert_eq!(logo_owner(&base, &logo(60)), Some("60"));
+    }
+
+    /// Toutes les bibliothèques vidéo dans la langue de Maku : le logo du serveur est gardé, sans demander chaque fiche.
+    #[tokio::test]
+    async fn logo_garde_sans_demander_la_fiche() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                log.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", ""));
+                let body = r#"{"MediaContainer":{"Directory":[{"key":"1","type":"movie","language":"fr-FR"},{"key":"2","type":"show","language":"fr-CA"},{"key":"3","type":"artist","language":"en-US"}]}}"#;
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        for key in [70, 71] {
+            assert!(server.keeps_logo(&server.logo(&format!("/library/metadata/{key}/clearLogo/1")), "fr").await.unwrap());
+        }
+        assert!(seen.lock().unwrap().iter().all(|l| l == "GET /library/sections"), "{:?}", seen.lock().unwrap());
     }
 
     /// Faux serveur Plex : un épisode (série 7) avec une version originale anglaise, marquée par le serveur avec ses

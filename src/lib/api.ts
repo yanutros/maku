@@ -573,6 +573,9 @@ export interface EditInfo {
   genresLocked: boolean;
 }
 
+/** Images modifiables d'un titre : affiches, fonds d'écran, logos. */
+export type ImageKind = "posters" | "arts" | "clearLogos";
+
 export interface ImageChoice {
   key: string;
   preview: string;
@@ -741,7 +744,7 @@ export const api = {
   personItems: (id: string) => invoke<Item[]>("plex_person_items", { id }),
   /** Bande-annonce : un élément du serveur à lire, ou une vidéo YouTube ; `null` si rien trouvé. */
   trailer: (ratingKey: string) => invoke<{ ratingKey: string | null; youtube: string | null } | null>("plex_trailer", { ratingKey }),
-  remoteLogo: (guid: string, fallback = true) => invoke<string | null>("plex_remote_logo", { guid, fallback }),
+  remoteLogo: (guid: string, fallback: boolean, logo: string | null) => invoke<string | null>("plex_remote_logo", { guid, fallback, logo }),
   search: (query: string) => invoke<Item[]>("plex_search", { query }),
   setWatched: (ratingKey: string, watched: boolean) => invoke<void>("plex_set_watched", { ratingKey, watched }),
 
@@ -755,11 +758,11 @@ export const api = {
   editInfo: (ratingKey: string) => invoke<EditInfo>("plex_edit_info", { ratingKey }),
   edit: (ratingKey: string, changes: { name: string; value: string; locked: boolean }[], genres: string[] | null) =>
     invoke<void>("plex_edit", { ratingKey, changes, genres }),
-  images: (ratingKey: string, kind: "posters" | "arts") => invoke<ImageChoice[]>("plex_images", { ratingKey, kind }),
+  images: (ratingKey: string, kind: ImageKind) => invoke<ImageChoice[]>("plex_images", { ratingKey, kind }),
   /** Image de l'ordinateur : son contenu en base64 (`data`) ou son chemin (fichier déposé sur la fenêtre). */
-  uploadImage: (ratingKey: string, kind: "posters" | "arts", file: { data?: string; path?: string }) =>
+  uploadImage: (ratingKey: string, kind: ImageKind, file: { data?: string; path?: string }) =>
     invoke<void>("plex_upload_image", { ratingKey, kind, data: file.data ?? null, path: file.path ?? null }),
-  setImage: (ratingKey: string, kind: "posters" | "arts", url: string) =>
+  setImage: (ratingKey: string, kind: ImageKind, url: string) =>
     invoke<void>("plex_set_image", { ratingKey, kind, url }),
   refreshMetadata: (ratingKey: string) => invoke<void>("plex_refresh_metadata", { ratingKey }),
   analyze: (ratingKey: string) => invoke<void>("plex_analyze", { ratingKey }),
