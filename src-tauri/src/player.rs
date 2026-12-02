@@ -37,6 +37,34 @@ fn progress<'a>(server: &'a MediaServer, id: &'a str, rating_key: String, state:
         }
     })
 }
+
+/// Pause avant de renvoyer un arrêt qui n'est pas passé.
+const RETRY_AFTER: Duration = Duration::from_millis(1500);
+/// Temps laissé à la dernière progression quand on ferme Maku pendant une lecture.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Fin d'un titre : sa dernière position, puis « vu » / « écouté » au-delà de 90 %, ou s'il est fini pour qui le regarde
+/// (`over` : générique commencé). L'arrêt qui n'est pas passé (réseau
+/// qui hoquette, serveur qui sort de veille) est renvoyé une fois, et « vu » part même si l'arrêt a échoué : sinon, une
+/// seule erreur laissait le titre « à voir » sur tous les appareils.
+pub(crate) async fn finished(server: &MediaServer, rating_key: &str, time_ms: u64, duration_ms: u64, session: &str, over: bool) -> Result<()> {
+    let stop = || async {
+        match tokio::time::timeout(REPORT_TIMEOUT, server.timeline(rating_key, "stopped", time_ms, duration_ms, session)).await {
+            Ok(sent) => sent,
+            Err(_) => bail!("le serveur ne répond pas"),
+        }
+    };
+    let mut sent = stop().await;
+    if sent.is_err() {
+        tokio::time::sleep(RETRY_AFTER).await;
+        sent = stop().await;
+    }
+    if over || (duration_ms > 0 && time_ms as f64 / duration_ms as f64 >= WATCHED_RATIO) {
+        server.set_watched(rating_key, true).await?;
+    }
+    sent
+}
+
 const MPV_EXE: &str = if cfg!(windows) { "mpv.exe" } else { "mpv" };
 /// Propriétés mpv relayées à l'interface (événement `player-prop`).
 const OBSERVED: &[&str] = &[
@@ -71,14 +99,18 @@ enum Control {
     /// Nouvel ordre des titres à venir : `order[k]` est la position d'avant du titre placé en `k` (bouton
     /// Aléatoire). Le titre en cours et ceux d'avant gardent leur place.
     Order(Vec<usize>),
+    /// Le titre en cours est fini pour qui le regarde (générique commencé) : il sera marqué vu à son arrêt.
+    Finished,
 }
 
 /// Lecture en cours. La lâcher (ou la remplacer) ferme mpv.
 pub struct PlayerControl {
     commands: mpsc::UnboundedSender<Control>,
     _stop: oneshot::Sender<()>,
-    /// Processus mpv, pour l'arrêter tout de suite à la fermeture de Maku (voir `kill_now`).
+    /// Processus mpv, pour l'arrêter tout de suite à la fermeture de Maku (voir `close`).
     pid: Option<u32>,
+    /// Se ferme quand le suivi est terminé, dernière progression envoyée (voir `close`).
+    done: std::sync::mpsc::Receiver<()>,
 }
 
 impl PlayerControl {
@@ -102,12 +134,28 @@ impl PlayerControl {
         self.control(Control::Order(order))
     }
 
+    /// Le titre en cours est fini (voir `Control::Finished`).
+    pub fn finished(&self) {
+        let _ = self.commands.send(Control::Finished);
+    }
+
     fn control(&self, c: Control) -> Result<()> {
         self.commands.send(c).ok().with_context(|| crate::i18n::tr("player.noPlayback"))
     }
 
-    /// Fermeture de Maku : arrête mpv sur-le-champ (le suivi asynchrone n'en aurait plus le temps).
-    pub fn kill_now(&self) {
+    /// Fermeture de Maku pendant une lecture : mpv s'arrête sur-le-champ, puis la dernière progression a le temps de
+    /// partir (3 s au plus). Sans cette attente, un épisode fini juste avant de fermer Maku pouvait rester « à voir ».
+    pub fn close(self) {
+        self.kill_now();
+        // mpv dans la fenêtre de Maku (Linux) se ferme avec elle : rien à attendre ici.
+        if self.pid.is_some() {
+            drop(self._stop);
+            wait_done(&self.done, CLOSE_TIMEOUT);
+        }
+    }
+
+    /// Arrête mpv sans attendre.
+    fn kill_now(&self) {
         let Some(pid) = self.pid else { return };
         #[cfg(windows)]
         {
@@ -126,6 +174,11 @@ impl PlayerControl {
             let _ = std::process::Command::new("kill").arg(pid.to_string()).status();
         }
     }
+}
+
+/// Attend la fin du suivi (son canal se ferme), `limit` au plus. Vrai s'il a fini à temps.
+fn wait_done(done: &std::sync::mpsc::Receiver<()>, limit: Duration) -> bool {
+    !matches!(done.recv_timeout(limit), Err(std::sync::mpsc::RecvTimeoutError::Timeout))
 }
 
 /// Windows : mpv est rattaché à un « objet tâche » de Maku, fermé par Windows quand Maku s'arrête
@@ -481,15 +534,17 @@ pub fn launch(
     let pid = child.id();
     let (commands, command_rx) = mpsc::unbounded_channel();
     let (stop, stop_rx) = oneshot::channel();
+    let (finished_tx, done) = std::sync::mpsc::channel::<()>();
     tauri::async_runtime::spawn(async move {
         let mut session = Session { app: &app, server: &server, entries, parent, own_window, id: &session_id };
         if let Err(e) = session.follow(Running::Process(child), stop_rx, command_rx, &pipe, start, offset_ms).await {
             eprintln!("Suivi de lecture interrompu : {e:#}");
         }
         remove_all(&temp);
+        drop(finished_tx);
         let _ = app.emit("player-stopped", &session_id);
     });
-    Ok(PlayerControl { commands, _stop: stop, pid })
+    Ok(PlayerControl { commands, _stop: stop, pid, done })
 }
 
 /// Linux : lit une vidéo dans la fenêtre de Maku, par libmpv (voir `libmpv`), puis suit la lecture comme `launch`.
@@ -502,7 +557,9 @@ pub fn launch_in_window(app: AppHandle, server: MediaServer, mpv: PathBuf, sessi
     let args: Vec<String> = cmd.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect();
     let (commands, command_rx) = mpsc::unbounded_channel();
     let (stop, stop_rx) = oneshot::channel();
+    let (finished_tx, done) = std::sync::mpsc::channel::<()>();
     tauri::async_runtime::spawn(async move {
+        let _finished = finished_tx;
         match crate::libmpv::Playback::open(&app, &args).await {
             Ok(playback) => {
                 let mut session = Session { app: &app, server: &server, entries, parent: None, own_window: false, id: &session_id };
@@ -515,7 +572,7 @@ pub fn launch_in_window(app: AppHandle, server: MediaServer, mpv: PathBuf, sessi
         remove_all(&temp);
         let _ = app.emit("player-stopped", &session_id);
     });
-    Ok(PlayerControl { commands, _stop: stop, pid: None })
+    Ok(PlayerControl { commands, _stop: stop, pid: None, done })
 }
 
 /// Vidéo dans la fenêtre de mpv (Linux, macOS) : faut-il lui redemander le plein écran, maintenant que `name` vient
@@ -559,6 +616,7 @@ impl<'a> Session<'a> {
         let mut current = start.min(self.entries.len().saturating_sub(1));
         let mut position = offset_ms as f64 / 1000.0;
         let mut duration = self.duration_of(current);
+        let mut over = false;
 
         match connect_ipc(pipe).await {
             Ok(stream) => {
@@ -631,7 +689,8 @@ impl<'a> Session<'a> {
                                     if let Some(next) = data.as_u64().map(|n| n as usize) {
                                         if next != current && next < self.entries.len() {
                                             // Borné lui aussi : le titre suivant joue déjà.
-                                            let _ = tokio::time::timeout(REPORT_TIMEOUT, self.finish(current, position, duration)).await;
+                                            let _ = tokio::time::timeout(REPORT_TIMEOUT, self.finish(current, position, duration, over)).await;
+                                            over = false;
                                             current = next;
                                             position = 0.0;
                                             duration = self.duration_of(current);
@@ -645,6 +704,10 @@ impl<'a> Session<'a> {
                         Some(command) = commands.recv() => {
                             let lines = match command {
                                 Control::Mpv(c) => vec![c],
+                                Control::Finished => {
+                                    over = true;
+                                    continue;
+                                }
                                 Control::Insert { entries, urls, at } => {
                                     let at = at.min(self.entries.len());
                                     let lines = insert_commands(self.entries.len(), at, &urls);
@@ -696,7 +759,7 @@ impl<'a> Session<'a> {
             }
         }
         child.wait().await;
-        self.finish(current, position, duration).await;
+        self.finish(current, position, duration, over || told_finished(&mut commands)).await;
         Ok(())
     }
 
@@ -704,24 +767,23 @@ impl<'a> Session<'a> {
         self.entries.get(index).map_or(0.0, |e| e.duration_ms as f64 / 1000.0)
     }
 
-    /// Fin d'un élément : dernière position, puis « vu » / « écouté » au-delà de 90 %.
-    async fn finish(&self, index: usize, position: f64, duration: f64) {
-        self.report(index, "stopped", position, duration).await;
-        let Some(entry) = self.entries.get(index) else { return };
-        if duration > 0.0 && position / duration >= WATCHED_RATIO {
-            if let Err(e) = self.server.set_watched(&entry.rating_key, true).await {
-                eprintln!("Impossible de marquer comme vu : {e:#}");
-            }
-        }
-    }
-
-    async fn report(&self, index: usize, state: &str, position: f64, duration: f64) {
+    /// Fin d'un élément (voir `finished`).
+    async fn finish(&self, index: usize, position: f64, duration: f64, over: bool) {
         let Some(entry) = self.entries.get(index) else { return };
         let to_ms = |s: f64| (s.max(0.0) * 1000.0) as u64;
-        if let Err(e) = self.server.timeline(&entry.rating_key, state, to_ms(position), to_ms(duration), self.id).await {
-            eprintln!("Timeline Plex non envoyée : {e:#}");
+        if let Err(e) = finished(self.server, &entry.rating_key, to_ms(position), to_ms(duration), self.id, over).await {
+            eprintln!("Fin de lecture non envoyée : {}", crate::net::redact(&format!("{e:#}")));
         }
     }
+}
+
+/// « Fini » annoncé juste avant l'arrêt, et encore dans la file des ordres : l'arrêt a pu passer devant.
+fn told_finished(commands: &mut mpsc::UnboundedReceiver<Control>) -> bool {
+    let mut over = false;
+    while let Ok(c) = commands.try_recv() {
+        over |= matches!(c, Control::Finished);
+    }
+    over
 }
 
 /// Commande mpv qui déplace un titre de `from` à sa position finale `to` : mpv le place devant
@@ -782,6 +844,131 @@ fn moved_index(current: usize, from: usize, to: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Faux Jellyfin : note chaque demande (méthode, chemin, corps) et refuse les `refus` premières de chaque chemin cité.
+    async fn faux_jellyfin(refus: &'static [(&'static str, usize)]) -> (crate::jellyfin::JellyfinServer, std::sync::Arc<std::sync::Mutex<Vec<(String, Value)>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let log: std::sync::Arc<std::sync::Mutex<Vec<(String, Value)>>> = Default::default();
+        let seen = log.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let seen = seen.clone();
+                tokio::spawn(async move {
+                    use tokio::io::AsyncReadExt;
+                    let mut data = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    loop {
+                        let n = s.read(&mut buf).await.unwrap_or(0);
+                        data.extend_from_slice(&buf[..n]);
+                        let text = String::from_utf8_lossy(&data).to_string();
+                        let length = text.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+                        if n == 0 || text.find("\r\n\r\n").is_some_and(|end| data.len() >= end + 4 + length) {
+                            break;
+                        }
+                    }
+                    let text = String::from_utf8_lossy(&data).to_string();
+                    let path = text.split_whitespace().nth(1).unwrap_or_default().to_owned();
+                    let body = text.split_once("\r\n\r\n").and_then(|(_, b)| serde_json::from_str(b).ok()).unwrap_or(Value::Null);
+                    let status = {
+                        let mut seen = seen.lock().unwrap();
+                        let before = seen.iter().filter(|r| r.0 == path).count();
+                        seen.push((path.clone(), body));
+                        if refus.iter().any(|(p, n)| *p == path && before < *n) { "503 Service Unavailable" } else { "204 No Content" }
+                    };
+                    let _ = s.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes()).await;
+                });
+            }
+        });
+        let server = crate::jellyfin::JellyfinServer {
+            http: reqwest::Client::new(),
+            base,
+            token: "jeton".into(),
+            user_id: "u1".into(),
+            client_id: "appareil".into(),
+            tracks: Default::default(),
+        };
+        (server, log)
+    }
+
+    const DEBUT: &str = "/Sessions/Playing";
+    const PROGRES: &str = "/Sessions/Playing/Progress";
+    const ARRET: &str = "/Sessions/Playing/Stopped";
+    const VU: &str = "/Users/u1/PlayedItems/e1";
+
+    fn chemins(log: &std::sync::Mutex<Vec<(String, Value)>>) -> Vec<String> {
+        log.lock().unwrap().iter().map(|r| r.0.clone()).collect()
+    }
+
+    #[tokio::test]
+    async fn jellyfin_debut_annonce_une_fois_par_lecture() {
+        let (s, log) = faux_jellyfin(&[]).await;
+        s.timeline("e1", "playing", 60_000, 100_000, "a").await.unwrap();
+        s.timeline("e1", "paused", 70_000, 100_000, "a").await.unwrap();
+        s.timeline("e1", "stopped", 80_000, 100_000, "a").await.unwrap();
+        assert_eq!(chemins(&log), [DEBUT, PROGRES, PROGRES, ARRET]);
+        let seen = log.lock().unwrap().clone();
+        assert_eq!((&seen[0].1["ItemId"], &seen[0].1["PlaySessionId"]), (&json!("e1"), &json!("a")));
+        assert_eq!((&seen[2].1["IsPaused"], &seen[3].1["PositionTicks"]), (&json!(true), &json!(800_000_000u64)));
+        // Relu plus tard, ou l'épisode suivant de la même lecture : un nouveau début.
+        log.lock().unwrap().clear();
+        s.timeline("e1", "playing", 1_000, 100_000, "a").await.unwrap();
+        s.timeline("e2", "playing", 1_000, 100_000, "a").await.unwrap();
+        // Vu hors ligne : seul l'arrêt est envoyé, plus tard ; il est daté lui aussi.
+        s.timeline("e3", "stopped", 1_000, 100_000, "b").await.unwrap();
+        assert_eq!(chemins(&log), [DEBUT, PROGRES, DEBUT, PROGRES, DEBUT, ARRET]);
+    }
+
+    #[tokio::test]
+    async fn jellyfin_debut_refuse_la_progression_part_quand_meme() {
+        let (s, log) = faux_jellyfin(&[(DEBUT, 1)]).await;
+        s.timeline("e1", "playing", 1_000, 100_000, "c").await.unwrap();
+        s.timeline("e1", "playing", 2_000, 100_000, "c").await.unwrap();
+        s.timeline("e1", "playing", 3_000, 100_000, "c").await.unwrap();
+        assert_eq!(chemins(&log), [DEBUT, PROGRES, DEBUT, PROGRES, PROGRES]);
+    }
+
+    #[tokio::test]
+    async fn fin_de_lecture_renvoyee_une_fois_et_vu_dans_tous_les_cas() {
+        // L'arrêt ne passe pas du premier coup : il est renvoyé, puis l'épisode est marqué vu.
+        let (s, log) = faux_jellyfin(&[(ARRET, 1)]).await;
+        finished(&MediaServer::Jellyfin(s), "e1", 95_000, 100_000, "d", false).await.unwrap();
+        assert_eq!(chemins(&log), [DEBUT, ARRET, ARRET, VU]);
+        // Il ne passe pas du tout : l'épisode est marqué vu quand même, et l'erreur est rendue.
+        let (s, log) = faux_jellyfin(&[(ARRET, 9)]).await;
+        assert!(finished(&MediaServer::Jellyfin(s), "e1", 95_000, 100_000, "e", false).await.is_err());
+        assert_eq!(chemins(&log), [DEBUT, ARRET, ARRET, VU]);
+        // À moitié regardé : seulement l'arrêt.
+        let (s, log) = faux_jellyfin(&[]).await;
+        finished(&MediaServer::Jellyfin(s), "e1", 50_000, 100_000, "f", false).await.unwrap();
+        assert_eq!(chemins(&log), [DEBUT, ARRET]);
+        // Fini pour qui le regarde (générique passé à 85 %) : vu, après l'arrêt qui pose la position.
+        let (s, log) = faux_jellyfin(&[]).await;
+        finished(&MediaServer::Jellyfin(s), "e1", 85_000, 100_000, "g", true).await.unwrap();
+        assert_eq!(chemins(&log), [DEBUT, ARRET, VU]);
+    }
+
+    #[test]
+    fn fini_annonce_juste_avant_l_arret() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        assert!(!told_finished(&mut rx));
+        tx.send(Control::Mpv(json!({}))).unwrap();
+        tx.send(Control::Finished).unwrap();
+        drop(tx);
+        assert!(told_finished(&mut rx));
+    }
+
+    #[test]
+    fn fermeture_attend_la_derniere_progression_mais_pas_trop() {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(80));
+            drop(tx);
+        });
+        assert!(wait_done(&rx, Duration::from_secs(3)), "le suivi a fini : on ferme");
+        let (_tx, rx) = std::sync::mpsc::channel::<()>();
+        assert!(!wait_done(&rx, Duration::from_millis(50)), "serveur muet : on ferme quand même");
+    }
 
     #[test]
     fn plein_ecran_redemande_une_fois_le_film_charge() {

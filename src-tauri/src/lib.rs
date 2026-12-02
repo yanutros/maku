@@ -441,6 +441,7 @@ pub fn run() {
             report_timeline,
             player_command,
             player_stop,
+            player_finished,
             seerr_configure,
             seerr_configure_jellyfin,
             seerr_search,
@@ -517,10 +518,11 @@ pub fn run() {
         .build(context)
         .expect("erreur au lancement de Maku")
         .run(|app, event| {
-            // Fermeture de Maku : mpv (vidéo ou musique) s'arrête avec lui.
+            // Fermeture de Maku : mpv (vidéo ou musique) s'arrête avec lui, et le serveur reçoit où il en était.
             if let tauri::RunEvent::Exit = event {
-                if let Some(player) = app.state::<AppState>().player.lock().unwrap().take() {
-                    player.kill_now();
+                let player = app.state::<AppState>().player.lock().unwrap().take();
+                if let Some(player) = player {
+                    player.close();
                 }
             }
         });

@@ -267,6 +267,22 @@ struct View {
     kind: Option<String>,
 }
 
+/// Lectures dont le début a été annoncé au serveur, jusqu'à leur arrêt (les plus récentes seulement : une lecture
+/// jamais arrêtée, coupure ou sortie brutale, ne s'y garde pas sans fin).
+static ANNOUNCED: std::sync::Mutex<std::collections::VecDeque<String>> = std::sync::Mutex::new(std::collections::VecDeque::new());
+
+fn announced(key: &str) -> bool {
+    ANNOUNCED.lock().unwrap().iter().any(|k| k == key)
+}
+
+fn remember_announced(key: &str) {
+    let mut list = ANNOUNCED.lock().unwrap();
+    if list.len() >= 32 {
+        list.pop_front();
+    }
+    list.push_back(key.to_owned());
+}
+
 impl JellyfinServer {
     fn get(&self, path: &str) -> RequestBuilder {
         self.http
@@ -1157,19 +1173,30 @@ impl JellyfinServer {
     }
 
     /// Progression envoyée au serveur (alimente « Reprendre » et « À suivre »).
+    ///
+    /// Le premier envoi d'une lecture est précédé de l'annonce de son début : jusqu'à Jellyfin 10.11, c'est elle seule
+    /// qui date la lecture. Sans date, la série n'entre pas dans « À suivre » et le titre passe en dernier de
+    /// « Reprendre » chez les autres clients. Une annonce manquée est refaite à l'envoi suivant, sans retenir celui-ci.
     pub async fn timeline(&self, id: &str, state: &str, time_ms: u64, _duration_ms: u64, session: &str) -> Result<()> {
+        let body = serde_json::json!({
+            "ItemId": id,
+            "PlaySessionId": session,
+            "PositionTicks": time_ms * 10_000,
+            "IsPaused": state == "paused",
+            "CanSeek": true
+        });
+        let key = format!("{}|{}|{session}|{id}", self.base, self.user_id);
+        if !announced(&key) {
+            match self.send(reqwest::Method::POST, "/Sessions/Playing").json(&body).send().await.and_then(|r| r.error_for_status()) {
+                Ok(_) => remember_announced(&key),
+                Err(e) => eprintln!("Début de lecture non annoncé : {}", crate::net::redact(&e.without_url().to_string())),
+            }
+        }
         let path = if state == "stopped" { "/Sessions/Playing/Stopped" } else { "/Sessions/Playing/Progress" };
-        self.send(reqwest::Method::POST, path)
-            .json(&serde_json::json!({
-                "ItemId": id,
-                "PlaySessionId": session,
-                "PositionTicks": time_ms * 10_000,
-                "IsPaused": state == "paused",
-                "CanSeek": true
-            }))
-            .send()
-            .await?
-            .error_for_status()?;
+        self.send(reqwest::Method::POST, path).json(&body).send().await?.error_for_status()?;
+        if state == "stopped" {
+            ANNOUNCED.lock().unwrap().retain(|k| *k != key);
+        }
         Ok(())
     }
 

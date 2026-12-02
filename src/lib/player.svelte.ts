@@ -23,6 +23,24 @@ export function openEndScreen() {
   player.endScreen = true;
 }
 
+/**
+ * La vidéo est finie pour qui la regarde : l'écran de fin est ouvert, ou son dernier générique est commencé. Sans cela,
+ * « Passer le générique » puis l'épisode suivant laissait « à voir » tout épisode dont le générique commence avant 90 %.
+ * Un générique annoncé trop tôt (repère faux) ne compte pas.
+ */
+function isFinished(): boolean {
+  if (!player.video || restarting) return false;
+  if (player.endScreen) return true;
+  const credits = (player.markers ?? []).filter((m) => m.kind === "credits").slice(-1)[0];
+  const ms = player.duration * 1000;
+  return !!credits && ms > 0 && credits.startMs >= ms * 0.7 && player.position * 1000 >= credits.startMs;
+}
+
+/** Ordinateur : prévient le suivi de mpv, avant de l'arrêter, que la vidéo est finie (il la marquera vue). */
+function tellFinished() {
+  if (!player.web && player.active && isFinished()) invoke("player_finished").catch(() => {});
+}
+
 /** Fin d'une vidéo : l'écran de fin s'il y a un épisode suivant, sinon l'arrêt. */
 function videoEnded() {
   if (hasEndScreen()) player.endScreen = true;
@@ -63,6 +81,7 @@ const superseded = (e: unknown) => String(e).includes("PLAYBACK_SUPERSEDED");
 
 function reset(video: boolean) {
   playTurn++;
+  tellFinished();
   endTranscode();
   web.teardown();
   Object.assign(player, {
@@ -495,6 +514,7 @@ export function unstall(how: "retry" | "decodeAudio" | "transcode") {
 
 export function stop() {
   playTurn++;
+  tellFinished();
   if (cast.device) {
     invoke("cast_stop").catch(() => {});
     cast.device = null;
@@ -632,7 +652,7 @@ const web = (() => {
     if (player.session === OFFLINE_MUSIC) return Promise.resolve();
     if (player.offline) {
       const ms = Math.round(player.position * 1000);
-      const watched = player.duration > 0 && player.position / player.duration > 0.9;
+      const watched = isFinished() || (player.duration > 0 && player.position / player.duration > 0.9);
       return invoke("offline_progress", { id: player.offline, positionMs: ms, watched }).catch(() => {});
     }
     return invoke("report_timeline", {
@@ -641,7 +661,8 @@ const web = (() => {
       timeMs: Math.round(player.position * 1000),
       durationMs: Math.round(player.duration * 1000),
       session: player.session || null,
-    }).catch(() => {});
+      watched: state === "stopped" && isFinished(),
+    }).catch((e) => diag(`Maku : progression non envoyée (${state}) : ${String(e).replace(/https?:\/\/\S+/g, "(adresse)").slice(0, 200)}`));
   }
 
   function bind(el: HTMLMediaElement) {

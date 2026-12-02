@@ -947,6 +947,14 @@ function handle(cmd: string, a: Args): unknown {
     // `?demo=…&android` : Android, avec son lecteur natif (les tests fournissent le pont, `MakuBridge`).
     case "platform":
       return new URLSearchParams(location.search).has("android") ? "android" : null;
+    // Progression envoyée au serveur, et fin signalée à mpv : notées pour les tests.
+    case "report_timeline":
+      ((window as unknown as { __timelines?: unknown[] }).__timelines ??= []).push(a);
+      return null;
+    case "player_finished":
+    case "player_stop":
+      ((window as unknown as { __mpv?: string[] }).__mpv ??= []).push(cmd);
+      return null;
     case "native_video":
       return { session: "demo-native", url: "demo://original", title: findItem(a.ratingKey)?.title ?? "", subtitle: null, offsetMs: 0, durationMs: 128 * 60_000, aid: null, sid: "auto", subFiles: [] };
     case "video_stream":

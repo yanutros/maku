@@ -314,7 +314,8 @@ pub async fn stop_transcode(state: State<'_, AppState>, session: String) -> CmdR
     Ok(state.server()?.stop_transcode(&session).await?)
 }
 
-/// Progression envoyée par le lecteur intégré ; au-delà de 90 % à l'arrêt, l'élément est marqué vu.
+/// Progression envoyée par le lecteur intégré ; à l'arrêt, l'élément est marqué vu au-delà de 90 %, ou s'il est fini
+/// (`watched` : son générique est commencé).
 #[tauri::command]
 pub async fn report_timeline(
     state: State<'_, AppState>,
@@ -323,13 +324,14 @@ pub async fn report_timeline(
     time_ms: u64,
     duration_ms: u64,
     session: Option<String>,
+    watched: Option<bool>,
 ) -> CmdResult<()> {
     let server = state.server()?;
-    server.timeline(&rating_key, &playback, time_ms, duration_ms, session.as_deref().unwrap_or_default()).await?;
-    if playback == "stopped" && duration_ms > 0 && time_ms as f64 / duration_ms as f64 >= 0.9 {
-        server.set_watched(&rating_key, true).await?;
+    let session = session.unwrap_or_default();
+    if playback == "stopped" {
+        return Ok(player::finished(&server, &rating_key, time_ms, duration_ms, &session, watched == Some(true)).await?);
     }
-    Ok(())
+    Ok(server.timeline(&rating_key, &playback, time_ms, duration_ms, &session).await?)
 }
 
 /// Joue la musique d'un artiste, d'un album, d'une playlist ou un titre seul ; ou, avec `keys`,
@@ -417,6 +419,14 @@ pub(crate) fn allowed_player_command(args: &[Value]) -> bool {
         (Some("playlist-next" | "playlist-prev"), 1) => true,
         (Some("set_property"), 3) => arg(1).is_some_and(|p| PROPERTIES.contains(&p)) && scalar(2),
         _ => false,
+    }
+}
+
+/// La vidéo lue par mpv est finie (générique commencé) : elle sera marquée vue à son arrêt.
+#[tauri::command]
+pub fn player_finished(state: State<'_, AppState>) {
+    if let Some(player) = state.player.lock().unwrap().as_ref() {
+        player.finished();
     }
 }
 
