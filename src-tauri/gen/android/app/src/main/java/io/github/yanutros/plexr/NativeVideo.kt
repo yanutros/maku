@@ -84,6 +84,9 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
   private var keepingScreenOn = false
   /** Maku en arrière-plan pendant un film : la demande qui le rouvrira au même endroit (voir `suspend`). */
   private var suspended: JSONObject? = null
+
+  /** Une vidéo est ouverte, ou attend d'être rouverte au retour dans Maku. */
+  val active get() = player != null || suspended != null
   /** Fermeture en cours : une erreur levée en libérant le lecteur est notée, pas envoyée à la page. */
   private var closing = false
 

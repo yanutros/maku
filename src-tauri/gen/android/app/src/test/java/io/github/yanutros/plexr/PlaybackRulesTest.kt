@@ -593,3 +593,34 @@ class MemoryGuardTest {
     assertTrue(g.update(175_000, 190, 60) != null)
   }
 }
+
+/** Icône du lanceur aux couleurs du thème. */
+class IconRulesTest {
+  private fun changes(theme: String, vararg on: String) = IconRules.changes(theme) { it in on }
+
+  @Test
+  fun `la nouvelle entrée d'abord, puis l'ancienne`() {
+    assertEquals(listOf("rouge" to true, "jaune" to false), changes("rouge", "jaune"))
+    assertEquals(listOf("jaune" to true, "violet" to false), changes("jaune", "violet"))
+  }
+
+  @Test
+  fun `rien à changer quand l'icône est déjà la bonne, ni pour une couleur inconnue`() {
+    assertEquals(emptyList<Pair<String, Boolean>>(), changes("vert", "vert"))
+    assertEquals(emptyList<Pair<String, Boolean>>(), changes("rose", "jaune"))
+  }
+
+  @Test
+  fun `deux entrées restées actives, une seule est gardée`() {
+    assertEquals(listOf("jaune" to false), changes("rouge", "jaune", "rouge"))
+  }
+
+  @Test
+  fun `pas pendant une musique, une vidéo, une recréation ou une mise à jour`() {
+    assertTrue(IconRules.mayApply(music = false, video = false, recreating = false, installing = false))
+    assertFalse(IconRules.mayApply(music = true, video = false, recreating = false, installing = false))
+    assertFalse(IconRules.mayApply(music = false, video = true, recreating = false, installing = false))
+    assertFalse(IconRules.mayApply(music = false, video = false, recreating = true, installing = false))
+    assertFalse(IconRules.mayApply(music = false, video = false, recreating = false, installing = true))
+  }
+}

@@ -246,6 +246,27 @@ class BridgeGate {
   }
 }
 
+/** Icône du lanceur aux couleurs du thème : une entrée par couleur dans AndroidManifest.xml, une seule active. */
+object IconRules {
+  val THEMES = listOf("jaune", "rouge", "vert", "violet")
+
+  /** Entrée du lanceur active à l'installation (AndroidManifest.xml). */
+  const val DEFAULT = "jaune"
+
+  /**
+   * Entrées du lanceur à changer pour la couleur `theme` : la nouvelle d'abord, pour que le lanceur ne se retrouve jamais
+   * sans Maku ; rien quand l'icône est déjà la bonne.
+   */
+  fun changes(theme: String, enabled: (String) -> Boolean): List<Pair<String, Boolean>> =
+    if (theme !in THEMES) emptyList() else THEMES.sortedBy { it != theme }.filter { enabled(it) != (it == theme) }.map { it to (it == theme) }
+
+  /**
+   * Peut-on changer l'icône, Maku passant à l'arrière-plan ? Android peut alors fermer Maku : pas pendant une musique
+   * ou une vidéo, ni quand l'activité se recrée, ni pendant l'installation d'une mise à jour. Ce sera la fois suivante.
+   */
+  fun mayApply(music: Boolean, video: Boolean, recreating: Boolean, installing: Boolean) = !music && !video && !recreating && !installing
+}
+
 /**
  * Ce que la page peut demander à l'appareil (MainActivity.kt) : un nom d'image à partager, un APK à installer.
  * Le pont est visible de toute page affichée dans Maku (voir BridgeGate, qui le ferme aux autres) : en plus, rien

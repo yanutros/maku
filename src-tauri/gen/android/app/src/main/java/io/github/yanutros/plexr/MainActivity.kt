@@ -62,6 +62,12 @@ class MainActivity : TauriActivity() {
     networkCallback = callback
   }
 
+  /** Couleur choisie pour l'icône, appliquée quand on quitte Maku (voir `applyIcon`). */
+  @Volatile private var iconTheme: String? = null
+
+  /** Une mise à jour s'installe : l'écran d'Android passe devant Maku, qui doit être là au retour. */
+  @Volatile private var installing = false
+
   override fun onStart() {
     super.onStart()
     runCatching { multicast?.acquire() }
@@ -88,6 +94,7 @@ class MainActivity : TauriActivity() {
    */
   override fun onResume() {
     super.onResume()
+    installing = false
     DiagLog.log("Maku revient au premier plan")
     notifyPage("__makuResume")
   }
@@ -117,8 +124,30 @@ class MainActivity : TauriActivity() {
   override fun onStop() {
     super.onStop()
     DiagLog.log("Maku passe en arrière-plan")
+    if (IconRules.mayApply(MediaService.playing, video?.active == true, isChangingConfigurations, installing)) applyIcon()
     video?.suspend()
     runCatching { multicast?.takeIf { it.isHeld }?.release() }
+  }
+
+  /**
+   * Icône du lanceur aux couleurs du thème : active l'entrée correspondante, désactive les autres. Seulement Maku à
+   * l'arrière-plan : Android retire la tâche ouverte par une entrée qu'on désactive, et Maku se fermait au moment même
+   * où l'on choisissait une couleur.
+   */
+  private fun applyIcon() {
+    val theme = iconTheme ?: return
+    val component = { name: String -> ComponentName(this, "$packageName.Icon${name.replaceFirstChar { it.uppercase() }}") }
+    val enabled = { name: String ->
+      when (packageManager.getComponentEnabledSetting(component(name))) {
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> name == IconRules.DEFAULT
+        else -> packageManager.getComponentEnabledSetting(component(name)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      }
+    }
+    for ((name, on) in IconRules.changes(theme, enabled)) {
+      val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+      runCatching { packageManager.setComponentEnabledSetting(component(name), state, PackageManager.DONT_KILL_APP) }
+        .onFailure { DiagLog.log("Icône non changée : ${it.javaClass.simpleName}") }
+    }
   }
 
   /** Android demande de libérer de la mémoire : signe d'un appareil à court, noté dans le journal. */
@@ -293,23 +322,11 @@ class MainActivity : TauriActivity() {
         return "${(insets.top / density).toInt()},${(insets.bottom / density).toInt()}"
       }
 
-      /** Icône du lanceur aux couleurs du thème : active l'alias correspondant, désactive les autres. */
+      /** Icône du lanceur aux couleurs du thème : elle suivra quand on quittera Maku (voir `applyIcon`). */
       @JavascriptInterface
       fun setIconTheme(key: String, theme: String) {
         if (!gate.allows(key)) return
-        val themes = listOf("jaune", "rouge", "vert", "violet")
-        if (theme !in themes) return
-        // La nouvelle entrée d'abord, pour que le lanceur ne se retrouve jamais sans Maku.
-        for (name in themes.sortedBy { it != theme }) {
-          val component = ComponentName(this@MainActivity, "$packageName.Icon${name.replaceFirstChar { it.uppercase() }}")
-          val wanted = if (name == theme) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-          val current = when (val state = packageManager.getComponentEnabledSetting(component)) {
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ->
-              if (name == "jaune") PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            else -> state
-          }
-          if (current != wanted) packageManager.setComponentEnabledSetting(component, wanted, PackageManager.DONT_KILL_APP)
-        }
+        if (theme in IconRules.THEMES) iconTheme = theme
       }
 
       /**
@@ -322,6 +339,7 @@ class MainActivity : TauriActivity() {
         if (!gate.allows(key)) return "refused"
         // Seule une mise à jour téléchargée par Maku s'installe : pas un autre fichier de l'appareil.
         if (!BridgeRules.isUpdateApk(path, cacheDir)) return "refused"
+        installing = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
           runOnUiThread {
             try {
