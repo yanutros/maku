@@ -624,3 +624,20 @@ class IconRulesTest {
     assertFalse(IconRules.mayApply(music = false, video = false, recreating = false, installing = true))
   }
 }
+
+/** L'appareil tel que Maku se présente aux serveurs. */
+class DeviceRulesTest {
+  @Test
+  fun `téléviseur, tablette ou téléphone`() {
+    assertEquals("Fire TV|AFTKA", DeviceRules.describe(true, 540, "Amazon", "AFTKA"))
+    assertEquals("Android TV|NVIDIA SHIELD Android TV", DeviceRules.describe(true, 540, "NVIDIA", "SHIELD Android TV"))
+    assertEquals("Android tablet|Amazon KFTRWI", DeviceRules.describe(false, 600, "Amazon", "KFTRWI"))
+    assertEquals("Android phone|Samsung SM-S918B", DeviceRules.describe(false, 599, "samsung", "SM-S918B"))
+  }
+
+  @Test
+  fun `la marque n'est pas répétée`() {
+    assertEquals("Android phone|OnePlus KB2003", DeviceRules.describe(false, 411, "OnePlus", "OnePlus KB2003"))
+    assertEquals("Android phone|Nothing A063", DeviceRules.describe(false, 411, "", "Nothing A063"))
+  }
+}

@@ -3,6 +3,7 @@
 
 mod cast;
 mod config;
+mod device;
 mod error;
 mod i18n;
 mod jellyfin;

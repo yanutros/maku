@@ -13,7 +13,7 @@ use crate::plex::{FilterField, FilterValue, LetterCount, Marker, PRODUCT, Sectio
 
 /// En-tête d'authentification de Jellyfin : l'application, l'appareil et, une fois connecté, le jeton.
 pub(crate) fn authorization(client_id: &str, token: Option<&str>) -> String {
-    let device = if cfg!(target_os = "android") { "Maku (Android)" } else { "Maku (PC)" };
+    let device = crate::device::current().full_name();
     let mut value = format!(
         r#"MediaBrowser Client="{PRODUCT}", Device="{device}", DeviceId="{client_id}", Version="{}""#,
         env!("CARGO_PKG_VERSION")

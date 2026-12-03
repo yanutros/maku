@@ -36,6 +36,10 @@
     "noRadio": "geen radio voor deze artiest op deze server"
   },
   "admin": {
+    "devices": {
+      "phone": "Android-telefoon",
+      "tablet": "Android-tablet"
+    },
     "adminOnly": "Alleen de beheerder van de Plex-server kan dit doen",
     "serverReplied": "De Plex-server antwoordde {{status}}",
     "notFound": "Item {{id}} niet gevonden",

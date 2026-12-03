@@ -765,11 +765,12 @@ impl PlexServer {
                     progress_ms: m["viewOffset"].as_u64().unwrap_or(0),
                     duration_ms: m["duration"].as_u64().unwrap_or(0),
                     state: text(&m["Player"]["state"]),
-                    player: [text(&m["Player"]["title"]), text(&m["Player"]["product"])]
-                        .into_iter()
-                        .filter(|s| !s.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" · "),
+                    player: crate::device::label(
+                        &text(&m["Player"]["title"]),
+                        &text(&m["Player"]["product"]),
+                        &text(&m["Player"]["platform"]),
+                        &text(&m["Player"]["device"]),
+                    ),
                     local: m["Player"]["local"].as_bool().unwrap_or(false),
                     transcode: video == Some("transcode") || audio == Some("transcode"),
                     bandwidth_kbps: m["Session"]["bandwidth"].as_u64(),
@@ -793,6 +794,29 @@ impl PlexServer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tableau de bord : l'appareil de chaque lecture, celui que donne Maku ou, à défaut, son système.
+    #[tokio::test]
+    async fn appareil_des_lectures_en_cours() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let _ = s.read(&mut buf).await;
+                let body = r#"{"MediaContainer":{"Metadata":[
+                    {"type":"movie","title":"A","Player":{"title":"Maku (Fire TV)","product":"Maku","platform":"android","device":"AFTKA"}},
+                    {"type":"movie","title":"B","Player":{"title":"Maku (PC)","product":"Maku","platform":"android"}},
+                    {"type":"movie","title":"C","Player":{"title":"Salon","product":"Plex for LG","platform":"webOS","device":"LG TV"}}]}}"#;
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let players: Vec<String> = server.sessions().await.unwrap().into_iter().map(|s| s.player).collect();
+        assert_eq!(players, ["Fire TV · AFTKA · Maku", "Android · Maku", "Salon · Plex for LG"]);
+    }
 
     #[test]
     fn editable_types() {

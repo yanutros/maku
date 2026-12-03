@@ -36,6 +36,10 @@
     "noRadio": "für diesen Interpreten gibt es auf diesem Server kein Radio"
   },
   "admin": {
+    "devices": {
+      "phone": "Android-Telefon",
+      "tablet": "Android-Tablet"
+    },
     "adminOnly": "Das kann nur der Admin des Plex-Servers",
     "serverReplied": "Der Plex-Server hat mit {{status}} geantwortet",
     "notFound": "Element {{id}} nicht gefunden",

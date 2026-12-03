@@ -13,6 +13,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.system.Os
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -31,6 +32,10 @@ class MainActivity : TauriActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
+    // Avant le démarrage de Rust, qui se présente ainsi aux serveurs (device.rs).
+    runCatching {
+      Os.setenv("MAKU_DEVICE", DeviceRules.describe(tvMode(), resources.configuration.smallestScreenWidthDp, Build.MANUFACTURER, Build.MODEL), true)
+    }
     super.onCreate(savedInstanceState)
     DiagLog.init(this)
     // Chromecast : sans ce verrou, le Wi-Fi filtre les annonces mDNS des enceintes (cast.rs les cherche). Il coûte
@@ -157,12 +162,16 @@ class MainActivity : TauriActivity() {
     DiagLog.memory("demande d'Android")
   }
 
+  /** Android tourne-t-il sur un téléviseur ? */
+  private fun tvMode() =
+    (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+      packageManager.hasSystemFeature("android.software.leanback_only")
+
   // Le WebView annonce un écran tactile même sur téléviseur : l'interface demande donc à
   // Android (`window.PlexrDevice.isTv()`) si l'appareil est en mode télévision. `PlexrDevice` est ce que la page
   // construit autour de l'objet `MakuBridge` ci-dessous, en y joignant sa clé (src/lib/androidBridge.ts).
   override fun onWebViewCreate(webView: WebView) {
-    val tv = (getSystemService(UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-      packageManager.hasSystemFeature("android.software.leanback_only")
+    val tv = tvMode()
     // Sur téléviseur, la page fixe sa propre largeur (balise viewport) et le WebView la réduit à l'écran.
     if (tv) {
       webView.settings.useWideViewPort = true

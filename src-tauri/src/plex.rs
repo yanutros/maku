@@ -15,7 +15,8 @@ pub fn with_plex_headers(rb: RequestBuilder, client_id: &str, token: Option<&str
         .header("X-Plex-Version", env!("CARGO_PKG_VERSION"))
         .header("X-Plex-Client-Identifier", client_id)
         .header("X-Plex-Platform", std::env::consts::OS)
-        .header("X-Plex-Device-Name", "Maku (PC)")
+        .header("X-Plex-Device", crate::device::current().model())
+        .header("X-Plex-Device-Name", crate::device::current().name())
         // Titres des rangées (« Musique lue récemment »…) en français.
         // Titres des rangées, genres… dans la langue de l'interface.
         .header("X-Plex-Language", crate::i18n::language());
@@ -2245,8 +2246,9 @@ impl PlexServer {
                  &videoResolution=3840x2160&subtitles={subtitles}&subtitleSize=100&audioBoost=100&location=lan\
                  &session={session}&X-Plex-Session-Identifier={session}&X-Plex-Client-Identifier={cid}\
                  &X-Plex-Product=Maku&X-Plex-Client-Profile-Name=Generic\
-                 &X-Plex-Client-Profile-Extra={extra}&X-Plex-Device=Maku&X-Plex-Token={token}",
+                 &X-Plex-Client-Profile-Extra={extra}&X-Plex-Device=Maku&X-Plex-Device-Name={name}&X-Plex-Token={token}",
                 base = self.base,
+                name = urlencoding::encode(&crate::device::current().name()),
                 cid = urlencoding::encode(&self.client_id),
                 token = self.token,
             );
@@ -2264,8 +2266,9 @@ impl PlexServer {
              &fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&videoQuality=100&maxVideoBitrate={kbps}\
              &videoResolution={width}x{height}&subtitles=burn&subtitleSize=100&audioBoost=100&location=lan\
              &session={session}&X-Plex-Session-Identifier={session}&X-Plex-Client-Identifier={cid}\
-             &X-Plex-Product=Maku&X-Plex-Platform=Chrome&X-Plex-Device=Maku&X-Plex-Token={token}",
+             &X-Plex-Product=Maku&X-Plex-Platform=Chrome&X-Plex-Device=Maku&X-Plex-Device-Name={name}&X-Plex-Token={token}",
             base = self.base,
+            name = urlencoding::encode(&crate::device::current().name()),
             cid = urlencoding::encode(&self.client_id),
             token = self.token,
         );

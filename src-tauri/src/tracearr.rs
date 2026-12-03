@@ -376,7 +376,13 @@ impl Tracearr {
                             progress_ms: s["progressMs"].as_u64().unwrap_or(0),
                             duration_ms: s["totalDurationMs"].as_u64().unwrap_or(0),
                             paused: s["state"] == "paused",
-                            player: s["playerName"].as_str().or(s["product"].as_str()).map(str::to_owned),
+                            player: s["playerName"].as_str().or(s["product"].as_str()).map(|name| {
+                                if name.starts_with("Maku (") {
+                                    crate::device::label(name, "Maku", s["platform"].as_str().unwrap_or_default(), "")
+                                } else {
+                                    name.to_owned()
+                                }
+                            }),
                             local: s["isLocal"].as_bool().unwrap_or(false),
                             decision: s["videoDecision"].as_str().or(s["audioDecision"].as_str()).map(str::to_owned),
                         }
