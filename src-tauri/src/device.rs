@@ -37,6 +37,7 @@ impl Device {
 }
 
 /// Texte sans danger dans un en-tête, même entre guillemets.
+#[cfg(any(target_os = "android", target_os = "ios", target_os = "macos", test))]
 fn clean(text: &str) -> Option<String> {
     let text: String = text.chars().filter(|c| c.is_ascii_alphanumeric() || " -_.+/,".contains(*c)).take(60).collect();
     let text = text.trim().to_owned();
