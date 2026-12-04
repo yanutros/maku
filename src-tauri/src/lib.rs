@@ -474,6 +474,7 @@ pub fn run() {
             tracearr_logout,
             update_check,
             release_notes,
+            release_history,
             update_install,
             relay_start,
             relay_status,

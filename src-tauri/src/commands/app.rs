@@ -61,6 +61,12 @@ pub async fn release_notes(state: State<'_, AppState>) -> CmdResult<update::Upda
     Ok(update::installed_notes(&state.http).await?)
 }
 
+/// Toutes les versions publiées, avec leurs notes (historique de la fenêtre des notes de version).
+#[tauri::command]
+pub async fn release_history(state: State<'_, AppState>) -> CmdResult<Vec<update::PastRelease>> {
+    Ok(update::history(&state.http).await?)
+}
+
 #[tauri::command]
 pub async fn update_check(state: State<'_, AppState>) -> CmdResult<Option<update::UpdateInfo>> {
     Ok(update::check(&state.http).await?)

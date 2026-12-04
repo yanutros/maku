@@ -693,6 +693,33 @@ let kavitaUrl: string | null = null;
 const kavitaSaved: Record<string, unknown>[] = [];
 (window as unknown as { __kavitaSaved: unknown }).__kavitaSaved = kavitaSaved;
 
+/** Notes de version de démonstration (`?demo=notes`) : l'historique publié, dont la version installée (1.4.0). */
+const PACKAGES = "\n\n## Paquets\n- **Windows** : `Maku_x64-setup.exe`";
+const demoReleases = [
+  { version: "1.5.0", date: "2026-11-20T10:00:00Z", notes: "## Nouveautés\n- Plus récente que la version installée." },
+  {
+    version: "1.4.0",
+    date: "2026-11-08T10:00:00Z",
+    notes:
+      "## Nouveautés\n- 🎬 **Bandes-annonces** : lecture depuis la fiche.\n\n## Corrections\n- La recherche garde le texte tapé." +
+      "\n\n## 🌍 What's new (English)\n\nNew:\n- 🎬 **Trailers**: play them from the page.\n\nFixes:\n- Search keeps what you typed." +
+      PACKAGES,
+  },
+  {
+    version: "1.3.1",
+    date: "2026-10-30T10:00:00Z",
+    notes:
+      "## Corrections\n- Les sous-titres reviennent après une pause.\n- Le volume est gardé d'un épisode à l'autre." +
+      "\n\n## 🌍 What's new (English)\n\nFixes:\n- Subtitles come back after a pause.\n- Volume is kept from one episode to the next." +
+      PACKAGES,
+  },
+  {
+    version: "1.3.0",
+    date: "2026-10-21T10:00:00Z",
+    notes: "## Nouveautés\n- 🎵 **Paroles** synchronisées.\n\n## Améliorations\n- Accueil plus rapide.\n\n## Sécurité\n- Jetons chiffrés sur le disque." + PACKAGES,
+  },
+];
+
 function handle(cmd: string, a: Args): unknown {
   switch (cmd) {
     // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr.
@@ -973,6 +1000,14 @@ function handle(cmd: string, a: Args): unknown {
       return [...movies, ...shows].filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
     case "play":
       return { session: "demo", title: findItem(a.ratingKey)?.title ?? "", subtitle: null };
+    case "release_notes": {
+      const r = demoReleases[1];
+      return { version: r.version, current: r.version, notes: r.notes, date: r.date, assetUrl: "", assetName: "", size: 0 };
+    }
+    // `&historique-hs` : GitHub ne répond pas.
+    case "release_history":
+      if (new URLSearchParams(location.search).has("historique-hs")) throw new Error("GitHub ne répond pas");
+      return demoReleases;
     // `?demo=…&android` : Android, avec son lecteur natif (les tests fournissent le pont, `MakuBridge`).
     case "platform":
       return new URLSearchParams(location.search).has("android") ? "android" : null;
@@ -1231,6 +1266,12 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
       case "reglages":
         go({ name: "settings" });
         return;
+      // Notes de version, ouvertes comme depuis Réglages › Compte.
+      case "notes": {
+        const { showReleaseNotes } = await import("./update.svelte");
+        await showReleaseNotes();
+        return;
+      }
       // Téléchargements (Android seulement) : la démo se présente comme un téléphone Android.
       case "telechargements": {
         const { device } = await import("./device");

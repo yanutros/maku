@@ -6,8 +6,19 @@
   import { markdown } from "../lib/markdown";
   import { onBack } from "../lib/nav.svelte";
   import Icon from "./Icon.svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import { device } from "../lib/device";
   import { locale, t } from "../lib/i18n";
-  import { checkForUpdate, releaseHighlights, update as pending } from "../lib/update.svelte";
+  import {
+    changeCount,
+    checkForUpdate,
+    compareVersions,
+    history,
+    loadHistory,
+    noteKind,
+    releaseHighlights,
+    update as pending,
+  } from "../lib/update.svelte";
 
   /**
    * Au lancement, si une nouvelle version est publiée, une fenêtre la présente par-dessus Maku
@@ -27,6 +38,27 @@
   const date = $derived(
     info?.date ? new Date(info.date).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : null,
   );
+
+  // Versions antérieures à celle présentée, chacune dépliable sur place (comme dans Tracearr) : leurs
+  // notes se lisent sans quitter Maku. Dans une mise à jour, celle qui est installée est signalée.
+  const older = $derived(
+    info && history.list
+      ? history.list
+          .filter((r) => compareVersions(r.version, info.version) < 0)
+          .map((r) => ({ ...r, text: releaseHighlights(r.notes, locale) }))
+      : [],
+  );
+  const opened = new SvelteSet<string>();
+  const shortDate = (d: string) => new Date(d).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+
+  function toggle(version: string) {
+    if (opened.has(version)) opened.delete(version);
+    else opened.add(version);
+  }
+
+  $effect(() => {
+    if (info) loadHistory();
+  });
 
   onMount(() => {
     // Pas de vérification dans le mode démo (captures du README).
@@ -84,17 +116,56 @@
           <h2 id="update-title">{pending.notesOnly ? t("update.notesTitle") : t("update.title")}</h2>
           <p>Maku {info.version}{#if date}{" · "}{date}{/if}{#if !pending.notesOnly} — {t("update.current", { version: info.current })}{/if}</p>
         </div>
-        <button class="close" onclick={() => (pending.info = null)} disabled={progress !== null} aria-label={t("update.close")}>
+        <!-- Sur téléviseur, choisie en dernier recours : de « Fermer », haut mène à l'historique. -->
+        <button class="close" data-nav-low onclick={() => (pending.info = null)} disabled={progress !== null} aria-label={t("update.close")}>
           <Icon name="x" size={18} />
         </button>
       </header>
 
       <div class="notes">
-        {#if notes}
-          <!-- Texte échappé par markdown() avant mise en forme. -->
-          {@html markdown(notes)}
-        {:else}
-          <p>{t("update.defaultNotes")}</p>
+        <!-- Sur téléviseur, les blocs de texte se sélectionnent : la télécommande fait ainsi défiler les notes
+             jusqu'à leur début et leur fin, et pas seulement d'une version à l'autre. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="current" tabindex={device.tv ? 0 : undefined}>
+          {#if notes}
+            <!-- Texte échappé par markdown() avant mise en forme. -->
+            {@html markdown(notes, noteKind)}
+          {:else}
+            <p>{t("update.defaultNotes")}</p>
+          {/if}
+        </div>
+
+        {#if older.length}
+          <section class="history">
+            <h3>{t("update.previous")}</h3>
+            {#each older as r (r.version)}
+              {@const count = changeCount(r.text)}
+              <div class="release">
+                <button class="release-row" aria-expanded={opened.has(r.version)} onclick={() => toggle(r.version)}>
+                  <Icon name={opened.has(r.version) ? "chevronDown" : "chevronRight"} size={16} />
+                  <strong>v{r.version}</strong>
+                  {#if !pending.notesOnly && r.version === info.current}
+                    <span class="badge">{t("update.installed")}</span>
+                  {/if}
+                  {#if count}<span class="count">{t("update.changes", { count })}</span>{/if}
+                  <span class="spacer"></span>
+                  {#if r.date}<span class="date">{shortDate(r.date)}</span>{/if}
+                </button>
+                {#if opened.has(r.version)}
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                  <div class="release-notes" tabindex={device.tv ? 0 : undefined}>
+                    {#if r.text}
+                      {@html markdown(r.text, noteKind)}
+                    {:else}
+                      <p>{t("update.defaultNotes")}</p>
+                    {/if}
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </section>
+        {:else if history.failed}
+          <p class="history-failed">{t("update.historyFailed")}</p>
         {/if}
       </div>
 
@@ -105,9 +176,12 @@
       {#if error}<p class="message error">{error}</p>{/if}
 
       <footer>
-        <button class="link" onclick={() => invoke("open_url", { url: RELEASES })}>
-          {t("update.allReleases")} <Icon name="external" size={14} />
-        </button>
+        <!-- Pas sur téléviseur : il n'a pas forcément de navigateur, et l'historique est juste au-dessus. -->
+        {#if !device.tv}
+          <button class="link" onclick={() => invoke("open_url", { url: RELEASES })}>
+            {t("update.allReleases")} <Icon name="external" size={14} />
+          </button>
+        {/if}
         <span class="spacer"></span>
         {#if pending.notesOnly}
           <button class="btn primary" bind:this={primary} onclick={() => (pending.info = null)}>{t("update.close")}</button>
@@ -227,6 +301,43 @@
     text-transform: uppercase;
   }
 
+  /* Rubriques colorées, comme des pastilles : vert pour les nouveautés et améliorations, orange pour les
+     corrections, rouge pour la sécurité ; leurs puces prennent la même couleur. */
+  .notes {
+    --new: #4cc38a;
+    --fix: #ff9a3c;
+    --security: var(--danger);
+  }
+
+  .notes :global(h4.new),
+  .notes :global(h4.fix),
+  .notes :global(h4.security) {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--kind) 16%, transparent);
+    color: var(--kind);
+    font-size: 11px;
+  }
+
+  .notes :global(.new) {
+    --kind: var(--new);
+  }
+
+  .notes :global(.fix) {
+    --kind: var(--fix);
+  }
+
+  .notes :global(.security) {
+    --kind: var(--security);
+  }
+
+  .notes :global(ul.new li::marker),
+  .notes :global(ul.fix li::marker),
+  .notes :global(ul.security li::marker) {
+    color: var(--kind);
+  }
+
   .notes :global(ul) {
     margin: 0;
     padding-left: 18px;
@@ -245,6 +356,86 @@
 
   .notes :global(a) {
     color: var(--accent);
+  }
+
+  .history {
+    margin: 22px -24px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .history h3 {
+    margin: 16px 24px 6px;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .release + .release {
+    border-top: 1px solid var(--border);
+  }
+
+  .release-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font-size: 14px;
+    text-align: left;
+  }
+
+  .release-row:hover,
+  .release-row:focus-visible {
+    background: #ffffff0d;
+  }
+
+  .release-row :global(svg) {
+    flex: none;
+    color: var(--text-dim);
+  }
+
+  .release-row strong {
+    font-size: 16px;
+  }
+
+  .badge {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #ffffff1a;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .count,
+  .date {
+    color: var(--text-dim);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .release-notes {
+    padding: 0 24px 14px 50px;
+  }
+
+  .current:focus,
+  .release-notes:focus {
+    border-radius: 8px;
+  }
+
+  .release-notes :global(h4:first-child) {
+    margin-top: 4px;
+  }
+
+  .history-failed {
+    margin: 18px 0 0;
+    color: var(--text-dim);
+    font-size: 13px;
   }
 
   .bar {

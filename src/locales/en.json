@@ -950,7 +950,12 @@
     "later": "Later",
     "downloading": "Downloading… {{percent}}%",
     "update": "Update",
-    "notesTitle": "Release notes"
+    "notesTitle": "Release notes",
+    "previous": "Previous versions",
+    "installed": "Installed",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "historyFailed": "Previous versions couldn't be loaded."
   },
   "genres": {
     "actionAdventure": "Action & Adventure",

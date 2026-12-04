@@ -950,7 +950,12 @@
     "later": "Später",
     "downloading": "Download läuft… {{percent}} %",
     "update": "Aktualisieren",
-    "notesTitle": "Versionshinweise"
+    "notesTitle": "Versionshinweise",
+    "previous": "Frühere Versionen",
+    "installed": "Installiert",
+    "changes_one": "{{count}} Änderung",
+    "changes_other": "{{count}} Änderungen",
+    "historyFailed": "Frühere Versionen konnten nicht geladen werden."
   },
   "genres": {
     "actionAdventure": "Action & Abenteuer",

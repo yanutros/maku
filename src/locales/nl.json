@@ -950,7 +950,12 @@
     "later": "Later",
     "downloading": "Downloaden… {{percent}}%",
     "update": "Bijwerken",
-    "notesTitle": "Release-opmerkingen"
+    "notesTitle": "Release-opmerkingen",
+    "previous": "Eerdere versies",
+    "installed": "Geïnstalleerd",
+    "changes_one": "{{count}} wijziging",
+    "changes_other": "{{count}} wijzigingen",
+    "historyFailed": "Eerdere versies konden niet worden geladen."
   },
   "genres": {
     "actionAdventure": "Actie & Avontuur",

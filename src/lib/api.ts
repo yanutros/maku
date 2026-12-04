@@ -321,6 +321,13 @@ export interface UpdateInfo {
   size: number;
 }
 
+/** Une version publiée et ses notes (historique de la fenêtre des notes de version). */
+export interface PastRelease {
+  version: string;
+  date: string | null;
+  notes: string;
+}
+
 export interface Hub {
   title: string;
   /** Identifiant Plex de la rangée, indépendant de la langue (« movie.inprogress.1 »…). */
@@ -845,6 +852,7 @@ export const api = {
 
   updateCheck: () => invoke<UpdateInfo | null>("update_check"),
   releaseNotes: () => invoke<UpdateInfo>("release_notes"),
+  releaseHistory: () => invoke<PastRelease[]>("release_history"),
   /** Sur Android, renvoie l'APK téléchargé, à confier à `PlexrDevice.installApk`. */
   updateInstall: (info: UpdateInfo) => invoke<string | null>("update_install", { info }),
 

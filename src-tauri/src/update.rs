@@ -104,6 +104,45 @@ pub async fn installed_notes(http: &reqwest::Client) -> Result<UpdateInfo> {
     })
 }
 
+/// Une version publiée, pour l'historique des notes de version.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PastRelease {
+    pub version: String,
+    pub date: Option<String>,
+    pub notes: String,
+}
+
+/// Les versions publiées de Maku, de la plus récente à la plus ancienne : leurs notes se lisent dans
+/// Maku, sans passer par GitHub (pas de navigateur sur un téléviseur). Les 100 dernières suffisent.
+pub async fn history(http: &reqwest::Client) -> Result<Vec<PastRelease>> {
+    let url = "https://api.github.com/repos/yanutros/maku/releases?per_page=100";
+    let releases: Vec<Release> = request(http, url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(published(releases))
+}
+
+/// Versions de Maku seulement (ni brouillon, ni préversion, ni le plugin Jellyfin, publié à part), triées.
+fn published(releases: Vec<Release>) -> Vec<PastRelease> {
+    let mut list: Vec<PastRelease> = releases
+        .into_iter()
+        .filter(|r| !r.draft && !r.prerelease)
+        .filter(|r| r.tag_name.strip_prefix('v').is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit())))
+        .map(|r| PastRelease {
+            version: r.tag_name.trim_start_matches('v').to_string(),
+            date: r.published_at,
+            notes: r.body.unwrap_or_default(),
+        })
+        .collect();
+    list.sort_by_key(|r| std::cmp::Reverse(parse(&r.version)));
+    list
+}
+
 /// Installé depuis un magasin d'applications, qui met Maku à jour lui-même : la mise à jour intégrée
 /// se tait. Microsoft Store : paquet MSIX, dans `WindowsApps`. Google Play : version construite avec
 /// `MAKU_PLAY` (scripts/build-play.ps1), car Google Play interdit qu'une app se mette à jour seule.
@@ -237,4 +276,37 @@ fn install_linux(path: &Path) -> Result<bool> {
 #[cfg(not(target_os = "linux"))]
 fn install_linux(_path: &Path) -> Result<bool> {
     unreachable!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release(tag: &str, draft: bool, prerelease: bool) -> Release {
+        Release {
+            tag_name: tag.into(),
+            body: Some(format!("## Nouveautés\n- {tag}")),
+            published_at: Some("2026-01-01T00:00:00Z".into()),
+            draft,
+            prerelease,
+            assets: vec![],
+        }
+    }
+
+    #[test]
+    fn historique_des_versions_publiees() {
+        let list = published(vec![
+            release("v0.9.2", false, false),
+            release("jellyfin-plugin", false, false),
+            release("v0.10.0", false, false),
+            release("v0.11.0", true, false),
+            release("v0.10.1-beta", false, true),
+            release("v0.9.10", false, false),
+        ]);
+        // Triées par numéro (0.10.0 après 0.9.10 au sens des chaînes, mais plus récente).
+        let versions: Vec<&str> = list.iter().map(|r| r.version.as_str()).collect();
+        assert_eq!(versions, ["0.10.0", "0.9.10", "0.9.2"]);
+        assert_eq!(list[0].notes, "## Nouveautés\n- v0.10.0");
+        assert_eq!(list[0].date.as_deref(), Some("2026-01-01T00:00:00Z"));
+    }
 }

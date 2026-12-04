@@ -13,9 +13,14 @@ function inline(text: string): string {
     .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 }
 
-export function markdown(source: string): string {
+/**
+ * `kind` donne, d'après le texte d'un titre, une classe posée sur ce titre et sur les listes qui le suivent
+ * (couleur des nouveautés, des corrections…). Elle doit être un simple mot : elle n'est pas échappée.
+ */
+export function markdown(source: string, kind?: (heading: string) => string | null): string {
   const out: string[] = [];
   let list = false;
+  let section = "";
   let paragraph: string[] = [];
   const flush = () => {
     if (paragraph.length) out.push(`<p>${inline(paragraph.join(" "))}</p>`);
@@ -29,10 +34,12 @@ export function markdown(source: string): string {
     const item = /^\s*[-*]\s+(.*)$/.exec(line);
     if (heading) {
       flush();
-      out.push(`<h4>${inline(heading[1])}</h4>`);
+      const k = kind?.(heading[1]);
+      section = k && /^[a-z]+$/.test(k) ? ` class="${k}"` : "";
+      out.push(`<h4${section}>${inline(heading[1])}</h4>`);
     } else if (item) {
       if (paragraph.length) flush();
-      if (!list) out.push("<ul>");
+      if (!list) out.push(`<ul${section}>`);
       list = true;
       out.push(`<li>${inline(item[1])}</li>`);
     } else if (!line.trim()) {
