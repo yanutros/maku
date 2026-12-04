@@ -471,6 +471,7 @@ pub fn run() {
             tracearr_poll_login,
             tracearr_dashboard,
             tracearr_jellyfin_login,
+            tracearr_emby_login,
             tracearr_logout,
             update_check,
             release_notes,

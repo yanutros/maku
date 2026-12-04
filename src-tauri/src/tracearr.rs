@@ -130,10 +130,16 @@ fn tracearr_server_id(servers: &Value, server: &SavedServer) -> Option<String> {
     by_id.or_else(by_name)?["id"].as_str().map(str::to_owned)
 }
 
-/// Le serveur Jellyfin de Tracearr ouvert à la connexion des membres : celui du même nom, ou le seul.
-fn pick_member_server<'a>(servers: &[&'a Value], name: &str) -> Result<&'a Value> {
+/// Les serveurs de Tracearr d'un type (`jellyfin`, `emby`) ouverts à la connexion des membres.
+fn member_servers<'a>(status: &'a Value, kind: &str) -> Vec<&'a Value> {
+    status["memberLoginServers"].as_array().into_iter().flatten().filter(|s| s["type"].as_str() == Some(kind)).collect()
+}
+
+/// Le serveur de Tracearr ouvert à la connexion des membres : celui du même nom, ou le seul. `off` : le message
+/// quand il n'y en a aucun.
+fn pick_member_server<'a>(servers: &[&'a Value], name: &str, off: &str) -> Result<&'a Value> {
     if servers.is_empty() {
-        bail!(crate::i18n::tr("tracearr.memberLoginOff"));
+        bail!(crate::i18n::tr(off));
     }
     let named = servers.iter().find(|s| s["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(name.trim())));
     match (named, servers.len()) {
@@ -141,6 +147,12 @@ fn pick_member_server<'a>(servers: &[&'a Value], name: &str) -> Result<&'a Value
         (None, 1) => Ok(servers[0]),
         _ => bail!(crate::i18n::tr_with("tracearr.memberLoginServer", &[("server", name)])),
     }
+}
+
+/// Quick Connect est-il ouvert sur ce serveur ? `codeSignIn` depuis Tracearr 3.3 (un code à valider sur le serveur,
+/// Quick Connect chez Jellyfin), `quickConnect` avant.
+fn quick_connect_on(server: &Value) -> bool {
+    server["codeSignIn"].as_bool() == Some(true) || server["quickConnect"].as_bool() == Some(true)
 }
 
 impl Tracearr {
@@ -195,14 +207,8 @@ impl Tracearr {
     /// `server_name` : nom du serveur Jellyfin, pour le retrouver parmi ceux de Tracearr.
     pub async fn jellyfin_login(&self, server_name: &str, jellyfin: &crate::jellyfin::JellyfinServer) -> Result<()> {
         let status = self.post_or_get(Method::GET, "/setup/status?all=true", None).await?;
-        let servers: Vec<&Value> = status["memberLoginServers"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|s| s["type"].as_str() == Some("jellyfin"))
-            .collect();
-        let server = pick_member_server(&servers, server_name)?;
-        if server["quickConnect"].as_bool() != Some(true) {
+        let server = pick_member_server(&member_servers(&status, "jellyfin"), server_name, "tracearr.memberLoginOff")?;
+        if !quick_connect_on(server) {
             bail!(crate::i18n::tr("tracearr.quickConnectOff"));
         }
         let server_id = server["id"].as_str().unwrap_or_default();
@@ -227,6 +233,21 @@ impl Tracearr {
             }
         }
         bail!(crate::i18n::tr("tracearr.refused"))
+    }
+
+    /// Connexion d'un compte Emby (Tracearr 3.3 et suivants) : par son identifiant et son mot de passe, envoyés à
+    /// Tracearr qui les vérifie auprès du serveur Emby. Maku ne les garde pas : seule la session de Tracearr l'est.
+    /// `server_name` : nom du serveur Emby, pour le retrouver parmi ceux de Tracearr.
+    pub async fn emby_login(&self, server_name: &str, username: &str, password: &str) -> Result<()> {
+        let status = self.post_or_get(Method::GET, "/setup/status?all=true", None).await?;
+        let server = pick_member_server(&member_servers(&status, "emby"), server_name, "tracearr.memberLoginOffEmby")?;
+        if server["passwordSignIn"].as_bool() == Some(false) {
+            bail!(crate::i18n::tr("tracearr.memberLoginOffEmby"));
+        }
+        let server_id = server["id"].as_str().unwrap_or_default();
+        self.post_or_get(Method::POST, "/auth/emby/sign-in", Some(json!({ "serverId": server_id, "username": username.trim(), "password": password })))
+            .await?;
+        Ok(())
     }
 
     /// Appel de connexion : la réponse en JSON, ou le message d'erreur de Tracearr.
@@ -497,11 +518,108 @@ mod tests {
         let a = json!({ "id": "a", "name": "Maison", "type": "jellyfin", "quickConnect": true });
         let b = json!({ "id": "b", "name": "Salon", "type": "jellyfin", "quickConnect": false });
         // Celui du même nom (sans tenir compte de la casse), sinon le seul.
-        assert_eq!(pick_member_server(&[&a, &b], "maison").unwrap()["id"], "a");
-        assert_eq!(pick_member_server(&[&b], "Autre").unwrap()["id"], "b");
+        let off = "tracearr.memberLoginOff";
+        assert_eq!(pick_member_server(&[&a, &b], "maison", off).unwrap()["id"], "a");
+        assert_eq!(pick_member_server(&[&b], "Autre", off).unwrap()["id"], "b");
         // Plusieurs sans le bon nom, ou aucun : refusé, avec la raison.
-        assert!(pick_member_server(&[&a, &b], "Autre").is_err());
-        assert!(pick_member_server(&[], "Maison").is_err());
+        assert!(pick_member_server(&[&a, &b], "Autre", off).is_err());
+        assert!(pick_member_server(&[], "Maison", off).is_err());
+        // Les serveurs d'un seul type.
+        let status = json!({ "memberLoginServers": [a, b, { "id": "c", "name": "Maison", "type": "emby" }] });
+        assert_eq!(member_servers(&status, "emby").iter().map(|s| s["id"].as_str().unwrap()).collect::<Vec<_>>(), ["c"]);
+        assert_eq!(member_servers(&status, "jellyfin").len(), 2);
+        assert!(member_servers(&json!({}), "emby").is_empty());
+    }
+
+    /// Faux Tracearr : `setup/status` donne `status`, `auth/emby/sign-in` ouvre une session si l'identifiant et le mot de
+    /// passe sont « moi » / « secret ». Renvoie son adresse et les corps des connexions reçues.
+    async fn fake_tracearr(status: Value) -> (String, Arc<std::sync::Mutex<Vec<Value>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 16384];
+                let mut n = 0;
+                // L'en-tête, puis le corps annoncé.
+                loop {
+                    let m = s.read(&mut buf[n..]).await.unwrap_or(0);
+                    n += m;
+                    let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let Some(end) = text.find("\r\n\r\n") else {
+                        if m == 0 { break } else { continue }
+                    };
+                    let length = text.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                    if n >= end + 4 + length || m == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body = text.split("\r\n\r\n").nth(1).unwrap_or_default();
+                let (code, extra, reply) = if text.starts_with("GET /api/v1/setup/status") {
+                    ("200 OK", String::new(), status.to_string())
+                } else if text.starts_with("POST /api/v1/auth/emby/sign-in") {
+                    let v: Value = serde_json::from_str(body).unwrap_or_default();
+                    log.lock().unwrap().push(v.clone());
+                    if v["username"] == "moi" && v["password"] == "secret" {
+                        ("200 OK", "Set-Cookie: tracearr.session=abc; Path=/; HttpOnly\r\n".to_owned(), r#"{"user":{"id":"u"}}"#.to_owned())
+                    } else {
+                        ("401 Unauthorized", String::new(), r#"{"message":"Invalid username or password"}"#.to_owned())
+                    }
+                } else {
+                    ("404 Not Found", String::new(), "{}".to_owned())
+                };
+                let resp = format!("HTTP/1.1 {code}\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        (base, seen)
+    }
+
+    #[tokio::test]
+    async fn connexion_emby_par_mot_de_passe() {
+        let status = json!({ "memberLoginServers": [
+            { "id": "j1", "name": "Salon", "type": "jellyfin", "codeSignIn": true, "passwordSignIn": true },
+            { "id": "e1", "name": "Salon", "type": "emby", "codeSignIn": false, "passwordSignIn": true },
+        ] });
+        let (base, seen) = fake_tracearr(status).await;
+        let t = Tracearr::new(&base, None, None).unwrap();
+        t.emby_login("salon", " moi ", "secret").await.unwrap();
+        // Le serveur Emby de Tracearr, l'identifiant sans espaces, et la session gardée.
+        assert_eq!(seen.lock().unwrap()[0], json!({ "serverId": "e1", "username": "moi", "password": "secret" }));
+        assert_eq!(t.saved_cookies().as_deref(), Some("tracearr.session=abc"));
+        // Mauvais mot de passe : le message de Tracearr, et pas de session.
+        let t = Tracearr::new(&base, None, None).unwrap();
+        let err = t.emby_login("Salon", "moi", "faux").await.unwrap_err().to_string();
+        assert!(err.contains("Invalid username or password"), "{err}");
+        assert_eq!(t.saved_cookies(), None);
+    }
+
+    #[tokio::test]
+    async fn connexion_emby_fermee_dans_tracearr() {
+        // Tracearr d'avant la 3.3 : aucun serveur Emby parmi ceux des membres.
+        let (base, seen) = fake_tracearr(json!({ "memberLoginServers": [{ "id": "j1", "name": "Salon", "type": "jellyfin", "quickConnect": true }] })).await;
+        let t = Tracearr::new(&base, None, None).unwrap();
+        assert_eq!(t.emby_login("Salon", "moi", "secret").await.unwrap_err().to_string(), crate::i18n::tr("tracearr.memberLoginOffEmby"));
+        // Serveur Emby fermé à la connexion par mot de passe.
+        let (base2, seen2) = fake_tracearr(json!({ "memberLoginServers": [{ "id": "e1", "name": "Salon", "type": "emby", "passwordSignIn": false }] })).await;
+        let t = Tracearr::new(&base2, None, None).unwrap();
+        assert_eq!(t.emby_login("Salon", "moi", "secret").await.unwrap_err().to_string(), crate::i18n::tr("tracearr.memberLoginOffEmby"));
+        // Le mot de passe n'est jamais parti.
+        assert!(seen.lock().unwrap().is_empty() && seen2.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn quick_connect_ouvert_avant_et_depuis_tracearr_3_3() {
+        // Tracearr 3.3 et suivants.
+        assert!(quick_connect_on(&json!({ "type": "jellyfin", "codeSignIn": true, "passwordSignIn": true })));
+        assert!(!quick_connect_on(&json!({ "type": "jellyfin", "codeSignIn": false, "passwordSignIn": true })));
+        // Avant.
+        assert!(quick_connect_on(&json!({ "type": "jellyfin", "quickConnect": true })));
+        assert!(!quick_connect_on(&json!({ "type": "jellyfin", "quickConnect": false })));
+        assert!(!quick_connect_on(&json!({ "type": "jellyfin" })));
     }
 
     #[test]

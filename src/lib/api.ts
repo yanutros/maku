@@ -846,6 +846,8 @@ export const api = {
   tracearrStartLogin: (open = true) => invoke<{ handle: string; authUrl: string }>("tracearr_start_login", { open }),
   tracearrPollLogin: (handle: string) => invoke<"waiting" | "done" | "expired">("tracearr_poll_login", { handle }),
   tracearrJellyfinLogin: () => invoke<void>("tracearr_jellyfin_login"),
+  /** Compte Emby : Tracearr 3.3 et suivants, par l'identifiant et le mot de passe (pas gardés). */
+  tracearrEmbyLogin: (username: string, password: string) => invoke<void>("tracearr_emby_login", { username, password }),
   tracearrDashboard: () =>
     invoke<TracearrDashboard>("tracearr_dashboard", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   tracearrLogout: () => invoke<void>("tracearr_logout"),

@@ -84,6 +84,17 @@ pub struct Login {
     pub user_id: String,
     pub server_id: String,
     pub server_name: String,
+    /// Ce que le serveur dit être : Emby (`Some(true)`), Jellyfin (`Some(false)`), ou on ne sait pas.
+    pub emby: Option<bool>,
+}
+
+impl Login {
+    /// Emby ou Jellyfin : ce que le serveur dit être, et à défaut le bouton choisi à la connexion. Les deux se
+    /// ressemblent assez pour qu'un Emby accepte la connexion « Jellyfin » ; enregistré comme Jellyfin, Maku y
+    /// cherchait ensuite le plugin Maku de Jellyfin et l'affichait sous le mauvais nom.
+    pub fn is_emby(&self, chosen: bool) -> bool {
+        self.emby.unwrap_or(chosen)
+    }
 }
 
 #[derive(Deserialize)]
@@ -104,11 +115,32 @@ struct AuthUser {
 #[serde(rename_all = "PascalCase")]
 struct PublicInfo {
     server_name: String,
+    /// « Jellyfin Server » chez Jellyfin ; absent chez Emby.
+    #[serde(default)]
+    product_name: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+}
+
+impl PublicInfo {
+    /// Emby ? Jellyfin se nomme (`ProductName`) ; Emby ne le fait pas, et ses versions sont en 4.x quand celles de
+    /// Jellyfin commencent à 10.
+    fn emby(&self) -> Option<bool> {
+        let product = self.product_name.as_deref().unwrap_or_default().to_lowercase();
+        if product.contains("jellyfin") {
+            return Some(false);
+        }
+        if product.contains("emby") {
+            return Some(true);
+        }
+        let major = self.version.as_deref()?.split('.').next()?.parse::<u32>().ok()?;
+        Some(major < 10)
+    }
 }
 
 /// Connexion par identifiant et mot de passe.
 pub async fn login(http: &Client, base: &str, client_id: &str, username: &str, password: &str) -> Result<Login> {
-    let server_name = server_name(http, base).await?;
+    let info = public_info(http, base).await?;
     let resp = http
         .post(format!("{base}/Users/AuthenticateByName"))
         .headers(auth(client_id, None))
@@ -119,7 +151,7 @@ pub async fn login(http: &Client, base: &str, client_id: &str, username: &str, p
         bail!(crate::i18n::tr("jellyfin.badCredentials"));
     }
     let auth: AuthResult = resp.error_for_status()?.json().await?;
-    Ok(Login { token: auth.access_token, user_id: auth.user.id, server_id: auth.server_id, server_name })
+    Ok(Login { token: auth.access_token, user_id: auth.user.id, server_id: auth.server_id, emby: info.emby(), server_name: info.server_name })
 }
 
 /// Quick Connect : un code à valider dans Jellyfin (Profil → Quick Connect), sans mot de passe.
@@ -129,7 +161,7 @@ pub struct QuickConnect {
 }
 
 pub async fn quick_connect_start(http: &Client, base: &str, client_id: &str) -> Result<QuickConnect> {
-    server_name(http, base).await?;
+    public_info(http, base).await?;
     let resp = http
         .post(format!("{base}/QuickConnect/Initiate"))
         .headers(auth(client_id, None))
@@ -167,8 +199,8 @@ pub async fn quick_connect_poll(http: &Client, base: &str, client_id: &str, secr
         .error_for_status()?
         .json()
         .await?;
-    let name = server_name(http, base).await?;
-    Ok(Some(Login { token: auth.access_token, user_id: auth.user.id, server_id: auth.server_id, server_name: name }))
+    let info = public_info(http, base).await?;
+    Ok(Some(Login { token: auth.access_token, user_id: auth.user.id, server_id: auth.server_id, emby: info.emby(), server_name: info.server_name }))
 }
 
 /// Ferme la session côté serveur : le jeton ne sert plus (Se déconnecter).
@@ -180,8 +212,8 @@ pub async fn logout(http: &Client, base: &str, client_id: &str, token: &str) {
         .await;
 }
 
-/// Nom du serveur, et vérification que l'adresse est bien celle d'un serveur Jellyfin ou Emby.
-async fn server_name(http: &Client, base: &str) -> Result<String> {
+/// Nom et nature du serveur, et vérification que l'adresse est bien celle d'un serveur Jellyfin ou Emby.
+async fn public_info(http: &Client, base: &str) -> Result<PublicInfo> {
     let info: PublicInfo = http
         .get(format!("{base}/System/Info/Public"))
         .send()
@@ -192,7 +224,7 @@ async fn server_name(http: &Client, base: &str) -> Result<String> {
         .json()
         .await
         .map_err(|_| anyhow!(crate::i18n::tr("jellyfin.notJellyfin")))?;
-    Ok(info.server_name)
+    Ok(info)
 }
 
 /// Clé sous laquelle le choix du son et des sous-titres est retenu : la série pour un épisode, sinon le titre.
@@ -1517,6 +1549,54 @@ mod tests {
         let http = Client::new();
         assert_eq!(resolve_url(&http, &format!("127.0.0.1:{port}")).await, format!("http://127.0.0.1:{port}"));
         assert_eq!(resolve_url(&http, &format!("https://127.0.0.1:{port}/")).await, format!("https://127.0.0.1:{port}"));
+    }
+
+    #[test]
+    fn emby_ou_jellyfin_d_apres_le_serveur() {
+        use serde_json::json;
+        let info = |v: serde_json::Value| serde_json::from_value::<PublicInfo>(v).unwrap().emby();
+        // Réponses réelles (raccourcies) : Emby ne se nomme pas, Jellyfin si.
+        assert_eq!(info(json!({ "ServerName": "Salon", "Version": "4.10.1.0", "Id": "a", "LocalAddresses": [] })), Some(true));
+        assert_eq!(info(json!({ "ServerName": "Salon", "Version": "12.4.0", "ProductName": "Jellyfin Server", "Id": "b" })), Some(false));
+        assert_eq!(info(json!({ "ServerName": "Salon", "Version": "10.8.13", "Id": "c" })), Some(false));
+        assert_eq!(info(json!({ "ServerName": "Salon", "Version": "4.9.0", "ProductName": "Jellyfin Server" })), Some(false));
+        assert_eq!(info(json!({ "ServerName": "Salon", "ProductName": "Emby Server", "Version": "11.0" })), Some(true));
+        // Rien pour trancher : le bouton choisi décide.
+        assert_eq!(info(json!({ "ServerName": "Salon" })), None);
+        let login = |emby| Login { token: "t".into(), user_id: "u".into(), server_id: "s".into(), server_name: "n".into(), emby };
+        assert!(login(Some(true)).is_emby(false));
+        assert!(!login(Some(false)).is_emby(true));
+        assert!(login(None).is_emby(true));
+        assert!(!login(None).is_emby(false));
+    }
+
+    #[tokio::test]
+    async fn connexion_a_un_emby_par_le_bouton_jellyfin() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let body = if req.starts_with("GET /System/Info/Public") {
+                    r#"{"ServerName":"Salon","Version":"4.10.1.0","Id":"e1","LocalAddresses":[]}"#
+                } else {
+                    r#"{"AccessToken":"tok","User":{"Id":"u1"},"ServerId":"e1"}"#
+                };
+                let resp = format!("HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: {}
+Connection: close
+
+{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let login = login(&Client::new(), &format!("http://127.0.0.1:{port}"), "id", "moi", "mdp").await.unwrap();
+        assert_eq!((login.server_name.as_str(), login.server_id.as_str(), login.emby), ("Salon", "e1", Some(true)));
+        assert!(login.is_emby(false));
     }
 
     #[test]

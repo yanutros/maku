@@ -106,7 +106,10 @@
     "memberLoginServer": "Tracearr ne propose pas la connexion par le serveur « {{server}} ».",
     "quickConnectOff": "Quick Connect est désactivé sur le serveur Jellyfin : l'administrateur doit l'activer (Tableau de bord → Général) pour la connexion à Tracearr.",
     "quickConnectRefused": "Jellyfin a refusé de valider le code de Tracearr ({{status}}).",
-    "jellyfinOnly": "Cette connexion est réservée aux comptes Jellyfin."
+    "jellyfinOnly": "Cette connexion est réservée aux comptes Jellyfin.",
+    "memberLoginOffEmby": "Ce Tracearr n'accepte pas la connexion des membres par Emby : il faut Tracearr 3.3 ou plus, et que l'administrateur l'active : Réglages → Se connecter.",
+    "embyOnly": "Cette connexion est réservée aux comptes Emby.",
+    "embyNeedsPassword": "Avec Emby, la connexion à Tracearr se fait avec ton identifiant et ton mot de passe Emby : Réglages › Services."
   },
   "update": {
     "invalidName": "nom de paquet invalide",

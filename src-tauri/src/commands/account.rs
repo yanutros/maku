@@ -96,6 +96,7 @@ pub fn set_auto_sign_in(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
 /// Enregistre le serveur Jellyfin (ou Emby) auquel on vient de se connecter : il devient le serveur de Maku.
 pub(crate) fn save_jellyfin(state: &AppState, base: String, login: jellyfin::Login, emby: bool) -> anyhow::Result<String> {
     let name = login.server_name.clone();
+    let emby = login.is_emby(emby);
     let saved = SavedServer {
         name: login.server_name,
         machine_id: login.server_id,

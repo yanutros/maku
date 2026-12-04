@@ -118,6 +118,38 @@ test("services : le plugin Maku de Jellyfin a son panneau, et Seerr s'y connecte
   await expect(seerr).toContainText("sans mot de passe à saisir");
   await expect(seerr.locator("input[type=password]")).toHaveCount(0);
   await expect(seerr.getByRole("button", { name: "Se connecter", exact: true })).toBeVisible();
+  // Tracearr d'un compte Jellyfin : Quick Connect, sans mot de passe.
+  const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
+  await expect(tracearr.locator("input[type=password]")).toHaveCount(0);
+  await expect(tracearr.getByRole("button", { name: "Se connecter avec Jellyfin" })).toBeVisible();
+});
+
+test("services : un compte Emby se connecte à Tracearr avec son identifiant et son mot de passe", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "telephone", "même page sur les autres appareils");
+  await ouvrir(page, info, "reglages&emby&tracearrlogin");
+  if (appareil(info) === "telephone") await page.locator(".settings .menu button", { hasText: "Services" }).click();
+  else await page.getByRole("tab", { name: "Services" }).click();
+  const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
+  await expect(tracearr).toContainText("avec ton compte Emby (Tracearr 3.3 ou plus)");
+  // Seerr aussi parle d'Emby.
+  const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
+  await expect(seerr.getByRole("button", { name: "Se connecter avec Emby" })).toBeVisible();
+  await tracearr.getByLabel("Identifiant").fill("moi");
+  await tracearr.locator("input[type=password]").fill("faux");
+  const bouton = tracearr.getByRole("button", { name: "Se connecter avec Emby" });
+  await bouton.click();
+  // Refusé : le message de Tracearr, titre compris.
+  await expect(tracearr.locator(".error-card .title")).toHaveText("Tracearr");
+  await expect(tracearr.locator(".error-card")).toContainText("Invalid username or password");
+  await tracearr.locator("input[type=password]").fill("secret");
+  await bouton.click();
+  // Connecté : Mes statistiques s'ouvre.
+  await expect(page.locator(".settings")).toHaveCount(0);
+  const recues = await page.evaluate(() => (window as unknown as { __tracearrEmby: unknown[] }).__tracearrEmby);
+  expect(recues).toEqual([
+    { username: "moi", password: "faux" },
+    { username: "moi", password: "secret" },
+  ]);
 });
 
 test("interface : le fond se choisit parmi cinq teintes, et reste sur l'appareil", async ({ page }, info) => {
@@ -175,4 +207,19 @@ test("interface : les réglages reviennent au redémarrage, même si le stockage
   await expect(page.locator("html")).toHaveAttribute("data-theme", "violet");
   await expect(page.locator("html")).toHaveAttribute("data-background", "marine");
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(22, 30, 45)");
+});
+
+test("une erreur des Réglages garde son titre, à la taille des autres", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas d'image à importer au téléviseur");
+  await ouvrir(page, info, "reglages");
+  const lien = appareil(info) === "telephone" ? page.locator(".settings .menu button", { hasText: "Services" }) : page.getByRole("tab", { name: "Services" });
+  await lien.first().click();
+  // Une image sans QR code : Configuration rapide répond par une carte d'erreur.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+  await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+  const titre = page.locator(".settings .error-card .title");
+  // Le grand titre de la page est caché sur ordinateur ; celui de la carte, non.
+  await expect(titre).toBeVisible();
+  await expect(titre).toHaveText("Aucun QR code trouvé dans cette image.");
+  expect(await titre.evaluate((e) => getComputedStyle(e).fontSize)).toBe("14px");
 });

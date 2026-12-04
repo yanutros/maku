@@ -699,6 +699,8 @@ let kavitaUrl: string | null = null;
 /** Progression envoyée par le lecteur (les tests la relisent). */
 const kavitaSaved: Record<string, unknown>[] = [];
 (window as unknown as { __kavitaSaved: unknown }).__kavitaSaved = kavitaSaved;
+/** Connexions Tracearr d'un compte Emby reçues par la démo (lues par les tests). */
+(window as unknown as { __tracearrEmby: unknown[] }).__tracearrEmby = [];
 
 /** Comptes d'un serveur Jellyfin de démonstration, et les droits de télécharger changés (les tests les relisent). */
 const jellyfinUsers = [
@@ -738,14 +740,16 @@ const demoReleases = [
 
 function handle(cmd: string, a: Args): unknown {
   switch (cmd) {
-    // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr.
+    // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr. `&emby` : un serveur Emby.
     case "get_session": {
       const plugin = new URLSearchParams(location.search).has("plugin");
+      const emby = new URLSearchParams(location.search).has("emby");
       return {
         loggedIn: true,
         serverName: "Maison",
         serverId: plugin ? "jellyfin:demo" : "plex:demo",
         ...(plugin ? { serverKind: "jellyfin" } : {}),
+        ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
         seerrUrl: plugin ? "http://jellyfin.local:8096/Maku/seerr" : "https://seerr.exemple.fr",
         mpvPath: null,
         tracearrUrl: "https://tracearr.exemple.fr",
@@ -785,6 +789,12 @@ function handle(cmd: string, a: Args): unknown {
       return "done";
     // Compte Jellyfin (`?demo=…&plugin`) : Quick Connect validé par Maku, sans navigateur.
     case "tracearr_jellyfin_login":
+      tracearrLoggedIn = true;
+      return null;
+    // Compte Emby (`&emby`) : identifiant et mot de passe, vérifiés par Tracearr (« secret » est le bon).
+    case "tracearr_emby_login":
+      (window as unknown as { __tracearrEmby: unknown[] }).__tracearrEmby.push({ username: a.username, password: a.password });
+      if (a.password !== "secret") throw new Error("Tracearr : Invalid username or password");
       tracearrLoggedIn = true;
       return null;
     case "tracearr_configure":

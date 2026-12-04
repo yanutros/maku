@@ -63,7 +63,10 @@
       "pluginFound": "El plugin Maku de tu servidor Jellyfin transmite Seerr y Tracearr, sin exponerlos en Internet.",
       "seerrIntroPlugin": "Mediante el plugin Maku de tu servidor Jellyfin: las solicitudes se hacen con tu cuenta de Seerr, sin contraseña que escribir.",
       "connectViaPlugin": "Conectar",
-      "tracearrIntroJellyfin": "Tus estadísticas personales. La conexión pasa por tu cuenta de Jellyfin (Quick Connect, aprobado por Maku) y la sesión dura 30 días."
+      "tracearrIntroJellyfin": "Tus estadísticas personales. La conexión pasa por tu cuenta de Jellyfin (Quick Connect, aprobado por Maku) y la sesión dura 30 días.",
+      "connectWithEmby": "Conectarse con Emby",
+      "tracearrIntroEmby": "Tus estadísticas de visionado personales, con tu cuenta de Emby (Tracearr 3.3 o posterior). La contraseña se usa una sola vez: solo se guarda la sesión, 30 días.",
+      "seerrIntroEmby": "Las solicitudes se hacen a tu nombre, con tu cuenta de Emby. La contraseña se usa una sola vez: solo se guarda la sesión."
     },
     "invite": {
       "invalid": "Este código de invitación no es válido.",

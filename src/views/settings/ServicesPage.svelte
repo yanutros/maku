@@ -42,6 +42,10 @@
   let seerrBusy = $state(false);
   let seerrError = $state<string | null>(null);
   let tracearrBusy = $state(false);
+  // Emby n'a pas Quick Connect : Tracearr y vérifie l'identifiant et le mot de passe, qui ne sont pas gardés.
+  const emby = $derived(session.serverBrand === "Emby");
+  let tracearrUser = $state("");
+  let tracearrPassword = $state("");
   /** Relais Maku Server trouvé sur la machine du serveur. */
   let relayFound = $state<string | null>(null);
   let tracearrError = $state<string | null>(null);
@@ -135,7 +139,12 @@
       if (!tracearrUrl.trim()) {
         toast(t("settings.services.tracearrDisabled"));
       } else {
-        await tracearrLogin();
+        if (emby) {
+          await api.tracearrEmbyLogin(tracearrUser, tracearrPassword);
+          tracearrPassword = "";
+        } else {
+          await tracearrLogin();
+        }
         // La session relue d'abord : Mes statistiques s'ouvrirait sinon sur l'ancienne (« pas connecté ») et
         // redemanderait la connexion qui vient d'être faite.
         await onChange();
@@ -359,7 +368,13 @@
 <h2 class="group-title">Seerr {#if session.seerrUrl}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
 <section class="card">
   <p class="muted">
-    {viaPlugin ? t("settings.services.seerrIntroPlugin") : session.serverKind === "jellyfin" ? t("settings.services.seerrIntroJellyfin") : t("settings.services.seerrIntro")}
+    {viaPlugin
+      ? t("settings.services.seerrIntroPlugin")
+      : emby
+        ? t("settings.services.seerrIntroEmby")
+        : session.serverKind === "jellyfin"
+          ? t("settings.services.seerrIntroJellyfin")
+          : t("settings.services.seerrIntro")}
   </p>
   <label>{t("settings.services.seerrAddress")} <input bind:value={seerrUrl} placeholder="https://seerr.mondomaine.fr" /></label>
   {#if session.serverKind === "jellyfin" && !viaPlugin}
@@ -372,9 +387,11 @@
         ? t("settings.services.connecting")
         : viaPlugin
           ? t("settings.services.connectViaPlugin")
-          : session.serverKind === "jellyfin"
-          ? t("settings.services.connectWithJellyfin")
-          : t("settings.services.connectWithPlex")}
+          : emby
+            ? t("settings.services.connectWithEmby")
+            : session.serverKind === "jellyfin"
+              ? t("settings.services.connectWithJellyfin")
+              : t("settings.services.connectWithPlex")}
     </button>
   </div>
   {#if seerrError}<ErrorCard message={seerrError} />{/if}
@@ -384,13 +401,23 @@
 <div class="tile">
 <h2 class="group-title">Tracearr {#if session.tracearrConnected}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
 <section class="card">
-  <p class="muted">{session.serverKind === "jellyfin" ? t("settings.services.tracearrIntroJellyfin") : t("settings.services.tracearrIntro")}</p>
+  <p class="muted">
+    {emby ? t("settings.services.tracearrIntroEmby") : session.serverKind === "jellyfin" ? t("settings.services.tracearrIntroJellyfin") : t("settings.services.tracearrIntro")}
+  </p>
   <label>{t("settings.services.tracearrAddress")} <input bind:value={tracearrUrl} placeholder="https://tracearr.mondomaine.fr" /></label>
+  {#if emby}
+    <label>{t("login.username")} <input bind:value={tracearrUser} autocomplete="username" spellcheck="false" data-tracearr-user /></label>
+    <label>{t("login.password")} <PasswordInput bind:value={tracearrPassword} /></label>
+  {/if}
   <div class="row">
     <button class="btn primary" disabled={tracearrBusy} onclick={connectTracearr}>
       {tracearrBusy
         ? session.serverKind === "jellyfin" ? t("settings.services.connecting") : t("settings.services.waitingBrowser")
-        : session.serverKind === "jellyfin" ? t("settings.services.connectWithJellyfin") : t("settings.services.connectWithPlex")}
+        : emby
+          ? t("settings.services.connectWithEmby")
+          : session.serverKind === "jellyfin"
+            ? t("settings.services.connectWithJellyfin")
+            : t("settings.services.connectWithPlex")}
     </button>
     {#if session.tracearrConnected}
       <button class="btn" onclick={disconnectTracearr}>{t("settings.services.logout")}</button>

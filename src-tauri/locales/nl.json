@@ -106,7 +106,10 @@
     "memberLoginServer": "Tracearr biedt geen aanmelding via de server ‘{{server}}’.",
     "quickConnectOff": "Quick Connect staat uit op de Jellyfin-server: de beheerder moet het inschakelen (Dashboard → Algemeen) om bij Tracearr aan te melden.",
     "quickConnectRefused": "Jellyfin weigerde de code van Tracearr goed te keuren ({{status}}).",
-    "jellyfinOnly": "Deze aanmelding is alleen voor Jellyfin-accounts."
+    "jellyfinOnly": "Deze aanmelding is alleen voor Jellyfin-accounts.",
+    "memberLoginOffEmby": "Deze Tracearr staat aanmelden van leden via Emby niet toe: daarvoor is Tracearr 3.3 of nieuwer nodig, ingeschakeld door de beheerder: Instellingen → Aanmelden.",
+    "embyOnly": "Deze aanmelding is alleen voor Emby-accounts.",
+    "embyNeedsPassword": "Met Emby meld je je bij Tracearr aan met je Emby-gebruikersnaam en wachtwoord: Instellingen › Diensten."
   },
   "update": {
     "invalidName": "ongeldige pakketnaam",

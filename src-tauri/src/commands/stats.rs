@@ -40,11 +40,32 @@ pub async fn tracearr_start_login(app: AppHandle, state: State<'_, AppState>, op
 #[tauri::command]
 pub async fn tracearr_jellyfin_login(state: State<'_, AppState>) -> CmdResult<()> {
     let t = state.tracearr().await?;
+    // Emby n'a pas Quick Connect : la connexion passe par l'identifiant et le mot de passe (Réglages › Services).
+    if needs_password(state.cfg().server.as_ref()) {
+        return Err(anyhow::anyhow!(crate::i18n::tr("tracearr.embyNeedsPassword")).into());
+    }
     let name = state.cfg().server.map(|s| s.name).unwrap_or_default();
     let crate::media::MediaServer::Jellyfin(jellyfin) = state.server()? else {
         return Err(anyhow::anyhow!(crate::i18n::tr("tracearr.jellyfinOnly")).into());
     };
     t.jellyfin_login(&name, &jellyfin).await?;
+    state.save_tracearr_cookies(&t)?;
+    Ok(())
+}
+
+/// Le compte se connecte-t-il à Tracearr par son mot de passe (Emby), et non par Quick Connect (Jellyfin) ?
+fn needs_password(server: Option<&config::SavedServer>) -> bool {
+    server.is_some_and(config::SavedServer::is_emby)
+}
+
+/// Compte Emby : connexion à Tracearr par l'identifiant et le mot de passe Emby, qui ne sont pas gardés.
+#[tauri::command]
+pub async fn tracearr_emby_login(state: State<'_, AppState>, username: String, password: String) -> CmdResult<()> {
+    let Some(server) = state.cfg().server.filter(|s| s.is_emby()) else {
+        return Err(anyhow::anyhow!(crate::i18n::tr("tracearr.embyOnly")).into());
+    };
+    let t = state.tracearr().await?;
+    t.emby_login(&server.name, &username, &password).await?;
     state.save_tracearr_cookies(&t)?;
     Ok(())
 }
@@ -88,4 +109,18 @@ pub async fn tracearr_logout(state: State<'_, AppState>) -> CmdResult<()> {
     *state.tracearr.lock().await = None;
     state.update_cfg(|c| c.tracearr_cookies = None)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tracearr_par_mot_de_passe_pour_emby_seulement() {
+        let server = |kind: &str| config::SavedServer { name: "s".into(), machine_id: "m".into(), uri: String::new(), token: String::new(), kind: kind.into(), user_id: None };
+        assert!(needs_password(Some(&server("emby"))));
+        assert!(!needs_password(Some(&server("jellyfin"))));
+        assert!(!needs_password(Some(&server(""))));
+        assert!(!needs_password(None));
+    }
 }

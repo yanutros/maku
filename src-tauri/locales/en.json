@@ -106,7 +106,10 @@
     "memberLoginServer": "Tracearr doesn't offer sign-in through the server “{{server}}”.",
     "quickConnectOff": "Quick Connect is off on the Jellyfin server: the administrator needs to turn it on (Dashboard → General) to sign in to Tracearr.",
     "quickConnectRefused": "Jellyfin refused to approve Tracearr's code ({{status}}).",
-    "jellyfinOnly": "This sign-in is for Jellyfin accounts only."
+    "jellyfinOnly": "This sign-in is for Jellyfin accounts only.",
+    "memberLoginOffEmby": "This Tracearr doesn't accept member sign-in through Emby: it needs Tracearr 3.3 or later, turned on by the administrator: Settings → Sign in.",
+    "embyOnly": "This sign-in is for Emby accounts only.",
+    "embyNeedsPassword": "With Emby, sign in to Tracearr with your Emby username and password: Settings › Services."
   },
   "update": {
     "invalidName": "invalid package name",
