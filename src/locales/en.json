@@ -179,6 +179,10 @@
     "showQr": "Show QR code",
     "hideQr": "Hide QR code",
     "users": {
+      "administrator": "Administrator",
+      "member": "User",
+      "disabled": "disabled",
+      "jellyfinHint": "Each account's libraries and other permissions are set in the server's dashboard.",
       "title": "Users",
       "count_one": "{{count}} account",
       "count_other": "{{count}} accounts",
@@ -1189,6 +1193,7 @@
       "butler": "Nightly server maintenance: backups, cleanup and analysis.",
       "dashboard": "What's playing right now, bandwidth, top users, history and the most played titles.",
       "users": "The friends the server is shared with: their libraries, permissions and restrictions.",
+      "jellyfinUsers": "The server's accounts, and their right to download for watching offline.",
       "requests": "Everyone's requests: approve them, decline them, fix their profile or folder before approval, delete them.",
       "books": "The Kavita libraries (books, comics, manga) open to each user. The first library opened to someone creates a Kavita account for them, with their own progress; closing them all removes access but keeps the account."
     },

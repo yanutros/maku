@@ -693,6 +693,15 @@ let kavitaUrl: string | null = null;
 const kavitaSaved: Record<string, unknown>[] = [];
 (window as unknown as { __kavitaSaved: unknown }).__kavitaSaved = kavitaSaved;
 
+/** Comptes d'un serveur Jellyfin de démonstration, et les droits de télécharger changés (les tests les relisent). */
+const jellyfinUsers = [
+  { id: "u1", name: "Camille", thumb: null, admin: true, disabled: false, canDownload: true },
+  { id: "u2", name: "Léo", thumb: null, admin: false, disabled: false, canDownload: false },
+  { id: "u3", name: "Inès", thumb: null, admin: false, disabled: true, canDownload: false },
+];
+const jellyfinDownloadChanges: Record<string, unknown>[] = [];
+(window as unknown as { __jellyfinDownloads: unknown }).__jellyfinDownloads = jellyfinDownloadChanges;
+
 /** Notes de version de démonstration (`?demo=notes`) : l'historique publié, dont la version installée (1.4.0). */
 const PACKAGES = "\n\n## Paquets\n- **Windows** : `Maku_x64-setup.exe`";
 const demoReleases = [
@@ -800,6 +809,16 @@ function handle(cmd: string, a: Args): unknown {
     // Utilisateurs du serveur (Dashboard › Utilisateurs) : deux amis fictifs, l'un avec toutes les bibliothèques.
     case "plex_server_libraries":
       return SECTIONS.map((x, i) => ({ id: i + 1, key: x.key, title: x.title, kind: x.kind, shared: true }));
+    // Admin › Utilisateurs d'un serveur Jellyfin (`&plugin&admin`) ; `&droits-hs` (ou `__refuserDroits`) : le serveur refuse le changement.
+    case "jellyfin_users":
+      return jellyfinUsers;
+    case "jellyfin_user_download": {
+      if (new URLSearchParams(location.search).has("droits-hs") || (window as { __refuserDroits?: boolean }).__refuserDroits) throw new Error("Le serveur a refusé le changement");
+      const u = jellyfinUsers.find((x) => x.id === a.userId);
+      if (u) u.canDownload = a.allowed as boolean;
+      jellyfinDownloadChanges.push({ userId: a.userId, allowed: a.allowed });
+      return null;
+    }
     case "plex_users": {
       const libs = (shared: boolean[]) => SECTIONS.map((x, i) => ({ id: i + 1, key: x.key, title: x.title, kind: x.kind, shared: shared[i] }));
       const user = (n: number, name: string, all: boolean, shared: boolean[]) => ({

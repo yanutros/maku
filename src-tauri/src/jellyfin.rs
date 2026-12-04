@@ -373,6 +373,38 @@ fn kind_of(t: &str) -> &'static str {
     }
 }
 
+/// Un compte du serveur, vu par son administrateur (Admin › Utilisateurs).
+#[derive(serde::Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerUser {
+    pub id: String,
+    pub name: String,
+    pub thumb: Option<String>,
+    pub admin: bool,
+    pub disabled: bool,
+    pub can_download: bool,
+}
+
+fn server_user(u: &Value, base: &str) -> ServerUser {
+    let id = u["Id"].as_str().unwrap_or_default().to_string();
+    let policy = &u["Policy"];
+    ServerUser {
+        thumb: u["PrimaryImageTag"].as_str().map(|tag| format!("{base}/Users/{id}/Images/Primary?maxWidth=96&tag={tag}")),
+        name: u["Name"].as_str().unwrap_or_default().to_string(),
+        admin: policy["IsAdministrator"].as_bool().unwrap_or(false),
+        disabled: policy["IsDisabled"].as_bool().unwrap_or(false),
+        can_download: policy["EnableContentDownloading"].as_bool().unwrap_or(false),
+        id,
+    }
+}
+
+/// La politique d'un compte, le droit de télécharger changé, tout le reste gardé tel quel.
+fn with_download(policy: &Value, allowed: bool) -> Option<Value> {
+    let mut policy = policy.clone();
+    policy.as_object_mut()?.insert("EnableContentDownloading".into(), Value::Bool(allowed));
+    Some(policy)
+}
+
 impl JellyfinServer {
     fn send(&self, method: reqwest::Method, path: &str) -> RequestBuilder {
         self.http
@@ -385,6 +417,28 @@ impl JellyfinServer {
     pub async fn can_download(&self) -> Result<bool> {
         let v = self.json(&format!("/Users/{}", self.uid())).await?;
         Ok(v["Policy"]["EnableContentDownloading"].as_bool().unwrap_or(false))
+    }
+
+    /// Comptes du serveur (administrateur), avec leur droit de télécharger.
+    pub async fn users(&self) -> Result<Vec<ServerUser>> {
+        let v = self.json("/Users").await?;
+        Ok(v.as_array().map(|list| list.iter().map(|u| server_user(u, &self.base)).collect()).unwrap_or_default())
+    }
+
+    /// Donne ou retire à un compte le droit de télécharger (administrateur). Jellyfin et Emby remplacent toute
+    /// la politique du compte : elle est relue, seul ce droit change.
+    pub async fn set_download(&self, user_id: &str, allowed: bool) -> Result<()> {
+        if user_id.is_empty() || !user_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            bail!(crate::i18n::tr("users.unknown"));
+        }
+        let user = self.json(&format!("/Users/{user_id}")).await?;
+        let policy = with_download(&user["Policy"], allowed).ok_or_else(|| anyhow!(crate::i18n::tr("users.unknown")))?;
+        self.send(reqwest::Method::POST, &format!("/Users/{user_id}/Policy"))
+            .json(&policy)
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
     }
 
     async fn json(&self, path: &str) -> Result<Value> {
@@ -1338,6 +1392,33 @@ fn jellyfin_filter(name: &str, value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn utilisateurs_et_droit_de_telecharger() {
+        let u = serde_json::json!({ "Id": "abc123", "Name": "Invité", "PrimaryImageTag": "t1",
+            "Policy": { "IsAdministrator": false, "IsDisabled": true, "EnableContentDownloading": true } });
+        assert_eq!(
+            server_user(&u, "http://serveur"),
+            ServerUser {
+                id: "abc123".into(),
+                name: "Invité".into(),
+                thumb: Some("http://serveur/Users/abc123/Images/Primary?maxWidth=96&tag=t1".into()),
+                admin: false,
+                disabled: true,
+                can_download: true,
+            }
+        );
+        // Sans politique connue : ni administrateur, ni droit de télécharger.
+        let bare = server_user(&serde_json::json!({ "Id": "x", "Name": "Sans" }), "http://serveur");
+        assert!(!bare.can_download && !bare.admin && bare.thumb.is_none());
+
+        // Seul ce droit change : le reste de la politique est renvoyé tel quel.
+        let policy = serde_json::json!({ "EnableContentDownloading": false, "EnableAllFolders": false, "EnabledFolders": ["f1"] });
+        let changed = with_download(&policy, true).unwrap();
+        assert_eq!(changed, serde_json::json!({ "EnableContentDownloading": true, "EnableAllFolders": false, "EnabledFolders": ["f1"] }));
+        assert_eq!(with_download(&changed, false).unwrap()["EnableContentDownloading"], false);
+        assert!(with_download(&Value::Null, true).is_none());
+    }
 
     #[test]
     fn pistes_preferees_marquees_a_la_place_de_celles_du_serveur() {

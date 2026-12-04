@@ -179,6 +179,10 @@
     "showQr": "QR-Code anzeigen",
     "hideQr": "QR-Code ausblenden",
     "users": {
+      "administrator": "Administrator",
+      "member": "Benutzer",
+      "disabled": "deaktiviert",
+      "jellyfinHint": "Bibliotheken und weitere Rechte jedes Kontos werden im Dashboard des Servers eingestellt.",
       "title": "Benutzer",
       "count_one": "{{count}} Konto",
       "count_other": "{{count}} Konten",
@@ -1189,6 +1193,7 @@
       "butler": "Nächtliche Serverpflege: Sicherungen, Aufräumen und Analysen.",
       "dashboard": "Was gerade läuft, Bandbreite, Top-Benutzer, Verlauf und die meistgespielten Titel.",
       "users": "Die Freunde, mit denen der Server geteilt wird: ihre Bibliotheken, Rechte und Einschränkungen.",
+      "jellyfinUsers": "Die Konten des Servers und ihr Recht, für die Offline-Wiedergabe herunterzuladen.",
       "requests": "Die Anfragen aller Nutzer: genehmigen, ablehnen, Profil oder Ordner vor der Genehmigung korrigieren, löschen.",
       "books": "Die Kavita-Bibliotheken (Bücher, Comics, Mangas), die jedem offenstehen. Die erste freigegebene Bibliothek legt ein Kavita-Konto mit eigenem Lesefortschritt an; alle schließen entzieht den Zugang, das Konto bleibt."
     },

@@ -179,6 +179,10 @@
     "showQr": "Mostrar el código QR",
     "hideQr": "Ocultar el código QR",
     "users": {
+      "administrator": "Administrador",
+      "member": "Usuario",
+      "disabled": "desactivado",
+      "jellyfinHint": "Las bibliotecas y los demás permisos de cada cuenta se ajustan en el panel del servidor.",
       "title": "Usuarios",
       "count_one": "{{count}} cuenta",
       "count_other": "{{count}} cuentas",
@@ -1189,6 +1193,7 @@
       "butler": "El mantenimiento nocturno del servidor: copias de seguridad, limpieza y análisis.",
       "dashboard": "Lo que se reproduce ahora, el ancho de banda, los usuarios principales, el historial y lo más reproducido.",
       "users": "Los amigos con los que se comparte el servidor: sus bibliotecas, permisos y restricciones.",
+      "jellyfinUsers": "Las cuentas del servidor y su permiso para descargar y ver sin conexión.",
       "requests": "Las solicitudes de todos los usuarios: aprobarlas, rechazarlas, corregir su perfil o su carpeta antes de aprobarlas, eliminarlas.",
       "books": "Las bibliotecas de Kavita (libros, cómics, mangas) abiertas a cada uno. La primera biblioteca abierta a alguien le crea una cuenta de Kavita, con su propio progreso; cerrarlas todas le quita el acceso, conservando la cuenta."
     },

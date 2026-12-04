@@ -7,6 +7,7 @@
   import Icon, { type IconName } from "../components/Icon.svelte";
   import ServerDashboard from "../components/ServerDashboard.svelte";
   import ServerUsers from "../components/ServerUsers.svelte";
+  import JellyfinUsers from "../components/JellyfinUsers.svelte";
   import ServerPrefs from "../components/ServerPrefs.svelte";
   import SeerrRequests from "../components/SeerrRequests.svelte";
   import BookAccess from "../components/BookAccess.svelte";
@@ -65,7 +66,7 @@
           label: id === "pending" && nav.pendingRequests ? `${t("requests.tabs.pending")} (${nav.pendingRequests})` : t(`requests.tabs.${id}`),
         }))
       : page === "dashboard"
-      ? [{ id: "dashboard", label: t("settings.menu.dashboard") }, ...(nav.serverKind !== "jellyfin" ? [{ id: "users", label: t("settings.users.title") }] : [])]
+      ? [{ id: "dashboard", label: t("settings.menu.dashboard") }, { id: "users", label: t("settings.users.title") }]
       : page === "books"
       ? []
       : Object.keys(GROUPS)
@@ -132,10 +133,10 @@
       <span class="banner-icon"><Icon name={tab === "users" ? "user" : "stats"} size={30} /></span>
       <div class="banner-text">
         <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
-        <p>{t(tab === "users" ? "admin.banner.users" : "admin.banner.dashboard")}</p>
+        <p>{t(tab !== "users" ? "admin.banner.dashboard" : nav.serverKind === "jellyfin" ? "admin.banner.jellyfinUsers" : "admin.banner.users")}</p>
       </div>
     </header>
-    {#if tab === "users"}<ServerUsers />{:else}<ServerDashboard />{/if}
+    {#if tab !== "users"}<ServerDashboard />{:else if nav.serverKind === "jellyfin"}<JellyfinUsers />{:else}<ServerUsers />{/if}
   {:else if prefsError}
     <ErrorCard message={prefsError} onretry={loadPrefs} />
   {:else if !prefs}

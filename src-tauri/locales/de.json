@@ -195,6 +195,8 @@
   },
   "users": {
     "ownerOnly": "nur der Serverbesitzer kann seine Benutzer verwalten",
+    "jellyfinOnly": "diese Einstellungen gelten für Jellyfin- und Emby-Server",
+    "unknown": "Konto auf dem Server nicht gefunden",
     "plexOnly": "die Benutzerverwaltung gibt es nur für Plex-Server",
     "needLibrary": "wähle mindestens eine Mediathek",
     "needWho": "gib eine E-Mail-Adresse oder einen Plex-Benutzernamen an"

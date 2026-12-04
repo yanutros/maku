@@ -43,6 +43,24 @@ pub async fn plex_user_remove(state: State<'_, AppState>, share_id: u64) -> CmdR
     plex_users!(state, u => u.remove(share_id))
 }
 
+/// Serveur Jellyfin ou Emby en cours (Admin › Utilisateurs de ces serveurs).
+fn jellyfin(state: &AppState) -> anyhow::Result<jellyfin::JellyfinServer> {
+    match state.server()? {
+        media::MediaServer::Jellyfin(j) => Ok(j),
+        media::MediaServer::Plex(_) => Err(anyhow!(crate::i18n::tr("users.jellyfinOnly"))),
+    }
+}
+
+#[tauri::command]
+pub async fn jellyfin_users(state: State<'_, AppState>) -> CmdResult<Vec<jellyfin::ServerUser>> {
+    Ok(jellyfin(&state)?.users().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_user_download(state: State<'_, AppState>, user_id: String, allowed: bool) -> CmdResult<()> {
+    Ok(jellyfin(&state)?.set_download(&user_id, allowed).await?)
+}
+
 #[tauri::command]
 pub async fn plex_user_invite(state: State<'_, AppState>, who: String, library_ids: Vec<u64>, allow_sync: bool) -> CmdResult<()> {
     plex_users!(state, u => u.invite(&who, &library_ids, allow_sync))

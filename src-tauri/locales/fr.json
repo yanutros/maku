@@ -195,6 +195,8 @@
   },
   "users": {
     "ownerOnly": "seul le propriétaire du serveur peut gérer ses utilisateurs",
+    "jellyfinOnly": "ces réglages sont ceux des serveurs Jellyfin et Emby",
+    "unknown": "compte introuvable sur le serveur",
     "plexOnly": "la gestion des utilisateurs est réservée aux serveurs Plex",
     "needLibrary": "choisis au moins une bibliothèque",
     "needWho": "indique une adresse e-mail ou un nom d'utilisateur Plex"

@@ -179,6 +179,10 @@
     "showQr": "QR-code tonen",
     "hideQr": "QR-code verbergen",
     "users": {
+      "administrator": "Beheerder",
+      "member": "Gebruiker",
+      "disabled": "uitgeschakeld",
+      "jellyfinHint": "De bibliotheken en andere rechten van elk account stel je in op het dashboard van de server.",
       "title": "Gebruikers",
       "count_one": "{{count}} account",
       "count_other": "{{count}} accounts",
@@ -1189,6 +1193,7 @@
       "butler": "Nachtelijk serveronderhoud: back-ups, opschonen en analyses.",
       "dashboard": "Wat er nu speelt, bandbreedte, topgebruikers, geschiedenis en de meest afgespeelde titels.",
       "users": "De vrienden met wie de server gedeeld wordt: hun bibliotheken, rechten en beperkingen.",
+      "jellyfinUsers": "De accounts van de server, en hun recht om te downloaden om offline te kijken.",
       "requests": "De verzoeken van alle gebruikers: goedkeuren, afwijzen, profiel of map vóór goedkeuring corrigeren, verwijderen.",
       "books": "De Kavita-bibliotheken (boeken, strips, manga) die voor iedereen openstaan. De eerste bibliotheek die je voor iemand opent, maakt een Kavita-account aan met een eigen leesvoortgang; alles sluiten trekt de toegang in, het account blijft."
     },
