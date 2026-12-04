@@ -91,7 +91,9 @@
       "producer": "Production"
     },
     "sessionExpired": "Session Seerr expirée : reconnecte-toi dans les Réglages.",
-    "pluginNoAccount": "Votre compte n'a pas de compte Seerr. L'administrateur doit l'importer dans Seerr, ou le lier dans les réglages du plugin Maku de Jellyfin."
+    "pluginNoAccount": "Votre compte n'a pas de compte Seerr. L'administrateur doit l'importer dans Seerr, ou le lier dans les réglages du plugin Maku de Jellyfin.",
+    "notSeerr": "Aucun Seerr ne répond à cette adresse : vérifie l'adresse de Seerr (celle du site des demandes, pas celle du serveur).",
+    "loginRefusedAccount": "Seerr a refusé la connexion ({{status}}) : vérifie ton identifiant et ton mot de passe. Ton compte doit aussi avoir été importé dans Seerr par l'administrateur."
   },
   "tracearr": {
     "invalidUrl": "Adresse Tracearr invalide : {{url}}",

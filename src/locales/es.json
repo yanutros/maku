@@ -66,7 +66,8 @@
       "tracearrIntroJellyfin": "Tus estadísticas personales. La conexión pasa por tu cuenta de Jellyfin (Quick Connect, aprobado por Maku) y la sesión dura 30 días.",
       "connectWithEmby": "Conectarse con Emby",
       "tracearrIntroEmby": "Tus estadísticas de visionado personales, con tu cuenta de Emby (Tracearr 3.3 o posterior). La contraseña se usa una sola vez: solo se guarda la sesión, 30 días.",
-      "seerrIntroEmby": "Las solicitudes se hacen a tu nombre, con tu cuenta de Emby. La contraseña se usa una sola vez: solo se guarda la sesión."
+      "seerrIntroEmby": "Las solicitudes se hacen a tu nombre, con tu cuenta de Emby. La contraseña se usa una sola vez: solo se guarda la sesión.",
+      "seerrConnectedAccount": "Conectado a Seerr"
     },
     "invite": {
       "invalid": "Este código de invitación no es válido.",

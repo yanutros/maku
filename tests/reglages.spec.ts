@@ -134,6 +134,13 @@ test("services : un compte Emby se connecte à Tracearr avec son identifiant et 
   // Seerr aussi parle d'Emby.
   const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
   await expect(seerr.getByRole("button", { name: "Se connecter avec Emby" })).toBeVisible();
+  // Connecté : la notification ne parle pas de compte Plex.
+  await seerr.getByLabel("Identifiant").fill("moi");
+  await seerr.locator("input[type=password]").fill("secret");
+  await seerr.getByRole("button", { name: "Se connecter avec Emby" }).click();
+  const notification = page.locator(".toast").filter({ hasText: "Connecté à Seerr" });
+  await expect(notification).toBeVisible();
+  await expect(notification).not.toContainText("Plex");
   await tracearr.getByLabel("Identifiant").fill("moi");
   await tracearr.locator("input[type=password]").fill("faux");
   const bouton = tracearr.getByRole("button", { name: "Se connecter avec Emby" });

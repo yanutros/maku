@@ -66,7 +66,8 @@
       "tracearrIntroJellyfin": "Your personal watch stats. Sign-in goes through your Jellyfin account (Quick Connect, approved by Maku), then the session lasts 30 days.",
       "connectWithEmby": "Sign in with Emby",
       "tracearrIntroEmby": "Your personal watch stats, with your Emby account (Tracearr 3.3 or later). The password is used only once: only the session is kept, for 30 days.",
-      "seerrIntroEmby": "Requests are made in your name, with your Emby account. The password is used only once: only the session is kept."
+      "seerrIntroEmby": "Requests are made in your name, with your Emby account. The password is used only once: only the session is kept.",
+      "seerrConnectedAccount": "Connected to Seerr"
     },
     "invite": {
       "invalid": "This invite code is not valid.",

@@ -114,6 +114,12 @@ pub struct SeerrSeason {
     pub status: u8,
 }
 
+/// Les réglages publics viennent-ils d'un Seerr ? Il dit toujours s'il est configuré (`initialized`) ; une autre
+/// application (un serveur Jellyfin, par exemple, à l'adresse saisie par erreur) ne répond pas, ou pas cela.
+fn is_seerr(public: &Value) -> bool {
+    public.get("initialized").is_some_and(Value::is_boolean)
+}
+
 impl Seerr {
     fn new(base: &str, plex_token: Option<String>, saved_cookies: Option<&str>, relay: Option<crate::maku_server::Relay>) -> Result<Self> {
         let plugin = relay.as_ref().is_some_and(|r| r.is_plugin());
@@ -158,6 +164,9 @@ impl Seerr {
     pub async fn connect_jellyfin(base: &str, username: &str, password: &str, relay: Option<crate::maku_server::Relay>) -> Result<Self> {
         let seerr = Self::new(base, None, None, relay)?;
         let public = seerr.prepare().await?;
+        if !is_seerr(&public) {
+            bail!(crate::i18n::tr("seerr.notSeerr"));
+        }
         // Seerr ne gère qu'un type de serveur : 2 Jellyfin, 3 Emby. Un Seerr prévu pour Plex
         // accepte encore ses comptes locaux (adresse e-mail et mot de passe).
         let (path, body) = match public["mediaServerType"].as_u64() {
@@ -166,7 +175,7 @@ impl Seerr {
         };
         let resp = seerr.builder(Method::POST, path).json(&body).send().await?;
         if !resp.status().is_success() {
-            bail!(crate::i18n::tr_with("seerr.loginRefused", &[("status", &resp.status().to_string())]));
+            bail!(crate::i18n::tr_with("seerr.loginRefusedAccount", &[("status", &resp.status().to_string())]));
         }
         Ok(seerr)
     }
@@ -190,7 +199,9 @@ impl Seerr {
 
     async fn login(&self) -> Result<()> {
         let Some(token) = &self.plex_token else { bail!(crate::i18n::tr("seerr.sessionExpired")) };
-        self.prepare().await?;
+        if !is_seerr(&self.prepare().await?) {
+            bail!(crate::i18n::tr("seerr.notSeerr"));
+        }
         let resp = self
             .builder(Method::POST, "/auth/plex")
             .json(&json!({ "authToken": token }))
@@ -955,5 +966,89 @@ impl Seerr {
             active_profile_id: raw["server"]["activeProfileId"].as_u64(),
             active_directory: raw["server"]["activeDirectory"].as_str().map(str::to_owned),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// Faux serveur : `settings/public` répond `public` (ou 404 s'il est nul), `auth/jellyfin` accepte « moi » /
+    /// « secret ».
+    async fn fake(public: Value) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 16384];
+                let mut n = 0;
+                loop {
+                    let m = s.read(&mut buf[n..]).await.unwrap_or(0);
+                    n += m;
+                    let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let Some(end) = text.find("\r\n\r\n") else {
+                        if m == 0 {
+                            break;
+                        }
+                        continue;
+                    };
+                    let length = text
+                        .lines()
+                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0)))
+                        .unwrap_or(0);
+                    if n >= end + 4 + length || m == 0 {
+                        break;
+                    }
+                }
+                let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body = text.split("\r\n\r\n").nth(1).unwrap_or_default();
+                let (code, extra, reply) = if text.starts_with("GET /api/v1/settings/public") {
+                    if public.is_null() {
+                        ("404 Not Found", "", "Introuvable".to_owned())
+                    } else {
+                        ("200 OK", "", public.to_string())
+                    }
+                } else if text.starts_with("POST /api/v1/auth/jellyfin") {
+                    let v: Value = serde_json::from_str(body).unwrap_or_default();
+                    if v["username"] == "moi" && v["password"] == "secret" {
+                        ("200 OK", "Set-Cookie: connect.sid=abc; Path=/; HttpOnly\r\n", "{}".to_owned())
+                    } else {
+                        ("401 Unauthorized", "", r#"{"message":"Unauthorized"}"#.to_owned())
+                    }
+                } else {
+                    ("404 Not Found", "", "{}".to_owned())
+                };
+                let resp = format!("HTTP/1.1 {code}\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        base
+    }
+
+    #[test]
+    fn reglages_publics_d_un_seerr() {
+        assert!(is_seerr(&json!({ "initialized": true, "mediaServerType": 3 })));
+        assert!(is_seerr(&json!({ "initialized": false })));
+        assert!(!is_seerr(&json!({ "ServerName": "Salon", "Version": "12.4.0" })));
+        assert!(!is_seerr(&Value::Null));
+    }
+
+    #[tokio::test]
+    async fn connexion_jellyfin_ou_emby() {
+        let seerr = fake(json!({ "initialized": true, "mediaServerType": 3 })).await;
+        // Bons identifiants : la session est gardée.
+        let ok = Seerr::connect_jellyfin(&seerr, "moi", "secret", None).await.unwrap();
+        assert_eq!(ok.saved_cookies().as_deref(), Some("connect.sid=abc"));
+        // Refusés : le message parle du compte, pas de Plex.
+        let refused = Seerr::connect_jellyfin(&seerr, "moi", "faux", None).await.err().unwrap().to_string();
+        assert_eq!(refused, crate::i18n::tr_with("seerr.loginRefusedAccount", &[("status", "401 Unauthorized")]));
+        assert!(!refused.contains("Plex"), "{refused}");
+        // Une adresse où ne répond pas un Seerr (un serveur Jellyfin, par exemple) : dit tel quel.
+        let other = fake(Value::Null).await;
+        let wrong = Seerr::connect_jellyfin(&other, "moi", "secret", None).await.err().unwrap().to_string();
+        assert_eq!(wrong, crate::i18n::tr("seerr.notSeerr"));
+        let other = fake(json!({ "ServerName": "Salon", "Version": "12.4.0" })).await;
+        assert_eq!(Seerr::connect_jellyfin(&other, "moi", "secret", None).await.err().unwrap().to_string(), crate::i18n::tr("seerr.notSeerr"));
     }
 }

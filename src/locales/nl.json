@@ -66,7 +66,8 @@
       "tracearrIntroJellyfin": "Je persoonlijke kijkstatistieken. Aanmelden gaat via je Jellyfin-account (Quick Connect, goedgekeurd door Maku), daarna blijft de sessie 30 dagen geldig.",
       "connectWithEmby": "Aanmelden met Emby",
       "tracearrIntroEmby": "Je persoonlijke kijkstatistieken, met je Emby-account (Tracearr 3.3 of nieuwer). Het wachtwoord wordt maar één keer gebruikt: alleen de sessie wordt bewaard, 30 dagen.",
-      "seerrIntroEmby": "Verzoeken gebeuren op jouw naam, met je Emby-account. Het wachtwoord wordt maar één keer gebruikt: alleen de sessie wordt bewaard."
+      "seerrIntroEmby": "Verzoeken gebeuren op jouw naam, met je Emby-account. Het wachtwoord wordt maar één keer gebruikt: alleen de sessie wordt bewaard.",
+      "seerrConnectedAccount": "Verbonden met Seerr"
     },
     "invite": {
       "invalid": "Deze uitnodigingscode is niet geldig.",

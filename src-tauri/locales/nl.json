@@ -91,7 +91,9 @@
       "producer": "Productie"
     },
     "sessionExpired": "Seerr-sessie verlopen: meld je opnieuw aan in Instellingen.",
-    "pluginNoAccount": "Je account heeft geen Seerr-account. De beheerder moet het in Seerr importeren of koppelen in de instellingen van de Maku-plugin in Jellyfin."
+    "pluginNoAccount": "Je account heeft geen Seerr-account. De beheerder moet het in Seerr importeren of koppelen in de instellingen van de Maku-plugin in Jellyfin.",
+    "notSeerr": "Op dit adres antwoordt geen Seerr: controleer het Seerr-adres (dat van de verzoekensite, niet dat van de server).",
+    "loginRefusedAccount": "Seerr weigerde de aanmelding ({{status}}): controleer je gebruikersnaam en wachtwoord. Je account moet ook door de beheerder in Seerr zijn geïmporteerd."
   },
   "tracearr": {
     "invalidUrl": "Ongeldig Tracearr-adres: {{url}}",

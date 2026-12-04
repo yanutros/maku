@@ -66,7 +66,8 @@
       "tracearrIntroJellyfin": "Deine persönlichen Statistiken. Die Anmeldung läuft über dein Jellyfin-Konto (Quick Connect, von Maku bestätigt), danach hält die Sitzung 30 Tage.",
       "connectWithEmby": "Mit Emby anmelden",
       "tracearrIntroEmby": "Deine persönliche Wiedergabestatistik, mit deinem Emby-Konto (Tracearr 3.3 oder neuer). Das Passwort wird nur einmal verwendet: Nur die Sitzung wird gespeichert, 30 Tage lang.",
-      "seerrIntroEmby": "Anfragen laufen auf deinen Namen, mit deinem Emby-Konto. Das Passwort wird nur einmal verwendet: Nur die Sitzung wird gespeichert."
+      "seerrIntroEmby": "Anfragen laufen auf deinen Namen, mit deinem Emby-Konto. Das Passwort wird nur einmal verwendet: Nur die Sitzung wird gespeichert.",
+      "seerrConnectedAccount": "Bei Seerr angemeldet"
     },
     "invite": {
       "invalid": "Dieser Einladungscode ist ungültig.",

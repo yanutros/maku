@@ -91,7 +91,9 @@
       "producer": "Produktion"
     },
     "sessionExpired": "Seerr-Sitzung abgelaufen: Melde dich in den Einstellungen erneut an.",
-    "pluginNoAccount": "Dein Konto hat kein Seerr-Konto. Der Administrator muss es in Seerr importieren oder in den Einstellungen des Maku-Plugins in Jellyfin verknüpfen."
+    "pluginNoAccount": "Dein Konto hat kein Seerr-Konto. Der Administrator muss es in Seerr importieren oder in den Einstellungen des Maku-Plugins in Jellyfin verknüpfen.",
+    "notSeerr": "Unter dieser Adresse antwortet kein Seerr: Prüfe die Seerr-Adresse (die der Anfrageseite, nicht die des Servers).",
+    "loginRefusedAccount": "Seerr hat die Anmeldung abgelehnt ({{status}}): Prüfe Benutzername und Passwort. Dein Konto muss außerdem vom Administrator in Seerr importiert worden sein."
   },
   "tracearr": {
     "invalidUrl": "Ungültige Tracearr-Adresse: {{url}}",

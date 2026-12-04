@@ -122,7 +122,9 @@
       } else {
         await api.seerrConfigure(seerrUrl);
       }
-      toast(seerrUrl ? t("settings.services.seerrConnected") : t("settings.services.seerrDisabled"));
+      // « avec ton compte Plex » : seulement pour un compte Plex.
+      const connected = session.serverKind === "jellyfin" ? t("settings.services.seerrConnectedAccount") : t("settings.services.seerrConnected");
+      toast(seerrUrl ? connected : t("settings.services.seerrDisabled"));
       onChange();
     } catch (e) {
       seerrError = errorText(e);
