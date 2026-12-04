@@ -187,6 +187,7 @@
     "tvGone": "La télé ne répond plus : rouvre les réglages Seerr et Tracearr."
   },
   "offline": {
+    "missing": "ce téléchargement n'est plus sur l'appareil",
     "noSpace": "plus assez d'espace sur l'appareil",
     "interrupted": "téléchargement interrompu",
     "noStream": "le serveur n'a pas fourni de version convertie",
@@ -194,9 +195,9 @@
     "notAllowed": "l'administrateur du serveur n'autorise pas les téléchargements pour ce compte"
   },
   "users": {
-    "ownerOnly": "seul le propriétaire du serveur peut gérer ses utilisateurs",
     "jellyfinOnly": "ces réglages sont ceux des serveurs Jellyfin et Emby",
     "unknown": "compte introuvable sur le serveur",
+    "ownerOnly": "seul le propriétaire du serveur peut gérer ses utilisateurs",
     "plexOnly": "la gestion des utilisateurs est réservée aux serveurs Plex",
     "needLibrary": "choisis au moins une bibliothèque",
     "needWho": "indique une adresse e-mail ou un nom d'utilisateur Plex"

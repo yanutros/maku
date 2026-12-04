@@ -138,3 +138,25 @@ test("téléchargements : une playlist et chaque saison sont un dossier, qui s'o
   await expect(dossiers).toHaveCount(2);
   await expect(dossiers.filter({ hasText: "Les Marées · Saison 1" })).toHaveCount(1);
 });
+
+test("téléphone : Télécharger est rond, sur la ligne des autres boutons, et son choix tient dans l'écran", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléchargements : téléphone Android");
+  await ouvrir(page, info, "serie&android");
+  const telecharger = page.getByRole("button", { name: "Télécharger la série" });
+  await expect(telecharger).toBeVisible();
+  // Sous « Lire », une seule ligne : la bande-annonce, « vu », « ⋮ » et Télécharger.
+  const hauts = await page.locator(".actions > .btn:not(.primary), .actions .download > .btn").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(hauts.length).toBeGreaterThanOrEqual(4);
+  expect(Math.max(...hauts) - Math.min(...hauts)).toBeLessThanOrEqual(1);
+  // La bande-annonce y est ronde, sans son texte, comme ses voisins.
+  const bandeAnnonce = page.getByRole("button", { name: "Bande-annonce" });
+  await expect(bandeAnnonce.getByText("Bande-annonce")).toBeHidden();
+  const ba = (await bandeAnnonce.boundingBox())!;
+  expect(Math.round(ba.width)).toBe(Math.round(ba.height));
+  await telecharger.click();
+  const menu = page.locator(".download .menu");
+  await expect(menu.getByRole("radio", { name: /Non vus/ })).toBeVisible();
+  const b = (await menu.boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});

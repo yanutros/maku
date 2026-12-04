@@ -1,4 +1,4 @@
-// Lecture hors ligne (Android, téléphone et tablette) : films, épisodes et musique téléchargés sur l'appareil.
+// Lecture hors ligne (téléphone et tablette Android, ordinateur) : films, épisodes et musique téléchargés sur l'appareil.
 // Le téléchargement lui-même se fait côté Rust (src-tauri/src/offline.rs) ; ici, la liste, son suivi en direct
 // et les demandes (un titre, une saison, un album ou une playlist).
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -24,6 +24,8 @@ export interface Download {
   quality: Quality;
   file: string;
   poster: string | null;
+  /** Épisode : la jaquette de sa série (son dossier dans la page des téléchargements). */
+  cover: string | null;
   size: number;
   done: number;
   status: Status;
@@ -56,15 +58,22 @@ export async function checkOfflineAllowed() {
   }
 }
 
-/** Bouton « Télécharger » : appareil Android et droit donné par l'administrateur. */
+/** Bouton « Télécharger » : appareil qui sait lire hors ligne, et droit donné par l'administrateur. */
 export const canDownload = () => offlineAvailable() && offline.allowed;
 
-/** Page des téléchargements : avec le droit, ou s'il reste des titres téléchargés à regarder. */
-export const showDownloads = () => offlineAvailable() && (offline.allowed || offline.items.length > 0);
+/**
+ * Page des téléchargements : seulement avec le droit. Un compte qui ne l'a pas (ou plus) ne la voit pas, même s'il
+ * reste sur l'appareil des titres téléchargés par un autre compte ou avant que le droit ne soit retiré. Hors ligne,
+ * le dernier droit connu est gardé.
+ */
+export const showDownloads = () => canDownload();
 
-/** Téléphones et tablettes Android (le téléviseur reste branché au réseau). */
+/**
+ * Téléphones et tablettes Android, et ordinateurs (Windows, Linux, macOS, lecture par mpv). Pas le téléviseur, qui
+ * reste branché au réseau, ni l'iPhone et l'iPad pour l'instant.
+ */
 export function offlineAvailable() {
-  return device.os === "android" && !device.tv;
+  return ["android", "windows", "linux", "macos"].includes(device.os) && !device.tv;
 }
 
 export async function loadOffline() {
@@ -81,10 +90,14 @@ listen<{ id: string; done: number; size: number; status: Status; error: string |
   if (d) Object.assign(d, e.payload);
   else loadOffline().catch(() => {});
 }).catch(() => {});
+// Images complétées (jaquette de la série d'un épisode) : la liste est relue.
+listen("offline-changed", () => loadOffline().catch(() => {})).catch(() => {});
 
 export const filePath = (d: Download) => `${offline.dir}/${d.file}`;
 export const fileUrl = (d: Download) => convertFileSrc(filePath(d));
 export const posterUrl = (d: Download) => (d.poster ? convertFileSrc(`${offline.dir}/${d.poster}`) : null);
+/** Épisode : la jaquette de sa série, pour son dossier. */
+export const coverUrl = (d: Download) => (d.cover ? convertFileSrc(`${offline.dir}/${d.cover}`) : null);
 
 /** Téléchargements d'un titre (une qualité, en principe). */
 export const downloadsOf = (ratingKey: string) => offline.items.filter((d) => d.ratingKey === ratingKey);
@@ -101,6 +114,10 @@ type Request = {
   parentIndex: number | null;
   quality: Quality;
   poster: string | null;
+  /** Épisode : la jaquette de sa série (son dossier dans la page des téléchargements). */
+  cover: string | null;
+  /** Titre de musique : son album, dont il partage la pochette. */
+  artKey: string | null;
   durationMs: number;
   url: string | null;
 };
@@ -124,6 +141,8 @@ function request(item: Item, quality: Quality): Request {
     parentIndex: item.parentIndex,
     quality,
     poster: (episode ? item.thumb : null) ?? item.poster,
+    cover: episode ? item.poster : null,
+    artKey: null,
     durationMs: item.durationMs ?? 0,
     url: null,
   };
@@ -152,7 +171,10 @@ export async function downloadMusic(item: Item) {
       index: single ? (item.index ?? 1) : i + 1,
       parentIndex: null,
       quality: "original",
-      poster: item.poster ?? t.cover,
+      // La pochette de son album ; une playlist garde son image pour son dossier.
+      poster: t.cover ?? item.poster,
+      cover: single || item.kind === "album" ? null : item.poster,
+      artKey: t.albumKey ?? t.ratingKey,
       durationMs: t.durationMs,
       url: t.url,
     })),

@@ -63,7 +63,7 @@ impl PlayTurn {
 pub(crate) const SUPERSEDED: &str = "PLAYBACK_SUPERSEDED";
 
 /// Remplace la lecture en cours par celle que `launch` démarre, si elle est toujours celle attendue.
-fn start_player(state: &AppState, turn: u64, launch: impl FnOnce() -> anyhow::Result<PlayerControl>) -> anyhow::Result<()> {
+pub(crate) fn start_player(state: &AppState, turn: u64, launch: impl FnOnce() -> anyhow::Result<PlayerControl>) -> anyhow::Result<()> {
     let mut slot = state.player.lock().unwrap();
     if !state.play_turn.is_current(turn) {
         return Err(anyhow!(SUPERSEDED));
@@ -121,6 +121,22 @@ pub async fn play(
         return Err(anyhow!(SUPERSEDED).into());
     }
 
+    Ok(start_video(app, &state, turn, player::Reporter::Server(server), mpv, session, rating_key, info)?)
+}
+
+/// Lance mpv sur une vidéo, dans la fenêtre de Maku quand c'est possible (voir `play`), la progression allant à
+/// `reporter` : au serveur, ou dans les téléchargements pour une vidéo lue hors ligne.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn start_video(
+    app: AppHandle,
+    state: &AppState,
+    turn: u64,
+    reporter: player::Reporter,
+    mpv: std::path::PathBuf,
+    session: String,
+    rating_key: String,
+    info: plex::PlayInfo,
+) -> anyhow::Result<NowPlaying> {
     #[cfg(windows)]
     let parent = Some(
         app.get_webview_window("main")
@@ -155,10 +171,10 @@ pub async fn play(
     let entries = vec![Entry { rating_key, duration_ms: info.duration_ms, url: String::new() }];
     #[cfg(target_os = "linux")]
     if in_window {
-        start_player(&state, turn, || player::launch_in_window(app, server, mpv, session, entries, info))?;
+        start_player(state, turn, || player::launch_in_window(app, reporter, mpv, session, entries, info))?;
         return Ok(now);
     }
-    start_player(&state, turn, || player::launch(app, server, mpv, session, entries, Source::Video { info, parent, under, screen }))?;
+    start_player(state, turn, || player::launch(app, reporter, mpv, session, entries, Source::Video { info, parent, under, screen }))?;
     Ok(now)
 }
 
@@ -357,7 +373,7 @@ pub async fn play_music(
         .map(|t| Entry { rating_key: t.rating_key.clone(), duration_ms: t.duration_ms, url: t.url.clone() })
         .collect();
     let urls = tracks.iter().map(|t| t.url.clone()).collect();
-    start_player(&state, turn, || player::launch(app, server, mpv, session.clone(), entries, Source::Music { urls, start: index }))?;
+    start_player(&state, turn, || player::launch(app, player::Reporter::Server(server), mpv, session.clone(), entries, Source::Music { urls, start: index }))?;
     Ok(MusicQueue { session, tracks, index })
 }
 

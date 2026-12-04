@@ -86,6 +86,16 @@ pub struct Download {
     /// Adresse de l'affiche sur le serveur (téléchargée avec le média).
     #[serde(default)]
     pub poster_url: Option<String>,
+    /// Épisode : la jaquette de sa série (fichier, et son adresse sur le serveur), pour son dossier dans la page des
+    /// téléchargements ; l'affiche (`poster`), elle, est l'image de l'épisode.
+    #[serde(default)]
+    pub cover: Option<String>,
+    #[serde(default)]
+    pub cover_url: Option<String>,
+    /// Clé sous laquelle l'affiche est enregistrée, partagée par les titres qui ont la même (l'album d'un titre de
+    /// musique). Absente des titres de musique des premières versions, rangés sous leur playlist.
+    #[serde(default)]
+    pub art_key: Option<String>,
     #[serde(default)]
     pub url: Option<String>,
 }
@@ -105,6 +115,12 @@ pub struct Request {
     pub parent_index: Option<u32>,
     pub quality: String,
     pub poster: Option<String>,
+    /// Épisode : la jaquette de sa série ; titre d'une playlist : l'image de la playlist.
+    #[serde(default)]
+    pub cover: Option<String>,
+    /// Titre de musique : son album, dont il partage la pochette.
+    #[serde(default)]
+    pub art_key: Option<String>,
     pub duration_ms: u64,
     /// Titre de musique : son fichier sur le serveur (celui de la file de lecture).
     pub url: Option<String>,
@@ -135,6 +151,37 @@ fn now() -> u64 {
 /// Nom de fichier sans caractère gênant.
 fn safe(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
+}
+
+/// Fichier de l'affiche d'un téléchargement : l'image de l'épisode lui-même ; pour un titre de musique, la pochette
+/// de son album (partagée par ses titres) ; pour un film, la sienne.
+fn art_name(d: &Download) -> String {
+    let key = match &d.art_key {
+        Some(key) => key,
+        None if d.kind == "episode" => &d.rating_key,
+        None => d.group_key.as_ref().unwrap_or(&d.rating_key),
+    };
+    format!("{}.jpg", safe(&format!("art-{key}")))
+}
+
+/// Image du dossier, partagée par ses titres : la jaquette de la série d'un épisode, l'image de la playlist d'un
+/// titre de musique. Un album n'en a pas besoin : son dossier prend la pochette de ses titres.
+fn cover_name(d: &Download) -> Option<String> {
+    let group = d.group_key.as_ref()?;
+    let playlist = d.kind == "track" && d.art_key.as_ref().is_some_and(|album| album != group);
+    (d.kind == "episode" || playlist).then(|| format!("{}.jpg", safe(&format!("cover-{group}"))))
+}
+
+/// Titre de musique des premières versions : rangé sous sa playlist, avec l'image de la playlist pour affiche.
+fn old_track(d: &Download) -> bool {
+    d.kind == "track" && d.art_key.is_none()
+}
+
+/// Images à (re)chercher : une affiche pas encore là, ou celle d'un épisode enregistrée sous la clé de sa série (les
+/// premières versions la partageaient entre tous les épisodes), ou l'image du dossier ; et les titres de musique des
+/// premières versions, qui avaient tous celle de leur playlist.
+fn needs_art(d: &Download) -> bool {
+    old_track(d) || (d.poster_url.is_some() && d.poster.as_deref() != Some(art_name(d).as_str())) || (cover_name(d).is_some() && d.cover.is_none())
 }
 
 /// Extension du fichier d'origine, d'après son adresse (`…/file.mkv?…`), sinon `.mkv`.
@@ -190,6 +237,23 @@ fn range_total(content_range: Option<&str>) -> Option<u64> {
 fn validator(headers: &reqwest::header::HeaderMap) -> Option<String> {
     let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
     text("etag").filter(|e| !e.starts_with("W/")).or_else(|| text("last-modified"))
+}
+
+/// Ordinateur : une vidéo téléchargée, prête pour mpv. Elle reprend où elle s'était arrêtée, ou au début si elle avait
+/// été vue jusqu'au bout ; les pistes sont celles du fichier, au choix de mpv.
+pub fn play_info(d: &Download, dir: &Path) -> crate::plex::PlayInfo {
+    let finished = d.watched || d.position_ms as f64 > d.duration_ms as f64 * 0.95;
+    crate::plex::PlayInfo {
+        url: dir.join(&d.file).to_string_lossy().into_owned(),
+        title: d.show_title.clone().unwrap_or_else(|| d.title.clone()),
+        subtitle: if d.show_title.is_some() { Some(d.title.clone()) } else { d.subtitle.clone() },
+        offset_ms: if finished { 0 } else { d.position_ms },
+        duration_ms: d.duration_ms,
+        aid: None,
+        sid: "auto".into(),
+        sub_files: Vec::new(),
+        sub_tracks: Vec::new(),
+    }
 }
 
 impl Offline {
@@ -280,6 +344,9 @@ impl Offline {
                 validator: None,
                 added: now(),
                 poster_url: r.poster,
+                cover: None,
+                cover_url: r.cover,
+                art_key: r.art_key,
                 url: r.url,
             });
         }
@@ -320,10 +387,9 @@ impl Offline {
             if !d.file.is_empty() {
                 let _ = std::fs::remove_file(self.dir.join(&d.file));
             }
-            // L'affiche peut servir à d'autres titres (album, série) : gardée tant qu'un autre s'en sert.
-            if let Some(p) = d.poster.filter(|p| !self.list().iter().any(|o| o.poster.as_deref() == Some(p))) {
-                let _ = std::fs::remove_file(self.dir.join(p));
-            }
+            // L'affiche et la jaquette peuvent servir à d'autres titres (album, série) : gardées tant qu'un autre s'en sert.
+            self.drop_unused(d.poster.as_deref());
+            self.drop_unused(d.cover.as_deref());
         }
         self.save();
     }
@@ -367,6 +433,15 @@ impl Offline {
         }
         let me = self.clone();
         tauri::async_runtime::spawn(async move {
+            // Images des téléchargements terminés à compléter : épisodes d'avant la jaquette de leur série.
+            let mut changed = false;
+            for d in me.list().into_iter().filter(|d| d.server == server_key && d.status == Status::Done && needs_art(d)) {
+                me.fetch_art(&http, &server, &d).await;
+                changed = true;
+            }
+            if changed {
+                let _ = app.emit("offline-changed", ());
+            }
             loop {
                 let next = me
                     .list()
@@ -443,25 +518,81 @@ impl Offline {
         self.stop.lock().unwrap().contains(id)
     }
 
-    async fn fetch(&self, app: &AppHandle, http: &reqwest::Client, server: &MediaServer, d: &Download) -> Result<()> {
-        tokio::fs::create_dir_all(&self.dir).await?;
-        // Affiche, une fois pour toutes (partagée par les titres d'un même album).
-        if d.poster.is_none() {
-            if let Some(url) = &d.poster_url {
-                let name = format!("{}.jpg", safe(&format!("art-{}", d.group_key.as_deref().unwrap_or(&d.rating_key))));
-                let path = self.dir.join(&name);
-                if !path.exists() {
-                    if let Ok(resp) = http.get(url).send().await.and_then(|r| r.error_for_status()) {
-                        if let Ok(bytes) = resp.bytes().await {
-                            let _ = tokio::fs::write(&path, &bytes).await;
-                        }
-                    }
-                }
-                if path.exists() {
-                    self.update(&d.id, |x| x.poster = Some(name));
+    /// Supprime une image du dossier si plus aucun téléchargement ne s'en sert.
+    fn drop_unused(&self, name: Option<&str>) {
+        if let Some(p) = name.filter(|p| !self.list().iter().any(|o| o.poster.as_deref() == Some(p) || o.cover.as_deref() == Some(p))) {
+            let _ = std::fs::remove_file(self.dir.join(p));
+        }
+    }
+
+    /// Enregistre une image du serveur sous ce nom, si elle n'y est pas déjà. Vrai si le fichier est là.
+    async fn save_image(&self, http: &reqwest::Client, url: &str, name: &str) -> bool {
+        let path = self.dir.join(name);
+        if !path.exists() {
+            if let Ok(resp) = http.get(url).send().await.and_then(|r| r.error_for_status()) {
+                if let Ok(bytes) = resp.bytes().await {
+                    let _ = tokio::fs::write(&path, &bytes).await;
                 }
             }
         }
+        path.exists()
+    }
+
+    /// Affiche du titre et, pour un épisode, jaquette de sa série : une fois pour toutes (une pochette est partagée par
+    /// les titres d'un même album, une jaquette par les épisodes d'une même série).
+    async fn fetch_art(&self, http: &reqwest::Client, server: &MediaServer, d: &Download) {
+        if !needs_art(d) {
+            return;
+        }
+        let _ = tokio::fs::create_dir_all(&self.dir).await;
+        // Titre de musique des premières versions : son album et sa pochette, demandés au serveur ; l'image qu'il
+        // avait (celle de sa playlist) devient celle du dossier.
+        let fixed;
+        let d = if old_track(d) {
+            let Ok(meta) = server.metadata(&d.rating_key).await else { return };
+            let album = meta.item.album_key.unwrap_or_else(|| d.rating_key.clone());
+            let playlist = d.poster_url.clone().filter(|_| d.group_key.as_ref() != Some(&album));
+            self.update(&d.id, |x| {
+                x.art_key = Some(album.clone());
+                x.poster_url = meta.item.poster.clone().or(x.poster_url.clone());
+                x.cover_url = playlist.clone();
+            });
+            let Some(again) = self.list().into_iter().find(|x| x.id == d.id) else { return };
+            fixed = again;
+            &fixed
+        } else {
+            d
+        };
+        let name = art_name(d);
+        if let Some(url) = d.poster_url.as_deref().filter(|_| d.poster.as_deref() != Some(name.as_str())) {
+            if self.save_image(http, url, &name).await {
+                self.update(&d.id, |x| x.poster = Some(name.clone()));
+                // Ancienne affiche partagée par toute la série : retirée quand plus aucun épisode ne s'en sert.
+                self.drop_unused(d.poster.as_deref());
+            }
+        }
+        let Some(cover) = cover_name(d).filter(|_| d.cover.is_none()) else { return };
+        // Téléchargements d'avant l'image du dossier : son adresse est demandée au serveur (série ou playlist).
+        let url = match &d.cover_url {
+            Some(url) => Some(url.clone()),
+            None => match d.group_key.as_deref() {
+                Some(group) => server.metadata(group).await.ok().and_then(|m| m.item.poster),
+                None => None,
+            },
+        };
+        if let Some(url) = url {
+            if self.save_image(http, &url, &cover).await {
+                self.update(&d.id, |x| {
+                    x.cover = Some(cover.clone());
+                    x.cover_url = Some(url.clone());
+                });
+            }
+        }
+    }
+
+    async fn fetch(&self, app: &AppHandle, http: &reqwest::Client, server: &MediaServer, d: &Download) -> Result<()> {
+        tokio::fs::create_dir_all(&self.dir).await?;
+        self.fetch_art(http, server, d).await;
         if d.quality == "original" {
             self.fetch_original(app, http, server, d).await
         } else {
@@ -702,6 +833,151 @@ mod tests {
         left.sort();
         // Ni le même titre dans une autre qualité, ni un autre titre au nom voisin, ni l'affiche.
         assert_eq!(left, ["art-12.jpg", "plex_a-12-720.ts", "plex_a-12-original-bis.mkv"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn lecture_d_une_video_telechargee_sur_ordinateur() {
+        let dir = std::env::temp_dir().join(format!("maku-offline-{}", uuid::Uuid::new_v4().simple()));
+        let offline = super::Offline::new(dir.clone());
+        let request = super::Request {
+            rating_key: "12".into(),
+            kind: "episode".into(),
+            title: "Le Phare".into(),
+            subtitle: Some("S1 · É2".into()),
+            show_title: Some("Les Gardiens".into()),
+            group_key: None,
+            group_title: None,
+            index: Some(2),
+            parent_index: Some(1),
+            quality: "original".into(),
+            poster: None,
+            cover: None,
+            art_key: None,
+            duration_ms: 100_000,
+            url: None,
+        };
+        let mut d = offline.add("plex_a", request);
+        d.file = "plex_a-12-original.mkv".into();
+        // Épisode : la série en titre, l'épisode dessous ; reprise où il s'était arrêté.
+        d.position_ms = 40_000;
+        let info = super::play_info(&d, &dir);
+        assert_eq!(info.url, dir.join("plex_a-12-original.mkv").to_string_lossy());
+        assert_eq!((info.title.as_str(), info.subtitle.as_deref()), ("Les Gardiens", Some("Le Phare")));
+        assert_eq!((info.offset_ms, info.duration_ms, info.sid.as_str()), (40_000, 100_000, "auto"));
+        // Vu presque jusqu'au bout, ou déjà vu : il repart du début.
+        d.position_ms = 96_000;
+        assert_eq!(super::play_info(&d, &dir).offset_ms, 0);
+        d.position_ms = 40_000;
+        d.watched = true;
+        assert_eq!(super::play_info(&d, &dir).offset_ms, 0);
+        // Film : son titre, et son sous-titre à lui.
+        d.show_title = None;
+        assert_eq!(super::play_info(&d, &dir).title, "Le Phare");
+        assert_eq!(super::play_info(&d, &dir).subtitle.as_deref(), Some("S1 · É2"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn chaque_episode_a_son_image_et_son_dossier_la_jaquette_de_la_serie() {
+        let dir = std::env::temp_dir().join(format!("maku-offline-{}", uuid::Uuid::new_v4().simple()));
+        let offline = super::Offline::new(dir.clone());
+        let episode = |key: &str| super::Request {
+            rating_key: key.into(),
+            kind: "episode".into(),
+            title: "Épisode".into(),
+            subtitle: None,
+            show_title: Some("Les Gardiens".into()),
+            group_key: Some("serie-7".into()),
+            group_title: Some("Les Gardiens".into()),
+            index: Some(1),
+            parent_index: Some(1),
+            quality: "original".into(),
+            poster: Some(format!("http://serveur/{key}.jpg")),
+            cover: Some("http://serveur/serie-7.jpg".into()),
+            art_key: None,
+            duration_ms: 100_000,
+            url: None,
+        };
+        let a = offline.add("plex_a", episode("21"));
+        let b = offline.add("plex_a", episode("22"));
+        // Deux épisodes, deux images ; une seule jaquette, celle de la série.
+        assert_eq!((super::art_name(&a), super::art_name(&b)), ("art-21.jpg".to_string(), "art-22.jpg".to_string()));
+        assert_eq!((super::cover_name(&a), super::cover_name(&b)), (Some("cover-serie-7.jpg".into()), Some("cover-serie-7.jpg".into())));
+        assert_eq!(a.cover_url.as_deref(), Some("http://serveur/serie-7.jpg"));
+        assert!(super::needs_art(&a));
+
+        // Images en place : plus rien à chercher.
+        let mut done = a.clone();
+        done.poster = Some("art-21.jpg".into());
+        done.cover = Some("cover-serie-7.jpg".into());
+        assert!(!super::needs_art(&done));
+        // Épisode d'une version précédente : l'image enregistrée sous la clé de la série, sans jaquette. À corriger.
+        let mut old = done.clone();
+        old.poster = Some("art-serie-7.jpg".into());
+        assert!(super::needs_art(&old));
+        let mut old = done.clone();
+        old.cover = None;
+        old.cover_url = None;
+        assert!(super::needs_art(&old));
+
+        // Musique, un album : la pochette partagée par ses titres, sans image de dossier à part.
+        let mut track = done.clone();
+        track.kind = "track".into();
+        track.group_key = Some("album-3".into());
+        track.art_key = Some("album-3".into());
+        track.cover = None;
+        track.poster = Some("art-album-3.jpg".into());
+        assert_eq!(super::art_name(&track), "art-album-3.jpg");
+        assert_eq!(super::cover_name(&track), None);
+        assert!(!super::needs_art(&track));
+        // Une playlist : chaque titre la pochette de son album, le dossier l'image de la playlist.
+        let mut listed = track.clone();
+        listed.group_key = Some("playlist-9".into());
+        assert_eq!(super::art_name(&listed), "art-album-3.jpg");
+        assert_eq!(super::cover_name(&listed), Some("cover-playlist-9.jpg".into()));
+        assert!(super::needs_art(&listed));
+        listed.cover = Some("cover-playlist-9.jpg".into());
+        assert!(!super::needs_art(&listed));
+        // Titre des premières versions (sans album connu) : à corriger, même avec une image.
+        listed.art_key = None;
+        assert!(super::old_track(&listed) && super::needs_art(&listed));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn une_image_reste_tant_qu_un_telechargement_s_en_sert() {
+        let dir = std::env::temp_dir().join(format!("maku-offline-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let offline = super::Offline::new(dir.clone());
+        let request = |key: &str| super::Request {
+            rating_key: key.into(),
+            kind: "episode".into(),
+            title: "Épisode".into(),
+            subtitle: None,
+            show_title: None,
+            group_key: Some("serie-7".into()),
+            group_title: None,
+            index: None,
+            parent_index: None,
+            quality: "original".into(),
+            poster: None,
+            cover: None,
+            art_key: None,
+            duration_ms: 1,
+            url: None,
+        };
+        let a = offline.add("plex_a", request("21"));
+        let b = offline.add("plex_a", request("22"));
+        std::fs::write(dir.join("cover-serie-7.jpg"), b"x").unwrap();
+        for d in [&a, &b] {
+            offline.update(&d.id, |x| x.cover = Some("cover-serie-7.jpg".into()));
+        }
+        // La jaquette de la série reste tant qu'un de ses épisodes est sur l'appareil.
+        offline.remove(&a.id);
+        assert!(dir.join("cover-serie-7.jpg").exists());
+        offline.remove(&b.id);
+        assert!(!dir.join("cover-serie-7.jpg").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 

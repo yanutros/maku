@@ -2,9 +2,10 @@
   import { api, errorText, isMusic, type Item } from "../lib/api";
   import { go, nav, reload, toast } from "../lib/nav.svelte";
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
-  import { canDownload, downloadMusic } from "../lib/offline.svelte";
+  import { canDownload, downloadItem, downloadMusic, offline, removeDownload, type Quality } from "../lib/offline.svelte";
   import Icon from "./Icon.svelte";
   import Stars from "./Stars.svelte";
+  import QualityChoice from "./QualityChoice.svelte";
   import { t } from "../lib/i18n";
 
   // Menu « ⋮ » d'une jaquette ou d'un titre : actions de lecture, file d'attente et playlists (musique),
@@ -19,10 +20,16 @@
   const editable = $derived(item.kind !== "playlist");
 
   let el = $state<HTMLElement>();
+  // Hauteur du menu, relue quand il passe au choix de la qualité (plus haut).
+  let height = $state(300);
+  $effect(() => {
+    void choosing;
+    if (el) height = el.offsetHeight;
+  });
   // Le menu reste dans la fenêtre, même ouvert près d'un bord.
   const pos = $derived.by(() => {
     const w = 240;
-    const h = el?.offsetHeight ?? 300;
+    const h = height;
     return {
       left: Math.min(menu.x, window.innerWidth - w - 12),
       top: Math.min(menu.y, window.innerHeight - h - 12),
@@ -112,6 +119,15 @@
 
   // Le compte a le droit de télécharger (Android) : un titre, un album ou une playlist, pour l'hors-ligne.
   const downloadable = $derived(music && item.kind !== "artist" && canDownload());
+  // Un film ou un épisode seul : « Télécharger… » mène au choix de la qualité, dans ce même menu.
+  const videoDownload = $derived(!music && item.playable && (item.kind === "movie" || item.kind === "episode") && canDownload());
+  const saved = $derived(offline.items.find((d) => d.ratingKey === item.ratingKey));
+  let choosing = $state(false);
+
+  function download(quality: Quality) {
+    const it = item;
+    run(() => downloadItem(it, quality), t("offline.started"));
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && close()} onresize={close} />
@@ -120,6 +136,9 @@
 <div class="backdrop" onclick={close} oncontextmenu={(e) => (e.preventDefault(), close())}></div>
 <div class="menu" bind:this={el} style:left="{pos.left}px" style:top="{pos.top}px" role="menu">
   <div class="head">{item.showTitle && item.kind === "episode" ? item.showTitle : item.title}</div>
+  {#if choosing}
+    <QualityChoice onpick={download} />
+  {:else}
   <!-- Plex : la note de l'utilisateur (Jellyfin et Emby n'ont que « J'aime »). -->
   {#if rateable}
     <div class="rating"><Stars {item} size={17} /></div>
@@ -142,6 +161,11 @@
     {/if}
     {#if (item.viewOffsetMs ?? 0) > 0}
       <button role="menuitem" onclick={removeContinue}><Icon name="x" size={16} /> {t("tvMenu.removeContinue")}</button>
+    {/if}
+    {#if videoDownload && saved}
+      <button role="menuitem" onclick={() => run(() => removeDownload(saved.id))}><Icon name="x" size={16} /> {t("offline.remove")}</button>
+    {:else if videoDownload}
+      <button role="menuitem" onclick={() => (choosing = true)}><Icon name="download" size={16} /> {t("cardMenu.downloadVideo")}</button>
     {/if}
   {/if}
   {#if music}
@@ -191,6 +215,7 @@
       <button role="menuitem" onclick={() => ((nav.matching = item), close())}><Icon name="link" size={16} /> {t("fixMatch.open")}</button>
       <button role="menuitem" onclick={unmatch}><Icon name="unlink" size={16} /> {t("fixMatch.unmatch")}</button>
     {/if}
+  {/if}
   {/if}
 </div>
 

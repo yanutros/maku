@@ -1,7 +1,7 @@
 // Mode démo : Maku tourne dans un navigateur, sans serveur Plex, avec une bibliothèque fictive.
 // Sert à produire les captures d'écran du README. Ouvrir http://localhost:1420/?demo=accueil
 // (vues : accueil, films, categories, fiche, seerr, decouvrir, stats, musique, lecteur).
-import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { mockConvertFileSrc, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type {
   Genre,
   Hub,
@@ -571,7 +571,7 @@ function sectionList(a: Args): Item[] {
 let tracearrLoggedIn = false;
 
 /** Téléchargements fictifs : 24 titres d'une playlist, deux saisons d'une série (l'une en cours) et un film. */
-const offlineItem = (o: Record<string, unknown>) => ({
+const offlineItem = <T extends Record<string, unknown>>(o: T) => ({
   server: "plex:demo",
   subtitle: null,
   showTitle: null,
@@ -582,6 +582,7 @@ const offlineItem = (o: Record<string, unknown>) => ({
   quality: "original",
   file: "",
   poster: null,
+  cover: null,
   size: 12_000_000,
   done: 12_000_000,
   status: "done",
@@ -611,11 +612,17 @@ let offlineItems = [
         size: 400_000_000,
         // Deuxième saison : encore en cours de téléchargement.
         ...(season === 2 && i > 1 ? { status: "queued", done: 0 } : { done: 400_000_000 }),
+        // `&affiches` : l'image de chaque épisode, et la jaquette de la série (fichiers absents de la démo).
+        ...(new URLSearchParams(location.search).has("affiches") ? { poster: `ep-${season}-${i}.jpg`, cover: "cover-show-1.jpg" } : {}),
       }),
     ),
   ),
   offlineItem({ id: "film-1", ratingKey: "film-1", kind: "movie", title: "Le Phare", size: 2_100_000_000, done: 2_100_000_000, durationMs: 6_000_000 }),
 ];
+
+/** Lectures et ajouts de téléchargements demandés (les tests les relisent). */
+const offlinePlays: Record<string, unknown>[] = [];
+(window as unknown as { __offlinePlays: unknown }).__offlinePlays = offlinePlays;
 
 /** Titres de la liste de visionnage (identifiants plex://). */
 const watchlist = new Set<string>();
@@ -784,12 +791,30 @@ function handle(cmd: string, a: Args): unknown {
       return null;
     // Téléchargements de l'appareil (`?demo=telechargements`) : une playlist, deux saisons d'une série et un film.
     case "offline_list":
-      return { dir: "/demo", items: offlineItems };
+      // `&aucun-telechargement` : rien sur l'appareil.
+      return { dir: "/demo", items: new URLSearchParams(location.search).has("aucun-telechargement") ? [] : offlineItems };
     case "offline_remove":
       offlineItems = offlineItems.filter((d) => d.id !== a.id);
       return null;
     case "offline_allowed":
-      return true;
+      // `&sans-droit` : l'administrateur n'a pas donné le droit de télécharger.
+      return !new URLSearchParams(location.search).has("sans-droit");
+    // Ordinateur : un téléchargement lu par mpv (les tests relisent les demandes).
+    case "offline_play":
+      offlinePlays.push({ id: a.id });
+      return { session: "demo-offline", title: offlineItems.find((d) => d.id === a.id)?.title ?? "", subtitle: null, embedded: true, under: false };
+    case "offline_play_music":
+      offlinePlays.push({ ids: a.ids, index: a.index });
+      return "offline-music";
+    case "offline_add":
+    {
+      const requests = a.requests as ({ ratingKey: string; quality: string } & Record<string, unknown>)[];
+      offlinePlays.push({ add: requests.map((r) => `${r.ratingKey}:${r.quality}`), images: requests.map((r) => [r.poster, r.cover]) });
+      // En file d'attente, comme sur l'appareil : la fiche montre aussitôt l'avancement.
+      const added = requests.map((r) => offlineItem({ ...r, id: `dl-${r.ratingKey}`, status: "queued", done: 0 }));
+      offlineItems = [...offlineItems.filter((d) => !added.some((n) => n.id === d.id)), ...(added as unknown as typeof offlineItems)];
+      return added;
+    }
     // Liste de visionnage du compte Plex (menu d'un film ou d'une série).
     case "plex_watchlisted":
       return watchlist.has(a.guid);
@@ -1029,6 +1054,8 @@ function handle(cmd: string, a: Args): unknown {
       return demoReleases;
     // `?demo=…&android` : Android, avec son lecteur natif (les tests fournissent le pont, `MakuBridge`).
     case "platform":
+      // `&ordinateur` : Windows, avec mpv (téléchargements lus hors ligne par mpv).
+      if (new URLSearchParams(location.search).has("ordinateur")) return "windows";
       return new URLSearchParams(location.search).has("android") ? "android" : null;
     // Progression envoyée au serveur, et fin signalée à mpv : notées pour les tests.
     case "report_timeline":
@@ -1044,6 +1071,11 @@ function handle(cmd: string, a: Args): unknown {
       return { session: "demo-conversion", url: `demo://conversion?copy=${a.copyVideo ? 1 : 0}`, title: findItem(a.ratingKey)?.title ?? "", subtitle: null, offsetMs: 0, durationMs: 128 * 60_000 };
     case "play_music":
       return { session: "demo-music", tracks: queue(a.ratingKey), index: 2 };
+    // File d'un album, ou d'une playlist (deux titres de chacun des trois premiers albums, chacun avec sa pochette).
+    case "music_queue": {
+      const playlist = playlists.some((p) => p.ratingKey === a.ratingKey);
+      return { session: "demo-music", tracks: playlist ? albums.slice(0, 3).flatMap((al) => queue(al.ratingKey).slice(0, 2)) : queue(a.ratingKey), index: 0 };
+    }
     case "seerr_trending":
     case "seerr_slider":
     case "seerr_search":
@@ -1270,6 +1302,8 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
     },
     { shouldMockEvents: true },
   );
+  // Adresses des fichiers de l'appareil (téléchargements), comme les donne Tauri.
+  mockConvertFileSrc("windows");
 
   return async () => {
     const { go } = await import("./nav.svelte");
@@ -1291,10 +1325,12 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
         await showReleaseNotes();
         return;
       }
-      // Téléchargements (Android seulement) : la démo se présente comme un téléphone Android.
+      // Téléchargements : la démo se présente comme un téléphone Android (`&ordinateur` : comme un ordinateur).
       case "telechargements": {
         const { device } = await import("./device");
-        device.os = "android";
+        if (!new URLSearchParams(location.search).has("ordinateur")) device.os = "android";
+        // Le droit de télécharger, redemandé pour cet appareil (la page n'existe pas sans lui).
+        await (await import("./offline.svelte")).checkOfflineAllowed();
         go({ name: "downloads" });
         return;
       }

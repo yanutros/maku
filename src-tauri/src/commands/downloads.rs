@@ -1,4 +1,4 @@
-//! Téléchargements pour la lecture hors ligne (Android) et progression renvoyée au serveur plus tard.
+//! Téléchargements pour la lecture hors ligne (Android, et ordinateur avec mpv) et progression renvoyée au serveur plus tard.
 
 use crate::*;
 
@@ -69,4 +69,45 @@ pub async fn offline_sync(app: AppHandle, state: State<'_, AppState>) -> CmdResu
     let sent = state.offline.sync(&server, &key).await;
     offline_kick(&app, &state);
     Ok(sent)
+}
+
+/// Téléchargement terminé, d'après son identifiant.
+fn done(state: &AppState, id: &str) -> anyhow::Result<offline::Download> {
+    state
+        .offline
+        .list()
+        .into_iter()
+        .find(|d| d.id == id && d.status == offline::Status::Done)
+        .ok_or_else(|| anyhow!(crate::i18n::tr("offline.missing")))
+}
+
+/// Ordinateur : lit une vidéo téléchargée par mpv, sans le serveur. La progression reste sur l'appareil et lui est
+/// renvoyée plus tard (`offline_sync`), comme sur Android.
+#[tauri::command]
+pub async fn offline_play(app: AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<super::playback::NowPlaying> {
+    let d = done(&state, &id)?;
+    let turn = state.play_turn.begin();
+    let mpv = player::find_mpv(state.cfg().mpv_path.as_deref())?;
+    let info = offline::play_info(&d, state.offline.dir());
+    let reporter = player::Reporter::Offline { store: state.offline.clone(), id: d.id.clone() };
+    let session = uuid::Uuid::new_v4().simple().to_string();
+    Ok(super::playback::start_video(app, &state, turn, reporter, mpv, session, d.rating_key, info)?)
+}
+
+/// Ordinateur : lit par mpv des titres de musique téléchargés (un album, une playlist), à partir de `index`.
+#[tauri::command]
+pub async fn offline_play_music(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>, index: usize) -> CmdResult<String> {
+    let tracks = ids.iter().map(|id| done(&state, id)).collect::<anyhow::Result<Vec<_>>>()?;
+    if tracks.is_empty() {
+        return Err(anyhow!(crate::i18n::tr("app.nothingToPlay")).into());
+    }
+    let turn = state.play_turn.begin();
+    let mpv = player::find_mpv(state.cfg().mpv_path.as_deref())?;
+    let urls: Vec<String> = tracks.iter().map(|d| state.offline.dir().join(&d.file).to_string_lossy().into_owned()).collect();
+    let entries = tracks.iter().zip(&urls).map(|(d, url)| Entry { rating_key: d.rating_key.clone(), duration_ms: d.duration_ms, url: url.clone() }).collect();
+    // Le nom que l'interface donne à cette file (`OFFLINE_MUSIC`) : la fin de mpv y est reconnue.
+    let session = "offline-music".to_string();
+    let start = index.min(urls.len() - 1);
+    super::playback::start_player(&state, turn, || player::launch(app, player::Reporter::Silent, mpv, session.clone(), entries, Source::Music { urls, start }))?;
+    Ok(session)
 }

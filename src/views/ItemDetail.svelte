@@ -183,6 +183,12 @@
     }
   }
 
+  /** Fiche d'une série, « Télécharger la série » : les épisodes de toutes ses saisons, dans l'ordre (sans les spéciaux). */
+  async function showEpisodes() {
+    const seasons = children.filter((s) => s.kind === "season" && s.index !== 0);
+    return (await Promise.all(seasons.map((s) => api.children(s.ratingKey)))).flat();
+  }
+
   /**
    * Charge la fiche. `again` : rechargement après une lecture (état « vu », reprise) ; dans une saison ouverte
    * depuis un épisode, la sélection reste alors sur l'épisode visé (le dernier lu), au lieu de revenir à celui
@@ -636,16 +642,10 @@
               {t("item.playTitle", { title: nextUp.title })}
             </button>
           {/if}
-          <!-- Android : film ou épisode, ou toute la saison, à regarder hors ligne. -->
-          {#if canDownload() && view.playable && (view.kind === "movie" || view.kind === "episode")}
-            <DownloadButton item={view} />
-          {:else if canDownload() && item.kind === "season" && children.length}
-            <DownloadButton {item} episodes={children} />
-          {/if}
           {#if !collection && (view.kind === "movie" || view.kind === "show")}
-            <button class="btn big" disabled={trailerBusy} onclick={openTrailer} title={t("item.trailer")}>
+            <button class="btn big trailer" disabled={trailerBusy} onclick={openTrailer} title={t("item.trailer")} aria-label={t("item.trailer")}>
               <Icon name="film" size={18} />
-              {t("item.trailer")}
+              <span class="label">{t("item.trailer")}</span>
             </button>
           {/if}
           <!-- Reprise en cours : recommencer depuis le début, avec les autres boutons ronds (après la bande-annonce). -->
@@ -713,6 +713,14 @@
                 <Icon name="more" size={20} />
               </button>
             {/if}
+          {/if}
+          <!-- Hors ligne (ordinateur, téléphone, tablette) : film ou épisode, saison ou série, un bouton rond en dernier. -->
+          {#if canDownload() && view.playable && (view.kind === "movie" || view.kind === "episode")}
+            <DownloadButton item={view} round />
+          {:else if canDownload() && item.kind === "season" && children.length}
+            <DownloadButton {item} episodes={children} round />
+          {:else if canDownload() && item.kind === "show" && children.length}
+            <DownloadButton {item} loadEpisodes={showEpisodes} round />
           {/if}
         </div>
         {#if trailerMissing}<p class="muted small no-trailer">{t("item.noTrailer")}</p>{/if}
@@ -993,7 +1001,9 @@
     font-size: 16px;
   }
 
-  .btn.round.big {
+  .btn.round.big,
+  /* Le bouton rond Télécharger (DownloadButton), à la taille et dans le style de ses voisins. */
+  .actions :global(.download > .btn.round) {
     width: 50px;
     border-color: #ffffff40;
     background: #00000059;
@@ -1219,7 +1229,31 @@
 
   :global(html.phone) .actions {
     flex-wrap: wrap;
+    gap: 10px;
     margin-top: 18px;
+    --action-height: 44px;
+  }
+
+  /* Téléphone : sous « Lire », une seule rangée de boutons ronds (la bande-annonce aussi, sans son texte), pour que
+     « Télécharger » y tienne avec les autres. */
+  :global(html.phone) .actions .btn.round.big,
+  :global(html.phone) .actions :global(.download > .btn.round),
+  :global(html.phone) .actions .trailer {
+    width: 44px;
+    height: 44px;
+  }
+
+  :global(html.phone) .actions .trailer {
+    justify-content: center;
+    padding: 0;
+    border-color: #ffffff40;
+    border-radius: 50%;
+    background: #00000059;
+    backdrop-filter: blur(10px);
+  }
+
+  :global(html.phone) .actions .trailer .label {
+    display: none;
   }
 
   :global(html.phone) .actions .btn.primary {

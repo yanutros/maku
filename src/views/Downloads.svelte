@@ -13,6 +13,7 @@
     offlineQueue,
     pauseDownload,
     posterUrl,
+    coverUrl,
     removeDownload,
     resumeDownload,
     type Download,
@@ -82,7 +83,7 @@
   function playAlbum(groupKey: string, from?: Download) {
     const q = offlineQueue(groupKey);
     if (!q.tracks.length) return;
-    playOfflineMusic(q.tracks, Math.max(0, from ? q.ids.indexOf(from.id) : 0));
+    playOfflineMusic(q.tracks, Math.max(0, from ? q.ids.indexOf(from.id) : 0), q.ids);
   }
 
   async function act(f: () => Promise<unknown>) {
@@ -105,7 +106,7 @@
 </script>
 
 {#snippet row(d: Download, wide: boolean, onplay: () => void)}
-  <div class="row" class:wide>
+  <div class="row" class:wide class:square={d.kind === "track"}>
     <button class="art" disabled={d.status !== "done"} onclick={onplay} aria-label={t("item.playTitle", { title: d.title })}>
       {#if posterUrl(d)}<img src={posterUrl(d)} alt="" />{/if}
       {#if d.status === "done"}<span class="play"><Icon name="play" size={18} filled /></span>{/if}
@@ -153,7 +154,8 @@
       <div class="groups">
         {#each [...shows, ...albums] as g (g.key)}
           {@const open = !!opened[g.key]}
-          {@const cover = g.items.map(posterUrl).find((p) => p)}
+          <!-- Dossier d'une série : la jaquette de la série, plutôt que l'image d'un de ses épisodes. -->
+          {@const cover = g.items.map(coverUrl).find((p) => p) ?? g.items.map(posterUrl).find((p) => p)}
           <section class="group" class:open data-group={g.key}>
             <div class="group-head">
               <!-- Le dossier : un appui l'ouvre sur son contenu, un autre le referme. -->
@@ -325,6 +327,11 @@
   .wide .art {
     width: 112px;
     aspect-ratio: 16 / 9;
+  }
+
+  /* Musique : la pochette carrée de l'album. */
+  .square .art {
+    aspect-ratio: 1;
   }
 
   .art img {

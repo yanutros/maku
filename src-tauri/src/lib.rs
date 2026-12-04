@@ -512,6 +512,8 @@ pub fn run() {
             offline_pause,
             offline_resume,
             offline_remove,
+            offline_play,
+            offline_play_music,
             offline_progress,
             offline_sync,
             set_app_icon,

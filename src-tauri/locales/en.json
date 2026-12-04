@@ -187,6 +187,7 @@
     "tvGone": "The TV isn't answering: reopen the Seerr and Tracearr settings."
   },
   "offline": {
+    "missing": "this download is no longer on the device",
     "noSpace": "not enough space on the device",
     "interrupted": "download interrupted",
     "noStream": "the server did not provide a converted version",
@@ -194,9 +195,9 @@
     "notAllowed": "the server admin doesn't allow downloads for this account"
   },
   "users": {
-    "ownerOnly": "only the server owner can manage its users",
     "jellyfinOnly": "these settings are for Jellyfin and Emby servers",
     "unknown": "account not found on the server",
+    "ownerOnly": "only the server owner can manage its users",
     "plexOnly": "user management is available for Plex servers only",
     "needLibrary": "choose at least one library",
     "needWho": "enter an email address or a Plex username"

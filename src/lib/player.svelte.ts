@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { notePlay } from "./playlistPlays";
 import { listen } from "@tauri-apps/api/event";
-import type { QueueTrack, Track } from "./api";
+import { errorText, type QueueTrack, type Track } from "./api";
 import { t } from "./i18n";
 import { device } from "./device";
 import { nav, notify, toast } from "./nav.svelte";
@@ -126,7 +126,7 @@ function reset(video: boolean) {
 /** Session de la musique jouée depuis les téléchargements. */
 export const OFFLINE_MUSIC = "offline-music";
 
-/** Vidéo téléchargée (Android) : le fichier de l'appareil, lu par le lecteur natif, sans le serveur. */
+/** Vidéo téléchargée : le fichier de l'appareil, lu sans le serveur (lecteur natif d'Android, mpv sur ordinateur). */
 export function playOffline(d: { id: string; ratingKey: string; title: string; subtitle: string | null; showTitle: string | null; durationMs: number; positionMs: number; watched: boolean }, path: string) {
   reset(true);
   Object.assign(player, {
@@ -137,19 +137,43 @@ export function playOffline(d: { id: string; ratingKey: string; title: string; s
     native: true,
     offline: d.id,
   });
+  // Ordinateur : mpv lit le fichier, dans la fenêtre de Maku comme une vidéo du serveur ; la reprise et la progression
+  // sont réglées côté Rust (offline.rs, `offline_play`).
+  if (!player.web) {
+    player.native = false;
+    const turn = playTurn;
+    invoke<{ session: string; title: string; subtitle: string | null; embedded: boolean; under: boolean }>("offline_play", { id: d.id }).then(
+      (now) => {
+        if (turn === playTurn) Object.assign(player, now);
+      },
+      (e) => {
+        if (turn !== playTurn || superseded(e)) return;
+        player.active = false;
+        toast(errorText(e), true);
+      },
+    );
+    return;
+  }
   // Vu jusqu'au bout : on repart du début.
   const offsetMs = d.watched || d.positionMs > d.durationMs * 0.95 ? 0 : d.positionMs;
   web.startNative({ session: "", url: "file://" + path, title: player.title, subtitle: player.subtitle, offsetMs, durationMs: d.durationMs, aid: null, sid: "auto", subFiles: [] }, { audioStream: null, subtitleStream: null });
 }
 
-/** Musique téléchargée : une file de titres lus depuis l'appareil (protocole « asset » de Tauri). */
-export function playOfflineMusic(tracks: QueueTrack[], index: number) {
+/** Musique téléchargée : une file de titres lus depuis l'appareil (protocole « asset » de Tauri, mpv sur ordinateur). */
+export function playOfflineMusic(tracks: QueueTrack[], index: number, ids: string[]) {
   reset(false);
   player.session = OFFLINE_MUSIC;
   player.queue = tracks;
   player.index = index;
   player.duration = (tracks[index]?.durationMs ?? 0) / 1000;
-  web.playTrack(index);
+  if (player.web) return web.playTrack(index);
+  // Ordinateur : mpv lit les fichiers de l'appareil, comme une file venue du serveur.
+  const turn = playTurn;
+  invoke("offline_play_music", { ids, index }).catch((e) => {
+    if (turn !== playTurn || superseded(e)) return;
+    player.active = false;
+    toast(errorText(e), true);
+  });
 }
 
 export async function play(ratingKey: string, opts: PlayOptions = {}) {

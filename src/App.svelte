@@ -23,7 +23,7 @@
   import Admin from "./views/Admin.svelte";
   import Stats from "./views/Stats.svelte";
   import Downloads from "./views/Downloads.svelte";
-  import { checkOfflineAllowed, loadOffline, offlineAvailable, syncOffline } from "./lib/offline.svelte";
+  import { checkOfflineAllowed, loadOffline, offlineAvailable, showDownloads, syncOffline } from "./lib/offline.svelte";
   import { ambient } from "./lib/ambient.svelte";
   import RequestDialog from "./components/RequestDialog.svelte";
   import PlayerOverlay from "./components/PlayerOverlay.svelte";
@@ -380,7 +380,8 @@
           {:else if nav.view.name === "stats"}
             <Stats {session} onChange={refresh} />
           {:else if nav.view.name === "downloads"}
-            <Downloads />
+            <!-- Sans le droit de télécharger, la page n'existe pas (même ouverte avant que le droit ne soit retiré). -->
+            {#if showDownloads()}<Downloads />{/if}
           {:else if nav.view.name === "settings"}
             {#key nav.view.page}<Settings {session} onChange={refresh} initialPage={nav.view.page} />{/key}
           {:else if nav.view.name === "admin"}

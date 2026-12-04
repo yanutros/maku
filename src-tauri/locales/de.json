@@ -187,6 +187,7 @@
     "tvGone": "Der Fernseher antwortet nicht mehr: Öffne die Seerr- und Tracearr-Einstellungen erneut."
   },
   "offline": {
+    "missing": "dieser Download ist nicht mehr auf dem Gerät",
     "noSpace": "nicht genug Speicherplatz auf dem Gerät",
     "interrupted": "Download unterbrochen",
     "noStream": "der Server hat keine konvertierte Version geliefert",
@@ -194,9 +195,9 @@
     "notAllowed": "der Serveradministrator erlaubt für dieses Konto keine Downloads"
   },
   "users": {
-    "ownerOnly": "nur der Serverbesitzer kann seine Benutzer verwalten",
     "jellyfinOnly": "diese Einstellungen gelten für Jellyfin- und Emby-Server",
     "unknown": "Konto auf dem Server nicht gefunden",
+    "ownerOnly": "nur der Serverbesitzer kann seine Benutzer verwalten",
     "plexOnly": "die Benutzerverwaltung gibt es nur für Plex-Server",
     "needLibrary": "wähle mindestens eine Mediathek",
     "needWho": "gib eine E-Mail-Adresse oder einen Plex-Benutzernamen an"

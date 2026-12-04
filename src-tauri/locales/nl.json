@@ -187,6 +187,7 @@
     "tvGone": "De tv reageert niet meer: open de Seerr- en Tracearr-instellingen opnieuw."
   },
   "offline": {
+    "missing": "deze download staat niet meer op het apparaat",
     "noSpace": "niet genoeg ruimte op het apparaat",
     "interrupted": "download onderbroken",
     "noStream": "de server heeft geen geconverteerde versie geleverd",
@@ -194,9 +195,9 @@
     "notAllowed": "de serverbeheerder staat geen downloads toe voor dit account"
   },
   "users": {
-    "ownerOnly": "alleen de eigenaar van de server kan zijn gebruikers beheren",
     "jellyfinOnly": "deze instellingen zijn voor Jellyfin- en Emby-servers",
     "unknown": "account niet gevonden op de server",
+    "ownerOnly": "alleen de eigenaar van de server kan zijn gebruikers beheren",
     "plexOnly": "gebruikersbeheer is alleen beschikbaar voor Plex-servers",
     "needLibrary": "kies ten minste één bibliotheek",
     "needWho": "geef een e-mailadres of een Plex-gebruikersnaam op"

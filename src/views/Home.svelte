@@ -1,7 +1,7 @@
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
-  import { offline, offlineAvailable } from "../lib/offline.svelte";
+  import { offline, showDownloads } from "../lib/offline.svelte";
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { api, errorText, type Home, type Item, type SeerrMedia, type Section } from "../lib/api";
@@ -93,7 +93,7 @@
   <div class="page">
     <ErrorCard message={error} onretry={reloadView} />
     <!-- Sans réseau (train, avion) : les téléchargements restent lisibles. -->
-    {#if offlineAvailable() && offline.items.length}
+    {#if showDownloads() && offline.items.length}
       <button class="btn primary" onclick={() => go({ name: "downloads" })}><Icon name="download" size={16} /> {t("offline.open")}</button>
     {/if}
   </div>

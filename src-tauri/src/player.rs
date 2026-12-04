@@ -26,6 +26,47 @@ const REPORT_TIMEOUT: Duration = Duration::from_secs(8);
 /// Envoi de la progression en cours, mené à côté du suivi de mpv.
 type Report<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>>;
 
+/// Où va la progression d'une lecture : au serveur, ou, pour un téléchargement lu hors ligne, dans la liste des
+/// téléchargements, qui la renverra au serveur plus tard (`offline::Offline::sync`). La musique téléchargée n'en
+/// garde pas (`Silent`), comme sur Android.
+#[derive(Clone)]
+pub enum Reporter {
+    Server(MediaServer),
+    Offline { store: std::sync::Arc<crate::offline::Offline>, id: String },
+    Silent,
+}
+
+impl Reporter {
+    /// Progression en cours d'un titre (voir `progress`).
+    fn progress<'a>(&'a self, session: &'a str, rating_key: String, state: &'static str, position: f64, duration: f64) -> Option<Report<'a>> {
+        match self {
+            Self::Server(server) => Some(progress(server, session, rating_key, state, position, duration)),
+            Self::Offline { store, id } => {
+                store.set_progress(id, (position.max(0.0) * 1000.0) as u64, false);
+                None
+            }
+            Self::Silent => None,
+        }
+    }
+
+    /// Fin d'un titre (voir `finished`) : hors ligne, « vu » suit la même règle.
+    async fn finished(&self, rating_key: &str, time_ms: u64, duration_ms: u64, session: &str, over: bool) -> Result<()> {
+        match self {
+            Self::Server(server) => finished(server, rating_key, time_ms, duration_ms, session, over).await,
+            Self::Offline { store, id } => {
+                store.set_progress(id, time_ms, over || watched(time_ms, duration_ms));
+                Ok(())
+            }
+            Self::Silent => Ok(()),
+        }
+    }
+}
+
+/// Vu au-delà de `WATCHED_RATIO`.
+fn watched(time_ms: u64, duration_ms: u64) -> bool {
+    duration_ms > 0 && time_ms as f64 / duration_ms as f64 >= WATCHED_RATIO
+}
+
 /// Progression d'un titre envoyée au serveur, sans jamais dépasser `REPORT_TIMEOUT`.
 fn progress<'a>(server: &'a MediaServer, id: &'a str, rating_key: String, state: &'static str, position: f64, duration: f64) -> Report<'a> {
     let to_ms = |s: f64| (s.max(0.0) * 1000.0) as u64;
@@ -59,7 +100,7 @@ pub(crate) async fn finished(server: &MediaServer, rating_key: &str, time_ms: u6
         tokio::time::sleep(RETRY_AFTER).await;
         sent = stop().await;
     }
-    if over || (duration_ms > 0 && time_ms as f64 / duration_ms as f64 >= WATCHED_RATIO) {
+    if over || watched(time_ms, duration_ms) {
         server.set_watched(rating_key, true).await?;
     }
     sent
@@ -511,7 +552,7 @@ impl Running {
 /// `player-stopped` porte `session_id`, pour ignorer une lecture déjà remplacée.
 pub fn launch(
     app: AppHandle,
-    server: MediaServer,
+    reporter: Reporter,
     mpv: PathBuf,
     session_id: String,
     entries: Vec<Entry>,
@@ -536,7 +577,7 @@ pub fn launch(
     let (stop, stop_rx) = oneshot::channel();
     let (finished_tx, done) = std::sync::mpsc::channel::<()>();
     tauri::async_runtime::spawn(async move {
-        let mut session = Session { app: &app, server: &server, entries, parent, own_window, id: &session_id };
+        let mut session = Session { app: &app, reporter: &reporter, entries, parent, own_window, id: &session_id };
         if let Err(e) = session.follow(Running::Process(child), stop_rx, command_rx, &pipe, start, offset_ms).await {
             eprintln!("Suivi de lecture interrompu : {e:#}");
         }
@@ -550,7 +591,7 @@ pub fn launch(
 /// Linux : lit une vidéo dans la fenêtre de Maku, par libmpv (voir `libmpv`), puis suit la lecture comme `launch`.
 /// Les réglages sont ceux préparés pour le programme mpv, et l'adresse du film reste dans son fichier privé.
 #[cfg(target_os = "linux")]
-pub fn launch_in_window(app: AppHandle, server: MediaServer, mpv: PathBuf, session_id: String, entries: Vec<Entry>, info: PlayInfo) -> Result<PlayerControl> {
+pub fn launch_in_window(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, info: PlayInfo) -> Result<PlayerControl> {
     let pipe = ipc_path();
     // « under » : sans les commandes ni les raccourcis de mpv, ceux de Maku sont par-dessus.
     let Prepared { cmd, start, offset_ms, temp, .. } = prepare(&mpv, &pipe, &Source::Video { info, parent: None, under: true, screen: None })?;
@@ -562,7 +603,7 @@ pub fn launch_in_window(app: AppHandle, server: MediaServer, mpv: PathBuf, sessi
         let _finished = finished_tx;
         match crate::libmpv::Playback::open(&app, &args).await {
             Ok(playback) => {
-                let mut session = Session { app: &app, server: &server, entries, parent: None, own_window: false, id: &session_id };
+                let mut session = Session { app: &app, reporter: &reporter, entries, parent: None, own_window: false, id: &session_id };
                 if let Err(e) = session.follow(Running::Window(playback), stop_rx, command_rx, &pipe, start, offset_ms).await {
                     eprintln!("Suivi de lecture interrompu : {e:#}");
                 }
@@ -587,7 +628,7 @@ fn fullscreen_again(own_window: bool, done: bool, name: &str, data: &Value) -> b
 
 struct Session<'a> {
     app: &'a AppHandle,
-    server: &'a MediaServer,
+    reporter: &'a Reporter,
     /// Titres de la file, dans l'ordre de mpv (la file peut changer pendant la lecture).
     entries: Vec<Entry>,
     parent: Option<isize>,
@@ -601,7 +642,7 @@ impl<'a> Session<'a> {
     /// Progression du titre `index`, à envoyer sans bloquer le suivi de mpv (voir `follow`).
     fn progress(&self, index: usize, state: &'static str, position: f64, duration: f64) -> Option<Report<'a>> {
         let entry = self.entries.get(index)?;
-        Some(progress(self.server, self.id, entry.rating_key.clone(), state, position, duration))
+        self.reporter.progress(self.id, entry.rating_key.clone(), state, position, duration)
     }
 
     async fn follow(
@@ -771,7 +812,7 @@ impl<'a> Session<'a> {
     async fn finish(&self, index: usize, position: f64, duration: f64, over: bool) {
         let Some(entry) = self.entries.get(index) else { return };
         let to_ms = |s: f64| (s.max(0.0) * 1000.0) as u64;
-        if let Err(e) = finished(self.server, &entry.rating_key, to_ms(position), to_ms(duration), self.id, over).await {
+        if let Err(e) = self.reporter.finished(&entry.rating_key, to_ms(position), to_ms(duration), self.id, over).await {
             eprintln!("Fin de lecture non envoyée : {}", crate::net::redact(&format!("{e:#}")));
         }
     }
@@ -898,6 +939,46 @@ mod tests {
 
     fn chemins(log: &std::sync::Mutex<Vec<(String, Value)>>) -> Vec<String> {
         log.lock().unwrap().iter().map(|r| r.0.clone()).collect()
+    }
+
+    #[tokio::test]
+    async fn video_telechargee_progression_gardee_sur_l_appareil() {
+        let dir = std::env::temp_dir().join(format!("maku-offline-{}", uuid::Uuid::new_v4().simple()));
+        let store = std::sync::Arc::new(crate::offline::Offline::new(dir.clone()));
+        let request: crate::offline::Request = serde_json::from_value(json!({
+            "ratingKey": "12", "kind": "movie", "title": "Le Phare", "subtitle": null, "showTitle": null, "groupKey": null,
+            "groupTitle": null, "index": null, "parentIndex": null, "quality": "original", "poster": null, "durationMs": 100_000, "url": null
+        }))
+        .unwrap();
+        let id = store.add("plex_a", request).id;
+        let state = |s: &crate::offline::Offline| s.list().into_iter().find(|d| d.id == id).map(|d| (d.position_ms, d.watched, d.pending)).unwrap();
+        let reporter = Reporter::Offline { store: store.clone(), id: id.clone() };
+        // Pendant la lecture : la position, rien à envoyer au serveur maintenant.
+        assert!(reporter.progress("s", "12".into(), "playing", 30.0, 100.0).is_none());
+        assert_eq!(state(&store), (30_000, false, true));
+        // Arrêt avant 90 % : pas vu ; au-delà, ou générique commencé : vu.
+        reporter.finished("12", 50_000, 100_000, "s", false).await.unwrap();
+        assert_eq!(state(&store), (50_000, false, true));
+        reporter.finished("12", 60_000, 100_000, "s", true).await.unwrap();
+        assert!(state(&store).1);
+        // Musique téléchargée : rien n'est noté.
+        assert!(Reporter::Silent.progress("s", "12".into(), "playing", 1.0, 2.0).is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn video_telechargee_vue_au_dela_de_90_pour_cent() {
+        let dir = std::env::temp_dir().join(format!("maku-offline-{}", uuid::Uuid::new_v4().simple()));
+        let store = std::sync::Arc::new(crate::offline::Offline::new(dir.clone()));
+        let request: crate::offline::Request = serde_json::from_value(json!({
+            "ratingKey": "12", "kind": "movie", "title": "Le Phare", "subtitle": null, "showTitle": null, "groupKey": null,
+            "groupTitle": null, "index": null, "parentIndex": null, "quality": "original", "poster": null, "durationMs": 100_000, "url": null
+        }))
+        .unwrap();
+        let id = store.add("plex_a", request).id;
+        Reporter::Offline { store: store.clone(), id: id.clone() }.finished("12", 92_000, 100_000, "s", false).await.unwrap();
+        assert!(store.list().iter().any(|d| d.id == id && d.watched && d.position_ms == 92_000));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
