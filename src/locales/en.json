@@ -614,6 +614,7 @@
     },
     "hero": {
       "last30Days": "Your last 30 days",
+      "merged": "Plays from your accounts merged in Tracearr",
       "hello": "Hello {{name}}",
       "lead_one": "{{time}} of screen time, {{count}} title discovered or rewatched.",
       "lead_other": "{{time}} of screen time, {{count}} titles discovered or rewatched."

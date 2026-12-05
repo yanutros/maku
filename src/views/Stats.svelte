@@ -194,6 +194,7 @@
       <p class="lead">
         {t("stats.hero.lead", { time: formatLongDuration(data.month.watchMs), count: data.month.titles })}
       </p>
+      {#if data.merged}<p class="merged">{t("stats.hero.merged")}</p>{/if}
       <div class="kpis">
         {#each kpis as k (k.label)}
           <div class="kpi">
@@ -410,6 +411,13 @@
     max-width: 640px;
     color: #ffffffc8;
     font-size: 17px;
+  }
+
+  /* Compte fusionné dans Tracearr : d'où viennent les chiffres, sans insister. */
+  .merged {
+    margin: 6px 0 0;
+    color: #ffffff8c;
+    font-size: 13px;
   }
 
   .kpis {

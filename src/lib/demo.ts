@@ -531,6 +531,7 @@ const dashboard: TracearrDashboard = {
   },
   bingeArt: { ratingKey: shows[3].ratingKey, poster: shows[3].poster, backdrop: shows[3].backdrop },
   firstPlayArt: { ratingKey: movies[3].ratingKey, poster: movies[3].poster, backdrop: movies[3].backdrop },
+  merged: false,
 };
 
 // Comptes du serveur dans les statistiques de la démo.
@@ -1171,8 +1172,9 @@ function handle(cmd: string, a: Args): unknown {
       const folders = ARR_FOLDERS[a.mediaType as "movie" | "tv"];
       return { profiles: ARR_PROFILES, rootFolders: folders, activeProfileId: 1, activeDirectory: folders[0].path };
     }
+    // `&fusion` : compte fusionné dans Tracearr (ses lectures de tous ses serveurs).
     case "tracearr_dashboard":
-      return dashboard;
+      return { ...dashboard, merged: new URLSearchParams(location.search).has("fusion") };
     case "kavita_configure":
       kavitaUrl = String(a.url ?? "").trim() ? String(a.url).trim().replace(/\/home$/, "") : null;
       return kavitaUrl;

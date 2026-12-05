@@ -91,6 +91,8 @@ pub struct Dashboard {
     /// Images Plex du plus gros marathon et de la première lecture, pour illustrer leurs cartes.
     pub binge_art: Option<Art>,
     pub first_play_art: Option<Art>,
+    /// Compte fusionné dans Tracearr : les lectures de tous ses comptes, pas seulement du serveur ouvert.
+    pub merged: bool,
 }
 
 #[derive(Serialize)]
@@ -128,6 +130,26 @@ fn tracearr_server_id(servers: &Value, server: &SavedServer) -> Option<String> {
         })
     };
     by_id.or_else(by_name)?["id"].as_str().map(str::to_owned)
+}
+
+/// Dans la liste des utilisateurs de Tracearr (`/users`), les serveurs où la personne `user_id` garde un compte :
+/// archivés compris (leurs comptes restent), retirés exclus (Tracearr ne les compte plus dans ses statistiques).
+fn roster_servers(roster: &Value, user_id: &str) -> Option<Vec<String>> {
+    let row = roster["data"].as_array()?.iter().find(|r| r["userId"].as_str() == Some(user_id))?;
+    let accounts = row["identityServers"].as_array()?;
+    Some(accounts.iter().filter(|a| a["removedAt"].is_null()).filter_map(|a| a["id"].as_str().map(str::to_owned)).collect())
+}
+
+/// Le compte est-il fusionné ? Dans Tracearr, une personne dont les comptes sont sur plusieurs serveurs (badge
+/// « Fusionné ») : ses statistiques les additionnent. Il faut que le serveur ouvert dans Maku en soit un.
+fn merged_on(own_servers: &[String], server_id: &str) -> bool {
+    own_servers.iter().any(|s| s == server_id) && own_servers.iter().any(|s| s != server_id)
+}
+
+/// Le serveur d'une adresse d'image du proxy de Tracearr (« /api/v1/images/proxy?server=…&url=… »).
+fn proxy_server(path: &str) -> Option<&str> {
+    let query = path.split_once('?')?.1;
+    query.split('&').find_map(|p| p.strip_prefix("server=")).filter(|s| !s.is_empty())
 }
 
 /// Les serveurs de Tracearr d'un type (`jellyfin`, `emby`) ouverts à la connexion des membres.
@@ -303,17 +325,47 @@ impl Tracearr {
         let _ = self.builder(Method::POST, "/auth/sign-out").json(&json!({})).send().await;
     }
 
+    /// Les serveurs de Tracearr où la personne connectée garde un compte, d'après `/auth/me` (`me`). Un membre les
+    /// y trouve (`serverIds`) ; pour le propriétaire et un administrateur, `serverIds` les donne tous, et leurs
+    /// comptes se lisent dans la liste des utilisateurs. `None` si Tracearr ne le dit pas (versions plus anciennes).
+    async fn own_servers(&self, me: &Value) -> Option<Vec<String>> {
+        let me = if me["user"].is_object() { &me["user"] } else { me };
+        match me["role"].as_str()? {
+            "member" => me["serverIds"].as_array().map(|ids| ids.iter().filter_map(|i| i.as_str().map(str::to_owned)).collect()),
+            role @ ("owner" | "admin") => {
+                let user_id = me["userId"].as_str().or(me["id"].as_str())?;
+                let roster = self.get(&format!("/users?role={role}&pageSize=100")).await.ok()?;
+                roster_servers(&roster, user_id)
+            }
+            _ => None,
+        }
+    }
+
     /// Tableau de bord personnel : lecture en cours, 30 derniers jours, top titres, tous les temps.
     /// `media` et `server` : le serveur ouvert dans Maku. Les lectures en cours, les 30 derniers jours et le top 10
-    /// ne comptent que celles de ce serveur (Tracearr peut en suivre d'autres pour la même personne).
+    /// ne comptent que celles de ce serveur (Tracearr peut en suivre d'autres), sauf pour un compte fusionné dans
+    /// Tracearr : alors celles de tous ses comptes, serveur archivé compris, comme sur sa fiche Tracearr.
     pub async fn dashboard(&self, media: Option<&MediaServer>, server: Option<&SavedServer>, timezone: &str) -> Result<Dashboard> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
         let tz = urlencoding::encode(timezone);
-        let server_id = match server {
-            Some(s) => self.get("/servers").await.ok().and_then(|list| tracearr_server_id(&list, s)),
-            None => None,
+        let (me, servers) = tokio::join!(self.get("/auth/me"), async {
+            match server {
+                Some(_) => self.get("/servers").await.ok(),
+                None => None,
+            }
+        });
+        let me = me?;
+        let server_id = server.zip(servers.as_ref()).and_then(|(s, list)| tracearr_server_id(list, s));
+        let merged = match &server_id {
+            Some(id) => self.own_servers(&me).await.is_some_and(|own| merged_on(&own, id)),
+            None => false,
         };
-        let only = server_id.map(|id| format!("&serverId={}", urlencoding::encode(&id))).unwrap_or_default();
+        // Une image d'un autre serveur ne se charge pas sur celui de Maku.
+        let foreign = |other: Option<&str>| merged && other.is_some_and(|o| Some(o) != server_id.as_deref());
+        let only = match (&server_id, merged) {
+            (Some(id), false) => format!("&serverId={}", urlencoding::encode(id)),
+            _ => String::new(),
+        };
         let window = |from: u64, to: u64| {
             format!("/sessions/history/aggregates?self=true&startDate={}&endDate={}{only}", iso(from), iso(to))
         };
@@ -322,15 +374,13 @@ impl Tracearr {
         let titles_path = format!("/stats/me/titles?period=month&timezone={tz}{only}");
         let stats_path = format!("/stats/me?timezone={tz}");
         let active_path = format!("/sessions/active?self=true{only}");
-        let (me, active, month, previous, titles, stats) = tokio::join!(
-            self.get("/auth/me"),
+        let (active, month, previous, titles, stats) = tokio::join!(
             self.get(&active_path),
             self.get(&month_path),
             self.get(&previous_path),
             self.get(&titles_path),
             self.get(&stats_path),
         );
-        let me = me?;
         let image = |path: Option<&str>| -> Option<String> {
             let path = path?;
             // Tracearr renvoie ses propres adresses de proxy : on remonte au chemin d'origine sur le serveur.
@@ -393,7 +443,7 @@ impl Tracearr {
                         NowPlaying {
                             title,
                             subtitle,
-                            poster: image(s["thumbPath"].as_str()),
+                            poster: if foreign(s["serverId"].as_str()) { None } else { image(s["thumbPath"].as_str()) },
                             progress_ms: s["progressMs"].as_u64().unwrap_or(0),
                             duration_ms: s["totalDurationMs"].as_u64().unwrap_or(0),
                             paused: s["state"] == "paused",
@@ -412,14 +462,14 @@ impl Tracearr {
             })
             .unwrap_or_default();
 
-        let top_titles = titles
+        let mut top_titles: Vec<TopTitle> = titles
             .unwrap_or_default()
             .get("data")
             .and_then(Value::as_array)
             .map(|list| {
                 list.iter()
                     .map(|t| {
-                        let poster_path = t["posterUrl"].as_str();
+                        let poster_path = t["posterUrl"].as_str().filter(|p| !foreign(proxy_server(p)));
                         TopTitle {
                             rank: t["rank"].as_u64().unwrap_or(0),
                             title: t["title"].as_str().unwrap_or_default().to_owned(),
@@ -435,6 +485,15 @@ impl Tracearr {
                     .collect()
             })
             .unwrap_or_default();
+        // Affiche d'un autre serveur (compte fusionné) : le même titre dans la bibliothèque ouverte, s'il y est.
+        let missing: Vec<usize> = top_titles.iter().enumerate().filter(|(_, t)| merged && t.poster.is_none()).map(|(i, _)| i).collect();
+        let found = futures::future::join_all(missing.iter().map(|&i| find_art(media, Some(top_titles[i].title.as_str())))).await;
+        for (i, art) in missing.into_iter().zip(found) {
+            if let Some(art) = art {
+                top_titles[i].poster = art.poster;
+                top_titles[i].rating_key = Some(art.rating_key);
+            }
+        }
 
         let all_time = stats.unwrap_or_default();
         let first = &all_time["firstPlay"];
@@ -452,6 +511,7 @@ impl Tracearr {
             all_time,
             binge_art,
             first_play_art,
+            merged,
         })
     }
 }
@@ -531,14 +591,14 @@ mod tests {
         assert!(member_servers(&json!({}), "emby").is_empty());
     }
 
-    /// Faux Tracearr : `setup/status` donne `status`, `auth/emby/sign-in` ouvre une session si l'identifiant et le mot de
-    /// passe sont « moi » / « secret ». Renvoie son adresse et les corps des connexions reçues.
-    async fn fake_tracearr(status: Value) -> (String, Arc<std::sync::Mutex<Vec<Value>>>) {
+    /// Réponse d'un faux serveur : statut, en-têtes en plus, corps.
+    type Reply = (&'static str, String, String);
+
+    /// Petit serveur HTTP : `answer` reçoit la requête (en-tête et corps) et rend la réponse. Renvoie son adresse.
+    async fn fake_http(answer: impl Fn(&str, &str) -> Reply + Send + 'static) -> String {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let log = seen.clone();
         tokio::spawn(async move {
             while let Ok((mut s, _)) = listener.accept().await {
                 let mut buf = vec![0u8; 16384];
@@ -558,24 +618,205 @@ mod tests {
                 }
                 let text = String::from_utf8_lossy(&buf[..n]).to_string();
                 let body = text.split("\r\n\r\n").nth(1).unwrap_or_default();
-                let (code, extra, reply) = if text.starts_with("GET /api/v1/setup/status") {
-                    ("200 OK", String::new(), status.to_string())
-                } else if text.starts_with("POST /api/v1/auth/emby/sign-in") {
-                    let v: Value = serde_json::from_str(body).unwrap_or_default();
-                    log.lock().unwrap().push(v.clone());
-                    if v["username"] == "moi" && v["password"] == "secret" {
-                        ("200 OK", "Set-Cookie: tracearr.session=abc; Path=/; HttpOnly\r\n".to_owned(), r#"{"user":{"id":"u"}}"#.to_owned())
-                    } else {
-                        ("401 Unauthorized", String::new(), r#"{"message":"Invalid username or password"}"#.to_owned())
-                    }
-                } else {
-                    ("404 Not Found", String::new(), "{}".to_owned())
-                };
+                let (code, extra, reply) = answer(&text, body);
                 let resp = format!("HTTP/1.1 {code}\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
                 let _ = s.write_all(resp.as_bytes()).await;
             }
         });
+        base
+    }
+
+    /// Faux Tracearr : `setup/status` donne `status`, `auth/emby/sign-in` ouvre une session si l'identifiant et le mot de
+    /// passe sont « moi » / « secret ». Renvoie son adresse et les corps des connexions reçues.
+    async fn fake_tracearr(status: Value) -> (String, Arc<std::sync::Mutex<Vec<Value>>>) {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let base = fake_http(move |text, body| {
+            if text.starts_with("GET /api/v1/setup/status") {
+                ("200 OK", String::new(), status.to_string())
+            } else if text.starts_with("POST /api/v1/auth/emby/sign-in") {
+                let v: Value = serde_json::from_str(body).unwrap_or_default();
+                log.lock().unwrap().push(v.clone());
+                if v["username"] == "moi" && v["password"] == "secret" {
+                    ("200 OK", "Set-Cookie: tracearr.session=abc; Path=/; HttpOnly\r\n".to_owned(), r#"{"user":{"id":"u"}}"#.to_owned())
+                } else {
+                    ("401 Unauthorized", String::new(), r#"{"message":"Invalid username or password"}"#.to_owned())
+                }
+            } else {
+                ("404 Not Found", String::new(), "{}".to_owned())
+            }
+        })
+        .await;
         (base, seen)
+    }
+
+    /// Faux Tracearr qui compte les lectures comme le vrai : celles de tous les comptes de la personne connectée,
+    /// sauf avec `serverId`. Ses comptes : 10 lectures sur « j » (Jellyfin, en service), 5 sur « e » (Emby, archivé).
+    /// `me` : la réponse de `/auth/me`, `roster` : celle de `/users`. Il répond aussi en serveur Jellyfin (`/Users/…`) :
+    /// « Titre B » s'y trouve. Renvoie son adresse et les chemins demandés.
+    async fn fake_tracearr_stats(me: Value, roster: Value) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let ok = |v: Value| ("200 OK", String::new(), v.to_string());
+        let base = fake_http(move |text, _| {
+            let path = text.split(' ').nth(1).unwrap_or_default().to_owned();
+            log.lock().unwrap().push(path.clone());
+            let only = |id: &str| path.contains(&format!("serverId={id}"));
+            let (on_j, on_e) = (!only("e"), !only("j"));
+            let poster = |server: &str, item: &str| format!("/api/v1/images/proxy?server={server}&url=%2FItems%2F{item}%2FImages%2FPrimary&width=360");
+            if path.starts_with("/api/v1/auth/me") {
+                ok(me.clone())
+            } else if path.starts_with("/api/v1/servers") {
+                ok(json!({ "data": [
+                    { "id": "j", "name": "Salon", "type": "jellyfin", "machineIdentifier": "mj", "historicalAt": null },
+                    { "id": "e", "name": "Salon", "type": "emby", "machineIdentifier": "me", "historicalAt": "2026-11-01T00:00:00.000Z" },
+                ] }))
+            } else if path.starts_with("/api/v1/users") {
+                ok(roster.clone())
+            } else if path.starts_with("/api/v1/sessions/history/aggregates") {
+                let plays = if on_j { 10 } else { 0 } + if on_e { 5 } else { 0 };
+                ok(json!({ "playCount": plays, "totalWatchTimeMs": plays * 60_000, "listenTimeMs": 0, "uniqueContent": plays }))
+            } else if path.starts_with("/api/v1/stats/me/titles") {
+                let mut titles = vec![json!({ "rank": 1, "title": "Titre A", "mediaType": "movie", "posterUrl": poster("j", "a"), "plays": 3, "watchTimeMs": 1 })];
+                if on_e {
+                    titles.push(json!({ "rank": 2, "title": "Titre B", "mediaType": "movie", "posterUrl": poster("e", "vieux"), "plays": 2, "watchTimeMs": 1 }));
+                }
+                ok(json!({ "data": titles }))
+            } else if path.starts_with("/api/v1/stats/me") {
+                ok(json!({ "totalWatchTimeMs": 900_000 }))
+            } else if path.starts_with("/api/v1/sessions/active") {
+                let session = |server: &str, title: &str, item: &str| json!({ "serverId": server, "mediaTitle": title, "thumbPath": format!("/Items/{item}/Images/Primary") });
+                let mut active = vec![session("j", "En cours A", "a")];
+                if on_e {
+                    active.push(session("e", "En cours B", "vieux"));
+                }
+                ok(json!({ "data": active }))
+            } else if path.starts_with("/Users/u/Items?searchTerm=Titre%20B") {
+                ok(json!({ "Items": [{ "Id": "b1", "Name": "Titre B", "Type": "Movie", "ImageTags": { "Primary": "t" } }] }))
+            } else {
+                ("404 Not Found", String::new(), "{}".to_owned())
+            }
+        })
+        .await;
+        (base, seen)
+    }
+
+    /// Le tableau de bord du serveur Jellyfin « Salon » de Maku, servi par le faux Tracearr (qui sert aussi de Jellyfin).
+    /// `machine_id` : « mj » pour celui que Tracearr suit, un autre pour un serveur qu'il ne connaît pas.
+    async fn stats_dashboard(me: Value, roster: Value, machine_id: &str) -> (Dashboard, Vec<String>) {
+        let (base, seen) = fake_tracearr_stats(me, roster).await;
+        let t = Tracearr::new(&base, None, None).unwrap();
+        let jellyfin = crate::jellyfin::JellyfinServer {
+            http: reqwest::Client::new(), base: base.clone(), token: "t".into(), user_id: "u".into(), client_id: "c".into(), tracks: Default::default(),
+        };
+        let name = if machine_id == "mj" { "Salon" } else { "Grenier" };
+        let saved = SavedServer { name: name.into(), machine_id: machine_id.into(), uri: base, token: String::new(), kind: "jellyfin".into(), user_id: None };
+        let d = t.dashboard(Some(&MediaServer::Jellyfin(jellyfin)), Some(&saved), "Europe/Paris").await.unwrap();
+        let paths = seen.lock().unwrap().clone();
+        (d, paths)
+    }
+
+    /// Les chemins des lectures filtrées par serveur (30 jours, top 10, en cours).
+    fn filtered(paths: &[String]) -> Vec<&String> {
+        paths.iter().filter(|p| p.contains("serverId=")).collect()
+    }
+
+    #[tokio::test]
+    async fn membre_fusionne_toutes_ses_lectures() {
+        // Un membre dont les comptes Jellyfin et Emby (archivé) sont fusionnés : Tracearr les donne dans `serverIds`.
+        let me = json!({ "userId": "u", "username": "Camille", "role": "member", "serverIds": ["j", "e"] });
+        let (d, paths) = stats_dashboard(me, json!({}), "mj").await;
+        assert!(d.merged);
+        assert_eq!((d.month.plays, d.previous.plays), (15, 15));
+        assert!(filtered(&paths).is_empty(), "{paths:?}");
+        // Pas de liste des utilisateurs pour un membre (Tracearr la lui refuse).
+        assert!(!paths.iter().any(|p| p.starts_with("/api/v1/users")));
+        // Le titre vu sur l'ancien serveur compte ; son affiche vient de la bibliothèque ouverte, pas du serveur archivé.
+        assert_eq!(d.top_titles.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["Titre A", "Titre B"]);
+        let b = &d.top_titles[1];
+        assert_eq!(b.rating_key.as_deref(), Some("b1"));
+        assert!(b.poster.as_deref().is_some_and(|p| p.contains("/Items/b1/Images/Primary")), "{:?}", b.poster);
+        // Celle d'un titre du serveur ouvert reste la sienne.
+        assert!(d.top_titles[0].poster.as_deref().is_some_and(|p| p.contains("/Items/a/Images/Primary")), "{:?}", d.top_titles[0].poster);
+        // En cours sur un autre serveur : affiché, sans l'image (introuvable sur le serveur ouvert).
+        let now: Vec<_> = d.now_playing.iter().map(|s| (s.title.as_str(), s.poster.is_some())).collect();
+        assert_eq!(now, [("En cours A", true), ("En cours B", false)]);
+        assert_eq!(d.username.as_deref(), Some("Camille"));
+    }
+
+    #[tokio::test]
+    async fn membre_non_fusionne_seulement_le_serveur_ouvert() {
+        let me = json!({ "userId": "u", "username": "Camille", "role": "member", "serverIds": ["j"] });
+        let (d, paths) = stats_dashboard(me, json!({}), "mj").await;
+        assert!(!d.merged);
+        assert_eq!((d.month.plays, d.previous.plays), (10, 10));
+        assert_eq!(d.top_titles.len(), 1);
+        // 30 derniers jours (deux fenêtres), top 10 et lectures en cours : filtrés sur le serveur ouvert.
+        assert_eq!(filtered(&paths).len(), 4, "{paths:?}");
+        assert!(filtered(&paths).iter().all(|p| p.contains("serverId=j")));
+    }
+
+    #[tokio::test]
+    async fn proprietaire_fusionne_d_apres_sa_fiche() {
+        // Le propriétaire voit tous les serveurs dans `serverIds` : ses comptes se lisent dans la liste des utilisateurs.
+        let me = json!({ "userId": "u", "username": "Camille", "role": "owner", "serverIds": ["j", "e", "p"] });
+        let roster = json!({ "data": [
+            { "userId": "autre", "identityServers": [{ "id": "j", "removedAt": null }] },
+            { "userId": "u", "identityServers": [{ "id": "j", "removedAt": null }, { "id": "e", "removedAt": null }] },
+        ] });
+        let (d, paths) = stats_dashboard(me, roster, "mj").await;
+        assert!(d.merged);
+        assert_eq!(d.month.plays, 15);
+        assert!(paths.iter().any(|p| p == "/api/v1/users?role=owner&pageSize=100"), "{paths:?}");
+        assert!(filtered(&paths).is_empty(), "{paths:?}");
+    }
+
+    #[tokio::test]
+    async fn proprietaire_non_fusionne_malgre_tous_les_serveurs() {
+        // Tous les serveurs dans `serverIds`, et un compte Emby retiré : pas une fusion.
+        let me = json!({ "userId": "u", "username": "Camille", "role": "owner", "serverIds": ["j", "e", "p"] });
+        let roster = json!({ "data": [
+            { "userId": "autre", "identityServers": [{ "id": "j", "removedAt": null }, { "id": "e", "removedAt": null }] },
+            { "userId": "u", "identityServers": [{ "id": "j", "removedAt": null }, { "id": "e", "removedAt": "2026-10-01T00:00:00.000Z" }] },
+        ] });
+        let (d, paths) = stats_dashboard(me, roster, "mj").await;
+        assert!(!d.merged);
+        assert_eq!(d.month.plays, 10);
+        assert_eq!(filtered(&paths).len(), 4, "{paths:?}");
+    }
+
+    #[tokio::test]
+    async fn serveur_inconnu_de_tracearr_tout_le_compte() {
+        // Serveur ouvert que Tracearr ne suit pas : comme avant, tout le compte, sans filtre, affiches comprises.
+        let me = json!({ "userId": "u", "username": "Camille", "role": "member", "serverIds": ["j", "e"] });
+        let (d, paths) = stats_dashboard(me, json!({}), "inconnu").await;
+        assert!(!d.merged);
+        assert!(filtered(&paths).is_empty(), "{paths:?}");
+        assert_eq!(d.month.plays, 15);
+        assert!(d.top_titles.iter().all(|t| t.poster.is_some()));
+        assert!(d.now_playing.iter().all(|s| s.poster.is_some()));
+    }
+
+    #[test]
+    fn fusion_seulement_avec_le_serveur_ouvert() {
+        let own = |ids: &[&str]| ids.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(merged_on(&own(&["j", "e"]), "j"));
+        // Un seul serveur, ou des comptes fusionnés ailleurs que sur le serveur ouvert : pas de fusion à suivre.
+        assert!(!merged_on(&own(&["j"]), "j"));
+        assert!(!merged_on(&own(&["j", "j"]), "j"));
+        assert!(!merged_on(&own(&["a", "b"]), "j"));
+        // Les comptes d'une personne dans la liste des utilisateurs, sans les retirés.
+        let roster = json!({ "data": [{ "userId": "u", "identityServers": [
+            { "id": "j", "removedAt": null }, { "id": "e", "removedAt": null }, { "id": "x", "removedAt": "2026-01-01T00:00:00Z" },
+        ] }] });
+        assert_eq!(roster_servers(&roster, "u"), Some(own(&["j", "e"])));
+        assert_eq!(roster_servers(&roster, "v"), None);
+        assert_eq!(roster_servers(&json!({ "data": [{ "userId": "u" }] }), "u"), None);
+        // Le serveur d'une image du proxy de Tracearr.
+        assert_eq!(proxy_server("/api/v1/images/proxy?server=e&url=%2FItems%2Fx&width=360"), Some("e"));
+        assert_eq!(proxy_server("/api/v1/images/proxy?url=%2Fx&server=j"), Some("j"));
+        assert_eq!(proxy_server("/Items/x/Images/Primary"), None);
+        assert_eq!(proxy_server("/api/v1/images/proxy?server=&url=x"), None);
     }
 
     #[tokio::test]

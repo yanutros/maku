@@ -614,6 +614,7 @@
     },
     "hero": {
       "last30Days": "Deine letzten 30 Tage",
+      "merged": "Wiedergaben deiner in Tracearr zusammengeführten Konten",
       "hello": "Hallo {{name}}",
       "lead_one": "{{time}} Bildschirmzeit, {{count}} Titel entdeckt oder wieder angesehen.",
       "lead_other": "{{time}} Bildschirmzeit, {{count}} Titel entdeckt oder wieder angesehen."

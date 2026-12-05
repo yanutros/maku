@@ -39,3 +39,16 @@ test("statistiques : avec un compte Jellyfin, la connexion à Tracearr passe par
   await expect(page.locator(".top")).toBeVisible({ timeout: 10_000 });
   expect(popups).toEqual([]);
 });
+
+test("statistiques : un compte fusionné dans Tracearr le dit, discrètement ; sinon rien", async ({ page }, info) => {
+  await ouvrir(page, info, "stats&fusion");
+  await expect(page.locator(".top")).toBeVisible();
+  const ligne = page.locator(".hero .merged");
+  await expect(ligne).toHaveText("Lectures de tes comptes fusionnés dans Tracearr");
+  // Plus petite que la phrase du dessus.
+  const taille = (sel: string) => page.locator(sel).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(await taille(".hero .merged")).toBeLessThan(await taille(".hero .lead"));
+  await ouvrir(page, info, "stats");
+  await expect(page.locator(".top")).toBeVisible();
+  await expect(page.locator(".hero .merged")).toHaveCount(0);
+});

@@ -614,6 +614,7 @@
     },
     "hero": {
       "last30Days": "Je afgelopen 30 dagen",
+      "merged": "Afspeelbeurten van je in Tracearr samengevoegde accounts",
       "hello": "Hallo {{name}}",
       "lead_one": "{{time}} schermtijd, {{count}} titel ontdekt of opnieuw bekeken.",
       "lead_other": "{{time}} schermtijd, {{count}} titels ontdekt of opnieuw bekeken."
