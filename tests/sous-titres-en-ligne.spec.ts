@@ -115,6 +115,14 @@ test("téléviseur : la recherche de sous-titres se fait à la télécommande", 
   await touche(page, "Enter");
   const entree = page.locator(".overlay .menu button", { hasText: "Rechercher des sous-titres…" });
   await entree.focus();
+  // Même forme que les pistes au-dessus (le cadre de la sélection suit les coins du bouton) : arrondie partout.
+  const forme = (el: Element) => {
+    const s = getComputedStyle(el);
+    return [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius, s.borderTopWidth];
+  };
+  const piste = await entree.locator("xpath=preceding-sibling::button[1]").evaluate(forme);
+  expect(piste[0]).not.toBe("0px");
+  expect(await entree.evaluate(forme)).toEqual(piste);
   await touche(page, "Enter");
   const panneau = page.getByRole("dialog", { name: "Rechercher des sous-titres" });
   await expect(panneau).toBeVisible();
@@ -126,6 +134,15 @@ test("téléviseur : la recherche de sous-titres se fait à la télécommande", 
   await touche(page, "Enter");
   const portugais = panneau.getByRole("option", { name: "Portugais", exact: true });
   for (let i = 0; i < 60 && !(await portugais.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("ArrowDown");
+  // Loin dans la liste, la sélection reste à l'écran : la liste défile avec elle, sans sortir du panneau.
+  const visible = () =>
+    portugais.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const liste = el.closest("[role=listbox]")!.getBoundingClientRect();
+      const cadre = el.closest("[role=dialog]")!.getBoundingClientRect();
+      return r.top >= liste.top && r.bottom <= liste.bottom && liste.bottom <= cadre.bottom && r.bottom <= innerHeight;
+    });
+  await expect.poll(visible).toBe(true);
   await touche(page, "Enter");
   await expect(panneau.locator(".result").first()).toContainText("Portugais (SRT OpenSubtitles)");
   // Bas jusqu'aux résultats, OK sur le premier.

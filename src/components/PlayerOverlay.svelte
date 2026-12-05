@@ -1315,11 +1315,22 @@
     background: #ffffff14;
   }
 
-  /* « Rechercher des sous-titres », à part des pistes. */
+  /* « Rechercher des sous-titres », à part des pistes : le trait est dessiné au-dessus du bouton, qui garde les
+     coins arrondis des autres (et le cadre de la sélection, sur téléviseur, la même forme partout). */
   .menu button.search-subs {
-    margin-top: 4px;
-    border-top: 1px solid #ffffff14;
-    border-radius: 0 0 8px 8px;
+    position: relative;
+    margin-top: 9px;
+  }
+
+  .menu button.search-subs::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: #ffffff14;
+    pointer-events: none;
   }
 
   .menu button.selected {

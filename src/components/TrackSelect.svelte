@@ -143,9 +143,14 @@
     white-space: nowrap;
   }
 
+  /* Une longue liste (les langues des sous-titres) défile en elle-même, et suit la sélection : dans un panneau
+     qui ne défile pas, elle sortait de l'écran sous la sélection. */
   .list {
     display: grid;
     gap: 2px;
+    max-height: 50vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     margin-top: 6px;
     padding: 4px;
     border: 1px solid var(--border);
