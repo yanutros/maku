@@ -887,7 +887,21 @@ function handle(cmd: string, a: Args): unknown {
       return { items: all.slice(Number(a.start ?? 0), Number(a.start ?? 0) + Number(a.size ?? all.length)), total: all.length };
     }
     // Comme Plex : les titres comptés par première lettre (chiffres et symboles sous « # »), dans l'ordre alphabétique.
+    // Jellyfin et Emby (`&plugin`, `&emby`) : comme Maku pour eux (jellyfin.rs, `letter_runs`), les suites de titres de
+    // même initiale dans l'ordre de la liste, initiale accentuée gardée telle quelle.
     case "plex_first_characters": {
+      const q = new URLSearchParams(location.search);
+      if (q.has("plugin") || q.has("emby")) {
+        const runs: { letter: string; size: number }[] = [];
+        for (const m of sectionList({ ...a, sort: null })) {
+          const c = m.title.trim().charAt(0).toUpperCase();
+          const letter = c.toLowerCase() !== c ? c : "#";
+          const last = runs[runs.length - 1];
+          if (last?.letter === letter) last.size++;
+          else runs.push({ letter, size: 1 });
+        }
+        return runs;
+      }
       const counts = new Map<string, number>();
       for (const m of sectionList({ ...a, sort: null })) {
         const c = m.title.normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toUpperCase();

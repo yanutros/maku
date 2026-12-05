@@ -10,8 +10,15 @@
    * flèches gérées ici sans calcul de position, et seules les lignes à l'écran sont dessinées
    * (`content-visibility`), pour garder peu de mémoire même avec des milliers de titres.
    * `onEnd` est appelé quand la sélection approche de la fin, pour charger la suite.
+   * `onRightEdge` : droite depuis la dernière colonne (bandeau des lettres) ; `true` si elle a pris la sélection,
+   * sinon la flèche passe à la ligne suivante comme d'habitude.
    */
-  let { cards, onEnd, initialKey = null }: { cards: TvCard[]; onEnd?: () => void; initialKey?: string | null } = $props();
+  let {
+    cards,
+    onEnd,
+    initialKey = null,
+    onRightEdge,
+  }: { cards: TvCard[]; onEnd?: () => void; initialKey?: string | null; onRightEdge?: (index: number) => boolean } = $props();
 
   const shape = $derived(cards[0]?.shape ?? "poster");
   const columns = $derived(shape === "wide" ? 4 : shape === "tile" ? 2 : shape === "poster" ? 6 : 5);
@@ -43,6 +50,11 @@
     show(el, i);
   }
 
+  /** Sélectionne la case `i` (sans valeur : celle qu'on avait quittée), et la fait venir à l'écran. */
+  export function select(i = index) {
+    focusAt(Math.max(0, Math.min(i, cards.length - 1)));
+  }
+
   function onFocusIn(e: FocusEvent) {
     const i = (e.target as HTMLElement).dataset.index;
     if (i === undefined) return;
@@ -57,8 +69,13 @@
     if ((e.target as HTMLElement).dataset.index === undefined) return;
     const c = index % columns;
     let next = index;
-    if (e.key === "ArrowRight") next = Math.min(index + 1, cards.length - 1);
-    else if (e.key === "ArrowLeft") {
+    if (e.key === "ArrowRight") {
+      if ((c === columns - 1 || index === cards.length - 1) && onRightEdge?.(index)) {
+        e.preventDefault();
+        return;
+      }
+      next = Math.min(index + 1, cards.length - 1);
+    } else if (e.key === "ArrowLeft") {
       if (c === 0) {
         e.preventDefault();
         moveFocus("ArrowLeft");

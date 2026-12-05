@@ -170,8 +170,10 @@
     }
     return map;
   });
-  // Le bandeau des lettres est réservé à l'ordinateur : ni au téléviseur, ni au téléphone ou à la tablette.
+  // Le bandeau des lettres des collections est réservé à l'ordinateur : ni au téléviseur, ni au téléphone ou à la
+  // tablette. Celui de l'onglet Bibliothèque vient aussi au téléviseur, à la télécommande.
   const lettersHere = !device.tv && !device.mobile && !device.phone;
+  const titleLettersHere = lettersHere || device.tv;
   const showLetters = $derived(lettersHere && (collections?.length ?? 0) > 0);
 
   /** Amène la jaquette `key` en haut de la page. */
@@ -205,11 +207,11 @@
     }
     return map;
   });
-  const showTitleLetters = $derived(lettersHere && byTitle && letterOffsets.size > 0);
+  const showTitleLetters = $derived(titleLettersHere && byTitle && letterOffsets.size > 0);
 
   function loadLetters() {
     titleLetters = null;
-    if (!lettersHere) return;
+    if (!titleLettersHere) return;
     const forGeneration = generation;
     api.firstCharacters(sectionKey, genre?.id ?? null, filterable ? viewFilters(view) : []).then(
       (l) => {
@@ -227,7 +229,24 @@
     for (let guard = 0; loading && guard < 200; guard++) await new Promise((r) => setTimeout(r, 50));
     if (items.length <= offset) await loadMore(offset - items.length + PAGE_SIZE);
     await tick();
-    scrollToCard(items[offset]?.ratingKey);
+    // Téléviseur : la sélection va sur ce premier titre, d'où l'on parcourt la grille.
+    if (device.tv) tvGrid?.select(offset);
+    else scrollToCard(items[offset]?.ratingKey);
+  }
+
+  // Téléviseur : droite depuis la dernière colonne entre dans le bandeau, sur la lettre de la jaquette quittée ;
+  // gauche depuis le bandeau revient à cette jaquette.
+  let tvGrid = $state<TvGrid>();
+  let tvLetters = $state<LetterBar>();
+  function enterLetters(index: number): boolean {
+    if (!showTitleLetters || !tvLetters) return false;
+    let here: string | null = null;
+    let best = -1;
+    for (const [letter, at] of letterOffsets) {
+      if (at <= index && at > best) [here, best] = [letter, at];
+    }
+    tvLetters.enter(here);
+    return true;
   }
 
   // --- Catégories ---
@@ -465,7 +484,7 @@
       <div class="page tv-page">{@render tvHead()}</div>
     {/if}
   {:else}
-    <div class="page tv-page">
+    <div class="page tv-page" class:lettered={tab === "library" && showTitleLetters}>
       {@render tvHead()}
       {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
       {#if tab === "library"}
@@ -473,7 +492,10 @@
         {#if filterable}
           <div class="tv-bar" data-grid-bar><LibraryFilters {sectionKey} {kind} {editing} bind:view onchange={changeView} /></div>
         {/if}
-        <TvGrid cards={tvItems} onEnd={loadMore} initialKey={initialFocus} />
+        <TvGrid bind:this={tvGrid} cards={tvItems} onEnd={loadMore} initialKey={initialFocus} onRightEdge={enterLetters} />
+        {#if showTitleLetters}
+          <LetterBar bind:this={tvLetters} has={(l) => letterOffsets.has(l)} jump={jumpToTitle} onleave={() => tvGrid?.select()} />
+        {/if}
       {:else if tab === "collections"}
         <TvGrid cards={tvCollections} initialKey={initialFocus} />
       {:else}
@@ -578,6 +600,11 @@
 
   .tv-bar {
     margin: -6px 0 20px;
+  }
+
+  /* Place à droite pour le bandeau des lettres, qui ne doit pas couvrir la dernière colonne. */
+  :global(html.tv) .tv-page.lettered {
+    padding-right: 72px;
   }
 
   .tv-filter {

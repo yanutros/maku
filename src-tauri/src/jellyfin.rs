@@ -717,10 +717,7 @@ impl JellyfinServer {
             _ => ("SortName", ""),
         };
         let order = if order == "desc" { "Descending" } else { "Ascending" };
-        let mut genre = genre.map(|g| format!("&GenreIds={g}")).unwrap_or_default();
-        for (name, value) in filters {
-            genre.push_str(&jellyfin_filter(name, value));
-        }
+        let genre = list_filters(genre, filters);
         let v = self
             .json(&format!(
                 "/Users/{}/Items?ParentId={key}&Recursive=true&IncludeItemTypes={types}&StartIndex={start}&Limit={size}&SortBy={by}&SortOrder={order}{extra}{genre}&{FIELDS}",
@@ -731,9 +728,32 @@ impl JellyfinServer {
         Ok(Page { items, total: v["TotalRecordCount"].as_u64().unwrap_or(0) as u32 })
     }
 
-    /// Titres par première lettre : Jellyfin et Emby n'en donnent pas la liste ; sans elle, pas de bandeau des lettres.
-    pub async fn first_characters(&self, _key: &str, _genre: Option<&str>, _filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
-        Ok(Vec::new())
+    /// Titres par première lettre, pour le bandeau des lettres. Jellyfin et Emby ne donnent pas ce décompte (Plex :
+    /// `firstCharacter`) : la liste entière est lue dans l'ordre du titre de tri, avec le genre et les filtres de
+    /// `section_items`, mais réduite au titre de tri (ni images ni données de l'utilisateur : quelques centaines de Ko
+    /// pour 1 500 films, en une demande). On en tire les suites de titres de même initiale, dans l'ordre du serveur :
+    /// chaque lettre a ainsi sa place exacte dans la liste affichée, même si le serveur range les initiales
+    /// accentuées après le Z.
+    pub async fn first_characters(&self, key: &str, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
+        const PAGE: usize = 5000;
+        let query = list_filters(genre, filters);
+        let mut names = Vec::new();
+        loop {
+            let v = self
+                .json(&format!(
+                    "/Users/{}/Items?ParentId={key}&Recursive=true&IncludeItemTypes=Movie,Series&StartIndex={}&Limit={PAGE}&SortBy=SortName&SortOrder=Ascending{query}&Fields=SortName&EnableImages=false&EnableUserData=false",
+                    self.uid(),
+                    names.len()
+                ))
+                .await?;
+            let page = v["Items"].as_array().cloned().unwrap_or_default();
+            names.extend(page.iter().map(|i| i["SortName"].as_str().or(i["Name"].as_str()).unwrap_or_default().to_owned()));
+            let total = v["TotalRecordCount"].as_u64().unwrap_or(0) as usize;
+            if page.len() < PAGE || names.len() >= total {
+                break;
+            }
+        }
+        Ok(letter_runs(names.iter().map(String::as_str)))
     }
 
     /// Filtres et tris d'une bibliothèque, avec les noms de ceux de Plex (l'interface les traduit).
@@ -1487,6 +1507,38 @@ fn chapter_markers(item: &Value) -> Vec<Marker> {
 }
 
 /// Un filtre de l'onglet Bibliothèque (noms de Plex) traduit en paramètre de Jellyfin.
+/// Genre et filtres d'une liste de bibliothèque, ajoutés à l'adresse (`&GenreIds=…&IsPlayed=false…`).
+fn list_filters(genre: Option<&str>, filters: &[(String, String)]) -> String {
+    let mut query = genre.map(|g| format!("&GenreIds={g}")).unwrap_or_default();
+    for (name, value) in filters {
+        query.push_str(&jellyfin_filter(name, value));
+    }
+    query
+}
+
+/// Initiale d'un titre de tri : la lettre en majuscule (accentuée comprise : l'interface la ramène à la lettre sans
+/// accent), « # » pour un chiffre ou un signe (Jellyfin écrit les nombres sur dix chiffres : « 0000000002 fast… »).
+fn initial(name: &str) -> String {
+    match name.trim_start().chars().next() {
+        Some(c) if c.is_alphabetic() => c.to_uppercase().collect(),
+        _ => "#".into(),
+    }
+}
+
+/// Suites de titres de même initiale, dans l'ordre donné : la place d'une lettre dans la liste est la somme des
+/// suites qui précèdent sa première suite (voir `letterOffsets` dans Library.svelte).
+fn letter_runs<'a>(names: impl Iterator<Item = &'a str>) -> Vec<LetterCount> {
+    let mut runs: Vec<LetterCount> = Vec::new();
+    for name in names {
+        let letter = initial(name);
+        match runs.last_mut() {
+            Some(run) if run.letter == letter => run.size += 1,
+            _ => runs.push(LetterCount { letter, size: 1 }),
+        }
+    }
+    runs
+}
+
 fn jellyfin_filter(name: &str, value: &str) -> String {
     let v = urlencoding::encode(value);
     match name {
@@ -1695,6 +1747,79 @@ Connection: close
         let login = login(&Client::new(), &format!("http://127.0.0.1:{port}"), "id", "moi", "mdp").await.unwrap();
         assert_eq!((login.server_name.as_str(), login.server_id.as_str(), login.emby), ("Salon", "e1", Some(true)));
         assert!(login.is_emby(false));
+    }
+
+    fn runs(list: &[LetterCount]) -> Vec<(&str, u32)> {
+        list.iter().map(|r| (r.letter.as_str(), r.size)).collect()
+    }
+
+    #[test]
+    fn suites_de_titres_par_initiale() {
+        // Titres de tri de Jellyfin : en minuscules, nombres sur dix chiffres, articles retirés.
+        let names = ["0000000007 nains", "0000000012 heures", "abricot", "Aube", "  balcon", "zèbre", "étoile", "écume", "ours", "!"];
+        assert_eq!(
+            runs(&letter_runs(names.into_iter())),
+            [("#", 2), ("A", 2), ("B", 1), ("Z", 1), ("É", 2), ("O", 1), ("#", 1)]
+        );
+        assert!(letter_runs(std::iter::empty()).is_empty());
+    }
+
+    /// Faux Jellyfin : la bibliothèque `titles` (titres de tri), rendue par pages comme le vrai serveur ; garde les
+    /// demandes reçues.
+    async fn fake_library(titles: Vec<String>) -> (JellyfinServer, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                log.lock().unwrap().push(line.clone());
+                let arg = |name: &str| line.split(['?', '&']).find_map(|p| p.strip_prefix(&format!("{name}="))).and_then(|v| v.parse::<usize>().ok());
+                let start = arg("StartIndex").unwrap_or(0).min(titles.len());
+                let end = (start + arg("Limit").unwrap_or(titles.len())).min(titles.len());
+                let items: Vec<_> = titles[start..end].iter().map(|t| serde_json::json!({ "Name": t, "SortName": t.to_lowercase(), "Type": "Movie" })).collect();
+                let body = serde_json::json!({ "Items": items, "TotalRecordCount": titles.len() }).to_string();
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = JellyfinServer { http: Client::new(), base, token: "t".into(), user_id: "u1".into(), client_id: "c".into(), tracks: Default::default() };
+        (server, seen)
+    }
+
+    #[tokio::test]
+    async fn lettres_d_une_bibliotheque_jellyfin() {
+        let titles = ["0000000003 lunes", "Abysse", "Aquilon", "Brume", "Zénith", "Écluse"].map(String::from).to_vec();
+        let (server, seen) = fake_library(titles).await;
+        let filters = [("unwatched".to_string(), "1".to_string())];
+        let letters = server.first_characters("lib9", Some("g4"), &filters).await.unwrap();
+        assert_eq!(runs(&letters), [("#", 1), ("A", 2), ("B", 1), ("Z", 1), ("É", 1)]);
+        // Une seule demande : la même liste que l'onglet Bibliothèque (genre, filtres, ordre du titre de tri), réduite
+        // au titre de tri.
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        let req = &seen[0];
+        assert!(req.starts_with("GET /Users/u1/Items?ParentId=lib9&Recursive=true&IncludeItemTypes=Movie,Series&StartIndex=0&"), "{req}");
+        for part in ["SortBy=SortName", "SortOrder=Ascending", "GenreIds=g4", "IsPlayed=false", "Fields=SortName", "EnableImages=false", "EnableUserData=false"] {
+            assert!(req.split(['?', '&']).any(|p| p == part), "{part} absent de {req}");
+        }
+    }
+
+    #[tokio::test]
+    async fn lettres_d_une_grande_bibliotheque_lue_par_pages() {
+        // 5 001 titres : deux pages, la seconde à partir du 5 001e.
+        let mut titles: Vec<String> = (0..4000).map(|i| format!("Aube {i:04}")).collect();
+        titles.extend((0..1001).map(|i| format!("Brise {i:04}")));
+        let (server, seen) = fake_library(titles).await;
+        let letters = server.first_characters("lib9", None, &[]).await.unwrap();
+        assert_eq!(runs(&letters), [("A", 4000), ("B", 1001)]);
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 2, "{seen:?}");
+        assert!(seen[1].contains("&StartIndex=5000&"), "{}", seen[1]);
     }
 
     #[test]

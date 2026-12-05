@@ -1,6 +1,6 @@
 // Onglet Bibliothèque des films et des séries : filtre (« Tout », non vus, genre…) et tri, comme dans Plex.
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir, touche } from "./outils";
+import { appareil, ouvrir, selectionVisible, touche } from "./outils";
 
 test("bibliothèque : filtrer les non vus, choisir un genre, trier par année", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "mêmes menus partout ; le téléviseur a son propre test");
@@ -159,38 +159,129 @@ test("collection : ordre personnalisé en glissant les jaquettes, conversion d'u
   await expect(page.getByRole("tab", { name: "Collections" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("bibliothèque : bandeau des lettres par ordre de titre (ordinateur), absent sur TV et téléphone", async ({ page }, info) => {
-  await ouvrir(page, info, "films");
-  await page.getByRole("tab", { name: "Bibliothèque" }).first().click();
-  const lettres = page.locator(".letters button");
-  if (appareil(info) === "tv" || appareil(info) === "telephone") {
-    await expect(page.locator(".grid, [data-key]").first()).toBeVisible();
-    await page.waitForTimeout(500);
+// Plex donne le décompte par lettre ; avec Jellyfin et Emby, Maku le tire de la liste (démo : `&plugin`, `&emby`).
+const SERVEURS = [
+  ["Plex", "films"],
+  ["Jellyfin", "films&plugin"],
+  ["Emby", "films&emby"],
+] as const;
+
+for (const [serveur, vue] of SERVEURS) {
+  test(`bibliothèque (${serveur}) : bandeau des lettres par ordre de titre (ordinateur), absent sur téléphone`, async ({ page }, info) => {
+    test.skip(appareil(info) === "tv", "le téléviseur a son propre test, à la télécommande");
+    await ouvrir(page, info, vue);
+    await page.getByRole("tab", { name: "Bibliothèque" }).first().click();
+    const lettres = page.locator(".letters button");
+    if (appareil(info) === "telephone") {
+      await expect(page.locator(".grid, [data-key]").first()).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(lettres).toHaveCount(0);
+      return;
+    }
+    await expect(lettres).toHaveCount(27);
+    // Les lettres allumées sont celles des titres de la bibliothèque, et seulement elles.
+    const titres = await page.locator(".grid .title").allTextContents();
+    const lettre = (t: string) => {
+      const c = t.normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toUpperCase();
+      return c >= "A" && c <= "Z" ? c : "#";
+    };
+    const attendues = [...new Set(titres.map(lettre))].sort((x, y) => (x === "#" ? -1 : y === "#" ? 1 : x.localeCompare(y)));
+    await expect(page.locator(".letters button:not(:disabled)")).toHaveText(attendues);
+    // Une lettre amène son premier titre en haut de la page (une lettre du milieu : la démo est courte, la page ne
+    // défile pas assez pour remonter les dernières).
+    const milieu = attendues[Math.floor(attendues.length / 2)];
+    await expect(page.locator(".content")).toHaveJSProperty("scrollTop", 0);
+    await page.locator(".letters").getByRole("button", { name: milieu, exact: true }).click();
+    const premier = page.locator(".grid .card").filter({ has: page.locator(".title", { hasText: new RegExp(`^${milieu}`, "i") }) }).first();
+    await expect.poll(async () => (await premier.boundingBox())?.y ?? -1, { timeout: 3000 }).toBeLessThan(200);
+    await expect.poll(async () => (await premier.boundingBox())?.y ?? -1).toBeGreaterThan(0);
+    // Les lettres suivent le filtre : sans les titres vus, plus de « C » (« Cendres d'Été » est vu).
+    await page.getByRole("button", { name: "Tout" }).click();
+    await page.getByRole("menuitemradio", { name: "Non vu" }).click();
+    await expect(page.locator(".letters button:not(:disabled)")).toHaveText(attendues.filter((l) => l !== "C"));
+    // Par année, pas de bandeau : les lettres ne suivent plus l'ordre de la liste.
+    await page.getByRole("button", { name: "Par Titre" }).click();
+    await page.getByRole("menuitemradio", { name: "Année" }).click();
     await expect(lettres).toHaveCount(0);
-    return;
-  }
-  await expect(lettres).toHaveCount(27);
-  // Les lettres allumées sont celles des titres de la bibliothèque, et seulement elles.
-  const titres = await page.locator(".grid .title").allTextContents();
-  const lettre = (t: string) => {
-    const c = t.normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toUpperCase();
-    return c >= "A" && c <= "Z" ? c : "#";
-  };
-  const attendues = [...new Set(titres.map(lettre))].sort((x, y) => (x === "#" ? -1 : y === "#" ? 1 : x.localeCompare(y)));
-  await expect(page.locator(".letters button:not(:disabled)")).toHaveText(attendues);
-  // Une lettre amène son premier titre en haut de la page (une lettre du milieu : la démo est courte, la page ne
-  // défile pas assez pour remonter les dernières).
-  const milieu = attendues[Math.floor(attendues.length / 2)];
-  await expect(page.locator(".content")).toHaveJSProperty("scrollTop", 0);
-  await page.locator(".letters").getByRole("button", { name: milieu, exact: true }).click();
-  const premier = page.locator(".grid .card").filter({ has: page.locator(".title", { hasText: new RegExp(`^${milieu}`, "i") }) }).first();
-  await expect.poll(async () => (await premier.boundingBox())?.y ?? -1, { timeout: 3000 }).toBeLessThan(200);
-  await expect.poll(async () => (await premier.boundingBox())?.y ?? -1).toBeGreaterThan(0);
-  // Par année, pas de bandeau : les lettres ne suivent plus l'ordre de la liste.
-  await page.getByRole("button", { name: "Par Titre" }).click();
-  await page.getByRole("menuitemradio", { name: "Année" }).click();
-  await expect(lettres).toHaveCount(0);
-});
+  });
+
+  test(`bibliothèque TV (${serveur}) : bandeau des lettres à la télécommande, à droite de la grille`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "tv", "navigation à la télécommande");
+    // La page telle qu'un téléviseur Full HD la montre (1280 × 720) : le bandeau y prend presque toute la hauteur.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await ouvrir(page, info, vue);
+    await page.getByRole("tab", { name: "Bibliothèque" }).click();
+    const focus = page.locator(":focus");
+    await expect(page.locator(".letters button:not(:disabled)")).toHaveText(["C", "H", "L", "M", "N", "O", "S"]);
+    // Le bandeau ne couvre pas la dernière colonne de la grille.
+    const bandeau = (await page.locator(".letters").boundingBox())!;
+    const dernière = (await page.locator("[data-index='5'] .img").boundingBox())!;
+    expect(dernière.x + dernière.width).toBeLessThan(bandeau.x);
+
+    // Démo, par titre, six colonnes : C C H H L L / L L L L L L / L L L L M M / N N O O S S.
+    await page.locator("[data-index='0']").focus();
+    await touche(page, "ArrowRight", 5);
+    await expect(focus).toHaveAttribute("data-index", "5");
+    // Droite depuis la dernière colonne : la lettre de la jaquette quittée.
+    await touche(page, "ArrowRight");
+    await expect(focus).toHaveText("L");
+    // Haut et bas passent d'une lettre allumée à l'autre, sans sortir du bandeau (ni à droite), et sans que la
+    // navigation de la page s'en mêle (elle ferait défiler la grille vers une jaquette).
+    const défilement = () => page.locator(".content").evaluate((el) => el.scrollTop);
+    const avant = await défilement();
+    await touche(page, "ArrowDown");
+    await expect(focus).toHaveText("M");
+    await touche(page, "ArrowUp", 3);
+    await expect(focus).toHaveText("C");
+    await touche(page, "ArrowUp");
+    await expect(focus).toHaveText("C");
+    await touche(page, "ArrowRight");
+    await expect(focus).toHaveText("C");
+    expect(await défilement()).toBe(avant);
+    // Gauche revient à la jaquette quittée.
+    await touche(page, "ArrowLeft");
+    await expect(focus).toHaveAttribute("data-index", "5");
+    // OK sur une lettre : la sélection va sur son premier titre, d'où l'on parcourt la grille.
+    await touche(page, "ArrowRight");
+    await touche(page, "ArrowDown", 2);
+    await expect(focus).toHaveText("N");
+    await touche(page, "Enter");
+    await expect(focus).toHaveAttribute("data-index", "18");
+    await expect(focus).toHaveAttribute("aria-label", "Néon Tokyo");
+    await selectionVisible(page);
+    await touche(page, "ArrowRight");
+    await expect(focus).toHaveAttribute("data-index", "19");
+    await touche(page, "ArrowRight", 4);
+    await expect(focus).toHaveAttribute("data-index", "23");
+    await touche(page, "ArrowRight");
+    await expect(focus).toHaveText("S");
+
+    // Les flèches de la page ne l'atteignent jamais : haut depuis la première rangée mène au filtre, pas aux
+    // premières lettres, pourtant plus proches.
+    await touche(page, "ArrowLeft");
+    await touche(page, "ArrowUp", 3);
+    await expect(focus).toHaveAttribute("data-index", "5");
+    await touche(page, "ArrowUp");
+    await expect(page.locator(".letters :focus")).toHaveCount(0);
+    await expect(page.locator("[data-grid-bar] :focus")).toHaveCount(1);
+
+    // Ligne incomplète (non vus : 20 titres, sans « C ») : droite depuis la dernière jaquette mène aussi au bandeau.
+    await page.getByRole("button", { name: "Tout" }).click();
+    await page.getByRole("menuitemradio", { name: "Non vu" }).click();
+    await expect(page.locator(".letters button:not(:disabled)")).toHaveText(["H", "L", "M", "N", "O", "S"]);
+    await page.locator("[data-index='19']").focus();
+    await touche(page, "ArrowRight");
+    await expect(focus).toHaveText("S");
+
+    // Par année, plus de bandeau : droite depuis la dernière colonne passe à la ligne suivante, comme avant.
+    await page.getByRole("button", { name: "Par Titre" }).click();
+    await page.getByRole("menuitemradio", { name: "Année" }).click();
+    await expect(page.locator(".letters")).toHaveCount(0);
+    await page.locator("[data-index='5']").focus();
+    await touche(page, "ArrowRight");
+    await expect(focus).toHaveAttribute("data-index", "6");
+  });
+}
 
 test("collections : l'onglet n'apparaît que si la bibliothèque en a", async ({ page }, info) => {
   await ouvrir(page, info, "films");
