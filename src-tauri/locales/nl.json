@@ -224,5 +224,9 @@
     "notFound": "Serie niet gevonden in Kavita",
     "notConfigured": "Kavita is niet verbonden (Instellingen › Diensten)",
     "relayFailed": "Maku Server kon het niet uitvoeren: {{error}}"
+  },
+  "subtitles": {
+    "notAdded": "De server heeft deze ondertitels niet toegevoegd. Probeer het opnieuw of kies andere.",
+    "unknownLanguage": "Onbekende ondertiteltaal"
   }
 }

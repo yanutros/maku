@@ -27,6 +27,7 @@ mod overlay;
 mod plex_users;
 mod seerr;
 mod tracearr;
+mod subtitles;
 mod tracks;
 mod update;
 
@@ -412,6 +413,9 @@ pub fn run() {
             plex_set_watched,
             plex_is_admin,
             plex_home_users,
+            subtitle_search_info,
+            subtitle_search,
+            subtitle_add,
             reconnect_server,
             plex_switch_user,
             set_auto_sign_in,

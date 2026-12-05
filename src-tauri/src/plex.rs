@@ -703,6 +703,8 @@ struct RawMedia {
 struct RawPart {
     id: u64,
     key: String,
+    /// Chemin du fichier sur le serveur : son nom est le texte proposé pour chercher des sous-titres.
+    file: Option<String>,
     /// « sd » quand le serveur a généré les miniatures d'aperçu du fichier.
     indexes: Option<String>,
     #[serde(rename = "Stream")]
@@ -927,7 +929,7 @@ pub struct CastMember {
     pub photo: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Track {
     pub id: u64,
     pub label: String,
@@ -1257,6 +1259,38 @@ impl PlexServer {
         let v: serde_json::Value = self.get("/").send().await?.error_for_status()?.json().await?;
         let a = &v["MediaContainer"]["allowSync"];
         Ok(a.as_bool().unwrap_or(false) || a.as_str() == Some("1") || a.as_u64() == Some(1))
+    }
+
+    // ---------- Sous-titres cherchés en ligne (voir `subtitles`) ----------
+
+    /// Texte proposé pour chercher des sous-titres : le nom du fichier de la version lue, comme dans Plex.
+    pub async fn subtitle_query(&self, rating_key: &str, media: Option<usize>) -> Result<Option<String>> {
+        let m = self.raw_metadata(rating_key).await?;
+        let part = m.media.get(media.unwrap_or(0)).or_else(|| m.media.first()).and_then(|x| x.part.first());
+        Ok(part.and_then(|p| p.file.as_deref()).and_then(crate::subtitles::file_name))
+    }
+
+    /// Sous-titres trouvés par le serveur (OpenSubtitles, interrogé par Plex), dans l'ordre où il les donne :
+    /// `GET /library/metadata/{id}/subtitles`, la langue en deux lettres, et le texte cherché s'il y en a un.
+    pub async fn search_subtitles(&self, rating_key: &str, language: &str, query: Option<&str>) -> Result<Vec<crate::subtitles::RemoteSubtitle>> {
+        let mut path = format!(
+            "/library/metadata/{}/subtitles?language={}&hearingImpaired=0&forced=0",
+            urlencoding::encode(rating_key),
+            urlencoding::encode(language)
+        );
+        if let Some(q) = query.map(str::trim).filter(|q| !q.is_empty()) {
+            path.push_str(&format!("&title={}", urlencoding::encode(q)));
+        }
+        let v: serde_json::Value = self.get(&path).send().await?.error_for_status()?.json().await?;
+        Ok(plex_subtitles(&v, language))
+    }
+
+    /// Ajoute au titre le sous-titre trouvé (`key` du résultat) : `PUT /library/metadata/{id}/subtitles?key=…`. Plex le
+    /// télécharge ensuite de son côté : la piste n'apparaît dans la fiche qu'un peu plus tard.
+    pub async fn add_subtitle(&self, rating_key: &str, key: &str) -> Result<()> {
+        let path = format!("/library/metadata/{}/subtitles?key={}", urlencoding::encode(rating_key), urlencoding::encode(key));
+        self.request(reqwest::Method::PUT, &path).send().await?.error_for_status()?;
+        Ok(())
     }
 
     async fn container(&self, path: &str) -> Result<MediaContainer> {
@@ -2451,6 +2485,31 @@ impl PlexServer {
             .error_for_status()?;
         Ok(())
     }
+}
+
+/// Résultats d'une recherche de sous-titres Plex (`MediaContainer.Stream`) : le nom de la version (`title`, à défaut
+/// `displayTitle`), le format, le fournisseur et le nombre de téléchargements (`score`). Un résultat sans `key` ne peut
+/// pas être ajouté : il est écarté.
+fn plex_subtitles(v: &serde_json::Value, language: &str) -> Vec<crate::subtitles::RemoteSubtitle> {
+    let text = |s: &serde_json::Value, k: &str| s[k].as_str().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    let count = |s: &serde_json::Value| s.as_u64().or_else(|| s.as_f64().map(|f| f.max(0.0) as u64)).or_else(|| s.as_str()?.parse().ok());
+    v["MediaContainer"]["Stream"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|s| {
+                    Some(crate::subtitles::RemoteSubtitle {
+                        id: text(s, "key")?,
+                        name: text(s, "title").or_else(|| text(s, "displayTitle")).unwrap_or_default(),
+                        language: language.to_owned(),
+                        format: text(s, "codec").or_else(|| text(s, "format")),
+                        provider: text(s, "providerTitle"),
+                        downloads: count(&s["score"]),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

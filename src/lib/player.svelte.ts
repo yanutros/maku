@@ -10,6 +10,8 @@ import { hasEndScreen, loadUpNext, player, type MpvTrack, type NativeInfo, type 
 import { bridge, diag, nativeVideo, passthroughMode, setPassthroughMode } from "./player/bridge";
 import { cast, castCommand, sendToCast, type CastDevice } from "./player/cast.svelte";
 import "./player/notification.svelte";
+import { subtitleSearchInfo } from "./subtitleSearch";
+import { rememberTrack } from "./trackPrefs";
 
 // L'état, le pont Android et Chromecast vivent dans player/ ; on les réexporte pour que l'interface continue
 // de tout importer d'ici.
@@ -94,6 +96,7 @@ function reset(video: boolean) {
     autoConverted: false,
     serverAudio: [],
     serverSubs: [],
+    subSearch: null,
     session: "",
     ratingKey: "",
     prevKey: null,
@@ -206,6 +209,13 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
   player.streams = streams;
   const mediaIndex = opts.mediaIndex ?? 0;
   player.mediaIndex = mediaIndex;
+  // « Rechercher des sous-titres » : seulement si le compte a le droit d'en ajouter sur ce serveur.
+  subtitleSearchInfo(ratingKey, mediaIndex).then(
+    (s) => {
+      if (player.ratingKey === ratingKey && player.mediaIndex === mediaIndex) player.subSearch = s;
+    },
+    () => {},
+  );
   invoke<Previews | null>("video_previews", { ratingKey, mediaIndex }).then(
     (p) => {
       if (player.ratingKey === ratingKey && player.mediaIndex === mediaIndex) player.previews = p;
@@ -352,6 +362,16 @@ export function setServerStream(kind: "audio" | "subtitle", id: number) {
   if (kind === "audio") streams.audioStream = id;
   else streams.subtitleStream = id;
   return restart(streams);
+}
+
+/**
+ * Sous-titres tout juste ajoutés au titre sur le serveur (« Rechercher des sous-titres ») : la vidéo repart au même
+ * endroit avec cette piste, que mpv, le lecteur d'Android ou la conversion du serveur chargent comme les autres. Le
+ * choix est retenu, comme celui d'une piste du menu.
+ */
+export function useAddedSubtitle(stream: number) {
+  rememberTrack(player.ratingKey, "subtitle", { stream });
+  return setServerStream("subtitle", stream);
 }
 
 /**

@@ -844,6 +844,18 @@
     "qualityConvertedHint": "Dieses Gerät kann diese Datei nicht direkt abspielen: Der Server wandelt sie um.",
     "playOriginal": "Originaldatei abspielen"
   },
+  "subtitleSearch": {
+    "open": "Untertitel suchen…",
+    "title": "Untertitel suchen",
+    "close": "Schließen",
+    "language": "Sprache",
+    "query": "Suchtext",
+    "searching": "Suche läuft…",
+    "empty": "Keine Untertitel in dieser Sprache gefunden.",
+    "adding": "Wird zum Titel hinzugefügt…",
+    "downloads": "Downloads",
+    "added": "Untertitel hinzugefügt"
+  },
   "request": {
     "sent": "Anfrage gesendet: {{title}}",
     "title": "„{{title}}“ anfragen",

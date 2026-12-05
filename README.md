@@ -52,7 +52,7 @@ absent, et **Tracearr**, pour suivre ses statistiques. Tout se fait avec son com
 
 | | |
 | --- | --- |
-| 🎬 **[Le lecteur](https://yanutros.github.io/maku/lecture.html)** | 4K, HEVC et HDR sans conversion, pistes audio et sous-titres, aperçus sur la barre de progression, passer l'intro et le générique, épisode suivant, son vers l'ampli, lecture hors ligne sur ordinateur, téléphone et tablette |
+| 🎬 **[Le lecteur](https://yanutros.github.io/maku/lecture.html)** | 4K, HEVC et HDR sans conversion, pistes audio et sous-titres, sous-titres cherchés en ligne et ajoutés pendant la lecture, aperçus sur la barre de progression, passer l'intro et le générique, épisode suivant, son vers l'ampli, lecture hors ligne sur ordinateur, téléphone et tablette |
 | 🏠 **[Les bibliothèques](https://yanutros.github.io/maku/bibliotheques.html)** | accueil façon plateforme de streaming, fiches immersives (logos, notes IMDb, Rotten Tomatoes, TMDB, Allociné), catégories, collections, filtres, tri et bandeau des lettres |
 | 🎵 **[La musique](https://yanutros.github.io/maku/musique.html)** | playlists, Mix of Three, paroles synchronisées, radio d'artiste, enchaînement sans blanc, Chromecast, AirPlay, musique en arrière-plan et Android Auto |
 | 📥 **[Les demandes](https://yanutros.github.io/maku/demandes.html)** | tendances et sorties à venir via Seerr, fiche complète, demande d'un film ou de saisons en un clic |
@@ -192,6 +192,14 @@ sur une machine Linux.
 **Pistes préférées.** `tests/pistes.spec.ts` vérifie que Réglages → Lecteur garde la langue du son et les sous-titres
 choisis (et les retire quand on revient au choix du serveur), et qu'une piste choisie dans le lecteur ou sur la fiche
 est confiée à Maku pour ce titre.
+
+**Sous-titres cherchés en ligne.** `tests/sous-titres-en-ligne.spec.ts` vérifie, sur ordinateur, téléphone et
+téléviseur (à la télécommande), que « Rechercher des sous-titres… » propose le nom du fichier et la langue de
+l'interface, cherche dans la langue choisie, montre le nombre de téléchargements, ajoute le sous-titre choisi puis
+relance la vidéo au même endroit avec cette piste (choix retenu pour le titre), qu'une lettre tapée ne commande pas le
+film, que Jellyfin et Emby n'ont pas de champ de texte, et que l'entrée manque sans le droit d'ajouter des
+sous-titres. Les tests du Rust (faux serveurs) couvrent les appels à Plex, Jellyfin et Emby, la piste ajoutée retrouvée
+dans la fiche relue (renumérotée ou non) et l'attente bornée.
 
 **Sécurité de la page.** `tests/securite.spec.ts` sert la page avec la CSP de `src-tauri/tauri.conf.json` : aucune vue
 de la démo n'y perd rien, les images et les médias d'un serveur quelconque passent, la bande-annonce s'affiche dans
@@ -341,6 +349,7 @@ traduisez les valeurs sans toucher aux clés ni aux `{{variables}}`, puis décla
 | `src-tauri/src/commands/books.rs`, `src/components/BookAccess.svelte` | Kavita par Maku Server : clé du compte de l'utilisateur demandée au relais au démarrage (celui de Seerr, de Tracearr, ou trouvé sur le réseau local ; accès retiré oublié), jeton du serveur joint aux appels ; Admin → Livres, pour le propriétaire du serveur, quel qu'il soit (comme Dashboard → Utilisateurs : la liste des comptes, puis un interrupteur par bibliothèque Kavita) |
 | `src-tauri/src/maku_server.rs` | relais Maku Server : recherche sur la machine du serveur, vérification (`/maku/info`, signature du relais s'il a une clé, retenue par serveur dans la configuration) et jeton joint aux appels |
 | `src-tauri/src/tracks.rs`, `src/lib/trackPrefs.ts` | son et sous-titres préférés : la langue du son et les sous-titres choisis dans Réglages → Lecteur, et le choix fait sur un titre (dans le lecteur ou sur sa fiche), retenu par titre ou par série dans la configuration. Le Rust déplace la marque « piste choisie » du serveur là où il lit une fiche : la fiche, le lecteur et la conversion suivent |
+| `src-tauri/src/subtitles.rs`, `src-tauri/src/commands/subtitles.rs`, `src/components/SubtitleSearch.svelte`, `src/lib/subtitleSearch.ts` | sous-titres cherchés en ligne pendant la lecture. Plex : `GET /library/metadata/{id}/subtitles` (langue en deux lettres, nom du fichier en texte, téléchargements dans `score`) puis `PUT …/subtitles?key=…`, ouvert aux amis du serveur. Jellyfin et Emby : `GET /Items/{id}/RemoteSearch/Subtitles/{langue}` (trois lettres, `pt-br` pour le Brésil, `MediaSourceId` qu'Emby exige) puis `POST …/{subtitleId}`, pour l'administrateur ou le compte qui a `EnableSubtitleManagement` (Jellyfin) ou `EnableSubtitleDownloading` (Emby). La fiche est relue jusqu'à voir la nouvelle piste (Plex télécharge après avoir répondu, Jellyfin relit le titre en arrière-plan ; Emby donne `NewIndex`), puis la vidéo repart avec elle |
 | `src/lib/androidBridge.ts` | pont Android : la page tire une clé, la présente à Android avant tout, et la joint à chaque appel (`window.PlexrDevice`) ; un cadre d'un autre site, à qui Android montre le même objet, n'en obtient rien |
 | `plugins/jellyfin/` | plugin Maku pour Jellyfin 12 (C#, .NET 10) : relais de Seerr (clé d'API, au nom du compte Seerr de chaque utilisateur, retrouvé par son identifiant Jellyfin ou lié à la main ; jeton CSRF de Seerr géré) et de Tracearr (cookies de session) à l'adresse du serveur (`/Maku/…`), `/Maku/maku/info` pour que Maku le reconnaisse, page de réglages ; tests xUnit des règles du relais et du compte Seerr sous lequel agit chaque utilisateur (lien choisi par l'administrateur, compte importé, aucun compte). Compilé par `.github/workflows/plugin-jellyfin.yml` ; un tag `jellyfin-v1.2.3` publie le catalogue Jellyfin (version GitHub `jellyfin-plugin`), construit par `plugins/jellyfin/catalogue.mjs` : les versions précédentes y sont gardées, et un ancien catalogue introuvable ou illisible arrête la publication au lieu d'être remplacé (`node --test plugins/jellyfin/catalogue.test.mjs`) |
 | `server/` | Maku Server, le relais lui-même (Rust, axum) : vérification du jeton auprès de Plex, Jellyfin ou Emby, transmission de l'API de Seerr, de Tracearr et de Kavita, preuve de son identité (`MAKU_KEY`, `proof.rs`), comptes Kavita par utilisateur (`kavita.rs`, retenus dans `/data`) ; image Docker |

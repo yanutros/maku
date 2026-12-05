@@ -844,6 +844,18 @@
     "qualityConvertedHint": "This device cannot play this file as is: the server converts it.",
     "playOriginal": "Play the original file"
   },
+  "subtitleSearch": {
+    "open": "Search for subtitles…",
+    "title": "Search for subtitles",
+    "close": "Close",
+    "language": "Language",
+    "query": "Search text",
+    "searching": "Searching…",
+    "empty": "No subtitles found in this language.",
+    "adding": "Adding to the title…",
+    "downloads": "Downloads",
+    "added": "Subtitles added"
+  },
   "request": {
     "sent": "Request sent: {{title}}",
     "title": "Request “{{title}}”",

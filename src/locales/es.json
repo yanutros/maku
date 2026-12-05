@@ -844,6 +844,18 @@
     "qualityConvertedHint": "Este dispositivo no puede reproducir este archivo tal cual: el servidor lo convierte.",
     "playOriginal": "Reproducir el archivo original"
   },
+  "subtitleSearch": {
+    "open": "Buscar subtítulos…",
+    "title": "Buscar subtítulos",
+    "close": "Cerrar",
+    "language": "Idioma",
+    "query": "Texto de búsqueda",
+    "searching": "Buscando…",
+    "empty": "No se encontraron subtítulos en este idioma.",
+    "adding": "Añadiendo al título…",
+    "downloads": "Descargas",
+    "added": "Subtítulos añadidos"
+  },
   "request": {
     "sent": "Solicitud enviada: {{title}}",
     "title": "Solicitar «{{title}}»",

@@ -844,6 +844,18 @@
     "qualityConvertedHint": "Dit apparaat kan dit bestand niet rechtstreeks afspelen: de server zet het om.",
     "playOriginal": "Origineel bestand afspelen"
   },
+  "subtitleSearch": {
+    "open": "Ondertitels zoeken…",
+    "title": "Ondertitels zoeken",
+    "close": "Sluiten",
+    "language": "Taal",
+    "query": "Zoektekst",
+    "searching": "Zoeken…",
+    "empty": "Geen ondertitels gevonden in deze taal.",
+    "adding": "Toevoegen aan de titel…",
+    "downloads": "Downloads",
+    "added": "Ondertitels toegevoegd"
+  },
   "request": {
     "sent": "Verzoek verstuurd: {{title}}",
     "title": "‘{{title}}’ aanvragen",

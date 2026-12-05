@@ -224,5 +224,9 @@
     "notFound": "Série introuvable dans Kavita",
     "notConfigured": "Kavita n'est pas connecté (Réglages › Services)",
     "relayFailed": "Maku Server n'a pas pu le faire : {{error}}"
+  },
+  "subtitles": {
+    "notAdded": "Le serveur n'a pas ajouté ce sous-titre. Réessaie, ou choisis-en un autre.",
+    "unknownLanguage": "Langue de sous-titres inconnue"
   }
 }

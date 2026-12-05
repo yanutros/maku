@@ -19,9 +19,11 @@
     stop,
     trackLabel,
     unstall,
+    useAddedSubtitle,
   } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import EndScreen from "./EndScreen.svelte";
+  import SubtitleSearch from "./SubtitleSearch.svelte";
   import { t } from "../lib/i18n";
   import { rememberTrack } from "../lib/trackPrefs";
   import { device } from "../lib/device";
@@ -34,7 +36,7 @@
 
   let visible = $state(true);
   let fullscreen = $state(false);
-  let menu = $state<"audio" | "sub" | "quality" | null>(null);
+  let menu = $state<"audio" | "sub" | "subsearch" | "quality" | null>(null);
   let hoverTime = $state<number | null>(null);
   let hoverX = $state(0);
   let dragging = $state(false);
@@ -70,6 +72,8 @@
         ? trackLabel(currentSub)
         : t("player.none"),
   );
+  // « Rechercher des sous-titres » : le compte peut en ajouter sur ce serveur (pas pour un téléchargement lu hors ligne).
+  const canSearchSubs = $derived(!!player.subSearch?.allowed && !player.offline && !!player.ratingKey);
   const progress = $derived(player.duration ? (player.position / player.duration) * 100 : 0);
   const buffered = $derived(player.duration ? Math.min(100, (player.bufferedUntil / player.duration) * 100) : 0);
 
@@ -299,6 +303,13 @@
     setServerStream(kind, id)?.catch((e) => toast(errorText(e), true));
   }
 
+  /** Sous-titres ajoutés sur le serveur : la vidéo repart au même endroit avec eux. */
+  function onSubtitleAdded(stream: number) {
+    menu = null;
+    toast(t("subtitleSearch.added"));
+    useAddedSubtitle(stream)?.catch((e) => toast(errorText(e), true));
+  }
+
   function selectQuality(kbps: number) {
     menu = null;
     // Converti parce que l'appareil ne lisait pas le fichier : « Originale » le relit tel quel.
@@ -344,6 +355,14 @@
       if (e.key === "Escape") {
         e.preventDefault();
         close();
+      }
+      return;
+    }
+    // Recherche de sous-titres ouverte : les touches vont à ses champs (une lettre tapée ne met pas en pause) ; Échap la ferme.
+    if (menu === "subsearch") {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        menu = null;
       }
       return;
     }
@@ -446,7 +465,7 @@
       <button
         class="pill"
         class:compact
-        class:on={menu === "sub"}
+        class:on={menu === "sub" || menu === "subsearch"}
         onclick={() => (menu = menu === "sub" ? null : "sub")}
         aria-label={t("player.subtitles")}
         title={t("player.subtitles")}
@@ -467,6 +486,12 @@
               {track.label}
             </button>
           {/each}
+          {#if canSearchSubs}
+            <button class="search-subs" onclick={() => (menu = "subsearch")}>
+              <span class="tick"><Icon name="search" size={16} /></span>
+              {t("subtitleSearch.open")}
+            </button>
+          {/if}
         </div>
       {:else if menu === "sub"}
         <div class="menu">
@@ -481,6 +506,12 @@
               {trackLabel(track)}
             </button>
           {/each}
+          {#if canSearchSubs}
+            <button class="search-subs" onclick={() => (menu = "subsearch")}>
+              <span class="tick"><Icon name="search" size={16} /></span>
+              {t("subtitleSearch.open")}
+            </button>
+          {/if}
         </div>
       {/if}
     </div>
@@ -617,6 +648,16 @@
         {/if}
       </div>
     </div>
+  {/if}
+
+  {#if menu === "subsearch" && player.subSearch}
+    <SubtitleSearch
+      ratingKey={player.ratingKey}
+      mediaIndex={player.mediaIndex}
+      query={player.subSearch.query}
+      onclose={() => nav.closePlayerMenu?.()}
+      onadded={onSubtitleAdded}
+    />
   {/if}
 
   <!-- Repère en cours (intro, générique) : un bouton pour le passer, comme dans Plex et Netflix. -->
@@ -1272,6 +1313,13 @@
 
   .menu button:hover {
     background: #ffffff14;
+  }
+
+  /* « Rechercher des sous-titres », à part des pistes. */
+  .menu button.search-subs {
+    margin-top: 4px;
+    border-top: 1px solid #ffffff14;
+    border-radius: 0 0 8px 8px;
   }
 
   .menu button.selected {

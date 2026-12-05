@@ -430,6 +430,42 @@ fn server_user(u: &Value, base: &str) -> ServerUser {
     }
 }
 
+/// Droit d'ajouter des sous-titres, d'après la politique du compte (voir `can_add_subtitles`).
+fn subtitle_right(policy: &Value) -> bool {
+    ["IsAdministrator", "EnableSubtitleManagement", "EnableSubtitleDownloading"]
+        .iter()
+        .any(|k| policy[*k].as_bool() == Some(true))
+}
+
+/// Langue demandée au serveur : le code en trois lettres (« fre »), que Jellyfin et Emby lisent tous deux, sauf le
+/// portugais du Brésil, que Jellyfin ne reconnaît sous un même code dans toutes ses versions que par « pt-br ».
+fn server_language(code: &str) -> Option<String> {
+    if code == "pt-BR" {
+        return Some("pt-br".into());
+    }
+    crate::subtitles::three_letters(code).map(str::to_owned)
+}
+
+/// Résultats d'une recherche de sous-titres (`RemoteSubtitleInfo`, mêmes champs chez Jellyfin et Emby).
+fn remote_subtitles(v: &Value, language: &str) -> Vec<crate::subtitles::RemoteSubtitle> {
+    v.as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|s| {
+                    Some(crate::subtitles::RemoteSubtitle {
+                        id: str_of(&s["Id"])?,
+                        name: str_of(&s["Name"]).unwrap_or_default(),
+                        language: language.to_owned(),
+                        format: str_of(&s["Format"]),
+                        provider: str_of(&s["ProviderName"]),
+                        downloads: s["DownloadCount"].as_u64(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// La politique d'un compte, le droit de télécharger changé, tout le reste gardé tel quel.
 fn with_download(policy: &Value, allowed: bool) -> Option<Value> {
     let mut policy = policy.clone();
@@ -449,6 +485,52 @@ impl JellyfinServer {
     pub async fn can_download(&self) -> Result<bool> {
         let v = self.json(&format!("/Users/{}", self.uid())).await?;
         Ok(v["Policy"]["EnableContentDownloading"].as_bool().unwrap_or(false))
+    }
+
+    // ---------- Sous-titres cherchés en ligne (voir `subtitles`) ----------
+
+    /// Droit d'ajouter des sous-titres : administrateur, ou « Autoriser la gestion des sous-titres » chez Jellyfin
+    /// (`EnableSubtitleManagement`), « Autoriser le téléchargement des sous-titres » chez Emby (`EnableSubtitleDownloading`).
+    pub async fn can_add_subtitles(&self) -> Result<bool> {
+        let v = self.json(&format!("/Users/{}", self.uid())).await?;
+        Ok(subtitle_right(&v["Policy"]))
+    }
+
+    /// Identifiant de la version lue (`MediaSourceId`, qu'Emby exige ; Jellyfin l'ignore).
+    async fn source_id(&self, id: &str, media: Option<usize>) -> Result<String> {
+        let v = self.json(&format!("/Users/{}/Items/{id}", self.uid())).await?;
+        let index = media.filter(|&i| v["MediaSources"][i].is_object()).unwrap_or(0);
+        Ok(v["MediaSources"][index]["Id"].as_str().unwrap_or(id).to_owned())
+    }
+
+    /// Sous-titres trouvés par les fournisseurs du serveur (le plugin OpenSubtitles, s'il est installé), dans leur
+    /// ordre : `GET /Items/{id}/RemoteSearch/Subtitles/{langue}`. Sans fournisseur, la liste est vide.
+    pub async fn search_subtitles(&self, id: &str, media: Option<usize>, language: &str) -> Result<Vec<crate::subtitles::RemoteSubtitle>> {
+        let code = server_language(language).ok_or_else(|| anyhow!(crate::i18n::tr("subtitles.unknownLanguage")))?;
+        let source = self.source_id(id, media).await?;
+        let v = self
+            .json(&format!(
+                "/Items/{}/RemoteSearch/Subtitles/{code}?MediaSourceId={}",
+                urlencoding::encode(id),
+                urlencoding::encode(&source)
+            ))
+            .await?;
+        Ok(remote_subtitles(&v, language))
+    }
+
+    /// Ajoute au titre le sous-titre trouvé : `POST /Items/{id}/RemoteSearch/Subtitles/{subtitleId}`. Emby rend le
+    /// numéro de la nouvelle piste (`NewIndex`) ; Jellyfin ne rend rien et relit le titre ensuite, en arrière-plan.
+    pub async fn add_subtitle(&self, id: &str, media: Option<usize>, subtitle_id: &str) -> Result<Option<u64>> {
+        let source = self.source_id(id, media).await?;
+        let path = format!(
+            "/Items/{}/RemoteSearch/Subtitles/{}?MediaSourceId={}",
+            urlencoding::encode(id),
+            urlencoding::encode(subtitle_id),
+            urlencoding::encode(&source)
+        );
+        let resp = self.send(reqwest::Method::POST, &path).send().await?.error_for_status()?;
+        let body = resp.text().await.unwrap_or_default();
+        Ok(serde_json::from_str::<Value>(&body).ok().and_then(|v| v["NewIndex"].as_u64()))
     }
 
     /// Comptes du serveur (administrateur), avec leur droit de télécharger.
@@ -1450,6 +1532,22 @@ mod tests {
         assert_eq!(changed, serde_json::json!({ "EnableContentDownloading": true, "EnableAllFolders": false, "EnabledFolders": ["f1"] }));
         assert_eq!(with_download(&changed, false).unwrap()["EnableContentDownloading"], false);
         assert!(with_download(&Value::Null, true).is_none());
+    }
+
+    #[test]
+    fn droit_d_ajouter_des_sous_titres_et_langue_demandee() {
+        let right = |p: serde_json::Value| subtitle_right(&p);
+        // Administrateur, « gestion des sous-titres » (Jellyfin) ou « téléchargement des sous-titres » (Emby).
+        assert!(right(serde_json::json!({ "IsAdministrator": true })));
+        assert!(right(serde_json::json!({ "IsAdministrator": false, "EnableSubtitleManagement": true })));
+        assert!(right(serde_json::json!({ "EnableSubtitleDownloading": true, "EnableSubtitleManagement": false })));
+        assert!(!right(serde_json::json!({ "IsAdministrator": false, "EnableSubtitleManagement": false, "EnableSubtitleDownloading": false })));
+        assert!(!right(Value::Null));
+        // Trois lettres, sauf le portugais du Brésil ; une langue non proposée ne part pas.
+        assert_eq!(server_language("fr").as_deref(), Some("fre"));
+        assert_eq!(server_language("pt").as_deref(), Some("por"));
+        assert_eq!(server_language("pt-BR").as_deref(), Some("pt-br"));
+        assert_eq!(server_language("zz"), None);
     }
 
     #[test]

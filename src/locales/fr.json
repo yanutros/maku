@@ -844,6 +844,18 @@
     "qualityConvertedHint": "Cet appareil ne lit pas ce fichier tel quel : le serveur le convertit.",
     "playOriginal": "Lire le fichier d'origine"
   },
+  "subtitleSearch": {
+    "open": "Rechercher des sous-titres…",
+    "title": "Rechercher des sous-titres",
+    "close": "Fermer",
+    "language": "Langue",
+    "query": "Texte recherché",
+    "searching": "Recherche…",
+    "empty": "Aucun sous-titre trouvé dans cette langue.",
+    "adding": "Ajout au titre…",
+    "downloads": "Téléchargements",
+    "added": "Sous-titres ajoutés"
+  },
   "request": {
     "sent": "Demande envoyée : {{title}}",
     "title": "Demander « {{title}} »",

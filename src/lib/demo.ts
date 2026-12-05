@@ -272,6 +272,15 @@ function findItem(key: string): Item | undefined {
 const CAST = ["Camille Roussel", "Hugo Marchand", "Inès Benali", "Théo Lambert", "Léa Fontaine", "Malik Diallo", "Sarah Meunier", "Jules Garnier"];
 const ROLES = ["Elsa", "Capitaine Moreau", "Nora", "Le gardien", "Iris", "Samuel", "Docteure Vidal", "Antoine"];
 
+/** Sous-titres ajoutés pendant la démo (« Rechercher des sous-titres »). */
+const addedSubtitles: { id: number; label: string; selected: boolean }[] = [];
+
+/** Résultats fictifs du fournisseur de sous-titres : des noms de fichiers inventés, dans la langue demandée. */
+function demoSubtitleResults(language: string) {
+  const names = ["La.Derniere.Orbite.2026.1080p.WEB-DL", "La Dernière Orbite (2026)", "La.Derniere.Orbite.2026.720p.BluRay"];
+  return names.map((name, i) => ({ id: `/demo/sous-titres/${language}/${i}`, name: `${name}.${language}`, language, format: "srt", provider: "OpenSubtitles", downloads: [2496, 392, 0][i] }));
+}
+
 function detail(key: string): ItemDetail {
   const base = findItem(key) ?? movies[0];
   return {
@@ -291,7 +300,7 @@ function detail(key: string): ItemDetail {
           { id: 2, label: "Anglais (EAC3 5.1)", selected: false },
         ]
       : [],
-    subtitleTracks: base.playable ? [{ id: 3, label: "Français (SRT)", selected: false }] : [],
+    subtitleTracks: base.playable ? [{ id: 3, label: "Français (SRT)", selected: false }, ...addedSubtitles] : [],
     versions: [],
     // Notes fictives pour les captures (pas d'Allociné : aucun appel en ligne en mode démo).
     siteRatings:
@@ -1075,6 +1084,24 @@ function handle(cmd: string, a: Args): unknown {
     case "player_stop":
       ((window as unknown as { __mpv?: string[] }).__mpv ??= []).push(cmd);
       return null;
+    // Sous-titres cherchés en ligne (« Rechercher des sous-titres ») : `&sans-ajout`, le compte n'a pas ce droit ;
+    // `&plugin` ou `&emby` : Jellyfin et Emby cherchent d'après la fiche, sans texte. Appels notés pour les tests.
+    // Repères de la vidéo (intro, générique) : aucun en démo, mais une liste, comme le serveur.
+    case "plex_markers":
+      return [];
+    case "subtitle_search_info": {
+      const q = new URLSearchParams(location.search);
+      return { allowed: !q.has("sans-ajout"), query: q.has("plugin") || q.has("emby") ? null : "La.Derniere.Orbite.2026.1080p.WEB-DL.mkv" };
+    }
+    case "subtitle_search":
+      ((window as unknown as { __subSearch?: unknown[] }).__subSearch ??= []).push(a);
+      return demoSubtitleResults(String(a.language));
+    case "subtitle_add": {
+      ((window as unknown as { __subAdd?: unknown[] }).__subAdd ??= []).push(a);
+      const id = 50 + addedSubtitles.length;
+      addedSubtitles.push({ id, label: `${new Intl.DisplayNames(["fr"], { type: "language" }).of(String(a.id).split("/")[3])} (SRT)`, selected: false });
+      return id;
+    }
     case "native_video":
       return { session: "demo-native", url: "demo://original", title: findItem(a.ratingKey)?.title ?? "", subtitle: null, offsetMs: 0, durationMs: 128 * 60_000, aid: null, sid: "auto", subFiles: [] };
     case "video_stream":

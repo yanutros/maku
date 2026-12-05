@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { QueueTrack, Track } from "../api";
+import type { SubtitleSearchInfo } from "../subtitleSearch";
 import { t } from "../i18n";
 
 export interface MpvTrack {
@@ -51,6 +52,8 @@ export const player = $state({
   /** Pistes du serveur, proposées quand la vidéo est convertie (mpv n'y voit qu'une piste). */
   serverAudio: [] as Track[],
   serverSubs: [] as Track[],
+  /** Recherche de sous-titres en ligne pour la vidéo en cours (droit du compte, texte proposé) ; `null` : pas encore su. */
+  subSearch: null as SubtitleSearchInfo | null,
   /** Vidéo en cours et épisodes voisins (pour les boutons précédent / suivant). */
   ratingKey: "",
   prevKey: null as string | null,
