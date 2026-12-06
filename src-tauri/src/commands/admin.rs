@@ -4,8 +4,60 @@ use crate::*;
 
 #[tauri::command]
 /// Erreur quand plex.tv ne répond pas et qu'aucune réponse n'est connue : l'interface redemande plus tard.
+/// Jellyfin et Emby : le compte est-il administrateur du serveur (`Policy.IsAdministrator`) ?
 pub async fn plex_is_admin(state: State<'_, AppState>) -> CmdResult<bool> {
+    if state.cfg().server.is_some_and(|s| s.is_jellyfin()) {
+        return Ok(state.jellyfin_ownership().await.ok_or_else(|| anyhow!(crate::i18n::tr("jellyfin.unreachable")))?);
+    }
     Ok(state.plex_ownership().await.ok_or_else(|| anyhow!(crate::i18n::tr("admin.ownerUnknown")))?)
+}
+
+/// Le serveur en cours est-il un Jellyfin ou un Emby ?
+fn on_jellyfin(state: &AppState) -> bool {
+    state.cfg().server.is_some_and(|s| s.is_jellyfin())
+}
+
+// ---------- Jellyfin et Emby : catégorie Admin de l'administrateur du serveur ----------
+
+#[tauri::command]
+pub async fn jellyfin_server_overview(state: State<'_, AppState>) -> CmdResult<jellyfin::admin::ServerOverview> {
+    Ok(state.admin_jellyfin().await?.server_overview().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_activity(state: State<'_, AppState>) -> CmdResult<jellyfin::admin::Activity> {
+    Ok(state.admin_jellyfin().await?.activity().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_scheduled_tasks(state: State<'_, AppState>) -> CmdResult<Vec<jellyfin::admin::ScheduledTask>> {
+    Ok(state.admin_jellyfin().await?.scheduled_tasks().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_run_task(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    Ok(state.admin_jellyfin().await?.run_task(&id).await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_refresh_libraries(state: State<'_, AppState>) -> CmdResult<()> {
+    Ok(state.admin_jellyfin().await?.refresh_libraries().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_restart(state: State<'_, AppState>) -> CmdResult<()> {
+    Ok(state.admin_jellyfin().await?.restart_server().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_shutdown(state: State<'_, AppState>) -> CmdResult<()> {
+    Ok(state.admin_jellyfin().await?.shutdown_server().await?)
+}
+
+/// Message affiché chez celui qui regarde, sans arrêter sa lecture.
+#[tauri::command]
+pub async fn jellyfin_send_message(state: State<'_, AppState>, session_id: String, text: String) -> CmdResult<()> {
+    Ok(state.admin_jellyfin().await?.send_message(&session_id, &text).await?)
 }
 
 #[tauri::command]
@@ -97,6 +149,9 @@ pub async fn plex_set_prefs(state: State<'_, AppState>, changes: HashMap<String,
 
 #[tauri::command]
 pub async fn plex_sessions(state: State<'_, AppState>) -> CmdResult<Vec<ServerSession>> {
+    if on_jellyfin(&state) {
+        return Ok(state.admin_jellyfin().await?.server_sessions().await?);
+    }
     Ok(state.admin_plex().await?.sessions().await?)
 }
 
@@ -128,9 +183,12 @@ pub async fn plex_history(state: State<'_, AppState>, since: i64) -> CmdResult<p
     Ok(state.admin_plex().await?.history(since).await?)
 }
 
-/// Arrête une lecture en cours avec un message (administrateur, Plex Pass).
+/// Arrête une lecture en cours avec un message (administrateur ; Plex Pass chez Plex).
 #[tauri::command]
 pub async fn plex_stop_session(state: State<'_, AppState>, session_id: String, reason: String) -> CmdResult<()> {
+    if on_jellyfin(&state) {
+        return Ok(state.admin_jellyfin().await?.stop_session(&session_id, &reason).await?);
+    }
     Ok(state.admin_plex().await?.stop_session(&session_id, &reason).await?)
 }
 

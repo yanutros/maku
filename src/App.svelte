@@ -73,8 +73,14 @@
       const admin = await api.isAdmin().catch(() => null);
       if (nav.serverId !== serverId) return;
       if (admin === null) retryAdmin(serverId, Math.min(delay * 2, 300_000));
-      else nav.admin = admin;
+      else setAdmin(admin);
     }, delay);
+  }
+
+  /** Droit d'administration du serveur : Plex (fiches, réglages, tableau de bord) ou Jellyfin et Emby (tableau de bord). */
+  function setAdmin(admin: boolean) {
+    nav.admin = admin && nav.serverKind !== "jellyfin";
+    nav.jellyfinAdmin = admin && nav.serverKind === "jellyfin";
   }
 
   async function refresh() {
@@ -120,7 +126,7 @@
       // Édition des métadonnées et réglages du serveur : réservés à son administrateur. Si plex.tv n'a pas répondu
       // (on ne sait pas), Maku redemande un peu plus tard, au lieu de cacher l'administration jusqu'au redémarrage.
       const admin = await wanted.admin;
-      nav.admin = admin ?? false;
+      setAdmin(admin ?? false);
       if (admin === null) retryAdmin(session.serverId ?? "");
       // Administrateur de Seerr : la gestion des demandes (Admin › Demandes).
       checkSeerrManager(!!session.seerrUrl);

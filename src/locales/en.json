@@ -919,7 +919,12 @@
     "users_one": "{{count}} user",
     "users_other": "{{count}} users",
     "noData": "Nothing in this period.",
-    "statsUnavailable": "Statistics unavailable: {{error}}"
+    "statsUnavailable": "Statistics unavailable: {{error}}",
+    "message": "Send a message",
+    "messageTitle": "Message for {{user}}",
+    "messageQuestion": "The message shows for a few seconds over “{{title}}”, without stopping playback.",
+    "messageConfirm": "Send",
+    "messageSent": "Message sent to {{user}}"
   },
   "serverPrefs": {
     "saved": "Server settings saved",
@@ -1222,10 +1227,62 @@
       "users": "The friends the server is shared with: their libraries, permissions and restrictions.",
       "jellyfinUsers": "The server's accounts, and their right to download for watching offline.",
       "requests": "Everyone's requests: approve them, decline them, fix their profile or folder before approval, delete them.",
-      "books": "The Kavita libraries (books, comics, manga) open to each user. The first library opened to someone creates a Kavita account for them, with their own progress; closing them all removes access but keeps the account."
+      "books": "The Kavita libraries (books, comics, manga) open to each user. The first library opened to someone creates a Kavita account for them, with their own progress; closing them all removes access but keeps the account.",
+      "jellyfinDashboard": "What's playing right now, the server's activity and alerts, its folders and titles, and its upkeep: refresh, restart, shut down.",
+      "tasks": "The server's scheduled tasks: their last run, their progress, and starting one right away."
     },
     "requests": "Requests",
-    "books": "Books"
+    "books": "Books",
+    "tasks": {
+      "title": "Scheduled tasks",
+      "run": "Run",
+      "runLabel": "Run: {{name}}",
+      "started": "“{{name}}” started",
+      "running": "Running · {{percent}}%",
+      "never": "Never run",
+      "done": "Completed {{when}}",
+      "failed": "Failed {{when}}",
+      "cancelled": "Cancelled {{when}}",
+      "none": "No scheduled tasks on this server."
+    },
+    "server": {
+      "title": "Server",
+      "name": "Server name",
+      "version": "Version",
+      "os": "System",
+      "movies": "Movies",
+      "series": "Shows",
+      "episodes": "Episodes",
+      "albums": "Albums",
+      "songs": "Songs",
+      "refresh": "Refresh all libraries",
+      "refreshStarted": "Library refresh started",
+      "restart": "Restart",
+      "shutdown": "Shut down",
+      "restartTitle": "Restart {{brand}}?",
+      "restartText": "Current playback stops while the server restarts (usually under a minute).",
+      "shutdownTitle": "Shut down {{brand}}?",
+      "shutdownText": "Nobody can play anything until the server is started again where it's installed. Maku can't start it again.",
+      "restarting": "{{brand}} is restarting",
+      "shuttingDown": "{{brand}} is shutting down",
+      "activity": "Activity",
+      "noActivity": "No recent activity.",
+      "alerts": "Alerts",
+      "noAlerts": "No alerts.",
+      "pendingRestart": "{{brand}} needs a restart to finish an update or a plugin install.",
+      "updateAvailable": "A new version of {{brand}} is available.",
+      "paths": "Paths",
+      "diskUsage": "{{used}} used of {{total}}",
+      "path": {
+        "cache": "Cache",
+        "imageCache": "Image cache",
+        "programData": "Program data",
+        "log": "Logs",
+        "metadata": "Metadata",
+        "transcode": "Transcodes",
+        "web": "Web interface"
+      }
+    }
   },
   "toast": {
     "region": "Notifications",

@@ -919,7 +919,12 @@
     "users_one": "{{count}} utilisateur",
     "users_other": "{{count}} utilisateurs",
     "noData": "Rien sur cette période.",
-    "statsUnavailable": "Statistiques indisponibles : {{error}}"
+    "statsUnavailable": "Statistiques indisponibles : {{error}}",
+    "message": "Envoyer un message",
+    "messageTitle": "Message pour {{user}}",
+    "messageQuestion": "Le message s'affichera quelques secondes par-dessus « {{title}} », sans arrêter la lecture.",
+    "messageConfirm": "Envoyer",
+    "messageSent": "Message envoyé à {{user}}"
   },
   "serverPrefs": {
     "saved": "Réglages du serveur enregistrés",
@@ -1222,10 +1227,62 @@
       "users": "Les amis avec qui le serveur est partagé : leurs bibliothèques, leurs droits et leurs restrictions.",
       "jellyfinUsers": "Les comptes du serveur, et leur droit de télécharger pour regarder sans réseau.",
       "requests": "Les demandes de tous les utilisateurs : les valider, les refuser, corriger leur profil ou leur dossier avant validation, les supprimer.",
-      "books": "Les bibliothèques Kavita (livres, BD, mangas) ouvertes à chacun. La première bibliothèque ouverte à quelqu'un lui crée un compte Kavita, avec sa propre progression ; tout fermer lui retire l'accès, en gardant son compte."
+      "books": "Les bibliothèques Kavita (livres, BD, mangas) ouvertes à chacun. La première bibliothèque ouverte à quelqu'un lui crée un compte Kavita, avec sa propre progression ; tout fermer lui retire l'accès, en gardant son compte.",
+      "jellyfinDashboard": "Ce qui se lit en ce moment, l'activité et les alertes du serveur, ses dossiers et ses titres, et son entretien : actualiser, redémarrer, éteindre.",
+      "tasks": "Les tâches planifiées du serveur : leur dernière exécution, leur avancement, et le lancement immédiat de l'une d'elles."
     },
     "requests": "Demandes",
-    "books": "Livres"
+    "books": "Livres",
+    "tasks": {
+      "title": "Tâches planifiées",
+      "run": "Lancer",
+      "runLabel": "Lancer : {{name}}",
+      "started": "« {{name}} » lancée",
+      "running": "En cours · {{percent}} %",
+      "never": "Jamais exécutée",
+      "done": "Terminée {{when}}",
+      "failed": "Échec {{when}}",
+      "cancelled": "Annulée {{when}}",
+      "none": "Aucune tâche planifiée sur ce serveur."
+    },
+    "server": {
+      "title": "Serveur",
+      "name": "Nom du serveur",
+      "version": "Version",
+      "os": "Système",
+      "movies": "Films",
+      "series": "Séries",
+      "episodes": "Épisodes",
+      "albums": "Albums",
+      "songs": "Chansons",
+      "refresh": "Actualiser toutes les médiathèques",
+      "refreshStarted": "Actualisation des médiathèques lancée",
+      "restart": "Redémarrer",
+      "shutdown": "Éteindre",
+      "restartTitle": "Redémarrer {{brand}} ?",
+      "restartText": "Les lectures en cours sont coupées le temps que le serveur redémarre (en général moins d'une minute).",
+      "shutdownTitle": "Éteindre {{brand}} ?",
+      "shutdownText": "Plus personne ne pourra rien lire tant que le serveur n'aura pas été rallumé là où il est installé. Maku ne peut pas le rallumer.",
+      "restarting": "{{brand}} redémarre",
+      "shuttingDown": "{{brand}} s'éteint",
+      "activity": "Activité",
+      "noActivity": "Aucune activité récente.",
+      "alerts": "Alertes",
+      "noAlerts": "Aucune alerte.",
+      "pendingRestart": "{{brand}} doit redémarrer pour terminer une mise à jour ou l'installation d'une extension.",
+      "updateAvailable": "{{brand}} : une nouvelle version est disponible.",
+      "paths": "Chemins",
+      "diskUsage": "{{used}} utilisés sur {{total}}",
+      "path": {
+        "cache": "Cache",
+        "imageCache": "Cache d'images",
+        "programData": "Données du programme",
+        "log": "Journaux",
+        "metadata": "Métadonnées",
+        "transcode": "Transcodages",
+        "web": "Interface web"
+      }
+    }
   },
   "toast": {
     "region": "Notifications",

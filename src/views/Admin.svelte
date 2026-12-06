@@ -8,6 +8,7 @@
   import ServerDashboard from "../components/ServerDashboard.svelte";
   import ServerUsers from "../components/ServerUsers.svelte";
   import JellyfinUsers from "../components/JellyfinUsers.svelte";
+  import JellyfinTasks from "../components/JellyfinTasks.svelte";
   import ServerPrefs from "../components/ServerPrefs.svelte";
   import SeerrRequests from "../components/SeerrRequests.svelte";
   import BookAccess from "../components/BookAccess.svelte";
@@ -16,6 +17,8 @@
   // Catégorie « Admin » du menu (administrateur, sauf au téléviseur) : le Dashboard (tableau de bord du serveur et
   // ses utilisateurs), les Réglages du serveur (une section par rubrique de Plex Web) et les Demandes (Seerr, pour
   // son administrateur), chacun avec la barre de sections des bibliothèques (Recommandé, Bibliothèque…).
+  // Jellyfin et Emby : le Dashboard seul (tableau de bord, utilisateurs, tâches planifiées), pour l'administrateur du
+  // serveur ; leurs réglages restent dans leur propre interface.
   let { page, initialTab = null }: { page: "dashboard" | "settings" | "requests" | "books"; initialTab?: string | null } = $props();
 
   /** Onglets des Demandes : les filtres de Seerr. */
@@ -66,7 +69,11 @@
           label: id === "pending" && nav.pendingRequests ? `${t("requests.tabs.pending")} (${nav.pendingRequests})` : t(`requests.tabs.${id}`),
         }))
       : page === "dashboard"
-      ? [{ id: "dashboard", label: t("settings.menu.dashboard") }, { id: "users", label: t("settings.users.title") }]
+      ? [
+          { id: "dashboard", label: t("settings.menu.dashboard") },
+          { id: "users", label: t("settings.users.title") },
+          ...(nav.serverKind === "jellyfin" ? [{ id: "tasks", label: t("admin.tasks.title") }] : []),
+        ]
       : page === "books"
       ? []
       : Object.keys(GROUPS)
@@ -126,6 +133,16 @@
       </header>
       <BookAccess />
     {/if}
+  {:else if page === "dashboard" && nav.jellyfinAdmin}
+    <!-- Jellyfin et Emby : tableau de bord du serveur, ses comptes et ses tâches planifiées. -->
+    <header class="banner">
+      <span class="banner-icon"><Icon name={tab === "users" ? "user" : tab === "tasks" ? "clock" : "stats"} size={30} /></span>
+      <div class="banner-text">
+        <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
+        <p>{t(tab === "users" ? "admin.banner.jellyfinUsers" : tab === "tasks" ? "admin.banner.tasks" : "admin.banner.jellyfinDashboard")}</p>
+      </div>
+    </header>
+    {#if tab === "users"}<JellyfinUsers />{:else if tab === "tasks"}<JellyfinTasks />{:else}<ServerDashboard />{/if}
   {:else if !nav.admin}
     <p class="muted">{t("settings.menu.locked")}</p>
   {:else if page === "dashboard"}
@@ -133,10 +150,10 @@
       <span class="banner-icon"><Icon name={tab === "users" ? "user" : "stats"} size={30} /></span>
       <div class="banner-text">
         <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
-        <p>{t(tab !== "users" ? "admin.banner.dashboard" : nav.serverKind === "jellyfin" ? "admin.banner.jellyfinUsers" : "admin.banner.users")}</p>
+        <p>{t(tab !== "users" ? "admin.banner.dashboard" : "admin.banner.users")}</p>
       </div>
     </header>
-    {#if tab !== "users"}<ServerDashboard />{:else if nav.serverKind === "jellyfin"}<JellyfinUsers />{:else}<ServerUsers />{/if}
+    {#if tab !== "users"}<ServerDashboard />{:else}<ServerUsers />{/if}
   {:else if prefsError}
     <ErrorCard message={prefsError} onretry={loadPrefs} />
   {:else if !prefs}

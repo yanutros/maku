@@ -41,7 +41,7 @@ import kotlin.concurrent.thread
  * - la page (élément <audio>) : ce service la garde en vie quand Maku est quitté et l'expose à
  *   Android par une session média — notification avec pochette et commandes, écran de verrouillage,
  *   casque Bluetooth, écran de la voiture. Les commandes repartent vers la page (`window.__plexrMedia`) ;
- * - Android Auto : la voiture parcourt la bibliothèque musicale (PlexLibrary) et ce qu'elle lance
+ * - Android Auto : la voiture parcourt la bibliothèque musicale (MusicLibrary : Plex, Jellyfin ou Emby) et ce qu'elle lance
  *   est lu ici, par ExoPlayer, même si Maku n'est pas ouvert. La page s'arrête alors, et
  *   inversement une musique lancée depuis la page reprend la main.
  */
@@ -51,7 +51,7 @@ class MediaService : MediaBrowserServiceCompat() {
     private const val NOTIFICATION_ID = 1
 
     /** Applications autorisées à parcourir la bibliothèque : Android Auto, l'Assistant, le système. */
-    private val BROWSERS = PlexLibrary.ART_READERS + listOf("com.google.android.googlequicksearchbox", "com.google.android.carassistant")
+    private val BROWSERS = AutoItems.ART_READERS + listOf("com.google.android.googlequicksearchbox", "com.google.android.carassistant")
 
     var instance: MediaService? = null
       private set
@@ -94,7 +94,7 @@ class MediaService : MediaBrowserServiceCompat() {
   }
 
   private val handler = Handler(Looper.getMainLooper())
-  private val library by lazy { PlexLibrary(this) }
+  private val library: MusicLibrary by lazy { AutoLibrary(this) }
   private lateinit var session: MediaSessionCompat
   private var state = JSONObject()
   private var artUrl: String? = null
@@ -102,7 +102,7 @@ class MediaService : MediaBrowserServiceCompat() {
 
   // Lecture lancée depuis la voiture.
   private var player: ExoPlayer? = null
-  private var queue: List<PlexLibrary.Track> = emptyList()
+  private var queue: List<MusicTrack> = emptyList()
   private var queueArt: List<String> = emptyList()
   private var lastTimeline = 0L
   private var activeItem = MediaSessionCompat.QueueItem.UNKNOWN_ID.toLong()
@@ -216,11 +216,11 @@ class MediaService : MediaBrowserServiceCompat() {
 
   // ---------- Android Auto : lecture ----------
 
-  private fun playNative(load: () -> Pair<List<PlexLibrary.Track>, Int>) {
+  private fun playNative(load: () -> Pair<List<MusicTrack>, Int>) {
     thread {
       val result = runCatching {
         val (tracks, start) = load()
-        Triple(tracks, start, tracks.map { library.streamUrl(it) to (it.thumb?.let(library::artUrl) ?: "") })
+        Triple(tracks, start, tracks.map { library.streamUrl(it) to (it.thumb?.let { th -> library.artUrl(th) } ?: "") })
       }
       handler.post {
         result.onSuccess { (tracks, start, urls) ->
@@ -230,7 +230,7 @@ class MediaService : MediaBrowserServiceCompat() {
     }
   }
 
-  private fun startNative(tracks: List<PlexLibrary.Track>, start: Int, urls: List<String>, arts: List<String>) {
+  private fun startNative(tracks: List<MusicTrack>, start: Int, urls: List<String>, arts: List<String>) {
     dispatch("stop")
     val p = player ?: ExoPlayer.Builder(this)
       .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
@@ -272,7 +272,7 @@ class MediaService : MediaBrowserServiceCompat() {
     handler.post(tick)
   }
 
-  /** Position à jour toutes les 10 s, et progression envoyée à Plex. */
+  /** Position à jour toutes les 10 s, et progression envoyée au serveur. */
   private val tick: Runnable = object : Runnable {
     override fun run() {
       if (player == null) return
@@ -333,10 +333,9 @@ class MediaService : MediaBrowserServiceCompat() {
     val (code, message) = when (error) {
       null -> PlaybackStateCompat.ERROR_CODE_NOT_SUPPORTED to R.string.auto_nothing
       // Selon la cause : serveur à choisir, téléphone jamais déverrouillé depuis l'allumage, ou compte.
-      is PlexLibrary.NotSignedIn -> PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED to when (error.reason) {
+      is NotSignedIn -> PlaybackStateCompat.ERROR_CODE_AUTHENTICATION_EXPIRED to when (error.reason) {
         "server" -> R.string.auto_no_server
         "config" -> R.string.auto_locked
-        "jellyfin" -> R.string.auto_plex_only
         else -> R.string.auto_sign_in
       }
       else -> {

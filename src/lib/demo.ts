@@ -720,6 +720,15 @@ const jellyfinUsers = [
 ];
 const jellyfinDownloadChanges: Record<string, unknown>[] = [];
 (window as unknown as { __jellyfinDownloads: unknown }).__jellyfinDownloads = jellyfinDownloadChanges;
+// Admin d'un serveur Jellyfin ou Emby (`&plugin&admin`, `&emby&admin`) : les actions demandées, relues par les tests.
+const jellyfinAdminCalls: Record<string, unknown>[] = [];
+(window as unknown as { __jellyfinAdmin: unknown }).__jellyfinAdmin = jellyfinAdminCalls;
+/** Tâches planifiées fictives ; « Analyser la médiathèque » passe en cours quand on la lance. */
+const demoTasks = [
+  { id: "t-scan", name: "Analyser la médiathèque", category: "Médiathèque", description: "Cherche les nouveaux fichiers et met à jour les métadonnées.", running: false, progress: null as number | null, lastEndMs: Date.now() - 3 * 3600_000, lastStatus: "Completed" },
+  { id: "t-subs", name: "Télécharger les sous-titres manquants", category: "Médiathèque", description: null, running: false, progress: null as number | null, lastEndMs: Date.now() - 26 * 3600_000, lastStatus: "Failed" },
+  { id: "t-cache", name: "Nettoyer le cache", category: "Maintenance", description: "Supprime les fichiers de cache devenus inutiles.", running: true, progress: 42 as number | null, lastEndMs: null, lastStatus: null },
+];
 
 /** Notes de version de démonstration (`?demo=notes`) : l'historique publié, dont la version installée (1.4.0). */
 const PACKAGES = "\n\n## Paquets\n- **Windows** : `Maku_x64-setup.exe`";
@@ -857,6 +866,54 @@ function handle(cmd: string, a: Args): unknown {
     // Admin › Utilisateurs d'un serveur Jellyfin (`&plugin&admin`) ; `&droits-hs` (ou `__refuserDroits`) : le serveur refuse le changement.
     case "jellyfin_users":
       return jellyfinUsers;
+    // Tableau de bord d'un serveur Jellyfin ou Emby (administrateur).
+    case "jellyfin_server_overview": {
+      const emby = new URLSearchParams(location.search).has("emby");
+      const disk = (used: number) => (emby ? { usedBytes: null, freeBytes: null } : { usedBytes: used, freeBytes: 1.1e12 });
+      return {
+        name: "Maison",
+        version: emby ? "4.9.1.80" : "10.11.4",
+        os: "Linux",
+        pendingRestart: !emby,
+        updateAvailable: emby,
+        paths: [
+          { id: "cache", path: "/cache", ...disk(2.8e11) },
+          { id: "programData", path: "/config", ...disk(2.8e11) },
+          { id: "log", path: "/config/log", ...disk(2.8e11) },
+          { id: "transcode", path: "/cache/transcodes", ...disk(2.8e11) },
+        ],
+        counts: { movies: movies.length, series: shows.length, episodes: shows.length * 10, albums: albums.length, songs: albums.length * 9 },
+      };
+    }
+    case "jellyfin_activity": {
+      const at = (h: number) => Date.now() - h * 3600_000;
+      return {
+        recent: [
+          { id: 7, name: "Hugo a commencé « La Dernière Orbite »", overview: "Salon · Maku", kind: "VideoPlayback", severity: "Information", dateMs: at(0.2), userThumb: avatar("Hugo") },
+          { id: 6, name: "Camille s'est connectée depuis Maku", overview: null, kind: "SessionStarted", severity: "Information", dateMs: at(2), userThumb: avatar("Camille") },
+        ],
+        alerts: [
+          { id: 5, name: "Extension Sous-titres installée", overview: "Version 2.1.0", kind: "PluginInstalled", severity: "Information", dateMs: at(30), userThumb: null },
+          { id: 4, name: "Échec de « Télécharger les sous-titres manquants »", overview: null, kind: "ScheduledTaskFailed", severity: "Error", dateMs: at(26), userThumb: null },
+        ],
+      };
+    }
+    case "jellyfin_scheduled_tasks":
+      return demoTasks.map((x) => ({ ...x }));
+    case "jellyfin_run_task": {
+      jellyfinAdminCalls.push({ run: a.id });
+      const task = demoTasks.find((x) => x.id === a.id);
+      if (task) Object.assign(task, { running: true, progress: 5 });
+      return null;
+    }
+    case "jellyfin_refresh_libraries":
+    case "jellyfin_restart":
+    case "jellyfin_shutdown":
+      jellyfinAdminCalls.push({ action: cmd.replace("jellyfin_", "") });
+      return null;
+    case "jellyfin_send_message":
+      jellyfinAdminCalls.push({ message: a.sessionId, text: a.text });
+      return null;
     case "jellyfin_user_download": {
       if (new URLSearchParams(location.search).has("droits-hs") || (window as { __refuserDroits?: boolean }).__refuserDroits) throw new Error("Le serveur a refusé le changement");
       const u = jellyfinUsers.find((x) => x.id === a.userId);
@@ -912,7 +969,7 @@ function handle(cmd: string, a: Args): unknown {
     }
     // Tableau de bord (administrateur) : une lecture en cours, le débit, les statistiques et l'historique fictifs.
     case "plex_sessions":
-      return [{ sessionId: "demo1", user: "Hugo", userThumb: avatar("Hugo"), title: movies[3].title, subtitle: String(movies[3].year), poster: movies[3].poster, progressMs: 41 * MIN, durationMs: 112 * MIN, state: "playing", player: "TV du salon · Plex for Samsung", local: false, transcode: false, bandwidthKbps: 8200, music: false },
+      return [{ sessionId: "demo1", user: "Hugo", userThumb: avatar("Hugo"), title: movies[3].title, subtitle: String(movies[3].year), poster: movies[3].poster, progressMs: 41 * MIN, durationMs: 112 * MIN, state: "playing", player: new URLSearchParams(location.search).has("plugin") || new URLSearchParams(location.search).has("emby") ? "TV du salon · Maku" : "TV du salon · Plex for Samsung", local: false, transcode: false, bandwidthKbps: 8200, music: false },
         { sessionId: "demo2", user: "Camille", userThumb: avatar("Camille"), title: albums[0].title, subtitle: `${albums[0].subtitle ?? ""} — ${albums[0].title}`, poster: albums[0].poster, progressMs: 95_000, durationMs: 214_000, state: "paused", player: "Téléphone Android · Pixel 8 · Maku", local: true, transcode: false, bandwidthKbps: 320, music: true },
       ];
     case "plex_prefs":
@@ -924,6 +981,7 @@ function handle(cmd: string, a: Args): unknown {
         { id: "ManualPortMappingPort", label: "Port public", summary: "Port ouvert sur la box pour l'accès à distance.", kind: "int", value: "32400", default: "32400", advanced: false, group: "network", options: [] },
       ];
     case "plex_stop_session":
+      jellyfinAdminCalls.push({ stop: a.sessionId, reason: a.reason });
       return null;
     case "plex_bandwidth": {
       const end = Math.floor(Date.now() / 1000);

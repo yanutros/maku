@@ -109,6 +109,8 @@ dependencies {
     // telle quelle au lieu d'être convertie par le serveur. Version de Jellyfin, accordée à Media3 1.8.0.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1")
     testImplementation("junit:junit:4.13.2")
+    // org.json réel pour les tests ordinaires (celui d'Android n'y existe pas) : JellyfinMusicTest.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
 }

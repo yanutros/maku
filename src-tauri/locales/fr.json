@@ -74,7 +74,8 @@
     "sessionGone": "Cette lecture est déjà terminée.",
     "matchOnlyMovieShow": "Seuls un film, une série, un artiste ou un album s’associent",
     "ownerUnknown": "plex.tv ne répond pas : impossible de savoir si ce compte administre le serveur",
-    "trackCover": "Morceau"
+    "trackCover": "Morceau",
+    "messageHeader": "Message de l'administrateur"
   },
   "seerr": {
     "plexRequired": "Connexion Plex requise pour se connecter à Seerr",
@@ -162,7 +163,9 @@
       "playlists": "Playlists"
     },
     "quickConnectOff": "Quick Connect est désactivé sur ce serveur Jellyfin (Tableau de bord → Général).",
-    "sessionExpired": "Session Jellyfin ou Emby expirée : reconnecte-toi."
+    "sessionExpired": "Session Jellyfin ou Emby expirée : reconnecte-toi.",
+    "serverReplied": "Le serveur a répondu {{status}}",
+    "unknownTask": "Tâche inconnue"
   },
   "collection": {
     "noTitle": "Donne un nom à la collection."

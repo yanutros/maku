@@ -39,15 +39,17 @@
     {/each}
   </div>
   <!-- Admin : l'administrateur du serveur et celui de Seerr, comme dans le menu de l'ordinateur et de la tablette. -->
-  {#if nav.admin || nav.seerrManager || nav.kavitaAdmin}
+  {#if nav.admin || nav.jellyfinAdmin || nav.seerrManager || nav.kavitaAdmin}
     <h2 class="group">{t("sidebar.admin")}</h2>
     <div class="list">
-      {#if nav.admin}
+      {#if nav.admin || nav.jellyfinAdmin}
       <button class="library" onclick={() => go({ name: "admin", page: "dashboard" })}>
         <span class="icon"><Icon name="server" size={22} /></span>
         <span class="name">{t("admin.dashboard")}</span>
         <Icon name="chevronRight" size={18} />
       </button>
+      {/if}
+      {#if nav.admin}
       <button class="library" onclick={() => go({ name: "admin", page: "settings" })}>
         <span class="icon"><Icon name="sliders" size={22} /></span>
         <span class="name">{t("admin.serverSettings")}</span>

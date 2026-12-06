@@ -216,14 +216,17 @@
     </button>
     <!-- Admin : l'administrateur du serveur (Dashboard, Réglages serveur) et celui de Seerr (Demandes), partout sauf
          au téléviseur (le téléphone l'a dans l'onglet Bibliothèques). -->
-    {#if (nav.admin || nav.seerrManager || nav.kavitaAdmin) && !device.tv}
+    {#if (nav.admin || nav.jellyfinAdmin || nav.seerrManager || nav.kavitaAdmin) && !device.tv}
       <div class="group"><span>{t("sidebar.admin")}</span></div>
     {/if}
-    {#if nav.admin && !device.tv}
+    {#if (nav.admin || nav.jellyfinAdmin) && !device.tv}
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "dashboard"}
               aria-current={nav.view.name === "admin" && nav.view.page === "dashboard" ? "page" : undefined} onclick={() => open({ name: "admin", page: "dashboard" })} title={t("admin.dashboard")}>
         <Icon name="server" /> <span class="label">{t("admin.dashboard")}</span>
       </button>
+    {/if}
+    <!-- Réglages du serveur : ceux de Plex (Jellyfin et Emby gardent les leurs dans leur propre tableau de bord). -->
+    {#if nav.admin && !device.tv}
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "settings"}
               aria-current={nav.view.name === "admin" && nav.view.page === "settings" ? "page" : undefined} onclick={() => open({ name: "admin", page: "settings" })} title={t("admin.serverSettings")}>
         <Icon name="sliders" /> <span class="label">{t("admin.serverSettings")}</span>

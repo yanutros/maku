@@ -74,7 +74,8 @@
     "sessionGone": "Dit afspelen is al gestopt.",
     "matchOnlyMovieShow": "Alleen een film, serie, artiest of album kan worden gekoppeld",
     "ownerUnknown": "plex.tv reageert niet: onbekend of dit account de server beheert",
-    "trackCover": "Nummer"
+    "trackCover": "Nummer",
+    "messageHeader": "Bericht van de beheerder"
   },
   "seerr": {
     "plexRequired": "Je moet bij Plex inloggen om verbinding te maken met Seerr",
@@ -162,7 +163,9 @@
       "playlists": "Afspeellijsten"
     },
     "quickConnectOff": "Quick Connect staat uit op deze Jellyfin-server (Dashboard → Algemeen).",
-    "sessionExpired": "Jellyfin- of Emby-sessie verlopen: meld je opnieuw aan."
+    "sessionExpired": "Jellyfin- of Emby-sessie verlopen: meld je opnieuw aan.",
+    "serverReplied": "De server antwoordde {{status}}",
+    "unknownTask": "Onbekende taak"
   },
   "collection": {
     "noTitle": "Geef de collectie een naam."

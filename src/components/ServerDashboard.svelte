@@ -2,12 +2,16 @@
   import ErrorCard from "./ErrorCard.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api, errorText, formatClock, type Section, type ServerSession } from "../lib/api";
-  import { closeOnBack, toast } from "../lib/nav.svelte";
+  import { closeOnBack, nav, toast } from "../lib/nav.svelte";
   import Icon from "./Icon.svelte";
   import ServerStats from "./ServerStats.svelte";
+  import JellyfinOverview from "./JellyfinOverview.svelte";
   import { t } from "../lib/i18n";
 
   // Tableau de bord du serveur : lectures en cours de tous les utilisateurs et entretien des bibliothèques.
+  // Jellyfin et Emby : les mêmes lectures en cours (arrêt, message), puis leur propre tableau de bord
+  // (JellyfinOverview) à la place des statistiques et des bibliothèques de Plex.
+  const jellyfin = nav.serverKind === "jellyfin";
   let sessions = $state<ServerSession[] | null>(null);
   let sections = $state<Section[]>([]);
   let error = $state<string | null>(null);
@@ -74,8 +78,10 @@
     }
   }
 
-  // « Arrêter la lecture », comme dans Plex : un message s'affiche chez celui qui regarde (Plex Pass).
+  // « Arrêter la lecture », comme dans Plex : un message s'affiche chez celui qui regarde (Plex Pass). Jellyfin et
+  // Emby savent aussi envoyer un message seul, sans arrêter la lecture (`messaging`).
   let stopping = $state<ServerSession | null>(null);
+  let messaging = $state(false);
   // Retour et Échap ferment la confirmation d'arrêt d'une lecture.
   $effect(() => (stopping ? closeOnBack(() => (stopping = null)) : undefined));
   let reason = $state("");
@@ -86,11 +92,16 @@
     if (!s) return;
     stopBusy = true;
     try {
-      await api.stopSession(s.sessionId, reason.trim());
-      toast(t("dashboard.stopped", { user: s.user }));
+      if (messaging) {
+        await api.sendMessage(s.sessionId, reason.trim());
+        toast(t("dashboard.messageSent", { user: s.user }));
+      } else {
+        await api.stopSession(s.sessionId, reason.trim());
+        toast(t("dashboard.stopped", { user: s.user }));
+        setTimeout(load, 1500);
+      }
       stopping = null;
       reason = "";
-      setTimeout(load, 1500);
     } catch (e) {
       toast(errorText(e), true);
     } finally {
@@ -100,7 +111,7 @@
 
   onMount(() => {
     load();
-    api.sections().then((s) => (sections = s), () => {});
+    if (!jellyfin) api.sections().then((s) => (sections = s), () => {});
     timer = setInterval(load, 3000);
     clock = setInterval(() => (now = Date.now()), 1000);
   });
@@ -150,7 +161,10 @@
           </div>
           {#if s.sessionId}
             <div class="foot">
-              <button class="btn stop" onclick={() => ((stopping = s), (reason = ""))}><Icon name="x" size={15} /> {t("dashboard.stop")}</button>
+              {#if jellyfin}
+                <button class="btn message" onclick={() => ((stopping = s), (messaging = true), (reason = ""))}><Icon name="message" size={15} /> {t("dashboard.message")}</button>
+              {/if}
+              <button class="btn stop" onclick={() => ((stopping = s), (messaging = false), (reason = ""))}><Icon name="x" size={15} /> {t("dashboard.stop")}</button>
             </div>
           {/if}
         </div>
@@ -161,6 +175,9 @@
 
 </div>
 
+{#if jellyfin}
+<JellyfinOverview />
+{:else}
 <ServerStats />
 
 <div class="block wide">
@@ -181,22 +198,23 @@
 </div>
 
 </div>
+{/if}
 </div>
 
 {#if stopping}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="stop-backdrop" onclick={() => (stopping = null)}></div>
-  <div class="stop-dialog" role="dialog" aria-modal="true" aria-label={t("dashboard.stopTitle", { title: stopping.title })}>
-    <h3>{t("dashboard.stopTitle", { title: stopping.title })}</h3>
+  <div class="stop-dialog" role="dialog" aria-modal="true" aria-label={messaging ? t("dashboard.messageTitle", { user: stopping.user }) : t("dashboard.stopTitle", { title: stopping.title })}>
+    <h3>{messaging ? t("dashboard.messageTitle", { user: stopping.user }) : t("dashboard.stopTitle", { title: stopping.title })}</h3>
     <div class="stop-who">
       {#if stopping.userThumb}<img class="avatar big" src={stopping.userThumb} alt="" />{/if}
-      <p>{t("dashboard.stopQuestion", { user: stopping.user })}</p>
+      <p>{messaging ? t("dashboard.messageQuestion", { user: stopping.user, title: stopping.title }) : t("dashboard.stopQuestion", { user: stopping.user })}</p>
     </div>
     <label class="stop-label" for="stop-reason">{t("dashboard.stopMessage", { user: stopping.user })}</label>
     <textarea id="stop-reason" bind:value={reason} rows="3" maxlength="300" placeholder={t("dashboard.stopPlaceholder")}></textarea>
     <div class="stop-actions">
       <button class="btn" onclick={() => (stopping = null)}>{t("common.c1.cancel")}</button>
-      <button class="btn primary" disabled={stopBusy} onclick={stopSession}>{t("dashboard.stopConfirm")}</button>
+      <button class="btn primary" disabled={stopBusy || (messaging && !reason.trim())} onclick={stopSession}>{messaging ? t("dashboard.messageConfirm") : t("dashboard.stopConfirm")}</button>
     </div>
   </div>
 {/if}
@@ -244,6 +262,14 @@
   .btn.stop:hover {
     background: #c0392b;
     color: #fff;
+  }
+
+  .btn.message {
+    flex: none;
+    height: 34px;
+    margin-right: 8px;
+    padding: 0 12px;
+    font-size: 13px;
   }
 
   .stop-backdrop {

@@ -74,7 +74,8 @@
     "sessionGone": "This playback has already ended.",
     "matchOnlyMovieShow": "Only a movie, a series, an artist or an album can be matched",
     "ownerUnknown": "plex.tv is not responding: cannot tell whether this account manages the server",
-    "trackCover": "Track"
+    "trackCover": "Track",
+    "messageHeader": "Message from the administrator"
   },
   "seerr": {
     "plexRequired": "A Plex sign-in is required to connect to Seerr",
@@ -162,7 +163,9 @@
       "playlists": "Playlists"
     },
     "quickConnectOff": "Quick Connect is disabled on this Jellyfin server (Dashboard → General).",
-    "sessionExpired": "Jellyfin or Emby session expired: sign in again."
+    "sessionExpired": "Jellyfin or Emby session expired: sign in again.",
+    "serverReplied": "The server replied {{status}}",
+    "unknownTask": "Unknown task"
   },
   "collection": {
     "noTitle": "Give the collection a name."

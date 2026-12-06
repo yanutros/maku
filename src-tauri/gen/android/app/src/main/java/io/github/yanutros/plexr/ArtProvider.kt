@@ -11,11 +11,11 @@ import java.net.URL
 
 /**
  * Pochettes pour Android Auto, qui n'accepte que des adresses locales : `content://…art/img?t=<thumb>`
- * télécharge l'image depuis le serveur Plex (une fois, gardée en cache) et la sert en fichier.
- * Non exporté : seule la voiture y a accès, par les droits accordés dans PlexLibrary.
+ * télécharge l'image depuis le serveur (Plex, Jellyfin ou Emby ; une fois, gardée en cache) et la sert en fichier.
+ * Non exporté : seule la voiture y a accès, par les droits accordés dans AutoItems.
  */
 class ArtProvider : ContentProvider() {
-  private val library by lazy { PlexLibrary(context!!) }
+  private val library: MusicLibrary by lazy { AutoLibrary(context!!) }
 
   override fun onCreate() = true
 

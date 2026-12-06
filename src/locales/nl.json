@@ -919,7 +919,12 @@
     "users_one": "{{count}} gebruiker",
     "users_other": "{{count}} gebruikers",
     "noData": "Niets in deze periode.",
-    "statsUnavailable": "Statistieken niet beschikbaar: {{error}}"
+    "statsUnavailable": "Statistieken niet beschikbaar: {{error}}",
+    "message": "Bericht sturen",
+    "messageTitle": "Bericht voor {{user}}",
+    "messageQuestion": "Het bericht verschijnt enkele seconden over “{{title}}”, zonder het afspelen te stoppen.",
+    "messageConfirm": "Versturen",
+    "messageSent": "Bericht verstuurd naar {{user}}"
   },
   "serverPrefs": {
     "saved": "Serverinstellingen opgeslagen",
@@ -1222,10 +1227,62 @@
       "users": "De vrienden met wie de server gedeeld wordt: hun bibliotheken, rechten en beperkingen.",
       "jellyfinUsers": "De accounts van de server, en hun recht om te downloaden om offline te kijken.",
       "requests": "De verzoeken van alle gebruikers: goedkeuren, afwijzen, profiel of map vóór goedkeuring corrigeren, verwijderen.",
-      "books": "De Kavita-bibliotheken (boeken, strips, manga) die voor iedereen openstaan. De eerste bibliotheek die je voor iemand opent, maakt een Kavita-account aan met een eigen leesvoortgang; alles sluiten trekt de toegang in, het account blijft."
+      "books": "De Kavita-bibliotheken (boeken, strips, manga) die voor iedereen openstaan. De eerste bibliotheek die je voor iemand opent, maakt een Kavita-account aan met een eigen leesvoortgang; alles sluiten trekt de toegang in, het account blijft.",
+      "jellyfinDashboard": "Wat er nu wordt afgespeeld, de activiteit en meldingen van de server, zijn mappen en titels, en zijn onderhoud: vernieuwen, herstarten, afsluiten.",
+      "tasks": "De geplande taken van de server: hun laatste uitvoering, hun voortgang, en er meteen een starten."
     },
     "requests": "Verzoeken",
-    "books": "Boeken"
+    "books": "Boeken",
+    "tasks": {
+      "title": "Geplande taken",
+      "run": "Starten",
+      "runLabel": "Starten: {{name}}",
+      "started": "“{{name}}” gestart",
+      "running": "Bezig · {{percent}}%",
+      "never": "Nooit uitgevoerd",
+      "done": "Voltooid {{when}}",
+      "failed": "Mislukt {{when}}",
+      "cancelled": "Geannuleerd {{when}}",
+      "none": "Geen geplande taken op deze server."
+    },
+    "server": {
+      "title": "Server",
+      "name": "Servernaam",
+      "version": "Versie",
+      "os": "Systeem",
+      "movies": "Films",
+      "series": "Series",
+      "episodes": "Afleveringen",
+      "albums": "Albums",
+      "songs": "Nummers",
+      "refresh": "Alle mediabibliotheken vernieuwen",
+      "refreshStarted": "Vernieuwen van de mediabibliotheken gestart",
+      "restart": "Herstarten",
+      "shutdown": "Afsluiten",
+      "restartTitle": "{{brand}} herstarten?",
+      "restartText": "Lopende weergaven worden onderbroken terwijl de server herstart (meestal minder dan een minuut).",
+      "shutdownTitle": "{{brand}} afsluiten?",
+      "shutdownText": "Niemand kan nog iets afspelen tot de server weer wordt gestart waar hij is geïnstalleerd. Maku kan hem niet weer starten.",
+      "restarting": "{{brand}} herstart",
+      "shuttingDown": "{{brand}} wordt afgesloten",
+      "activity": "Activiteit",
+      "noActivity": "Geen recente activiteit.",
+      "alerts": "Meldingen",
+      "noAlerts": "Geen meldingen.",
+      "pendingRestart": "{{brand}} moet herstarten om een update of de installatie van een plug-in af te ronden.",
+      "updateAvailable": "Er is een nieuwe versie van {{brand}} beschikbaar.",
+      "paths": "Paden",
+      "diskUsage": "{{used}} van {{total}} gebruikt",
+      "path": {
+        "cache": "Cache",
+        "imageCache": "Afbeeldingscache",
+        "programData": "Programmagegevens",
+        "log": "Logboeken",
+        "metadata": "Metadata",
+        "transcode": "Transcoderingen",
+        "web": "Webinterface"
+      }
+    }
   },
   "toast": {
     "region": "Meldingen",

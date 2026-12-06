@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Menus d'Android Auto (PlexLibrary.kt, MediaService.kt). -->
+<!-- Menus d'Android Auto (MusicLibrary.kt, PlexLibrary.kt, JellyfinMusic.kt, MediaService.kt). -->
 <resources>
     <string name="auto_shuffle">"Zufallswiedergabe"</string>
     <string name="auto_recent">"Startseite"</string>
@@ -7,9 +7,8 @@
     <string name="auto_albums">"Alben"</string>
     <string name="auto_playlists">"Playlists"</string>
     <string name="auto_sign_in">"Melde dich in Maku auf dem Handy bei Plex an."</string>
-    <string name="auto_unreachable">"Plex-Server nicht erreichbar."</string>
+    <string name="auto_unreachable">"Server nicht erreichbar."</string>
     <string name="auto_nothing">"Hier gibt es nichts abzuspielen."</string>
     <string name="auto_no_server">"Wähle in Maku auf dem Handy einen Server."</string>
     <string name="auto_locked">"Entsperre das Handy einmal und versuche es erneut."</string>
-    <string name="auto_plex_only">"Die Musik im Auto funktioniert nur mit einem Plex-Server."</string>
 </resources>

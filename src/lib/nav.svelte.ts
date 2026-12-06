@@ -69,8 +69,11 @@ export const nav = $state({
   editing: null as Item | null,
   /** Film ou série dont la fenêtre « Corriger l'association » est ouverte (administrateur du serveur Plex). */
   matching: null as Item | null,
-  /** Le compte connecté administre le serveur (édition, réglages). */
+  /** Le compte connecté administre le serveur Plex (édition, réglages). */
   admin: false,
+  /** Le compte connecté administre le serveur Jellyfin ou Emby : catégorie Admin (tableau de bord, utilisateurs,
+   *  tâches planifiées). Les outils propres à Plex (fiches, réglages du serveur) restent liés à `admin`. */
+  jellyfinAdmin: false,
   /** Le compte Seerr connecté gère les demandes de tout le monde (Admin › Demandes). */
   seerrManager: false,
   /** Kavita par Maku Server, et l'on est le propriétaire du serveur (Plex, Jellyfin ou Emby) : Admin › Livres. */

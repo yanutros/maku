@@ -637,6 +637,49 @@ export interface PlayHistory {
   accounts: StatAccount[];
 }
 
+/** Un dossier d'un serveur Jellyfin ou Emby et la place sur son disque (inconnue chez Emby). */
+export interface ServerPath {
+  /** cache, imageCache, programData, log, metadata, transcode ou web. */
+  id: string;
+  path: string;
+  usedBytes: number | null;
+  freeBytes: number | null;
+}
+
+/** Serveur Jellyfin ou Emby vu par son administrateur (Admin › Dashboard). */
+export interface ServerOverview {
+  name: string;
+  version: string;
+  os: string | null;
+  pendingRestart: boolean;
+  updateAvailable: boolean;
+  paths: ServerPath[];
+  counts: { movies: number; series: number; episodes: number; albums: number; songs: number };
+}
+
+/** Une ligne du journal d'activité d'un serveur Jellyfin ou Emby. */
+export interface ActivityEntry {
+  id: number;
+  name: string;
+  overview: string | null;
+  kind: string;
+  severity: string;
+  dateMs: number;
+  userThumb: string | null;
+}
+
+/** Une tâche planifiée d'un serveur Jellyfin ou Emby. */
+export interface ScheduledTask {
+  id: string;
+  name: string;
+  category: string;
+  description: string | null;
+  running: boolean;
+  progress: number | null;
+  lastEndMs: number | null;
+  lastStatus: string | null;
+}
+
 export interface ServerSession {
   /** Identifiant de la session (pour l'arrêter). */
   sessionId: string;
@@ -791,6 +834,16 @@ export const api = {
   history: (since: number) => invoke<PlayHistory>("plex_history", { since }),
   scanSection: (key: string) => invoke<void>("plex_scan_section", { key }),
   emptyTrash: (key: string) => invoke<void>("plex_empty_trash", { key }),
+  // Jellyfin et Emby (administrateur du serveur) : tableau de bord, tâches planifiées.
+  serverOverview: () => invoke<ServerOverview>("jellyfin_server_overview"),
+  serverActivity: () => invoke<{ recent: ActivityEntry[]; alerts: ActivityEntry[] }>("jellyfin_activity"),
+  scheduledTasks: () => invoke<ScheduledTask[]>("jellyfin_scheduled_tasks"),
+  runTask: (id: string) => invoke<void>("jellyfin_run_task", { id }),
+  refreshLibraries: () => invoke<void>("jellyfin_refresh_libraries"),
+  restartServer: () => invoke<void>("jellyfin_restart"),
+  shutdownServer: () => invoke<void>("jellyfin_shutdown"),
+  /** Message affiché chez celui qui regarde, sans arrêter sa lecture. */
+  sendMessage: (sessionId: string, text: string) => invoke<void>("jellyfin_send_message", { sessionId, text }),
 
   seerrConfigure: (url: string) => invoke<void>("seerr_configure", { url }),
   seerrConfigureJellyfin: (url: string, username: string, password: string) =>

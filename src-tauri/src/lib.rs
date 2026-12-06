@@ -156,6 +156,37 @@ impl AppState {
         }
     }
 
+    /// Le compte Jellyfin ou Emby connecté administre-t-il le serveur ? (`Policy.IsAdministrator`.) Gardé cinq minutes,
+    /// comme pour Plex : le tableau de bord relit les lectures en cours toutes les trois secondes. `None` : serveur
+    /// injoignable et aucune réponse connue. `Some(false)` hors de Jellyfin et d'Emby.
+    async fn jellyfin_ownership(&self) -> Option<bool> {
+        let c = self.cfg();
+        let Some(saved) = c.server.filter(config::SavedServer::is_jellyfin) else { return Some(false) };
+        let key = format!("{}|{}|{}", saved.key(), saved.user_id.as_deref().unwrap_or_default(), saved.token);
+        if let Some(admin) = self.owner.lock().unwrap().fresh(&key, std::time::Instant::now()) {
+            return Some(admin);
+        }
+        let media::MediaServer::Jellyfin(j) = self.server().ok()? else { return Some(false) };
+        match j.is_admin().await {
+            Ok(admin) => {
+                self.owner.lock().unwrap().put(key, admin, std::time::Instant::now());
+                Some(admin)
+            }
+            Err(_) => self.owner.lock().unwrap().last(&key),
+        }
+    }
+
+    /// Le serveur Jellyfin ou Emby, pour une action réservée à son administrateur (tableau de bord, tâches…).
+    async fn admin_jellyfin(&self) -> anyhow::Result<jellyfin::JellyfinServer> {
+        if self.jellyfin_ownership().await != Some(true) {
+            return Err(anyhow!(crate::i18n::tr("admin.forbidden")));
+        }
+        match self.server()? {
+            media::MediaServer::Jellyfin(j) => Ok(j),
+            media::MediaServer::Plex(_) => Err(anyhow!(crate::i18n::tr("admin.forbidden"))),
+        }
+    }
+
     /// Le serveur Plex, pour une action réservée à son propriétaire (fiches, collections, réglages…).
     async fn admin_plex(&self) -> anyhow::Result<PlexServer> {
         if !self.owns_plex_server().await {
@@ -412,6 +443,14 @@ pub fn run() {
             plex_search,
             plex_set_watched,
             plex_is_admin,
+            jellyfin_server_overview,
+            jellyfin_activity,
+            jellyfin_scheduled_tasks,
+            jellyfin_run_task,
+            jellyfin_refresh_libraries,
+            jellyfin_restart,
+            jellyfin_shutdown,
+            jellyfin_send_message,
             plex_home_users,
             subtitle_search_info,
             subtitle_search,

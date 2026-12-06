@@ -58,7 +58,7 @@
     if (i.sizeBytes) r.push([t("trackInfo.size"), formatSize(i.sizeBytes)]);
     if (i.playCount != null) r.push([t("trackInfo.plays"), String(i.playCount)]);
     if (i.addedAt) r.push([t("trackInfo.added"), new Date(i.addedAt).toLocaleDateString(locale, { dateStyle: "long" })]);
-    if (nav.admin && i.file) r.push([t("trackInfo.file"), i.file]);
+    if ((nav.admin || nav.jellyfinAdmin) && i.file) r.push([t("trackInfo.file"), i.file]);
     return r;
   });
 </script>
