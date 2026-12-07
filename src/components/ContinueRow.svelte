@@ -8,7 +8,7 @@
 
   /**
    * « Continuer à regarder » façon plateforme de streaming : de grandes affiches, et celle
-   * survolée (la première au départ) s'ouvre en grand format avec sa scène, son épisode,
+   * survolée (la première au départ) s'ouvre en grand format avec son fond, son épisode,
    * sa progression et le bouton pour reprendre.
    */
   let { title, items }: { title: string; items: Item[] } = $props();
@@ -33,8 +33,9 @@
     update();
   });
 
+  /** Le fond du film, ou celui de la série pour un épisode (comme le carrousel) ; sa capture seulement à défaut. */
   function scene(item: Item) {
-    return item.kind === "episode" ? (item.thumb ?? item.backdrop) : (item.backdrop ?? item.thumb);
+    return item.backdrop ?? item.thumb;
   }
 
   function progress(item: Item) {

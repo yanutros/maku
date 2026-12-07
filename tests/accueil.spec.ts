@@ -29,3 +29,20 @@ test("le chargement de l'accueil ne fait pas de rectangle gris ni de marque en h
   const droite = await pixel(page, Math.round(menu!.x + menu!.width) + 80, 6);
   expect(ecart(gauche, droite), "bande de couleur en haut, contre le menu").toBeLessThan(18);
 });
+
+test("Continuer à regarder : un épisode ouvert montre le fond de sa série, comme le carrousel", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "la télé a ses propres cartes");
+  await ouvrir(page, info, "accueil");
+  const cartes = page.locator(".card");
+  await expect(cartes.first()).toBeVisible();
+  // Fonds du carrousel, dans l'ordre des épisodes en cours (les mêmes éléments, dans le même ordre).
+  const fonds = await page.locator(".hero .slide-bg").evaluateAll((els) =>
+    els.map((e) => (e as HTMLElement).style.backgroundImage.replace(/^url\("(.*)"\)$/, "$1")),
+  );
+  for (const i of [0, 1, 2]) {
+    await cartes.nth(i).hover();
+    const scene = cartes.nth(i).locator("img.scene");
+    await expect(cartes.nth(i)).toHaveClass(/open/);
+    expect(await scene.getAttribute("src")).toBe(fonds[i]);
+  }
+});
