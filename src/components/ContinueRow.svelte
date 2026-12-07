@@ -57,7 +57,7 @@
 </script>
 
 <section>
-  <div class="head">
+  <div class="head over-rows">
     <h2>{title}</h2>
     <div class="arrows">
       <button class="btn round" disabled={atStart} onclick={() => scrollBy(-1)} aria-label={t("common.c1.previous")}><Icon name="chevronLeft" size={18} /></button>

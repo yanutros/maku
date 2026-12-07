@@ -275,7 +275,7 @@
         </div>
       {/if}
     </div>
-    <div class="tabs" role="tablist">
+    <div class="tabs over-rows" role="tablist">
       {#each TABS as tb (tb.id)}
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>
           {tb.label}

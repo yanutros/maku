@@ -127,7 +127,7 @@
         {/if}
       {/if}
     {/each}
-    <div class="customize">
+    <div class="customize over-rows">
       <button class="btn" onclick={() => go({ name: "settings", page: "interface" })}>
         <Icon name="sliders" size={16} /> {t("home.customize")}
       </button>
