@@ -9,7 +9,10 @@
     "serverNotFound": "Server niet gevonden",
     "mainWindowNotFound": "Hoofdvenster niet gevonden",
     "nothingToPlay": "Niets om af te spelen",
-    "noPlayback": "Er wordt niets afgespeeld"
+    "noPlayback": "Er wordt niets afgespeeld",
+    "imageNotServer": "Deze afbeelding staat niet op de huidige server: Maku laadt haar niet.",
+    "imageNotImage": "De server stuurde geen afbeelding terug.",
+    "imageTooLarge": "Afbeelding te groot."
   },
   "player": {
     "noPlayback": "Er wordt niets afgespeeld",

@@ -2,6 +2,31 @@
 
 use crate::*;
 
+/// Image du serveur en cours que la page n'a pas pu charger elle-même (certificat refusé ou adresse introuvable pour la
+/// WebView d'un vieux téléviseur, par exemple) : Maku la charge et la renvoie telle quelle.
+#[tauri::command]
+pub async fn server_image(state: State<'_, AppState>, url: String) -> CmdResult<tauri::ipc::Response> {
+    let base = state.cfg().server.map(|s| s.uri).ok_or_else(|| anyhow!(crate::i18n::tr("app.noServer")))?;
+    Ok(tauri::ipc::Response::new(net::fetch_server_image(&state.http, &base, &url).await?.1))
+}
+
+/// Protocole `makuimg` : la même image, servie à la page comme un fichier (une affiche, un fond posé en CSS), pour
+/// un serveur dont la page n'arrive pas à charger les images elle-même. Seulement sur le serveur en cours.
+pub async fn serve_rescued_image(app: &AppHandle, path: &str) -> tauri::http::Response<Vec<u8>> {
+    let state = app.state::<AppState>();
+    let base = state.cfg().server.map(|s| s.uri);
+    let fetched = match (base, net::rescued_target(path)) {
+        (Some(base), Some(url)) => net::fetch_server_image(&state.http, &base, &url).await.map_err(|e| net::redact(&e.to_string())),
+        _ => Err(crate::i18n::tr("app.imageNotServer")),
+    };
+    let response = tauri::http::Response::builder();
+    match fetched {
+        Ok((mime, bytes)) => response.status(200).header("Content-Type", mime).header("Cache-Control", "max-age=3600").body(bytes),
+        Err(message) => response.status(502).header("Content-Type", "text/plain; charset=utf-8").body(message.into_bytes()),
+    }
+    .unwrap_or_default()
+}
+
 #[tauri::command]
 pub async fn plex_sections(state: State<'_, AppState>) -> CmdResult<Vec<Section>> {
     Ok(state.server()?.sections().await?)

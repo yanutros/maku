@@ -74,9 +74,155 @@ fn follow_if(attempt: Attempt, allowed: bool) -> reqwest::redirect::Action {
     }
 }
 
+/// L'adresse `url` est-elle sur le serveur `base` : même schéma, même machine, même port, et sous son chemin (un
+/// serveur derrière un proxy inverse, `https://exemple/jellyfin`) ? Seules ces images sont chargées par Maku à la
+/// place de la page (`fetch_server_image`) : la page ne peut pas s'en servir pour joindre une autre adresse.
+pub fn on_server(base: &str, url: &str) -> bool {
+    let (Ok(base), Ok(url)) = (reqwest::Url::parse(base), reqwest::Url::parse(url)) else { return false };
+    let prefix = base.path().trim_end_matches('/');
+    matches!(url.scheme(), "http" | "https")
+        && url.scheme() == base.scheme()
+        && url.host_str().is_some()
+        && url.host_str() == base.host_str()
+        && url.port_or_known_default() == base.port_or_known_default()
+        && (url.path() == prefix || url.path().starts_with(&format!("{prefix}/")))
+}
+
+/// Taille maximale d'une image chargée par Maku à la place de la page (une affiche, un fond).
+const MAX_IMAGE: usize = 20 * 1024 * 1024;
+
+/// Image du serveur `base`, chargée par Maku quand la page n'y arrive pas. La WebView d'Android a sa propre liste
+/// d'autorités de certificats (celle du système, figée sur les vieux téléviseurs) et son propre réseau : elle peut
+/// échouer là où Maku réussit. Refusée si l'adresse n'est pas sur ce serveur, ou si ce n'est pas une image.
+pub async fn fetch_server_image(http: &reqwest::Client, base: &str, url: &str) -> anyhow::Result<(String, Vec<u8>)> {
+    if !on_server(base, url) {
+        anyhow::bail!(crate::i18n::tr("app.imageNotServer"));
+    }
+    let resp = http.get(url).timeout(std::time::Duration::from_secs(20)).send().await?.error_for_status()?;
+    let mime = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
+    if !mime.starts_with("image/") {
+        anyhow::bail!(crate::i18n::tr("app.imageNotImage"));
+    }
+    if resp.content_length().is_some_and(|n| n as usize > MAX_IMAGE) {
+        anyhow::bail!(crate::i18n::tr("app.imageTooLarge"));
+    }
+    let bytes = resp.bytes().await?;
+    if bytes.len() > MAX_IMAGE {
+        anyhow::bail!(crate::i18n::tr("app.imageTooLarge"));
+    }
+    Ok((mime, bytes.to_vec()))
+}
+
+/// Adresse d'origine d'une image demandée par le protocole `makuimg` : le chemin, sans sa barre, est l'adresse
+/// encodée (`convertFileSrc(adresse, "makuimg")` côté page).
+pub fn rescued_target(path: &str) -> Option<String> {
+    urlencoding::decode(path.trim_start_matches('/')).ok().map(|s| s.into_owned()).filter(|s| s.starts_with("http://") || s.starts_with("https://"))
+}
+
+/// L'adresse du serveur en cours, décrite pour le journal de diagnostic sans rien de personnel : schéma, genre
+/// d'adresse (locale ou publique, IP, `plex.direct` ou nom de domaine) et port. Ni l'hôte, ni le chemin.
+pub fn describe_route(uri: &str) -> String {
+    let Ok(url) = reqwest::Url::parse(uri) else { return "adresse illisible".into() };
+    let where_ = |local: bool| if local { "locale" } else { "publique" };
+    let host = url.host_str().unwrap_or_default().trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
+    let kind = match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => format!("IP {}", where_(is_local_v4(ip))),
+        Ok(std::net::IpAddr::V6(ip)) => {
+            let first = ip.segments()[0];
+            format!("IPv6 {}", where_(ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80))
+        }
+        Err(_) if host.is_empty() => "sans hôte".into(),
+        // `10-0-0-2.<id>.plex.direct` : l'adresse IP est écrite dans le nom.
+        Err(_) => match host.strip_suffix(".plex.direct").map(|rest| rest.split('.').next().unwrap_or_default().replace('-', ".").parse::<std::net::Ipv4Addr>()) {
+            Some(Ok(ip)) => format!("plex.direct, IP {}", where_(is_local_v4(ip))),
+            Some(Err(_)) => "plex.direct".into(),
+            None => "nom de domaine".into(),
+        },
+    };
+    let port = url.port_or_known_default().map(|p| format!(", port {p}")).unwrap_or_default();
+    format!("{} · {kind}{port}", url.scheme())
+}
+
+/// Adresse IPv4 d'un réseau local (privée, partagée des opérateurs, de la machine, ou attribuée sans serveur DHCP).
+fn is_local_v4(ip: std::net::Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    ip.is_private() || ip.is_loopback() || ip.is_link_local() || (a == 100 && (64..128).contains(&b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn images_du_seul_serveur_en_cours() {
+        let base = "https://10-0-0-2.abc.plex.direct:32400";
+        assert!(on_server(base, "https://10-0-0-2.abc.plex.direct:32400/photo/:/transcode?width=300&url=%2Flibrary&X-Plex-Token=t"));
+        // Autre schéma, autre port, autre machine (même au nom voisin) : refusé.
+        assert!(!on_server(base, "http://10-0-0-2.abc.plex.direct:32400/photo"));
+        assert!(!on_server(base, "https://10-0-0-2.abc.plex.direct:8443/photo"));
+        assert!(!on_server(base, "https://10-0-0-2.abc.plex.direct.attaquant.invalid:32400/photo"));
+        assert!(!on_server(base, "https://169.254.169.254:32400/latest/meta-data/"));
+        assert!(!on_server(base, "file:///etc/passwd"));
+        assert!(!on_server(base, "pas une adresse"));
+        // Port par défaut écrit ou non : le même.
+        assert!(on_server("https://media.example", "https://media.example:443/Items/1/Images/Primary"));
+        // Derrière un proxy inverse : seulement sous le chemin du serveur.
+        let proxied = "https://media.example/jellyfin/";
+        assert!(on_server(proxied, "https://media.example/jellyfin/Items/1/Images/Primary?api_key=k"));
+        assert!(!on_server(proxied, "https://media.example/autre/image.png"));
+        assert!(!on_server(proxied, "https://media.example/jellyfinx/image.png"));
+    }
+
+    #[tokio::test]
+    async fn image_chargee_par_maku() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                let (kind, body): (&str, &[u8]) = if text.starts_with("GET /photo") { ("image/jpeg", b"\xff\xd8\xff image") } else { ("text/html", b"<html>") };
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let _ = s.write_all(head.as_bytes()).await;
+                let _ = s.write_all(body).await;
+            }
+        });
+        let http = reqwest::Client::new();
+        let (mime, bytes) = fetch_server_image(&http, &base, &format!("{base}/photo/:/transcode?url=x")).await.unwrap();
+        assert_eq!((mime.as_str(), bytes.as_slice()), ("image/jpeg", b"\xff\xd8\xff image".as_slice()));
+        // Une page, pas une image : refusée.
+        let page = fetch_server_image(&http, &base, &format!("{base}/web/index.html")).await.err().unwrap().to_string();
+        assert_eq!(page, crate::i18n::tr("app.imageNotImage"));
+        // Hors du serveur : refusée sans rien demander.
+        let away = fetch_server_image(&http, &base, "http://127.0.0.2:1/photo").await.err().unwrap().to_string();
+        assert_eq!(away, crate::i18n::tr("app.imageNotServer"));
+    }
+
+    #[test]
+    fn adresse_d_origine_du_protocole_makuimg() {
+        let url = "https://10-0-0-2.abc.plex.direct:32400/photo/:/transcode?width=300&url=%2Flibrary%2Fmetadata%2F7%2Fthumb&X-Plex-Token=t";
+        let path = format!("/{}", urlencoding::encode(url));
+        assert_eq!(rescued_target(&path).as_deref(), Some(url));
+        assert_eq!(rescued_target("/file%3A%2F%2F%2Fetc%2Fpasswd"), None);
+        assert_eq!(rescued_target("/"), None);
+    }
+
+    #[test]
+    fn adresse_du_serveur_decrite_sans_l_hote() {
+        assert_eq!(describe_route("https://10-0-0-2.0123456789abcdef.plex.direct:32400"), "https · plex.direct, IP locale, port 32400");
+        assert_eq!(describe_route("https://203-0-113-7.0123456789abcdef.plex.direct:32400"), "https · plex.direct, IP publique, port 32400");
+        assert_eq!(describe_route("http://192.168.1.20:32400"), "http · IP locale, port 32400");
+        assert_eq!(describe_route("http://100.80.1.2:8096"), "http · IP locale, port 8096");
+        assert_eq!(describe_route("http://203.0.113.7:32400"), "http · IP publique, port 32400");
+        assert_eq!(describe_route("https://media.example/jellyfin"), "https · nom de domaine, port 443");
+        assert_eq!(describe_route("http://[fd00::2]:8096"), "http · IPv6 locale, port 8096");
+        for uri in ["https://10-0-0-2.0123456789abcdef.plex.direct:32400", "https://media.example/jellyfin"] {
+            let line = describe_route(uri);
+            assert!(!line.contains("0123456789abcdef") && !line.contains("media.example") && !line.contains("jellyfin"), "{line}");
+        }
+    }
 
     async fn redirect(policy: Policy, from: &str, to: &str) -> bool {
         // Petit serveur local qui répond une redirection vers `to`.

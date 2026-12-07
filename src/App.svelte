@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Section, type Session } from "./lib/api";
+  import { setServerRoute } from "./lib/imageRescue";
   import { back, go, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot } from "./lib/nav.svelte";
   import { checkSeerrManager } from "./lib/seerrAdmin.svelte";
   import { player, stop } from "./lib/player.svelte";
@@ -85,6 +86,7 @@
 
   async function refresh() {
     session = await api.session();
+    setServerRoute(session.serverRoute);
     nav.serverKind = session.serverKind;
     // Autre serveur que celui d'avant : ce qui était gardé en mémoire pour l'ancien est oublié.
     const serverId = session.serverId ?? "";

@@ -9,7 +9,10 @@
     "serverNotFound": "No se encuentra el servidor",
     "mainWindowNotFound": "No se encuentra la ventana principal",
     "nothingToPlay": "No hay nada que reproducir",
-    "noPlayback": "No hay ninguna reproducción en curso"
+    "noPlayback": "No hay ninguna reproducción en curso",
+    "imageNotServer": "Esta imagen no está en el servidor actual: Maku no la carga.",
+    "imageNotImage": "El servidor no devolvió una imagen.",
+    "imageTooLarge": "Imagen demasiado pesada."
   },
   "player": {
     "noPlayback": "No hay ninguna reproducción en curso",

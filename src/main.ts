@@ -2,6 +2,8 @@
 import "./lib/androidBridge";
 // Puis le relevé des refus de la CSP, pour les noter dès le premier chargement (voir cspWatch.ts).
 import "./lib/cspWatch";
+// Et le secours des images que la page n'arrive pas à charger (voir imageRescue.ts).
+import "./lib/imageRescue";
 import "./app.css";
 
 // `?demo=<vue>` : interface de démonstration avec une bibliothèque fictive (captures du README).

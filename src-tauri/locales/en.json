@@ -9,7 +9,10 @@
     "serverNotFound": "Server not found",
     "mainWindowNotFound": "Main window not found",
     "nothingToPlay": "Nothing to play",
-    "noPlayback": "Nothing is playing"
+    "noPlayback": "Nothing is playing",
+    "imageNotServer": "This image isn't on the current server: Maku doesn't load it.",
+    "imageNotImage": "The server didn't send back an image.",
+    "imageTooLarge": "Image too large."
   },
   "player": {
     "noPlayback": "Nothing is playing",

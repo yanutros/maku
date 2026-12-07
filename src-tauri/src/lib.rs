@@ -320,6 +320,12 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Images du serveur servies par Maku quand la page n'y arrive pas (voir `commands::serve_rescued_image`).
+        .register_asynchronous_uri_scheme_protocol("makuimg", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_owned();
+            tauri::async_runtime::spawn(async move { responder.respond(commands::serve_rescued_image(&app, &path).await) });
+        })
         .setup(move |app| {
             let config_path = app.path().app_config_dir()?.join("config.json");
             let config = Config::load(&config_path);
@@ -367,6 +373,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_session,
+            server_image,
             open_url,
             set_mpv_path,
             plex_start_login,

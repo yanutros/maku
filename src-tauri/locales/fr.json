@@ -9,7 +9,10 @@
     "serverNotFound": "Serveur introuvable",
     "mainWindowNotFound": "Fenêtre principale introuvable",
     "nothingToPlay": "Aucun titre à lire",
-    "noPlayback": "Aucune lecture en cours"
+    "noPlayback": "Aucune lecture en cours",
+    "imageNotServer": "Cette image n'est pas sur le serveur en cours : Maku ne la charge pas.",
+    "imageNotImage": "Le serveur n'a pas renvoyé une image.",
+    "imageTooLarge": "Image trop lourde."
   },
   "player": {
     "noPlayback": "Aucune lecture en cours",

@@ -709,6 +709,10 @@ let kavitaUrl: string | null = null;
 /** Progression envoyée par le lecteur (les tests la relisent). */
 const kavitaSaved: Record<string, unknown>[] = [];
 (window as unknown as { __kavitaSaved: unknown }).__kavitaSaved = kavitaSaved;
+/** Images demandées à Maku à la place de la page (lues par les tests). */
+(window as unknown as { __serverImages: string[] }).__serverImages = [];
+/** Serveur de la démo `&imagesbloquees`, que la page n'arrive pas à joindre. */
+const DEMO_BLOCKED = "https://serveur-demo.invalid:32400";
 /** Connexions Tracearr d'un compte Emby reçues par la démo (lues par les tests). */
 (window as unknown as { __tracearrEmby: unknown[] }).__tracearrEmby = [];
 
@@ -760,12 +764,19 @@ const demoReleases = [
 function handle(cmd: string, a: Args): unknown {
   switch (cmd) {
     // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr. `&emby` : un serveur Emby.
+    // Image chargée par Maku à la place de la page (`&imagesbloquees`) : seulement celles du serveur.
+    case "server_image": {
+      (window as unknown as { __serverImages: string[] }).__serverImages.push(String(a.url));
+      if (!String(a.url).startsWith(`${DEMO_BLOCKED}/`)) throw new Error("Cette image n'est pas sur le serveur en cours : Maku ne la charge pas.");
+      return new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
+    }
     case "get_session": {
       const plugin = new URLSearchParams(location.search).has("plugin");
       const emby = new URLSearchParams(location.search).has("emby");
       return {
         loggedIn: true,
         serverName: "Maison",
+        serverRoute: "https · plex.direct, IP publique, port 32400",
         serverId: plugin ? "jellyfin:demo" : "plex:demo",
         ...(plugin ? { serverKind: "jellyfin" } : {}),
         ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
@@ -1389,6 +1400,12 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
   if (new URLSearchParams(location.search).has("logos")) {
     for (const m of movies) Object.assign(m, { logo: demoLogo("#fff"), logoGuid: `plex://movie/${m.ratingKey}` });
     for (const e of [...showSeasons.values(), ...seasonEpisodes.values()].flat()) e.logo = demoLogo("#fff", "SERIE");
+  }
+  // `&imagesbloquees` : les affiches et les fonds des films et des séries sont sur un serveur que la page n'arrive pas à
+  // joindre (certificat refusé par un vieux téléviseur, par exemple) ; Maku, lui, y arrive (`server_image`).
+  if (new URLSearchParams(location.search).has("imagesbloquees")) {
+    const at = (key: string, kind: string) => `${DEMO_BLOCKED}/photo/:/transcode?width=300&url=%2Flibrary%2Fmetadata%2F${key}%2F${kind}&X-Plex-Token=demo`;
+    for (const m of [...movies, ...shows, ...onDeck]) Object.assign(m, { poster: at(m.ratingKey, "thumb"), backdrop: at(m.ratingKey, "art") });
   }
   mockWindows("main");
   // Barres des lecteurs : toujours là (captures, tests) ; le test des barres qui se rétractent règle son délai.

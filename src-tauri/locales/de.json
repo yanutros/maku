@@ -9,7 +9,10 @@
     "serverNotFound": "Server nicht gefunden",
     "mainWindowNotFound": "Hauptfenster nicht gefunden",
     "nothingToPlay": "Nichts zum Abspielen",
-    "noPlayback": "Es wird nichts abgespielt"
+    "noPlayback": "Es wird nichts abgespielt",
+    "imageNotServer": "Dieses Bild liegt nicht auf dem aktuellen Server: Maku lädt es nicht.",
+    "imageNotImage": "Der Server hat kein Bild zurückgegeben.",
+    "imageTooLarge": "Bild zu groß."
   },
   "player": {
     "noPlayback": "Es wird nichts abgespielt",
