@@ -156,7 +156,8 @@ téléphone), les réponses qui arrivent dans le désordre (la
 saison ouverte par son onglet reste celle de la page après une lecture, la bibliothèque musicale ne double pas sa
 liste, la progression hors ligne repart à chaque retour du réseau), la lecture (une lecture arrêtée ou remplacée pendant l'attente du serveur ne démarre pas,
 le plein écran se quitte à la fermeture de la vidéo, une session Tracearr expirée ne recharge pas l'application en
-boucle), les Réglages et la barre simplifiée. Pour jouer un serveur lent ou une erreur, un test retarde ou fait
+boucle), les Réglages, la barre simplifiée et les rangées (`tests/recouvrement.spec.ts` : rien de cliquable n'est recouvert par la marge
+invisible d'une rangée, sur toutes les vues qui en ont ; « Personnaliser l'accueil » se clique partout, pas seulement par un coin). Pour jouer un serveur lent ou une erreur, un test retarde ou fait
 échouer une commande de la démo (`window.__demoHooks`, voir `src/lib/demo.ts`). Ils vérifient des règles tirées des bugs déjà
 corrigés (fond jusqu'au bord gauche, sélection entière à l'écran et de la couleur du thème, un seul acteur
 sélectionné, lignes des Réglages sans saut, plus de cases à cocher, pas de barres de défilement sur TV…) et

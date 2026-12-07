@@ -36,7 +36,7 @@
 </script>
 
 {#if !(atStart && atEnd)}
-  <div class="arrows">
+  <div class="arrows over-rows">
     <button class="btn round" disabled={atStart} onclick={() => move(-1)} aria-label={t("common.c1.previous")}>
       <Icon name="chevronLeft" size={18} />
     </button>
