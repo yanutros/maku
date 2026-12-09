@@ -1,7 +1,7 @@
 // Kavita (livres, BD, mangas) : connexion dans Services, bibliothèques avec les autres (pas au téléviseur), page
 // d'une série, lecteur d'images (sens de lecture, progression, chapitre suivant) et lecteur de livres EPUB.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, ouvrir, pageOuverte } from "./outils";
 
 const sauvegardes = (page: Page) =>
   page.evaluate(() => (window as unknown as { __kavitaSaved: Record<string, unknown>[] }).__kavitaSaved.map((p) => ({ chapterId: p.chapterId, page: p.page })));
@@ -353,7 +353,7 @@ test("Maku Server : Administration › Livres, ouvrir puis retirer des biblioth�
   } else {
     await page.locator("button.item", { hasText: "Livres" }).click();
   }
-  await expect(page.getByRole("heading", { name: "Livres", level: 1 })).toBeVisible();
+  await pageOuverte(page, info, "Livres");
   // Comme Dashboard › Utilisateurs : la liste des comptes, puis la fiche de celui qu'on choisit.
   const liste = page.locator(".users .list");
   await expect(liste.getByRole("button", { name: /Hugo.*Aucun accès/ })).toBeVisible();

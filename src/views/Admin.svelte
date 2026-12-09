@@ -13,10 +13,13 @@
   import SeerrRequests from "../components/SeerrRequests.svelte";
   import BookAccess from "../components/BookAccess.svelte";
   import type { RequestFilter } from "../lib/api";
+  import { inTopbar } from "../lib/topbar.svelte";
 
   // Catégorie « Admin » du menu (administrateur, sauf au téléviseur) : le Dashboard (tableau de bord du serveur et
   // ses utilisateurs), les Réglages du serveur (une section par rubrique de Plex Web) et les Demandes (Seerr, pour
-  // son administrateur), chacun avec la barre de sections des bibliothèques (Recommandé, Bibliothèque…).
+  // son administrateur), chacun avec la barre de sections des bibliothèques (Recommandé, Bibliothèque…). La page ne
+  // répète pas son nom, déjà dans le menu ; à l'ordinateur ses sections montent dans la barre du haut, à droite de
+  // la recherche (`inTopbar`), et au téléphone son nom est dans l'en-tête.
   // Jellyfin et Emby : le Dashboard seul (tableau de bord, utilisateurs, tâches planifiées), pour l'administrateur du
   // serveur ; leurs réglages restent dans leur propre interface.
   let { page, initialTab = null }: { page: "dashboard" | "settings" | "requests" | "books"; initialTab?: string | null } = $props();
@@ -95,16 +98,14 @@
 </script>
 
 <div class="page">
-  <div class="head">
-    <h1 class="row-title page-title">
-      {page === "dashboard" ? t("admin.dashboard") : page === "requests" ? t("admin.requests") : page === "books" ? t("admin.books") : t("admin.serverSettings")}
-    </h1>
-    <div class="tabs admin-tabs" role="tablist">
+  <!-- Pas de barre vide pour une page sans sections (Livres). -->
+  {#if tabs.length}
+    <div class="tabs admin-tabs" role="tablist" use:inTopbar>
       {#each tabs as tb (tb.id)}
         <button role="tab" data-tab={tb.id} aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>{tb.label}</button>
       {/each}
     </div>
-  </div>
+  {/if}
 
   {#if page === "requests"}
     {#if !nav.seerrManager}
@@ -176,23 +177,13 @@
 </div>
 
 <style>
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 24px;
-    margin-bottom: 24px;
-  }
-
-  .head .page-title {
-    margin-bottom: 0;
-  }
-
   /* La barre de sections des bibliothèques (Recommandé, Bibliothèque, Collections…). */
   .tabs {
     display: flex;
     flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
     gap: 4px;
     padding: 4px;
     border-radius: 22px;
@@ -219,17 +210,13 @@
   }
 
   /* Téléphone : une seule ligne qui défile au doigt, jusqu'aux bords de l'écran, au lieu d'onglets qui passent à la ligne. */
-  :global(html.phone) .head {
-    display: block;
-  }
-
   :global(html.phone) .tabs {
     flex-wrap: nowrap;
     gap: 6px;
     /* Jusqu'aux deux bords de l'écran, par-dessus la marge de la page. */
     width: calc(100% + 32px);
     max-width: none;
-    margin: 12px -16px 0;
+    margin: 0 -16px 18px;
     padding: 4px 16px;
     overflow-x: auto;
     border-radius: 0;

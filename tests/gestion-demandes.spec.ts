@@ -1,7 +1,7 @@
 // Admin › Demandes : l'administrateur de Seerr valide, refuse, corrige (serveur, profil, dossier) et supprime les
 // demandes de tout le monde, partout sauf au téléviseur (menu de gauche ; onglet Bibliothèques au téléphone).
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, pageOuverte, ouvrir } from "./outils";
 
 const cartes = (page: Page) => page.locator("article.req");
 const carte = (page: Page, titre: string) => cartes(page).filter({ hasText: titre });
@@ -25,7 +25,7 @@ test("demandes : dans Admin pour l'administrateur de Seerr, avec le nombre en at
     await expect(entree.locator(".count")).toHaveText("2");
     await entree.click();
   }
-  await expect(page.locator("h1")).toHaveText("Demandes");
+  await pageOuverte(page, info, "Demandes");
   await expect(page.getByRole("tab", { name: "En attente (2)" })).toHaveAttribute("aria-selected", "true");
   await expect(cartes(page)).toHaveCount(2);
   // Rien ne déborde de l'écran.

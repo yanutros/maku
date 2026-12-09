@@ -57,11 +57,11 @@
   {#if tvRows.length}
     <TvRows rows={tvRows} />
   {:else}
-    <div class="page"><h1 class="row-title page-title">{t("discover.title")}</h1></div>
+    <div class="page"></div>
   {/if}
 {:else}
-<div class="page">
-  <h1 class="row-title page-title">{t("discover.title")}</h1>
+<!-- La page ne répète pas son nom : il est dans le menu, et dans l'en-tête au téléphone. -->
+<div class="page discover" class:rows={!error}>
   {#if error}
     <ErrorCard message={error} onretry={reloadView} />
     <button class="btn" onclick={() => go({ name: "settings", page: "services" })}>{t("discover.configureSeerr")}</button>
@@ -83,6 +83,15 @@
 {/if}
 
 <style>
+  /* Sans titre de page, la première rangée monte sous la barre du haut : son propre titre garde 10 px d'air. */
+  .discover.rows {
+    margin-top: -22px;
+  }
+
+  :global(html.phone) .discover.rows {
+    margin-top: -12px;
+  }
+
   .loading .row-title {
     margin: 28px 0 12px;
   }

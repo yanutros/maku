@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inTopbar } from "../lib/topbar.svelte";
   import "./settings/settings.css";
   import { onMount } from "svelte";
   import Icon, { type IconName } from "../components/Icon.svelte";
@@ -66,9 +67,10 @@
        sous le titre. Sur téléviseur, gauche et droite passent d'une rubrique à l'autre, qui s'affiche au passage ;
        bas entre dans la page, haut revient à l'onglet de la rubrique ouverte. -->
   {#if desk || device.tv}
+    <!-- Sans le nom de la page, déjà dans le menu. Ordinateur : les rubriques montent dans la barre du haut, à
+         droite de la recherche (`inTopbar`, sans effet au téléviseur, qui n'a pas cette barre). -->
     <div class="desk-head">
-      <h1 class="row-title page-title">{t("sidebar.settings")}</h1>
-      <div class="tabs" role="tablist" data-nav-zone={device.tv ? "settings-rail" : undefined}>
+      <div class="tabs settings-tabs" role="tablist" data-nav-zone={device.tv ? "settings-rail" : undefined} use:inTopbar>
         {#each SECTIONS as sec (sec.id)}
           <button
             role="tab"

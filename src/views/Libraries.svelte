@@ -16,8 +16,8 @@
   }
 </script>
 
+<!-- Le nom de la page est dans l'en-tête du téléphone. -->
 <div class="page">
-  <h1 class="row-title page-title">{t("phone.libraries")}</h1>
   {#if !list.length}
     <p class="muted">{t("phone.noLibraries")}</p>
   {/if}

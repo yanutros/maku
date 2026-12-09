@@ -196,8 +196,9 @@
   margin-bottom: 24px;
 }
 
-.settings .desk-head .page-title {
-  margin-bottom: 0;
+/* Ordinateur : les rubriques sont montées dans la barre du haut, il ne reste rien ici. */
+.settings.desk .desk-head {
+  display: contents;
 }
 
 /* Les tuiles se répartissent sur deux colonnes (une seule si la fenêtre est étroite), sans trous : chacune
@@ -313,7 +314,7 @@
   color: var(--text-dim);
 }
 
-.settings .tabs {
+.settings-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -322,7 +323,7 @@
   background: #ffffff0d;
 }
 
-.settings .tabs button {
+.settings-tabs button {
   padding: 7px 16px;
   border: none;
   border-radius: 18px;
@@ -332,11 +333,11 @@
   transition: background 0.15s, color 0.15s;
 }
 
-.settings .tabs button:hover {
+.settings-tabs button:hover {
   color: var(--text);
 }
 
-.settings .tabs button.active {
+.settings-tabs button.active {
   background: var(--accent);
   color: var(--accent-text);
 }
@@ -522,14 +523,14 @@ html.tv .settings .desk-head {
   margin-bottom: 28px;
 }
 
-html.tv .settings .tabs {
+html.tv .settings-tabs {
   flex-wrap: nowrap;
   gap: 6px;
   padding: 6px;
   border-radius: 28px;
 }
 
-html.tv .settings .tabs button {
+html.tv .settings-tabs button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -540,12 +541,12 @@ html.tv .settings .tabs button {
 }
 
 /* La rubrique ouverte, quand la sélection est dans la page : teintée, sans passer pour la sélection. */
-html.tv .settings .tabs button.active {
+html.tv .settings-tabs button.active {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--text);
 }
 
-html.tv .settings .tabs button:focus {
+html.tv .settings-tabs button:focus {
   outline: none;
   background: var(--accent);
   color: var(--accent-text);

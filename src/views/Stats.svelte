@@ -161,7 +161,6 @@
 
 {#if !session.tracearrUrl || needsLogin || (error && !data) || !data}
   <div class="page">
-    <h1 class="row-title page-title">{t("stats.title")}</h1>
     {#if !session.tracearrUrl}
       <div class="empty">
         <p>{t("stats.noUrl")}</p>

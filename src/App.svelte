@@ -305,6 +305,19 @@
   // son fond, comme la fiche d'un film.
   const bookLibrary = $derived(nav.view.name === "section" && nav.view.kind === "book");
   const bookPage = $derived(bookLibrary || nav.view.name === "book");
+  // Téléphone : le nom de la page ouverte, écrit dans l'en-tête à la place de « MAKU » (la page ne le répète pas).
+  // Rien pour l'accueil et les fiches, qui gardent le nom de Maku.
+  const pageName = $derived.by(() => {
+    const v = nav.view;
+    if (v.name === "section") return v.title;
+    if (v.name === "downloads") return t("offline.title");
+    if (v.name === "libraries") return t("phone.libraries");
+    if (v.name === "discover") return t("discover.title");
+    if (v.name === "stats") return t("stats.title");
+    if (v.name === "settings") return t("sidebar.settings");
+    if (v.name === "admin") return t(v.page === "dashboard" ? "admin.dashboard" : v.page === "requests" ? "admin.requests" : v.page === "books" ? "admin.books" : "admin.serverSettings");
+    return undefined;
+  });
 
   function onSearchInput() {
     clearTimeout(searchTimer);
@@ -363,11 +376,11 @@
               <input type="search" placeholder={t("app.searchPlaceholder")} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
             </label>
           {:else}
-            <!-- Dans une bibliothèque ou les téléchargements, le nom de la page à la place de celui de Maku, dans la
-                 même écriture : la page ne le répète pas. -->
+            <!-- Hors de l'accueil et des fiches, le nom de la page à la place de celui de Maku, dans la même
+                 écriture : la page ne le répète pas. -->
             <span class="brand">
               <Logo size={30} bare />
-              <Wordmark size={30} text={nav.view.name === "section" ? nav.view.title : nav.view.name === "downloads" ? t("offline.title") : undefined} />
+              <Wordmark size={30} text={pageName} />
             </span>
             <!-- Pas de loupe dans les livres : elle ne cherche que films, séries et artistes ; la bibliothèque de
                  livres a sa propre recherche, dans la page. -->

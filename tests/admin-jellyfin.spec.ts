@@ -3,7 +3,7 @@
 // éteindre après confirmation), ses titres, l'activité, les alertes et les chemins ; les onglets Utilisateurs et
 // Tâches planifiées suivent. Les Réglages serveur, propres à Plex, n'y sont pas.
 import { expect, type Page, test } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, pageOuverte, ouvrir } from "./outils";
 
 type Info = Parameters<typeof ouvrir>[1];
 
@@ -18,7 +18,7 @@ async function dashboard(page: Page, info: Info, options: string) {
   } else {
     await page.locator("button.item", { hasText: "Dashboard" }).click();
   }
-  await expect(page.locator("h1")).toHaveText("Dashboard");
+  await pageOuverte(page, info, "Dashboard");
 }
 
 test("Jellyfin : la catégorie Admin pour l'administrateur, avec le Dashboard seul (pas les Réglages serveur de Plex)", async ({ page }, info) => {

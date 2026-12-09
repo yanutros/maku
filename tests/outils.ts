@@ -79,6 +79,16 @@ export async function pixel(page: Page, x: number, y: number) {
   }, png.toString("base64"));
 }
 
+/**
+ * La page `nom` est ouverte. Elle ne répète plus son nom : il est dans l'en-tête au téléphone, et c'est l'entrée
+ * active du menu à l'ordinateur.
+ */
+export async function pageOuverte(page: Page, info: TestInfo, nom: string) {
+  if (appareil(info) === "telephone") await expect(page.locator(".phone-header .brand")).toHaveText(nom);
+  else await expect(page.locator("aside button.item.active")).toContainText(nom);
+  await expect(page.locator("main .content h1", { hasText: nom })).toHaveCount(0);
+}
+
 /** Écart entre deux couleurs (0 = identiques). */
 export function ecart(a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) {
   return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);

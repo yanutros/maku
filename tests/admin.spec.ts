@@ -1,7 +1,7 @@
 // Catégorie Admin : Dashboard (tableau de bord, utilisateurs) et Réglages serveur, pour l'administrateur seulement,
 // partout sauf au téléviseur (menu de gauche ; onglet Bibliothèques au téléphone), avec la barre de sections.
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, pageOuverte, ouvrir } from "./outils";
 
 test("admin : Dashboard et Réglages serveur dans le menu, avec leurs sections (administrateur, sauf au téléviseur)", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
@@ -16,7 +16,7 @@ test("admin : Dashboard et Réglages serveur dans le menu, avec leurs sections (
     // Pas de menu de gauche au téléphone : l'Admin est sous les bibliothèques.
     await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
     await page.locator("button.library", { hasText: "Dashboard" }).click();
-    await expect(page.locator("h1")).toHaveText("Dashboard");
+    await pageOuverte(page, info, "Dashboard");
     // Rien ne déborde de l'écran (cartes des lectures en cours, menus des graphiques).
     await expect(page.locator(".session").first()).toBeVisible();
     const deborde = () => page.locator(".content").evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -25,17 +25,17 @@ test("admin : Dashboard et Réglages serveur dans le menu, avec leurs sections (
     await expect(page.getByText("Camille", { exact: true })).toBeVisible();
     await page.goBack();
     await page.locator("button.library", { hasText: "Réglages serveur" }).click();
-    await expect(page.locator("h1")).toHaveText("Réglages serveur");
+    await pageOuverte(page, info, "Réglages serveur");
     return;
   }
   await dashboard.click();
-  await expect(page.locator("h1")).toHaveText("Dashboard");
+  await pageOuverte(page, info, "Dashboard");
   await expect(page.getByRole("tab", { name: "Tableau de bord" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Utilisateurs" }).click();
   await expect(page.getByRole("tab", { name: "Utilisateurs" })).toHaveAttribute("aria-selected", "true");
 
   await page.locator("button.item", { hasText: "Réglages serveur" }).click();
-  await expect(page.locator("h1")).toHaveText("Réglages serveur");
+  await pageOuverte(page, info, "Réglages serveur");
 });
 
 test("admin : absent pour un utilisateur qui n'est pas administrateur, et plus dans les Réglages", async ({ page }, info) => {
