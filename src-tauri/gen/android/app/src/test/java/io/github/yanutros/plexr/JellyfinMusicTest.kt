@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -234,9 +235,17 @@ class JellyfinMusicTest {
 
   @Test
   fun `serveur joignable ou non`() {
+    // Un serveur qui répond, mais pas en Jellyfin (page absente) : injoignable pour Maku.
+    assertTrue(!music.reachable())
     routes["/System/Info/Public"] = """{"ServerName":"Grenier"}"""
     assertTrue(music.reachable())
-    server.close()
-    assertTrue(!music.reachable())
+    // Personne n'écoute à l'adresse : un port réservé mais jamais ouvert, plutôt que le faux serveur juste fermé
+    // (sous Linux, sa fermeture se termine après coup, dans le fil qui l'attendait : la connexion pouvait encore passer).
+    Socket().use { reserved ->
+      reserved.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
+      val labels = JellyfinMusic.Labels("Accueil", "Artistes", "Albums", "Playlists", "Lecture aléatoire")
+      val absent = JellyfinMusic("http://127.0.0.1:${reserved.localPort}", "jeton", "u1", "appareil", "1.0", labels)
+      assertTrue(!absent.reachable())
+    }
   }
 }
