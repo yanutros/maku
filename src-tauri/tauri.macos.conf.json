@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeDevCommand": "node scripts/fetch-libmpv-mac.mjs && npm run dev",
+    "beforeBuildCommand": "node scripts/fetch-libmpv-mac.mjs && npm run build"
+  },
+  "bundle": {
+    "macOS": {
+      "frameworks": [
+        "mpv-mac/libmpv.dylib"
+      ]
+    }
+  }
+}

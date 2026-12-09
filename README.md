@@ -101,7 +101,7 @@ Les paquets de chaque version sont publiés dans les [Releases](../../releases).
 | 🎩 **Fedora / RHEL** | `Maku-<version>-1.x86_64.rpm` | `sudo dnf install ./Maku-*.rpm` (installe aussi mpv) |
 | 🐧 **Debian / Ubuntu** | `Maku_<version>_amd64.deb` | `sudo apt install ./Maku_*.deb` (installe aussi mpv) |
 | 📦 **Autres Linux** | `Maku_<version>_amd64.AppImage` | `chmod +x`, et mpv depuis votre gestionnaire de paquets |
-| 🍎 **macOS** | `Maku_<version>_universal.dmg` | glissez Maku dans Applications, puis `brew install mpv` |
+| 🍎 **macOS** | `Maku_<version>_universal.dmg` | glissez Maku dans Applications (mpv est inclus ; macOS 11 : `brew install mpv`) |
 | 🤖 **Android (téléphone, tablette, TV)** | `Maku_<version>_android.apk` | à installer une fois à la main ; les versions suivantes s'installent depuis Maku |
 
 Le [guide d'installation](https://yanutros.github.io/maku/installer.html) détaille chaque système : Microsoft Defender,
@@ -393,12 +393,21 @@ Sous Windows, pendant une vidéo, la fenêtre Tauri devient transparente et mpv 
 web n'affiche plus que la barre de contrôle par-dessus. Sous Linux, le résultat est le même par un autre chemin : la
 bibliothèque de mpv (libmpv) est chargée dans Maku et dessine l'image dans une zone OpenGL placée sous la page, dans la
 même fenêtre, en fenêtré comme en plein écran ([`src-tauri/src/libmpv.rs`](src-tauri/src/libmpv.rs)). Elle est cherchée à
-l'exécution (`libmpv.so.2`, puis `.1`) : absente, ou si une lecture y échoue, Maku lance mpv comme sous macOS. Il le fait
+l'exécution (`libmpv.so.2`, puis `.1`) : absente, ou si une lecture y échoue, Maku lance le programme mpv. Il le fait
 aussi quand la page est rendue par un mode de repli de WebKitGTK (`WEBKIT_DISABLE_DMABUF_RENDERER`,
 `WEBKIT_DISABLE_COMPOSITING_MODE`), où elle ne s'affiche pas au-dessus de l'image, et quand Maku est lancé avec
-`MAKU_NO_LIBMPV=1`. Ailleurs, mpv ouvre sa propre fenêtre, en plein écran, et Maku devient une
+`MAKU_NO_LIBMPV=1`. mpv ouvre alors sa propre fenêtre, en plein écran, et Maku devient une
 télécommande, reliée à mpv par son IPC (socket Unix). Le plein écran lui est redemandé une fois le film chargé : sa
 fenêtre s'ouvre avant, et certains bureaux la laissaient alors à côté de celle de Maku.
+
+Sous macOS, même principe que sous Linux ([`src-tauri/src/libmpv_mac.rs`](src-tauri/src/libmpv_mac.rs)) : la
+bibliothèque de mpv dessine par OpenGL dans un calque placé sous la page, dont le fond devient transparent pendant le
+film. Elle est livrée dans l'application (`Contents/Frameworks/libmpv.dylib`), et lit aussi la musique : Maku n'a plus
+besoin du programme mpv. [`scripts/fetch-libmpv-mac.mjs`](scripts/fetch-libmpv-mac.mjs) la fabrique avant chaque
+construction, à partir des bibliothèques de [MPVKit](https://github.com/mpvkit/MPVKit) (mpv et FFmpeg en LGPL), dont
+chaque archive est vérifiée par son empreinte ; elle demande macOS 12. Absente ou inutilisable (macOS 11, lecture qui
+échoue, `MAKU_NO_LIBMPV=1`), Maku lance le programme mpv s'il est installé, dans sa propre fenêtre. Le rendu de mpv
+par Vulkan et Metal a été écarté : il donnait une image violette et rayée sur une carte Intel ancienne.
 
 Sous Linux, un réglage expérimental plus ancien (Réglages → Lecteur, désactivé par défaut), gardé le temps que le mode
 ci-dessus fasse ses preuves, met le film dans Maku sans dessiner dans la fenêtre d'un autre programme : mpv garde sa fenêtre, en plein écran et sans ses commandes, et celle de Maku,

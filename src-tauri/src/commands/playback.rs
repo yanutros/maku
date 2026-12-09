@@ -7,7 +7,7 @@ pub(crate) struct NowPlaying {
     session: String,
     title: String,
     subtitle: Option<String>,
-    /// Vidéo vue dans la fenêtre de Maku, avec ses commandes : incrustée (Windows, ou Linux par libmpv), ou dans la
+    /// Vidéo vue dans la fenêtre de Maku, avec ses commandes : incrustée (Windows, ou Linux et macOS par libmpv), ou dans la
     /// fenêtre de mpv placée dessous (`under`) ; sinon, fenêtre mpv séparée, que Maku pilote à distance.
     embedded: bool,
     /// Linux : mpv est en plein écran sous la fenêtre de Maku, qui doit passer par-dessus (voir `overlay`).
@@ -112,6 +112,9 @@ pub async fn play(
     if let Some(ms) = start_ms {
         info.offset_ms = ms;
     }
+    #[cfg(target_os = "macos")]
+    let mpv = player::find_mpv_or_library(state.cfg().mpv_path.as_deref())?;
+    #[cfg(not(target_os = "macos"))]
     let mpv = player::find_mpv(state.cfg().mpv_path.as_deref())?;
     if !state.play_turn.is_current(turn) {
         // Arrêtée ou remplacée pendant l'attente du serveur : la conversion demandée pour elle est libérée.
@@ -147,11 +150,11 @@ pub(crate) fn start_video(
     #[cfg(not(windows))]
     let parent = None;
     let under = parent.is_none() && state.overlay;
-    // Linux : le film est dessiné dans la fenêtre de Maku par libmpv, quand elle est là (voir `libmpv`). Le réglage
+    // Linux, macOS : le film est dessiné dans la fenêtre de Maku par libmpv, quand elle est là (voir `libmpv`). Le réglage
     // expérimental (`under`, mpv en plein écran sous la fenêtre) ne sert plus que si elle manque.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let (in_window, under) = crate::libmpv::modes(crate::libmpv::usable(), under);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let in_window = false;
     // Linux, plusieurs écrans : mpv ouvre sa fenêtre sur celui qui est à l'origine du bureau, pas forcément celui de
     // Maku. On lui donne le coin de l'écran où se trouve Maku : sa fenêtre s'y ouvre, et y passe en plein écran.
@@ -169,7 +172,7 @@ pub(crate) fn start_video(
         under,
     };
     let entries = vec![Entry { rating_key, duration_ms: info.duration_ms, url: String::new() }];
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     if in_window {
         start_player(state, turn, || player::launch_in_window(app, reporter, mpv, session, entries, info))?;
         return Ok(now);
@@ -365,6 +368,9 @@ pub async fn play_music(
     let server = state.server()?;
     let turn = state.play_turn.begin();
     let (tracks, index) = build_queue(&server, &rating_key, keys, start, shuffle, radio.unwrap_or(false)).await?;
+    #[cfg(target_os = "macos")]
+    let mpv = player::find_mpv_or_library(state.cfg().mpv_path.as_deref())?;
+    #[cfg(not(target_os = "macos"))]
     let mpv = player::find_mpv(state.cfg().mpv_path.as_deref())?;
 
     let session = uuid::Uuid::new_v4().to_string();
@@ -373,6 +379,12 @@ pub async fn play_music(
         .map(|t| Entry { rating_key: t.rating_key.clone(), duration_ms: t.duration_ms, url: t.url.clone() })
         .collect();
     let urls = tracks.iter().map(|t| t.url.clone()).collect();
+    // macOS : la bibliothèque de mpv embarquée lit la musique, sans le programme mpv (voir `libmpv`).
+    #[cfg(target_os = "macos")]
+    if crate::libmpv::usable() {
+        start_player(&state, turn, || player::launch_music_with_library(app, player::Reporter::Server(server), mpv, session.clone(), entries, urls, index))?;
+        return Ok(MusicQueue { session, tracks, index });
+    }
     start_player(&state, turn, || player::launch(app, player::Reporter::Server(server), mpv, session.clone(), entries, Source::Music { urls, start: index }))?;
     Ok(MusicQueue { session, tracks, index })
 }

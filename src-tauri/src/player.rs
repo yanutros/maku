@@ -521,7 +521,7 @@ fn remove_all(files: &[PathBuf]) {
 /// (voir `libmpv`).
 enum Running {
     Process(Child),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     Window(crate::libmpv::Playback),
 }
 
@@ -531,7 +531,7 @@ impl Running {
             Running::Process(child) => {
                 let _ = child.kill().await;
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             Running::Window(playback) => playback.close().await,
         }
     }
@@ -542,7 +542,7 @@ impl Running {
             Running::Process(child) => {
                 let _ = child.wait().await;
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             Running::Window(playback) => playback.close().await,
         }
     }
@@ -588,13 +588,40 @@ pub fn launch(
     Ok(PlayerControl { commands, _stop: stop, pid, done })
 }
 
-/// Linux : lit une vidéo dans la fenêtre de Maku, par libmpv (voir `libmpv`), puis suit la lecture comme `launch`.
-/// Les réglages sont ceux préparés pour le programme mpv, et l'adresse du film reste dans son fichier privé.
-#[cfg(target_os = "linux")]
+/// Linux, macOS : lit une vidéo dans la fenêtre de Maku, par libmpv (voir `libmpv`), puis suit la lecture comme
+/// `launch`. Les réglages sont ceux préparés pour le programme mpv, et l'adresse du film reste dans son fichier privé.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn launch_in_window(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, info: PlayInfo) -> Result<PlayerControl> {
-    let pipe = ipc_path();
     // « under » : sans les commandes ni les raccourcis de mpv, ceux de Maku sont par-dessus.
-    let Prepared { cmd, start, offset_ms, temp, .. } = prepare(&mpv, &pipe, &Source::Video { info, parent: None, under: true, screen: None })?;
+    launch_with_library(app, reporter, mpv, session_id, entries, Source::Video { info, parent: None, under: true, screen: None })
+}
+
+/// macOS : lit une file de musique par libmpv, sans le programme mpv (voir `libmpv`).
+#[cfg(target_os = "macos")]
+pub fn launch_music_with_library(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, urls: Vec<String>, start: usize) -> Result<PlayerControl> {
+    launch_with_library(app, reporter, mpv, session_id, entries, Source::Music { urls, start })
+}
+
+/// macOS : le programme mpv, ou à défaut son nom seul quand la bibliothèque embarquée lit à sa place (voir
+/// `libmpv`) : Maku fonctionne alors sans mpv installé. Le nom ne sert qu'à préparer les réglages.
+#[cfg(target_os = "macos")]
+pub fn find_mpv_or_library(custom: Option<&str>) -> Result<PathBuf> {
+    program_or_library(find_mpv(custom), crate::libmpv::usable())
+}
+
+/// Sans programme mpv, la bibliothèque suffit si elle est utilisable ; sinon l'erreur d'origine est gardée.
+#[cfg(any(target_os = "macos", test))]
+fn program_or_library(program: Result<PathBuf>, library: bool) -> Result<PathBuf> {
+    match program {
+        Err(_) if library => Ok(PathBuf::from(MPV_EXE)),
+        other => other,
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn launch_with_library(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, source: Source) -> Result<PlayerControl> {
+    let pipe = ipc_path();
+    let Prepared { cmd, start, offset_ms, temp, .. } = prepare(&mpv, &pipe, &source)?;
     let args: Vec<String> = cmd.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect();
     let (commands, command_rx) = mpsc::unbounded_channel();
     let (stop, stop_rx) = oneshot::channel();
@@ -608,7 +635,7 @@ pub fn launch_in_window(app: AppHandle, reporter: Reporter, mpv: PathBuf, sessio
                     eprintln!("Suivi de lecture interrompu : {e:#}");
                 }
             }
-            Err(e) => eprintln!("Vidéo dans la fenêtre impossible, mpv reprendra la sienne : {e:#}"),
+            Err(e) => eprintln!("Lecture par libmpv impossible, le programme mpv reprendra : {e:#}"),
         }
         remove_all(&temp);
         let _ = app.emit("player-stopped", &session_id);
@@ -885,6 +912,19 @@ fn moved_index(current: usize, from: usize, to: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sans_programme_mpv_la_bibliotheque_suffit() {
+        let absent = || -> Result<PathBuf> { Err(anyhow::anyhow!("mpv introuvable")) };
+        // macOS, bibliothèque embarquée utilisable : la lecture se prépare sans mpv installé.
+        assert_eq!(program_or_library(absent(), true).unwrap(), PathBuf::from(MPV_EXE));
+        // Sans elle, l'erreur d'origine reste : c'est elle qui explique comment installer mpv.
+        assert_eq!(program_or_library(absent(), false).unwrap_err().to_string(), "mpv introuvable");
+        // Un mpv trouvé (ou choisi dans les Réglages) est gardé tel quel, avec ou sans bibliothèque.
+        for library in [true, false] {
+            assert_eq!(program_or_library(Ok(PathBuf::from("/opt/mpv")), library).unwrap(), PathBuf::from("/opt/mpv"));
+        }
+    }
 
     /// Faux Jellyfin : note chaque demande (méthode, chemin, corps) et refuse les `refus` premières de chaque chemin cité.
     async fn faux_jellyfin(refus: &'static [(&'static str, usize)]) -> (crate::jellyfin::JellyfinServer, std::sync::Arc<std::sync::Mutex<Vec<(String, Value)>>>) {

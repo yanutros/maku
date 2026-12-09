@@ -6,6 +6,8 @@ server/target/
 src-tauri/gen/schemas/
 # Lecteur mpv embarqué dans l'installeur Windows, téléchargé par scripts/fetch-mpv.mjs.
 src-tauri/mpv-win/
+# Bibliothèque de mpv embarquée dans l'application macOS, construite par scripts/fetch-libmpv-mac.mjs.
+src-tauri/mpv-mac/
 # Tests de l'interface (Playwright) : résultats et rapports, régénérés à chaque passage.
 test-results/
 playwright-report/

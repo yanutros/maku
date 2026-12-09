@@ -12,6 +12,11 @@ mod allocine;
 mod book_art;
 #[cfg(target_os = "linux")]
 mod libmpv;
+#[cfg(target_os = "macos")]
+#[path = "libmpv_mac.rs"]
+mod libmpv;
+#[cfg(any(target_os = "macos", test))]
+mod libmpv_mac_plan;
 mod lyrics;
 mod maku_server;
 mod media;

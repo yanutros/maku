@@ -53,7 +53,7 @@
       <ul>
         <li><strong>Un appareil</strong> : Windows 10 ou 11, macOS 11 et plus (Intel ou Apple Silicon), Linux 64 bits (Fedora, Debian, Ubuntu…), ou Android 7 et plus sur processeur ARM (téléphone, tablette, Android TV, Google TV, Fire TV).</li>
         <li><strong>Un serveur de médias</strong> : un compte Plex et l'accès à un serveur Plex Media Server, ou un serveur Jellyfin ou Emby.</li>
-        <li><strong>Sur ordinateur, le lecteur <a href="https://mpv.io">mpv</a></strong> : fourni avec l'installeur Windows, installé avec les paquets RPM et DEB, à installer vous-même sur macOS et avec l'AppImage. Inutile sur Android.</li>
+        <li><strong>Sur ordinateur, le lecteur <a href="https://mpv.io">mpv</a></strong> : fourni avec l'installeur Windows, installé avec les paquets RPM et DEB, inclus dans l'application macOS (à partir de macOS 12), à installer vous-même avec l'AppImage. Inutile sur Android.</li>
         <li><strong>En option</strong> : <a href="demandes.html">Seerr</a> pour les demandes, <a href="statistiques.html">Tracearr</a> pour les statistiques.</li>
       </ul>
       <p>Tous les paquets sont sur la page des <a href="https://github.com/yanutros/maku/releases/latest">versions publiées</a>.</p>
@@ -71,10 +71,9 @@
       <h2 id="macos">macOS</h2>
       <ol class="steps">
         <li>Téléchargez <code>Maku_…_universal.dmg</code>, ouvrez-le et glissez Maku dans Applications.</li>
-        <li>Installez mpv avec <a href="https://brew.sh">Homebrew</a> : <code>brew install mpv</code>.</li>
         <li>Au premier lancement, faites un <strong>clic droit sur Maku → Ouvrir</strong>, puis confirmez : l'application n'est pas encore signée par Apple.</li>
       </ol>
-      <p>Sous macOS, la vidéo s'ouvre dans une fenêtre mpv en plein écran, que Maku pilote (pause, avance, pistes) et dont il suit la progression. La musique, elle, se lit dans Maku.</p>
+      <p>La vidéo s'affiche dans la fenêtre de Maku, en fenêtré comme en plein écran, avec ses commandes par-dessus : la bibliothèque de mpv est incluse dans l'application, rien d'autre à installer. Sous macOS 11, elle ne se charge pas : installez mpv avec <a href="https://brew.sh">Homebrew</a> (<code>brew install mpv</code>), et la vidéo s'ouvre dans une fenêtre mpv en plein écran, que Maku pilote.</p>
 
       <h2 id="linux">Linux</h2>
       <div class="table-wrap">
@@ -91,7 +90,7 @@
         <p><strong>Fedora : les films s'arrêtent dès l'ouverture ?</strong> Le mpv des dépôts Fedora s'appuie sur une version de FFmpeg qui ne décode ni le H.264, ni le HEVC, ni l'E-AC3. Installez le FFmpeg complet de <a href="https://rpmfusion.org/Configuration">RPM Fusion</a> (dépôts « free » activés) :</p>
         <pre><code>sudo dnf swap ffmpeg-free ffmpeg --allowerasing</code></pre>
       </div>
-      <p>La vidéo s'affiche dans la fenêtre de Maku, en fenêtré comme en plein écran, grâce à la bibliothèque de mpv installée avec lui. Si elle manque, la vidéo s'ouvre comme sous macOS dans une fenêtre mpv en plein écran pilotée par Maku ; un réglage expérimental (Réglages → Lecteur) y met alors les commandes de Maku par-dessus le film. Les touches multimédia du clavier fonctionnent même quand Maku n'est pas au premier plan, et ce qui joue apparaît dans les commandes de GNOME et KDE.</p>
+      <p>La vidéo s'affiche dans la fenêtre de Maku, en fenêtré comme en plein écran, grâce à la bibliothèque de mpv installée avec lui. Si elle manque, la vidéo s'ouvre dans une fenêtre mpv en plein écran pilotée par Maku ; un réglage expérimental (Réglages → Lecteur) y met alors les commandes de Maku par-dessus le film. Les touches multimédia du clavier fonctionnent même quand Maku n'est pas au premier plan, et ce qui joue apparaît dans les commandes de GNOME et KDE.</p>
 
       <h2 id="android">Téléphone et tablette Android</h2>
       <ol class="steps">
