@@ -117,3 +117,54 @@ test("barre de musique : le halo de la pochette a son propre calque", async ({ p
   await expect(halo).toHaveCount(1);
   expect(await halo.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none");
 });
+
+test("barre de musique : la page se fond au-dessus d'elle au lieu d'être coupée net", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "la TV a son petit lecteur, sans cette barre");
+  await ouvrir(page, info, "ecoute");
+  const dock = page.locator(".dock");
+  await expect(dock.locator(".bar")).toHaveCount(1);
+  // Le dégradé posé par la barre sur le bas de la page : où il est, et ses couleurs.
+  const bande = () =>
+    dock.evaluate((d) => {
+      const c = getComputedStyle(d, "::before");
+      const visible = c.content !== "none" && c.display !== "none";
+      const bas = d.getBoundingClientRect().bottom - parseFloat(c.bottom);
+      const fond = getComputedStyle(document.body).backgroundColor;
+      return {
+        visible,
+        haut: bas - parseFloat(c.height),
+        bas,
+        barre: d.querySelector(".bar")!.getBoundingClientRect().top,
+        page: document.querySelector("main .content")?.getBoundingClientRect().bottom ?? 0,
+        degrade: c.backgroundImage,
+        fond,
+        flou: c.backdropFilter ?? "none",
+      };
+    });
+  // « En cours de lecture » est ouverte : elle passe derrière la barre, sans dégradé sur elle.
+  await expect(dock).toHaveClass(/expanded/);
+  expect((await bande()).visible).toBe(false);
+  await page.evaluate(async () => ((await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = false));
+  await expect(dock).not.toHaveClass(/expanded/);
+  if (appareil(info) === "telephone") {
+    // Téléphone : la barre flotte sur la page, qui continue derrière elle : pas de dégradé, même vue refermée.
+    expect((await bande()).visible).toBe(false);
+    return;
+  }
+  const b = await bande();
+  expect(b.visible).toBe(true);
+  // La page s'arrête au-dessus de la barre : le dégradé couvre ses 12 à 20 derniers pixels, et descend jusqu'à la barre.
+  expect(b.barre - b.page).toBeGreaterThan(0);
+  expect(Math.abs(b.bas - b.barre)).toBeLessThan(1);
+  expect(b.page - b.haut).toBeGreaterThanOrEqual(12);
+  expect(b.page - b.haut).toBeLessThanOrEqual(20);
+  // Du transparent à la couleur du fond, atteinte à la coupe : plus rien de la page n'y est visible. Sans flou
+  // d'arrière-plan, qui ne s'appliquait pas partout sur une bande aussi fine.
+  expect(b.degrade).toContain("linear-gradient");
+  expect(b.degrade.startsWith("linear-gradient(rgba(0, 0, 0, 0)")).toBe(true);
+  const dernier = /, ([^,]*(?:\([^)]*\))?) ([\d.]+)px\)$/.exec(b.degrade)!;
+  // Dernière couleur : pleine (ni transparence ni mélange), atteinte au plus tard à la coupe.
+  expect(dernier[1]).not.toMatch(/rgba|\/|color-mix/);
+  expect(b.haut + Number(dernier[2])).toBeLessThanOrEqual(b.page + 0.5);
+  expect(b.flou).toBe("none");
+});

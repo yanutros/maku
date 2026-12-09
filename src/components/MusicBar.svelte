@@ -92,7 +92,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="dock">
+<div class="dock" class:expanded={player.expanded}>
   <div class="bar" class:playing={!player.paused}>
     <!-- Halo coloré : la pochette en cours, très floutée, derrière le verre dépoli. -->
     {#if track?.cover}<div class="ambient" style:background-image={`url("${track.cover}")`}></div>{/if}
@@ -223,6 +223,35 @@
     position: relative;
     z-index: 30;
     padding: 8px 14px 12px;
+  }
+
+  /* Fondu de la page au-dessus de la barre : sans lui, la page est coupée net 8 px plus haut. Un dégradé vers la
+     couleur du fond, posé sur les derniers pixels de la page : les affiches s'y éteignent peu à peu. Un simple
+     dégradé, et non un flou d'arrière-plan : sur une bande aussi fine, le flou ne s'appliquait pas partout et
+     laissait la coupure par endroits. Pas de masque sur la page non plus : il couperait aussi ses fonds plein écran
+     et ses dialogues. */
+  .dock::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% - 8px);
+    height: 26px;
+    /* Courbe douce jusqu'à la coupe, puis le fond plein sur les 8 px qui séparent la page de la barre. */
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--bg) 18%, transparent) 4px,
+      color-mix(in srgb, var(--bg) 50%, transparent) 9px,
+      color-mix(in srgb, var(--bg) 84%, transparent) 14px,
+      var(--bg) 18px
+    );
+    pointer-events: none;
+  }
+
+  /* « En cours de lecture » passe derrière la barre : pas de dégradé sur elle. */
+  .dock.expanded::before {
+    display: none;
   }
 
   .bar {
@@ -696,6 +725,11 @@
   /* Seule la carte se touche : autour d'elle, c'est la page. */
   :global(html.phone) .dock > * {
     pointer-events: auto;
+  }
+
+  /* La page continue derrière la carte : pas de dégradé au-dessus d'elle. */
+  :global(html.phone) .dock::before {
+    display: none;
   }
 
   /* La lueur de la pochette suit les coins de la carte du téléphone (14 px, pas les 22 px de l'ordinateur) :
