@@ -10,7 +10,7 @@ const demandes = (page: Page) => page.evaluate(() => (window as unknown as { __o
 
 test("ordinateur : la page Téléchargements est dans le menu, et mpv lit le film de l'appareil", async ({ page }, info) => {
   await ouvrir(page, info, "telechargements&ordinateur");
-  await expect(page.locator("h1")).toHaveText("Téléchargements");
+  await expect(page.locator(".page.downloads")).toBeVisible();
   await expect(page.locator("button.item", { hasText: "Téléchargements" })).toBeVisible();
 
   await page.getByRole("button", { name: "Lire Le Phare" }).click();
@@ -37,7 +37,7 @@ test("ordinateur sans réseau : l'accueil mène aux téléchargements, toujours 
   });
   await ouvrir(page, info, "accueil&ordinateur");
   await page.getByRole("button", { name: "Mes téléchargements" }).click();
-  await expect(page.locator("h1")).toHaveText("Téléchargements");
+  await expect(page.locator(".page.downloads")).toBeVisible();
   await page.getByRole("button", { name: "Lire Le Phare" }).click();
   await expect.poll(() => demandes(page)).toEqual([{ id: "film-1" }]);
 });
@@ -224,7 +224,7 @@ test("droit retiré après des téléchargements : plus rien, même avec des tit
   await expect(page.locator(".actions .download")).toHaveCount(0);
   // La page elle-même, ouverte avant le retrait du droit, ne montre rien non plus.
   await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts")).go({ name: "downloads" }));
-  await expect(page.locator("h1", { hasText: "Téléchargements" })).toHaveCount(0);
+  await expect(page.locator(".page.downloads")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Lire Le Phare" })).toHaveCount(0);
 });
 

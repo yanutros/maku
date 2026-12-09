@@ -3,6 +3,7 @@
   import { api, type Section, type Session } from "./lib/api";
   import { setServerRoute } from "./lib/imageRescue";
   import { back, go, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot } from "./lib/nav.svelte";
+  import { topbar } from "./lib/topbar.svelte";
   import { checkSeerrManager } from "./lib/seerrAdmin.svelte";
   import { player, stop } from "./lib/player.svelte";
   import Login from "./views/Login.svelte";
@@ -59,6 +60,40 @@
   let sections = $state<Section[]>([]);
   let query = $state("");
   let content = $state<HTMLElement>();
+  // Barre du haut : la page ouverte y pose ses outils et ses onglets (voir inTopbar). Quand tout ne tient pas sur
+  // la ligne de la recherche, les outils passent dessous (« tight »), puis les onglets aussi (« stack ») ; la page
+  // commence alors sous la barre, dont la hauteur est mesurée.
+  let header = $state<HTMLElement>();
+  let headerHeight = $state(68);
+  let tight = $state(false);
+  let stack = $state(false);
+  $effect(() => {
+    const bar = header;
+    if (!bar) return;
+    const tools = bar.querySelector<HTMLElement>("#topbar-tools");
+    const tabs = bar.querySelector<HTMLElement>("#topbar-slot");
+    if (!tools || !tabs) return;
+    const width = (slot: HTMLElement) => (slot.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
+    const fit = () => {
+      const style = getComputedStyle(bar);
+      const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      // Le retour (40 px), la recherche à sa largeur minimale (200 px), et 12 px entre chaque élément.
+      const base = 40 + 12 + 200;
+      const [w, o] = [width(tools), width(tabs)];
+      stack = o > 0 && base + 12 + o > room;
+      tight = w > 0 && (stack || base + 12 + w + (o ? 12 + o : 0) > room);
+    };
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(bar);
+    // Un filtre choisi change la largeur de son bouton ; une page qui s'ouvre pose ou retire ses éléments.
+    const changes = new MutationObserver(fit);
+    for (const slot of [tools, tabs]) changes.observe(slot, { childList: true, subtree: true, characterData: true });
+    fit();
+    return () => {
+      sizes.disconnect();
+      changes.disconnect();
+    };
+  });
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Plex Home : « Qui regarde ? » une fois au lancement, sauf avec la connexion automatique.
@@ -328,7 +363,12 @@
               <input type="search" placeholder={t("app.searchPlaceholder")} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
             </label>
           {:else}
-            <span class="brand"><Logo size={30} bare /><Wordmark size={30} /></span>
+            <!-- Dans une bibliothèque ou les téléchargements, le nom de la page à la place de celui de Maku : elle ne
+                 le répète pas. -->
+            <span class="brand">
+              <Logo size={30} bare />
+              {#if nav.view.name === "section"}<span class="here">{nav.view.title}</span>{:else if nav.view.name === "downloads"}<span class="here">{t("offline.title")}</span>{:else}<Wordmark size={30} />{/if}
+            </span>
             <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
               <Icon name="search" />
             </button>
@@ -337,7 +377,7 @@
       {/if}
       <!-- Sur téléviseur, la recherche passe par le menu : la barre n'apparaît que sur sa page. -->
       {#if !device.phone && (!device.tv || nav.view.name === "search") && !bookLibrary}
-      <header data-nav-low class:clear={nav.view.name === "stats" || nav.view.name === "item" || nav.view.name === "mix" || nav.view.name === "seerr" || nav.view.name === "book"}>
+      <header data-nav-low bind:this={header} bind:offsetHeight={headerHeight} class:tight class:stack class:clear={nav.view.name === "stats" || nav.view.name === "item" || nav.view.name === "mix" || nav.view.name === "seerr" || nav.view.name === "book"}>
         <button class="btn round ghost" disabled={!nav.history.length} onclick={back} aria-label={t("common.c1.back")}>
           <Icon name="back" />
         </button>
@@ -347,9 +387,15 @@
             <input type="search" placeholder={t("app.searchPlaceholder")} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
           </label>
         {/if}
+        <!-- Les outils (filtres, boutons) et les onglets de la page ouverte, sur la ligne de la recherche : voir
+             inTopbar. -->
+        {#if !device.tv}
+          <div class="slot tools" id="topbar-tools"></div>
+          <div class="slot tabs-slot" id="topbar-slot"></div>
+        {/if}
       </header>
       {/if}
-      <div class="content" class:headless={bookLibrary && !device.phone} bind:this={content}>
+      <div class="content" class:headless={bookLibrary && !device.phone} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content}>
         {#key nav.view}
           {#if nav.view.name === "home"}
             <Home {sections} />
@@ -579,6 +625,12 @@
     letter-spacing: -0.02em;
   }
 
+  .here {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .icon-btn {
     display: grid;
     flex: none;
@@ -662,6 +714,73 @@
     border-color: var(--accent);
   }
 
+  /* Les onglets de la page, à droite : même hauteur et même fond vitré que la recherche, qui rétrécit pour eux. */
+  /* Le retour garde sa taille : sans cela il rétrécissait à côté des onglets, et la recherche se décalait. */
+  header > :global(.btn) {
+    flex: none;
+  }
+
+  header .search {
+    flex: 0 1 460px;
+    min-width: 200px;
+  }
+
+  .slot {
+    display: flex;
+    flex: none;
+    min-width: 0;
+  }
+
+  .slot > :global(*) {
+    flex: none;
+  }
+
+  .tabs-slot {
+    margin-left: auto;
+  }
+
+  .slot:empty {
+    display: none;
+  }
+
+  .slot > :global(.tabs.tabs) {
+    margin: 0;
+    padding: 3px;
+    border: 1px solid var(--border);
+    background: #0000006b;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .slot > :global(.tabs.tabs button) {
+    height: 32px;
+    padding: 0 16px;
+  }
+
+  /* Fenêtre étroite : tout ne tient plus sur la ligne de la recherche. Les outils passent dessous d'abord, les
+     onglets ensuite ; la recherche garde alors au moins 200 px. */
+  header.tight,
+  header.stack {
+    flex-wrap: wrap;
+  }
+
+  header.tight .search,
+  header.stack .search {
+    flex: 1 1 200px;
+    max-width: 460px;
+  }
+
+  header.tight .tools {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  header.stack .tabs-slot {
+    order: 1;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
   /* Télécommande : la pilule s'entoure, pas le champ qu'elle contient. */
   :global(html.tv) .search:focus-within {
     box-shadow: 0 0 0 2px var(--accent);
@@ -685,9 +804,10 @@
     padding-top: 68px;
   }
 
-  /* Sans barre du haut (bibliothèque Kavita) : la page commence en haut, son titre à la place de la barre. */
+  /* Sans barre du haut (bibliothèque Kavita) : la page commence en haut, son retour et sa recherche à la place de
+     ceux de la barre (14 px du bord, avec les 8 px de la page). */
   .content.headless {
-    padding-top: 22px;
+    padding-top: 6px;
   }
 
   .auth-qr {

@@ -16,6 +16,7 @@
   import { device } from "../lib/device";
   import { nav } from "../lib/nav.svelte";
   import { reveal } from "../lib/spatial";
+  import { inTopbar } from "../lib/topbar.svelte";
   import { find, t } from "../lib/i18n";
   import { viewSort, type LibraryView, type SmartFilter } from "../lib/libraryView.svelte";
   import Icon from "./Icon.svelte";
@@ -182,7 +183,12 @@
 
 <svelte:window onresize={() => open && close()} />
 
-<div class="bar" class:tv={device.tv}>
+<!-- Ordinateur : la barre va dans celle du haut, après la recherche (voir inTopbar), avec le voile qui ferme ses menus. -->
+<div class="bar" class:tv={device.tv} use:inTopbar={"tools"}>
+  {#if open}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="backdrop" onclick={close}></div>
+  {/if}
   <div class="drop">
     <button bind:this={filterBtn} class="pick" class:on={!!view.flag} aria-haspopup="menu" aria-expanded={open === "filter"} onclick={() => show("filter")}>
       <Icon name="sliders" size={15} />
@@ -309,11 +315,6 @@
   />
 {/if}
 
-{#if open}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="backdrop" onclick={close}></div>
-{/if}
-
 <style>
   .bar {
     display: flex;
@@ -325,6 +326,21 @@
 
   .bar.tv {
     margin-bottom: 0;
+  }
+
+  /* Dans la barre du haut : sur une ligne, à la hauteur et sur le fond vitré de la recherche. */
+  :global(#topbar-tools) .bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  :global(#topbar-tools) .pick {
+    height: 40px;
+    padding: 0 14px;
+    background: #0000006b;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 
   .drop {

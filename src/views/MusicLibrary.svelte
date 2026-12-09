@@ -1,6 +1,7 @@
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
+  import { inTopbar } from "../lib/topbar.svelte";
   import { byLastPlay } from "../lib/playlistPlays";
   import { onMount } from "svelte";
   import { api, errorText, type Hub, type Item } from "../lib/api";
@@ -232,7 +233,6 @@
 
 {#snippet tvHead()}
   <div class="tv-head">
-    <h1>{title}</h1>
     <div class="tabs" role="tablist" data-nav-low>
       {#each TABS as tb (tb.id)}
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)} onfocus={() => focusTab(tb.id)}>{tb.label}</button>
@@ -255,34 +255,25 @@
   {/if}
 {:else}
 <div class="page">
-  <div class="head">
-    <!-- Le titre, et dans l'onglet Playlists ses deux boutons, sur la ligne des onglets. -->
-    <div class="title-line">
-      <h1 class="row-title page-title">
-        {title}
-        {#if tab !== "recommended" && total}<span class="muted">{total}</span>{/if}
-      </h1>
-      {#if tab === "playlists" && items.length}
-        <!-- Toutes les playlists d'un coup, ou trois au choix (Mix of Three). -->
-        <div class="mix-bar">
-          {#if picking}
-            <span class="pick-hint">{t("mix.pickHint", { count: picked.length })}</span>
-            <button class="btn" onclick={() => (picking = false)}><Icon name="x" size={16} /> {t("mix.cancel")}</button>
-          {:else}
-            <button class="btn primary" onclick={playAll}><Icon name="shuffle" size={16} /> {t("mix.playAll")}</button>
-            <button class="btn" onclick={startPicking}><Icon name="playlistAdd" size={16} /> {t("mix.title")}</button>
-          {/if}
-        </div>
+  <div class="tabs over-rows" role="tablist" use:inTopbar>
+    {#each TABS as tb (tb.id)}
+      <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>
+        {tb.label}
+      </button>
+    {/each}
+  </div>
+  {#if tab === "playlists" && items.length}
+    <!-- Toutes les playlists d'un coup, ou trois au choix (Mix of Three). -->
+    <div class="mix-bar" use:inTopbar={"tools"}>
+      {#if picking}
+        <span class="pick-hint">{t("mix.pickHint", { count: picked.length })}</span>
+        <button class="btn" onclick={() => (picking = false)}><Icon name="x" size={16} /> {t("mix.cancel")}</button>
+      {:else}
+        <button class="btn primary" onclick={playAll}><Icon name="shuffle" size={16} /> {t("mix.playAll")}</button>
+        <button class="btn" onclick={startPicking}><Icon name="playlistAdd" size={16} /> {t("mix.title")}</button>
       {/if}
     </div>
-    <div class="tabs over-rows" role="tablist">
-      {#each TABS as tb (tb.id)}
-        <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>
-          {tb.label}
-        </button>
-      {/each}
-    </div>
-  </div>
+  {/if}
 
   {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
 
@@ -345,27 +336,44 @@
     margin-bottom: 20px;
   }
 
-  .tv-head h1 {
-    margin: 0;
-    font-size: 26px;
-    font-weight: 800;
-  }
-
-  .head {
-    margin: 8px 0 14px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 24px;
-  }
-
+  /* Ordinateur : les onglets vont dans la barre du haut, à droite de la recherche (voir inTopbar). Ailleurs, ils
+     ouvrent la page. Le nom de la bibliothèque n'est pas répété : le menu le montre déjà. */
   .tabs {
     display: flex;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
     gap: 4px;
     padding: 4px;
     border-radius: 22px;
     background: #ffffff0d;
+  }
+
+  .tv-head .tabs {
+    margin-bottom: 0;
+  }
+
+  /* Téléphone : les onglets se partagent la largeur de l'écran ; s'ils n'y tiennent pas, la bande défile. */
+  :global(html.phone) .tabs {
+    width: auto;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :global(html.phone) .tabs button {
+    flex: 1 0 auto;
+    padding: 7px 5px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* Petit téléphone : quatre onglets tiennent encore sur 360 px. */
+  @media (max-width: 380px) {
+    :global(html.phone) .tabs button {
+      padding: 7px 3px;
+      font-size: 12px;
+    }
   }
 
   .tabs button {
@@ -387,28 +395,43 @@
     color: var(--accent-text);
   }
 
-  .title-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 24px;
-  }
-
-  .title-line h1 {
-    margin: 0;
-  }
-
   .mix-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
+    margin-bottom: 16px;
   }
 
   .mix-bar .btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* Dans la barre du haut : sur une ligne, en pilules comme la recherche et les onglets. */
+  :global(#topbar-tools) .mix-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  :global(#topbar-tools) .mix-bar .btn {
+    padding: 0 16px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+
+  /* Le bouton plein remplissait aussi son bord (transparent) : il paraissait 2 px plus haut que ses voisins, dont
+     le bord sombre se fond dans la page. Sa couleur s'arrête maintenant au bord, comme la leur. */
+  :global(#topbar-tools) .mix-bar .btn.primary {
+    background-clip: padding-box;
+  }
+
+  :global(#topbar-tools) .mix-bar .btn:not(.primary) {
+    background: #0000006b;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 
   .pick-hint {
@@ -484,7 +507,7 @@
 
   .pick-sub {
     color: var(--text-dim);
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   .sentinel {

@@ -6,12 +6,13 @@ test("bibliothèque : filtrer les non vus, choisir un genre, trier par année", 
   test.skip(appareil(info) !== "pc", "mêmes menus partout ; le téléviseur a son propre test");
   await ouvrir(page, info, "films");
   await page.getByRole("tab", { name: "Bibliothèque" }).click();
-  const nombre = page.locator("h1 .muted");
-  await expect(nombre).toHaveText("24");
+  // Le nombre de titres n'est plus affiché ; la grille le porte.
+  const nombre = page.locator(".grid");
+  await expect(nombre).toHaveAttribute("data-total", "24");
 
   await page.getByRole("button", { name: "Tout" }).click();
   await page.getByRole("menuitemradio", { name: "Non vu" }).click();
-  await expect(nombre).toHaveText("20");
+  await expect(nombre).toHaveAttribute("data-total", "20");
   await expect(page.getByRole("button", { name: "Non vu" })).toBeVisible();
 
   await page.getByRole("button", { name: "Non vu" }).click();
@@ -71,13 +72,13 @@ test("bibliothèque : nouvelle collection intelligente (administrateur, ordinate
   await expect(page.getByRole("button", { name: "Créer la collection" })).toBeDisabled();
   await page.getByRole("textbox", { name: "Valeur" }).fill("or");
   await page.getByRole("button", { name: "Aperçu" }).click();
-  await expect(page.locator("h1 .muted")).toHaveText("6");
+  await expect(page.locator(".grid")).toHaveAttribute("data-total", "6");
   await expect(page.locator(".bar .pick").first()).toHaveText(/Aperçu de la collection/);
   await page.getByRole("textbox", { name: "Nom de la collection" }).fill("Orbites");
   await expect(page.getByRole("button", { name: "Créer la collection" })).toBeEnabled();
   // Fermer le panneau retire l'aperçu.
   await page.getByRole("button", { name: "Fermer" }).click();
-  await expect(page.locator("h1 .muted")).toHaveText("24");
+  await expect(page.locator(".grid")).toHaveAttribute("data-total", "24");
 });
 
 test("bibliothèque : ranger les titres affichés dans une collection ordinaire (administrateur, ordinateur)", async ({ page }, info) => {
@@ -86,7 +87,7 @@ test("bibliothèque : ranger les titres affichés dans une collection ordinaire 
   await page.getByRole("tab", { name: "Bibliothèque" }).click();
   await page.getByRole("button", { name: "Tout" }).click();
   await page.getByRole("menuitemradio", { name: "Non vu" }).click();
-  await expect(page.locator("h1 .muted")).toHaveText("20");
+  await expect(page.locator(".grid")).toHaveAttribute("data-total", "20");
   await page.getByRole("button", { name: "Collection", exact: true }).click();
   await page.getByRole("menuitem", { name: /Ajouter à une collection/ }).click();
   const fenêtre = page.getByRole("dialog");

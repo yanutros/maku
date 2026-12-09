@@ -134,7 +134,6 @@
 {/snippet}
 
 <div class="page downloads">
-  <h1 class="title">{t("offline.title")}</h1>
   {#if offline.loaded && !offline.items.length}
     <div class="empty">
       <Icon name="download" size={40} />
@@ -198,11 +197,6 @@
 </div>
 
 <style>
-  .title {
-    margin: 4px 0 6px;
-    font-size: 30px;
-  }
-
   .section {
     margin: 26px 0 10px;
     font-size: 18px;

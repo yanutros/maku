@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import { onScopeChange } from "../lib/nav.svelte";
+  import { inTopbar } from "../lib/topbar.svelte";
 
   /** Bibliothèques dont on sait déjà si elles ont des collections : l'onglet est là dès l'arrivée à la visite suivante. */
   const hasCollectionsKnown = new Map<string, boolean>();
@@ -461,7 +462,6 @@
 
 {#snippet tvHead()}
   <div class="tv-head">
-    <h1>{title}</h1>
     <div class="tabs" role="tablist" data-nav-low>
       {#each TABS as tb (tb.id)}
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)} onfocus={() => focusTab(tb.id)}>{tb.label}</button>
@@ -505,18 +505,12 @@
   {/if}
 {:else}
 <div class="page">
-  <div class="head">
-    <h1 class="row-title page-title">
-      {title}
-      {#if tab === "library" && total}<span class="muted">{total}</span>{/if}
-    </h1>
-    <div class="tabs" role="tablist" data-nav-low>
-      {#each TABS as tb (tb.id)}
-        <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>
-          {tb.label}
-        </button>
-      {/each}
-    </div>
+  <div class="tabs" role="tablist" data-nav-low use:inTopbar>
+    {#each TABS as tb (tb.id)}
+      <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>
+        {tb.label}
+      </button>
+    {/each}
   </div>
 
   {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
@@ -553,7 +547,7 @@
         <button class="chip-x" onclick={() => showGenre(null)} aria-label={t("library.removeFilter")}><Icon name="x" size={14} /></button>
       </div>
     {/if}
-    <div class="grid" class:lettered={showTitleLetters}>
+    <div class="grid" class:lettered={showTitleLetters} data-total={total}>
       {#each items as item (item.ratingKey)}<PosterCard {item} />{/each}
     </div>
     {#if showTitleLetters}<LetterBar has={(l) => letterOffsets.has(l)} jump={jumpToTitle} />{/if}
@@ -592,12 +586,6 @@
     margin-bottom: 20px;
   }
 
-  .tv-head h1 {
-    margin: 0;
-    font-size: 26px;
-    font-weight: 800;
-  }
-
   .tv-bar {
     margin: -6px 0 20px;
   }
@@ -618,25 +606,44 @@
     border-radius: var(--radius);
   }
 
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 24px;
-    margin-bottom: 20px;
-  }
-
-  .head .page-title {
-    margin-bottom: 0;
-  }
-
+  /* Ordinateur : les onglets vont dans la barre du haut, à droite de la recherche (voir inTopbar). Ailleurs, ils
+     ouvrent la page. Le nom de la bibliothèque n'est pas répété : le menu le montre déjà. */
   .tabs {
     display: flex;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 18px;
     gap: 4px;
     padding: 4px;
     border-radius: 22px;
     background: #ffffff0d;
+  }
+
+  .tv-head .tabs {
+    margin-bottom: 0;
+  }
+
+  /* Téléphone : les onglets se partagent la largeur de l'écran ; s'ils n'y tiennent pas, la bande défile. */
+  :global(html.phone) .tabs {
+    width: auto;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :global(html.phone) .tabs button {
+    flex: 1 0 auto;
+    padding: 7px 5px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* Petit téléphone : quatre onglets tiennent encore sur 360 px. */
+  @media (max-width: 380px) {
+    :global(html.phone) .tabs button {
+      padding: 7px 3px;
+      font-size: 12px;
+    }
   }
 
   .tabs button {

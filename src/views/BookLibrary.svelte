@@ -253,18 +253,18 @@
 </script>
 
 <div class="page books">
-  <!-- Comme les bibliothèques de films et de séries : le titre, puis à droite la recherche et le tri ; le retour à côté
-       du titre (pas de barre du haut ici : sa recherche ne trouve que films, séries et artistes). -->
+  <!-- Comme les bibliothèques de films et de séries : le retour, la recherche à gauche et le tri à droite, sans
+       répéter le nom de la bibliothèque (le menu le montre). Pas de barre du haut ici : sa recherche ne trouve que
+       films, séries et artistes ; celle-ci, à la même place, cherche dans les livres. -->
   <div class="head" class:lettered={showLetters}>
     {#if !device.phone}
       <button class="btn round back" disabled={!nav.history.length} onclick={back} aria-label={t("common.c1.back")} title={t("common.c1.back")}>
         <Icon name="back" />
       </button>
     {/if}
-    <h1>{title}</h1>
     <div class="tools">
       <label class="search">
-        <Icon name="search" size={16} />
+        <Icon name="search" size={18} />
         <input type="search" bind:value={query} oninput={onSearch} placeholder={t("books.searchHint")} aria-label={t("books.search", { library: title })} />
       </label>
       <div class="modes" role="radiogroup" aria-label={t("books.sort")}>
@@ -438,53 +438,50 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px 16px;
+    gap: 12px;
     margin-bottom: 22px;
   }
 
-  .books h1 {
-    margin: 0;
-    font-size: 30px;
-    font-weight: 700;
-  }
-
+  /* Le même bouton que celui de la barre du haut des autres pages. */
   .back {
     flex: none;
-    background: #ffffff0d;
+    background: #00000059;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 
-  .back:hover:not(:disabled) {
-    background: #ffffff1a;
-  }
-
-  /* À droite du titre : la recherche, puis le tri. La place qui reste sur la ligne du titre (pas leur largeur
-     « naturelle ») : la recherche rétrécit d'abord, le tri ne passe dessous que faute de place (téléphone). */
+  /* La recherche à gauche, le tri à droite, sur la place qui reste après le bouton de retour : la recherche
+     rétrécit d'abord, le tri ne passe dessous que faute de place (téléphone). */
   .tools {
     display: flex;
     flex: 1 1 0;
     min-width: 0;
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   /* Recherche et tri : la même pilule que les onglets des bibliothèques de films et de séries. */
   .search,
   .modes {
-    height: 44px;
-    border-radius: 22px;
+    height: 40px;
+    border-radius: 20px;
     background: #ffffff0d;
   }
 
+  /* Même place, même taille et même fond que la recherche des autres pages. */
   .search {
     display: flex;
-    flex: 0 1 320px;
+    flex: 0 1 460px;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: 150px;
     padding: 0 16px;
-    border: 1px solid transparent;
+    border: 1px solid var(--border);
+    background: #0000006b;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     color: var(--text-dim);
     transition: border-color 0.15s;
   }
@@ -505,6 +502,7 @@
 
   :global(html.phone) .tools {
     flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   :global(html.phone) .search {
@@ -525,7 +523,7 @@
   }
 
   .modes button {
-    height: 36px;
+    height: 32px;
     padding: 0 16px;
     border: none;
     border-radius: 18px;

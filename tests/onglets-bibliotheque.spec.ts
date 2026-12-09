@@ -1,0 +1,170 @@
+// Bibliothèques de films, de séries et de musique : la page ne répète pas le nom de la bibliothèque (le menu le
+// montre), et ses onglets montent sur la ligne de la recherche. De même pour les livres et les téléchargements.
+import { expect, test } from "@playwright/test";
+import { appareil, ouvrir } from "./outils";
+
+for (const [vue, nom, onglet] of [
+  ["films", "Films", "Bibliothèque"],
+  ["series", "Séries TV", "Bibliothèque"],
+  ["musique", "Musique", "Albums"],
+] as const) {
+  test(`${vue} : pas de titre de bibliothèque dans la page, les onglets sur la ligne de la recherche`, async ({ page }, info) => {
+    const a = appareil(info);
+    await ouvrir(page, info, vue);
+    const onglets = page.locator(".tabs[role=tablist]");
+    await expect(onglets).toHaveCount(1);
+    await expect(onglets).toBeVisible();
+    // Le nom de la bibliothèque n'est plus un titre de la page.
+    await expect(page.locator("main .content h1", { hasText: nom })).toHaveCount(0);
+
+    if (a === "tv") {
+      // Téléviseur : pas de barre de recherche ; les onglets ouvrent la page, à la place du titre.
+      await expect(page.locator(".tv-head > :first-child")).toHaveClass(/tabs/);
+      return;
+    }
+    await page.getByRole("tab", { name: onglet }).click();
+    // L'onglet ouvert ne porte que son nom : pas de nombre de titres à côté.
+    await expect(onglets.locator("[role=tab][aria-selected=true]")).toHaveText(onglet);
+
+    if (a === "telephone") {
+      // Téléphone : le nom est dans l'en-tête, à la place de celui de Maku, et les onglets tiennent dans l'écran.
+      await expect(page.locator(".phone-header .brand")).toHaveText(nom);
+      const o = (await onglets.boundingBox())!;
+      const largeur = page.viewportSize()!.width;
+      expect(o.x).toBeGreaterThanOrEqual(0);
+      expect(o.x + o.width).toBeLessThanOrEqual(largeur);
+      expect(await onglets.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      const dernier = (await onglets.locator("[role=tab]").last().boundingBox())!;
+      expect(dernier.x + dernier.width).toBeLessThanOrEqual(o.x + o.width + 0.5);
+      return;
+    }
+
+    // Ordinateur : dans la barre du haut, à droite de la recherche, même hauteur et même ligne qu'elle.
+    await expect(page.locator("main > header .tabs")).toHaveCount(1);
+    const recherche = page.locator("main > header .search");
+    const mesures = async () => ({ r: (await recherche.boundingBox())!, o: (await onglets.boundingBox())!, p: (await page.locator("main .content .page").boundingBox())! });
+    let { r, o, p } = await mesures();
+    expect(Math.abs(o.height - r.height)).toBeLessThan(1);
+    expect(Math.abs(o.y - r.y)).toBeLessThan(1);
+    expect(o.x).toBeGreaterThanOrEqual(r.x + r.width + 8);
+    // Leur bord droit est celui du contenu de la page (40 px de marge).
+    expect(Math.abs(o.x + o.width - (p.x + p.width - 40))).toBeLessThan(1);
+    // La page défile dessous : ils ne bougent pas.
+    await page.locator("main .content").evaluate((e) => e.scrollTo({ top: 400, behavior: "instant" }));
+    expect(Math.abs((await onglets.boundingBox())!.y - o.y)).toBeLessThan(1);
+    await page.locator("main .content").evaluate((e) => e.scrollTo({ top: 0, behavior: "instant" }));
+
+    // Fenêtre étroite : la recherche garde au moins 200 px ; les onglets restent à sa droite s'ils y tiennent, sinon
+    // ils passent dessous. Rien ne se chevauche, et la page commence sous la barre.
+    await page.setViewportSize({ width: 960, height: 700 });
+    await expect.poll(async () => (await page.locator("main > header").boundingBox())!.height).toBeGreaterThan(68);
+    ({ r, o } = await mesures());
+    if (o.y < r.y + r.height) expect(o.x).toBeGreaterThanOrEqual(r.x + r.width + 12 - 0.5);
+    else expect(vue).not.toBe("series");
+    expect(o.x + o.width).toBeLessThanOrEqual(960 - 40 + 1);
+    expect(r.width).toBeGreaterThanOrEqual(200);
+    const barre = (await page.locator("main > header").boundingBox())!;
+    const premier = (await page.locator("main .content .page > *").first().boundingBox())!;
+    expect(premier.y).toBeGreaterThanOrEqual(barre.y + barre.height - 14 + 8);
+
+    // Ailleurs (l'accueil), la barre du haut n'a plus d'onglets et la page reprend sa place.
+    await page.locator("aside").getByText("Accueil", { exact: true }).click();
+    await expect(page.locator("main > header .tabs")).toHaveCount(0);
+    await expect(page.locator("main .content")).not.toHaveClass(/tabbed/);
+  });
+}
+
+test("livres : pas de nom de bibliothèque, la recherche à la place de celle des autres pages", async ({ page }, info) => {
+  const a = appareil(info);
+  test.skip(a === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita");
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "kavita:1", title: "Mangas", kind: "book" }));
+  const livres = page.locator(".page.books");
+  await expect(livres.locator(".search")).toBeVisible();
+  await expect(livres.locator("h1")).toHaveCount(0);
+  if (a === "telephone") {
+    await expect(page.locator(".phone-header .brand")).toHaveText("Mangas");
+    return;
+  }
+  const boite = async (s: string) => (await page.locator(s).first().boundingBox())!;
+  const [retour, recherche, tri] = [await boite(".books .back"), await boite(".books .search"), await boite(".books .modes")];
+  // Fond, flou et bord d'un élément : le retour et la recherche des livres ont l'allure de ceux de la barre du haut.
+  const allure = (sel: string) =>
+    page.locator(sel).first().evaluate((e) => {
+      const c = getComputedStyle(e);
+      return [c.backgroundColor, c.backdropFilter, c.borderTopColor, c.borderTopWidth, c.borderTopLeftRadius].join(" ");
+    });
+  const [allureRetour, allureRecherche] = [await allure(".books .back"), await allure(".books .search")];
+  // Le retour et la recherche là où les montre la barre du haut des autres pages ; le tri à droite, comme les onglets.
+  await page.locator("aside").getByText("Films", { exact: true }).click();
+  await expect(page.locator("main > header .tabs")).toHaveCount(1);
+  const [retourFilms, rechercheFilms, onglets] = [await boite("main > header button"), await boite("main > header .search"), await boite("main > header .tabs")];
+  expect(allureRetour).toBe(await allure("main > header button"));
+  expect(allureRecherche).toBe(await allure("main > header .search"));
+  expect(Math.abs(retour.x - retourFilms.x)).toBeLessThan(1);
+  expect(Math.abs(retour.y - retourFilms.y)).toBeLessThan(1);
+  expect(Math.abs(recherche.x - rechercheFilms.x)).toBeLessThan(2);
+  expect(Math.abs(recherche.y - rechercheFilms.y)).toBeLessThan(1);
+  expect(Math.abs(recherche.height - rechercheFilms.height)).toBeLessThan(1);
+  expect(Math.abs(tri.y - onglets.y)).toBeLessThan(1);
+  expect(Math.abs(tri.height - onglets.height)).toBeLessThan(1);
+  expect(tri.x).toBeGreaterThan(recherche.x + recherche.width);
+});
+
+test("téléchargements : la page ne répète pas son nom", async ({ page }, info) => {
+  const a = appareil(info);
+  test.skip(a === "tv", "pas de téléchargements au téléviseur");
+  await ouvrir(page, info, a === "telephone" ? "telechargements" : "telechargements&ordinateur");
+  const telechargements = page.locator(".page.downloads");
+  await expect(telechargements).toBeVisible();
+  await expect(telechargements.locator("h1")).toHaveCount(0);
+  await expect(telechargements.getByText("Téléchargements", { exact: true })).toHaveCount(0);
+  // Téléphone : le nom est dans l'en-tête, à la place de celui de Maku.
+  if (a === "telephone") await expect(page.locator(".phone-header .brand")).toHaveText("Téléchargements");
+  else await expect(page.locator("aside button.item.active, aside button.item[aria-current]").filter({ hasText: "Téléchargements" })).toHaveCount(1);
+});
+
+test("ordinateur : les filtres d'une bibliothèque et les boutons des playlists sont dans la barre du haut", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "barre du haut : ordinateur");
+  const boite = async (s: string) => (await page.locator(s).first().boundingBox())!;
+  for (const [vue, onglet, outils, bouton] of [
+    ["films&admin", "Bibliothèque", ".bar", ".pick"],
+    ["musique", "Playlists", ".mix-bar", ".btn"],
+  ] as const) {
+    await page.setViewportSize({ width: 1700, height: 800 });
+    await ouvrir(page, info, vue);
+    await page.getByRole("tab", { name: onglet }).click();
+    const dansLaBarre = `main > header #topbar-tools ${outils}`;
+    await expect(page.locator(dansLaBarre)).toHaveCount(1);
+    await expect(page.locator(`main .content ${outils}`)).toHaveCount(0);
+    // Sur la ligne de la recherche, entre elle et les onglets ; chaque bouton a sa hauteur.
+    let [recherche, o, onglets] = [await boite("main > header .search"), await boite(dansLaBarre), await boite("main > header .tabs")];
+    expect(Math.abs(o.y - recherche.y)).toBeLessThan(1);
+    expect(Math.round(o.x - (recherche.x + recherche.width))).toBe(12);
+    expect(o.x + o.width).toBeLessThanOrEqual(onglets.x - 12);
+    for (const b of await page.locator(`${dansLaBarre} ${bouton}`).all()) expect(Math.abs((await b.boundingBox())!.height - recherche.height)).toBeLessThan(1);
+    // Le bouton plein (« Écouter tout ») ne paraît pas plus haut que ses voisins : sa couleur s'arrête à son bord.
+    for (const b of await page.locator(`${dansLaBarre} .btn.primary`).all()) expect(await b.evaluate((e) => getComputedStyle(e).backgroundClip)).toBe("padding-box");
+    // La page commence juste sous la barre : la place des outils est rendue.
+    const premier = (await page.locator("main .content .page > *").first().boundingBox())!;
+    expect(Math.round(premier.y)).toBe(76);
+
+    // Fenêtre plus étroite : les outils passent sous la recherche, les onglets restent sur sa ligne, la page suit.
+    await page.setViewportSize({ width: 1180, height: 800 });
+    await expect.poll(async () => (await boite(dansLaBarre)).y).toBeGreaterThan(recherche.y + recherche.height);
+    [recherche, o, onglets] = [await boite("main > header .search"), await boite(dansLaBarre), await boite("main > header .tabs")];
+    expect(Math.abs(onglets.y - recherche.y)).toBeLessThan(1);
+    expect(Math.abs(o.x - (await boite("main > header button")).x)).toBeLessThan(1);
+    await expect.poll(async () => (await page.locator("main .content .page > *").first().boundingBox())!.y).toBeGreaterThanOrEqual(o.y + o.height + 8);
+  }
+  // Un menu de filtre s'ouvre devant la page et son choix s'applique.
+  await ouvrir(page, info, "films");
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  await page.locator("main > header").getByRole("button", { name: "Tout" }).click();
+  await page.getByRole("menuitemradio", { name: "Non vu" }).click();
+  await expect(page.locator("main > header").getByRole("button", { name: "Non vu" })).toBeVisible();
+  await expect(page.locator(".grid")).toHaveAttribute("data-total", "20");
+  // Onglet sans filtres : la barre du haut les rend.
+  await page.getByRole("tab", { name: "Recommandé" }).click();
+  await expect(page.locator("main > header #topbar-tools > *")).toHaveCount(0);
+});

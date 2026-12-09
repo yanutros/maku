@@ -11,7 +11,7 @@ async function ouvrirMangas(page: Page) {
     const nav = await import("/src/lib/nav.svelte.ts");
     nav.go({ name: "section", key: "kavita:1", title: "Mangas", kind: "book" });
   });
-  await expect(page.getByRole("heading", { name: "Mangas", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Rechercher dans Mangas" })).toBeVisible();
 }
 
 test("les bibliothèques Kavita rejoignent les autres, sauf au téléviseur", async ({ page }, info) => {
@@ -698,7 +698,7 @@ test("BD : la barre des lettres mène à la première série d'une lettre, même
     const nav = await import("/src/lib/nav.svelte.ts");
     nav.go({ name: "section", key: "kavita:3", title: "BD", kind: "book" });
   });
-  await expect(page.getByRole("heading", { name: "BD", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Rechercher dans BD" })).toBeVisible();
   const lettres = page.getByRole("navigation", { name: "Aller à la lettre" });
   await expect(lettres).toBeVisible();
   // Pas de série en Q, X ni Y : lettres éteintes.
@@ -853,12 +853,16 @@ test("bibliothèque Kavita : « À la une », recherche, tri et couvertures alig
   const droite = (selecteur: string) => page.locator(".page.books").locator(selecteur).first().evaluate((el) => Math.round(el.getBoundingClientRect().right));
   const grille = await droite(".grid");
   for (const s of [".hero", ".head .tools", ".head .modes"]) expect(await droite(s), s).toBe(grille);
-  // Le titre, puis la recherche et le tri sur la même ligne ; « À la une » dessous.
+  // La recherche et le tri sur la même ligne, sans le nom de la bibliothèque ; « À la une » dessous.
+  await expect(page.locator(".page.books h1")).toHaveCount(0);
   const haut = (selecteur: string) => page.locator(".page.books").locator(selecteur).first().evaluate((el) => el.getBoundingClientRect());
-  const [titre, recherche, tri, bandeau] = [await haut("h1"), await haut(".search"), await haut(".head .modes"), await haut(".hero")];
+  const [recherche, tri, bandeau] = [await haut(".search"), await haut(".head .modes"), await haut(".hero")];
   if (appareil(info) !== "telephone") {
     expect(Math.round(recherche.top + recherche.height / 2)).toBe(Math.round(tri.top + tri.height / 2));
-    expect(Math.abs(titre.top + titre.height / 2 - (tri.top + tri.height / 2))).toBeLessThan(4);
+    // La recherche est à gauche, juste après le retour ; le tri à droite.
+    const retour = await haut(".back");
+    expect(Math.round(recherche.left - retour.right)).toBe(12);
+    expect(tri.left).toBeGreaterThan(recherche.right);
     // Même allure : deux pilules de même hauteur.
     expect(Math.round(recherche.height)).toBe(Math.round(tri.height));
   }
@@ -867,14 +871,14 @@ test("bibliothèque Kavita : « À la une », recherche, tri et couvertures alig
   expect(await une.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe("0px");
 });
 
-test("pages Kavita : pas de recherche de films et séries en haut ; le retour à côté du titre de la bibliothèque", async ({ page }, info) => {
+test("pages Kavita : pas de recherche de films et séries en haut ; le retour à côté de la recherche de la bibliothèque", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "barre du haut : ordinateur");
   await ouvrir(page, info, "accueil&kavita");
   const rechercheDuHaut = page.getByPlaceholder("Rechercher un film, une série, un artiste…");
   await expect(rechercheDuHaut).toBeVisible();
   await ouvrirMangas(page);
   await expect(rechercheDuHaut).toHaveCount(0);
-  // Un seul bouton retour : à côté du titre.
+  // Un seul bouton retour : à côté de la recherche des livres.
   const retour = page.getByRole("button", { name: "Retour" });
   await expect(retour).toHaveCount(1);
   await expect(page.locator(".page.books .head").getByRole("button", { name: "Retour" })).toBeVisible();
@@ -883,7 +887,7 @@ test("pages Kavita : pas de recherche de films et séries en haut ; le retour à
   await expect(page.getByRole("heading", { name: "Le Gardien des Marées" })).toBeVisible();
   await expect(rechercheDuHaut).toHaveCount(0);
   await page.getByRole("button", { name: "Retour" }).click();
-  await expect(page.getByRole("heading", { name: "Mangas", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Rechercher dans Mangas" })).toBeVisible();
   await page.locator(".page.books .head").getByRole("button", { name: "Retour" }).click();
   await expect(rechercheDuHaut).toBeVisible();
 });
@@ -913,7 +917,7 @@ test("bibliothèque Kavita : au retour d'une série, on retrouve l'endroit quitt
   await expect(page.getByRole("heading", { name: "Zénith 1" })).toBeVisible();
   await page.getByRole("button", { name: "Retour" }).click();
   // De retour : la même place, la série quittée à l'écran.
-  await expect(page.getByRole("heading", { name: "BD", exact: true })).toBeAttached();
+  await expect(page.getByRole("searchbox", { name: "Rechercher dans BD" })).toBeAttached();
   await expect(zenith).toBeInViewport();
   await expect.poll(async () => Math.abs((await position()) - avant)).toBeLessThan(4);
 });
