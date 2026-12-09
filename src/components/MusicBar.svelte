@@ -255,6 +255,9 @@
     opacity: 0.32;
     pointer-events: none;
     transition: opacity 0.6s;
+    /* Son propre calque : sans cela, le WebKit de macOS repeint le halo à part sous les commandes (le bloc du
+       milieu, un bouton survolé), qui se détachent alors en rectangles plus clairs. */
+    transform: translateZ(0);
   }
 
   .bar:not(.playing) .ambient {

@@ -108,3 +108,12 @@ test("TV : le petit lecteur de la musique en cours se rejoint par bas, se comman
   await expect(mini).toHaveCount(0);
   expect(await jaquette()).toBe(depart);
 });
+
+test("barre de musique : le halo de la pochette a son propre calque", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "la TV a son petit lecteur, sans cette barre");
+  await ouvrir(page, info, "ecoute");
+  // Sans calque à lui, le WebKit de macOS repeint le halo à part sous les commandes, en rectangles plus clairs.
+  const halo = page.locator(".bar .ambient");
+  await expect(halo).toHaveCount(1);
+  expect(await halo.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none");
+});
