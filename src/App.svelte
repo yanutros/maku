@@ -369,9 +369,13 @@
               <Logo size={30} bare />
               <Wordmark size={30} text={nav.view.name === "section" ? nav.view.title : nav.view.name === "downloads" ? t("offline.title") : undefined} />
             </span>
-            <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
-              <Icon name="search" />
-            </button>
+            <!-- Pas de loupe dans les livres : elle ne cherche que films, séries et artistes ; la bibliothèque de
+                 livres a sa propre recherche, dans la page. -->
+            {#if !bookPage}
+              <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
+                <Icon name="search" />
+              </button>
+            {/if}
           {/if}
         </header>
       {/if}

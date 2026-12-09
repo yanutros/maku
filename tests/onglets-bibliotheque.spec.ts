@@ -115,6 +115,16 @@ test("livres : pas de nom de bibliothèque, la recherche à la place de celle de
   await expect(livres.locator("h1")).toHaveCount(0);
   if (a === "telephone") {
     await expect(page.locator(".phone-header .brand")).toHaveText("Mangas");
+    // La loupe de l'en-tête ne cherche que films, séries et artistes : pas ici, ni sur la fiche d'une série de
+    // livres. La recherche des livres est dans la page ; la loupe revient dans une bibliothèque de films.
+    const loupe = page.locator(".phone-header").getByRole("button", { name: "Rechercher" });
+    await expect(loupe).toHaveCount(0);
+    await expect(page.locator(".phone-header").getByRole("button", { name: "Retour" })).toBeVisible();
+    await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 12 }));
+    await expect(page.locator(".phone-header")).toBeVisible();
+    await expect(loupe).toHaveCount(0);
+    await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "1", title: "Films", kind: "movie" }));
+    await expect(loupe).toHaveCount(1);
     return;
   }
   const boite = async (s: string) => (await page.locator(s).first().boundingBox())!;
