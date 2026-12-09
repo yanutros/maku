@@ -44,6 +44,11 @@
     goTop(view);
   }
 
+  /** Zone du menu qui défile, sous le bandeau du bouton et du logo. */
+  let scroller = $state<HTMLElement>();
+  /** Le menu a défilé : le bandeau floute alors ce qui passe dessous. */
+  let scrolled = $state(false);
+
   function toggleCollapsed() {
     sidebar.collapsed = !sidebar.collapsed;
     if (sidebar.collapsed) sidebar.editing = false;
@@ -87,11 +92,13 @@
   class:collapsed={sidebar.collapsed || pill}
   class:desk
   class:pill
+  class:scrolled
   data-nav-zone
   onfocusin={() => device.tv && !pill && (sidebar.collapsed = false)}
   onfocusout={(e) => device.tv && !e.currentTarget.contains(e.relatedTarget as Node) && (sidebar.collapsed = true)}
 >
-  <div class="brand">
+  <!-- Bandeau fixe : il recouvre le haut de la zone qui défile, dont la molette lui parvient aussi. -->
+  <div class="brand" onwheel={(e) => scroller?.scrollBy({ top: e.deltaY })}>
     <button class="toggle" onclick={toggleCollapsed} aria-label={sidebar.collapsed ? t("sidebar.expand") : t("sidebar.collapse")} title={sidebar.collapsed ? t("sidebar.expand") : t("sidebar.collapse")}>
       <Icon name="menu" />
     </button>
@@ -101,6 +108,7 @@
     {/if}
   </div>
 
+  <div class="scroll" bind:this={scroller} onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 2)}>
   <nav>
     <!-- Téléviseur : la musique en cours, en tête du menu (le lecteur plein écran s'ouvre). -->
     {#if device.tv && player.active && !player.video && current()}
@@ -284,27 +292,81 @@
       </span>
     </button>
   {/if}
+  </div>
 </aside>
 
 <style>
   aside {
+    /* Marges du menu, et hauteur du bandeau fixe (marge du haut, bouton de 40 px, 10 px dessous). */
+    --pad-top: 14px;
+    --pad-x: 12px;
+    --pad-bottom: 16px;
+    --brand: calc(var(--pad-top) + 50px);
     display: flex;
     flex-direction: column;
-    padding: 14px 12px 16px;
-    overflow-x: hidden;
-    overflow-y: auto;
+    min-height: 0;
     background: var(--bg-sidebar);
     border-right: 1px solid var(--border);
   }
 
+  /* Le menu défile ici, et passe sous le bandeau, qui recouvre le haut de cette zone. */
+  .scroll {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: calc(-1 * var(--brand));
+    padding: calc(var(--brand) + 6px) var(--pad-x) var(--pad-bottom);
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: inherit;
+    /* Fondu : une entrée qui monte sous le bandeau s'efface peu à peu, sans ligne de coupe, et a disparu avant d'arriver derrière le bouton et le logo. Au repos, tout le menu
+       est sous le fondu, donc intact. */
+    mask-image: linear-gradient(to bottom, transparent calc(var(--brand) - 16px), #000 calc(var(--brand) + 6px));
+  }
+
+  /* Bandeau du bouton et du logo : il reste en haut quand le menu défile. Les entrées qui passent dessous sont
+     floutées, puis s'effacent. */
   .brand {
+    position: relative;
+    z-index: 3;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0 4px 16px;
+    height: var(--brand);
+    padding: var(--pad-top) calc(var(--pad-x) + 4px) 10px;
+    border-radius: inherit;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
     font-size: 21px;
     font-weight: 700;
     letter-spacing: -0.02em;
+  }
+
+  /* Flou des entrées qui passent dessous, sur un calque derrière le bouton et le logo : il est entier en haut et
+     s'éteint vers le bas, un peu plus bas que le bandeau, pour se fondre avec le fondu de la zone qui défile. */
+  .brand::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -10px;
+    z-index: -1;
+    border-radius: inherit;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    mask-image: linear-gradient(to bottom, #000 65%, transparent);
+    opacity: 0;
+    transition: opacity 0.25s var(--ease);
+    pointer-events: none;
+  }
+
+  .scrolled .brand::before {
+    opacity: 1;
+  }
+
+  /* Téléviseur : pas de flou d'arrière-plan, coûteux pour son processeur graphique. */
+  :global(html.tv) .brand::before {
+    display: none;
   }
 
   .toggle {
@@ -504,12 +566,12 @@
   /* ---------- Menu replié : seulement les icônes ---------- */
 
   .collapsed {
-    padding: 14px 10px 16px;
+    --pad-x: 10px;
   }
 
   .collapsed .brand {
     justify-content: center;
-    padding: 0 0 16px;
+    padding: var(--pad-top) 0 10px;
   }
 
   .collapsed .item {
@@ -544,17 +606,32 @@
   .desk {
     position: relative;
     z-index: 26;
+    --pad-top: 12px;
+    --pad-x: 8px;
+    --pad-bottom: 10px;
     margin: 10px 0 10px 10px;
-    padding: 12px 8px 10px;
     border: 1px solid #ffffff10;
     border-radius: 18px;
+    background: none;
+  }
+
+  /* Le fond vitré est sur un calque à part, derrière le contenu : posé sur le panneau lui-même, son flou
+     d'arrière-plan empêcherait celui du bandeau (deux flous imbriqués ne se cumulent pas). */
+  .desk::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
     background: color-mix(in srgb, var(--bg-sidebar) 82%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
     backdrop-filter: blur(24px) saturate(1.4);
   }
 
   /* Téléviseur : pas de flou d'arrière-plan, coûteux pour son processeur graphique. */
-  :global(html.tv) .desk {
+  :global(html.tv) .desk::before {
     background: color-mix(in srgb, var(--bg-sidebar) 72%, transparent);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
@@ -646,7 +723,7 @@
   }
 
   .collapsed.desk {
-    padding: 12px 6px 10px;
+    --pad-x: 6px;
   }
 
   .collapsed .profile {
@@ -742,6 +819,13 @@
     border-radius: 29px;
   }
 
+  /* Pas de bandeau dans la pilule : sa zone de défilement n'a rien à laisser passer dessous. */
+  .pill .scroll {
+    margin-top: 0;
+    padding: 0;
+    mask-image: none;
+  }
+
   .pill .brand,
   .pill .group,
   .pill .spacer {
@@ -787,8 +871,8 @@
     margin-top: 12px;
   }
 
-  .pill > .profile,
-  .pill > .item.settings {
+  .pill .scroll > .profile,
+  .pill .scroll > .item.settings {
     margin-top: 12px;
   }
 
