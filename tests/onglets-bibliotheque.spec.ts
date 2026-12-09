@@ -27,8 +27,39 @@ for (const [vue, nom, onglet] of [
     await expect(onglets.locator("[role=tab][aria-selected=true]")).toHaveText(onglet);
 
     if (a === "telephone") {
-      // Téléphone : le nom est dans l'en-tête, à la place de celui de Maku, et les onglets tiennent dans l'écran.
+      // Téléphone : le nom est dans l'en-tête, à la place de celui de Maku et dans son écriture (majuscules
+      // condensées, couleur du thème), et les onglets tiennent dans l'écran.
       await expect(page.locator(".phone-header .brand")).toHaveText(nom);
+      const ecriture = (sel: string) =>
+        page.locator(sel).evaluate((e) => {
+          const c = getComputedStyle(e);
+          return [c.fontFamily, c.color, c.textTransform, c.fontSize, c.letterSpacing].join(" | ");
+        });
+      const ici = await ecriture(".phone-header .brand .wordmark");
+      expect(ici).toContain("Bebas Neue");
+      expect(ici).toContain("uppercase");
+      // Les accents des majuscules et le halo ne sont pas rognés : la coupe des noms trop longs se fait plus loin.
+      const marge = await page.locator(".phone-header .brand .wordmark").evaluate((e) => parseFloat(getComputedStyle(e).paddingTop));
+      expect(marge).toBeGreaterThanOrEqual(12);
+      // Un nom trop long se termine par « … » sans pousser la loupe hors de l'écran.
+      if (vue === "films") {
+        await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "1", title: "Une bibliothèque au nom vraiment très long", kind: "movie" }));
+        await expect(page.locator(".phone-header .brand")).toHaveText(/très long/);
+        const l = (await page.locator(".phone-header .icon-btn").last().boundingBox())!;
+        expect(l.x + l.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+        // La marge du nom déborde alors sur la loupe : celle-ci reste sous le doigt, bord gauche compris.
+        expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".icon-btn"), { x: l.x + 3, y: l.y + l.height / 2 })).toBe(true);
+        expect(await page.locator(".phone-header .brand .wordmark").evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+        await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "1", title: "Films", kind: "movie" }));
+        await expect(page.locator(".phone-header .brand")).toHaveText("Films");
+        await page.getByRole("tab", { name: onglet }).click();
+      }
+      // Sur l'accueil, la même écriture dit « MAKU ».
+      const accueil = await page.context().newPage();
+      await ouvrir(accueil, info, "accueil");
+      await expect(accueil.locator(".phone-header .brand")).toHaveText("MAKU");
+      expect(await accueil.locator(".phone-header .brand .wordmark").evaluate((e) => { const c = getComputedStyle(e); return [c.fontFamily, c.color, c.textTransform, c.fontSize, c.letterSpacing].join(" | "); })).toBe(ici);
+      await accueil.close();
       const o = (await onglets.boundingBox())!;
       const largeur = page.viewportSize()!.width;
       expect(o.x).toBeGreaterThanOrEqual(0);
@@ -137,7 +168,10 @@ test("ordinateur : les filtres d'une bibliothèque et les boutons des playlists 
     const dansLaBarre = `main > header #topbar-tools ${outils}`;
     await expect(page.locator(dansLaBarre)).toHaveCount(1);
     await expect(page.locator(`main .content ${outils}`)).toHaveCount(0);
-    // Sur la ligne de la recherche, entre elle et les onglets ; chaque bouton a sa hauteur.
+    // Sur la ligne de la recherche, entre elle et les onglets ; chaque bouton a sa hauteur. (La barre se met en
+    // place une fois ses éléments mesurés : on attend qu'elle soit posée.)
+    await expect.poll(async () => Math.abs((await boite(dansLaBarre)).y - (await boite("main > header .search")).y)).toBeLessThan(1);
+    await expect.poll(async () => Math.round((await boite(dansLaBarre)).x - (await boite("main > header .search")).x - (await boite("main > header .search")).width)).toBe(12);
     let [recherche, o, onglets] = [await boite("main > header .search"), await boite(dansLaBarre), await boite("main > header .tabs")];
     expect(Math.abs(o.y - recherche.y)).toBeLessThan(1);
     expect(Math.round(o.x - (recherche.x + recherche.width))).toBe(12);
@@ -146,8 +180,7 @@ test("ordinateur : les filtres d'une bibliothèque et les boutons des playlists 
     // Le bouton plein (« Écouter tout ») ne paraît pas plus haut que ses voisins : sa couleur s'arrête à son bord.
     for (const b of await page.locator(`${dansLaBarre} .btn.primary`).all()) expect(await b.evaluate((e) => getComputedStyle(e).backgroundClip)).toBe("padding-box");
     // La page commence juste sous la barre : la place des outils est rendue.
-    const premier = (await page.locator("main .content .page > *").first().boundingBox())!;
-    expect(Math.round(premier.y)).toBe(76);
+    await expect.poll(async () => Math.round((await page.locator("main .content .page > *").first().boundingBox())!.y)).toBe(76);
 
     // Fenêtre plus étroite : les outils passent sous la recherche, les onglets restent sur sa ligne, la page suit.
     await page.setViewportSize({ width: 1180, height: 800 });
@@ -157,7 +190,10 @@ test("ordinateur : les filtres d'une bibliothèque et les boutons des playlists 
     expect(Math.abs(o.x - (await boite("main > header button")).x)).toBeLessThan(1);
     await expect.poll(async () => (await page.locator("main .content .page > *").first().boundingBox())!.y).toBeGreaterThanOrEqual(o.y + o.height + 8);
   }
-  // Un menu de filtre s'ouvre devant la page et son choix s'applique.
+});
+
+test("ordinateur : un filtre posé dans la barre du haut s'ouvre devant la page et s'applique", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "barre du haut : ordinateur");
   await ouvrir(page, info, "films");
   await page.getByRole("tab", { name: "Bibliothèque" }).click();
   await page.locator("main > header").getByRole("button", { name: "Tout" }).click();

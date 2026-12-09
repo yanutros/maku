@@ -363,11 +363,11 @@
               <input type="search" placeholder={t("app.searchPlaceholder")} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
             </label>
           {:else}
-            <!-- Dans une bibliothèque ou les téléchargements, le nom de la page à la place de celui de Maku : elle ne
-                 le répète pas. -->
+            <!-- Dans une bibliothèque ou les téléchargements, le nom de la page à la place de celui de Maku, dans la
+                 même écriture : la page ne le répète pas. -->
             <span class="brand">
               <Logo size={30} bare />
-              {#if nav.view.name === "section"}<span class="here">{nav.view.title}</span>{:else if nav.view.name === "downloads"}<span class="here">{t("offline.title")}</span>{:else}<Wordmark size={30} />{/if}
+              <Wordmark size={30} text={nav.view.name === "section" ? nav.view.title : nav.view.name === "downloads" ? t("offline.title") : undefined} />
             </span>
             <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
               <Icon name="search" />
@@ -618,17 +618,12 @@
   .brand {
     display: flex;
     flex: 1;
+    min-width: 0;
     align-items: center;
     gap: 9px;
     font-size: 20px;
     font-weight: 800;
     letter-spacing: -0.02em;
-  }
-
-  .here {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .icon-btn {
