@@ -545,9 +545,17 @@
     color: var(--accent-text);
   }
 
+  /* Téléphone : le tri remplit la ligne sous la recherche, ses trois choix à parts égales, quel que soit l'écran. */
+  :global(html.phone) .modes {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
   :global(html.phone) .modes button {
-    padding: 0 10px;
-    font-size: 12px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12.5px;
   }
 
   .count {

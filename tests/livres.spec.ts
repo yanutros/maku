@@ -921,3 +921,27 @@ test("bibliothèque Kavita : au retour d'une série, on retrouve l'endroit quitt
   await expect(zenith).toBeInViewport();
   await expect.poll(async () => Math.abs((await position()) - avant)).toBeLessThan(4);
 });
+
+test("téléphone : le tri des livres remplit la ligne sous la recherche, à parts égales, sur tous les écrans", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "barre de tri du téléphone");
+  await ouvrir(page, info, "accueil&kavita");
+  await ouvrirMangas(page);
+  const tri = page.locator(".page.books .head .modes");
+  await expect(tri).toBeVisible();
+  for (const l of [360, 412, 480]) {
+    await page.setViewportSize({ width: l, height: 800 });
+    const [barre, recherche] = [(await tri.boundingBox())!, (await page.locator(".page.books .search").boundingBox())!];
+    // Sous la recherche, de la même largeur qu'elle.
+    expect(barre.y).toBeGreaterThanOrEqual(recherche.y + recherche.height);
+    expect(Math.round(barre.x)).toBe(Math.round(recherche.x));
+    expect(Math.round(barre.width)).toBe(Math.round(recherche.width));
+    expect(barre.width).toBeGreaterThan(l - 40);
+    const choix = await Promise.all((await tri.locator("button").all()).map(async (b) => ({ r: (await b.boundingBox())!, entier: await b.evaluate((e) => e.scrollWidth <= e.clientWidth) })));
+    expect(choix).toHaveLength(3);
+    for (const c of choix) {
+      expect(Math.abs(c.r.width - choix[0].r.width)).toBeLessThanOrEqual(1);
+      expect(c.entier).toBe(true);
+    }
+    expect(choix[2].r.x + choix[2].r.width).toBeCloseTo(barre.x + barre.width - 4, 0);
+  }
+});
