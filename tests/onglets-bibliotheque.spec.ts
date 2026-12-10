@@ -11,7 +11,8 @@ for (const [vue, nom, onglet] of [
   test(`${vue} : pas de titre de bibliothèque dans la page, les onglets sur la ligne de la recherche`, async ({ page }, info) => {
     const a = appareil(info);
     await ouvrir(page, info, vue);
-    const onglets = page.locator(".tabs[role=tablist]");
+    // Téléphone : les onglets de la musique sont dans la barre du bas (voir onglets-musique-telephone.spec.ts).
+    const onglets = page.locator(a === "telephone" && vue === "musique" ? "nav.tabs" : ".tabs[role=tablist]");
     await expect(onglets).toHaveCount(1);
     await expect(onglets).toBeVisible();
     // Le nom de la bibliothèque n'est plus un titre de la page.

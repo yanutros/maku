@@ -2,6 +2,7 @@
   import { goTop, nav, type View } from "../lib/nav.svelte";
   import { t } from "../lib/i18n";
   import Icon, { type IconName } from "./Icon.svelte";
+  import { pageTabs } from "../lib/pageTabs.svelte";
 
   /** Barre d'onglets du téléphone, comme dans l'application Plex : les grandes rubriques en bas. */
   const TABS: { view: View; names: string[]; icon: IconName; label: string }[] = [
@@ -21,14 +22,38 @@
   }
 </script>
 
-<nav class="tabs">
-  {#each TABS as tab (tab.icon)}
-    <button class:active={active(tab.names)} aria-current={active(tab.names) ? "page" : undefined} onclick={() => open(tab.view)}>
-      <Icon name={tab.icon} size={22} />
-      <span>{tab.label}</span>
+<!-- Une page à onglets (la bibliothèque musicale) pose les siens ici : ils remplacent les rubriques, et l'accueil
+     reste pour en sortir. -->
+{#if pageTabs.tabs.length}
+  <nav class="tabs page-tabs" style:grid-template-columns={`repeat(${pageTabs.tabs.length + 1}, 1fr)`}>
+    <button onclick={() => open(TABS[0].view)}>
+      <Icon name={TABS[0].icon} size={22} />
+      <span>{TABS[0].label}</span>
     </button>
-  {/each}
-</nav>
+    <div class="page-set" role="tablist">
+    {#each pageTabs.tabs as tab (tab.id)}
+      <button
+        role="tab"
+        aria-selected={pageTabs.active === tab.id}
+        class:active={pageTabs.active === tab.id}
+        onclick={() => pageTabs.select(tab.id)}
+      >
+        <Icon name={tab.icon} size={22} />
+        <span>{tab.label}</span>
+      </button>
+    {/each}
+    </div>
+  </nav>
+{:else}
+  <nav class="tabs">
+    {#each TABS as tab (tab.icon)}
+      <button class:active={active(tab.names)} aria-current={active(tab.names) ? "page" : undefined} onclick={() => open(tab.view)}>
+        <Icon name={tab.icon} size={22} />
+        <span>{tab.label}</span>
+      </button>
+    {/each}
+  </nav>
+{/if}
 
 <style>
   /* Au-dessus des fonds fixés des pages (Statistiques, fiches), qui la recouvraient. */
@@ -40,6 +65,11 @@
     padding: 6px 4px calc(6px + var(--safe-bottom));
     border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--bg-sidebar) 95%, transparent);
+  }
+
+  /* Les onglets de la page sont des cases de la barre, comme l'accueil. */
+  .page-set {
+    display: contents;
   }
 
   button {

@@ -4,6 +4,8 @@
   import { inTopbar } from "../lib/topbar.svelte";
   import { byLastPlay } from "../lib/playlistPlays";
   import { onMount } from "svelte";
+  import { clearPageTabs, pageTabs } from "../lib/pageTabs.svelte";
+  import type { IconName } from "../components/Icon.svelte";
   import { api, errorText, type Hub, type Item } from "../lib/api";
   import PosterCard from "../components/PosterCard.svelte";
   import Row from "../components/Row.svelte";
@@ -24,11 +26,11 @@
   let { sectionKey, title }: { sectionKey: string; title: string } = $props();
 
   type Tab = "recommended" | "artists" | "albums" | "playlists";
-  const TABS: { id: Tab; label: string }[] = [
-    { id: "recommended", label: t("music.library.tabs.recommended") },
-    { id: "artists", label: t("music.library.tabs.artists") },
-    { id: "albums", label: t("music.library.tabs.albums") },
-    { id: "playlists", label: t("music.library.tabs.playlists") },
+  const TABS: { id: Tab; label: string; icon: IconName }[] = [
+    { id: "recommended", label: t("music.library.tabs.recommended"), icon: "star" },
+    { id: "artists", label: t("music.library.tabs.artists"), icon: "mic" },
+    { id: "albums", label: t("music.library.tabs.albums"), icon: "disc" },
+    { id: "playlists", label: t("music.library.tabs.playlists"), icon: "playlist" },
   ];
   // Types Plex : 8 = artiste, 9 = album.
   const KIND: Record<"artists" | "albums", number> = { artists: 8, albums: 9 };
@@ -206,6 +208,15 @@
     loadMore();
   }
 
+  // Téléphone : les onglets vont dans la barre du bas, à la place des rubriques (voir pageTabs).
+  const selectById = (id: string) => select(id as Tab);
+  $effect(() => {
+    if (!device.phone) return;
+    pageTabs.tabs = TABS;
+    pageTabs.active = tab;
+    pageTabs.select = selectById;
+  });
+
   onMount(() => {
     api.sectionHubs(sectionKey).then(
       (h) => (hubs = h),
@@ -227,7 +238,10 @@
       { rootMargin: "600px" },
     );
     if (sentinel) observer.observe(sentinel);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      clearPageTabs(selectById);
+    };
   });
 </script>
 
@@ -255,6 +269,7 @@
   {/if}
 {:else}
 <div class="page">
+  {#if !device.phone}
   <div class="tabs over-rows" role="tablist" use:inTopbar>
     {#each TABS as tb (tb.id)}
       <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>
@@ -262,6 +277,7 @@
       </button>
     {/each}
   </div>
+  {/if}
   {#if tab === "playlists" && items.length}
     <!-- Toutes les playlists d'un coup, ou trois au choix (Mix of Three). -->
     <div class="mix-bar" use:inTopbar={"tools"}>
@@ -353,27 +369,9 @@
     margin-bottom: 0;
   }
 
-  /* Téléphone : les onglets se partagent la largeur de l'écran ; s'ils n'y tiennent pas, la bande défile. */
-  :global(html.phone) .tabs {
-    width: auto;
-    gap: 2px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  :global(html.phone) .tabs button {
-    flex: 1 0 auto;
-    padding: 7px 5px;
-    font-size: 12.5px;
-    white-space: nowrap;
-  }
-
-  /* Petit téléphone : quatre onglets tiennent encore sur 360 px. */
-  @media (max-width: 380px) {
-    :global(html.phone) .tabs button {
-      padding: 7px 3px;
-      font-size: 12px;
-    }
+  /* Téléphone : les onglets sont dans la barre du bas (voir pageTabs) ; la page commence sous l'en-tête. */
+  :global(html.phone) .page > :global(:first-child) {
+    margin-top: 8px;
   }
 
   .tabs button {
@@ -407,6 +405,14 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* Téléphone : les deux boutons se partagent toute la largeur de l'écran, quelle qu'elle soit. */
+  :global(html.phone) .mix-bar .btn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    white-space: nowrap;
   }
 
   /* Dans la barre du haut : sur une ligne, en pilules comme la recherche et les onglets. */
