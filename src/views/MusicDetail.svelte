@@ -107,34 +107,36 @@
         {#each item.genres.slice(0, 3) as g}<span class="genre">{g}</span>{/each}
       </div>
       {#if stars && item.kind !== "playlist"}<div class="rating"><Stars {item} size={18} /></div>{/if}
+      <!-- Téléphone : tout sur une ligne. « Lire » garde son nom et prend la place libre ; les autres boutons ne
+           montrent que leur icône (`.lbl` masqué), à la taille du bouton « ⋮ ». -->
       <div class="actions">
         <button class="btn primary big" onclick={() => start()}>
           <Icon name="play" size={18} filled /> {t("music.detail.play")}
         </button>
         {#if item.kind !== "track"}
-          <button class="btn big" onclick={() => start({ shuffle: true })}>
-            <Icon name="shuffle" size={18} /> {t("music.detail.shuffle")}
+          <button class="btn big icon" onclick={() => start({ shuffle: true })} title={t("music.detail.shuffle")} aria-label={t("music.detail.shuffle")}>
+            <Icon name="shuffle" size={18} /> <span class="lbl">{t("music.detail.shuffle")}</span>
           </button>
         {/if}
         <!-- Radio : ses titres mêlés à ceux d'artistes proches, choisis par le serveur. -->
         {#if isArtist}
-          <button class="btn big" onclick={() => start({ radio: true })}>
-            <Icon name="radio" size={18} /> {t("music.detail.radio")}
+          <button class="btn big icon" onclick={() => start({ radio: true })} title={t("music.detail.radio")} aria-label={t("music.detail.radio")}>
+            <Icon name="radio" size={18} /> <span class="lbl">{t("music.detail.radio")}</span>
           </button>
         {/if}
         <!-- Android : l'album ou la playlist, à écouter hors ligne. -->
         {#if canDownload() && !mix && (item.kind === "album" || item.kind === "playlist")}
-          <DownloadButton {item} music />
+          <DownloadButton {item} music round={device.phone} />
         {/if}
         {#if nav.admin && item.kind !== "playlist"}
-          <button class="btn big" onclick={() => (nav.editing = item)} title={t("music.detail.editInfo")}>
-            <Icon name="edit" size={18} /> {t("music.detail.edit")}
+          <button class="btn big icon" onclick={() => (nav.editing = item)} title={t("music.detail.editInfo")} aria-label={t("music.detail.editInfo")}>
+            <Icon name="edit" size={18} /> <span class="lbl">{t("music.detail.edit")}</span>
           </button>
         {/if}
         <!-- File d'attente, playlist, et pour l'administrateur : actualiser, analyser. -->
         {#if mix}
-          <button class="btn big" onclick={() => (removeMix(mix!.id), back())}>
-            <Icon name="x" size={18} /> {t("mix.forget")}
+          <button class="btn big icon" onclick={() => (removeMix(mix!.id), back())} title={t("mix.forget")} aria-label={t("mix.forget")}>
+            <Icon name="x" size={18} /> <span class="lbl">{t("mix.forget")}</span>
           </button>
         {/if}
         {#if !mix}
@@ -157,12 +159,14 @@
   {:else if !tracks}
     <div class="skeleton" style:height="240px"></div>
   {:else}
-    <div class="tracks">
+    <!-- `covers` : une playlist, dont chaque titre a sa pochette. Au téléphone, ses lignes s'aèrent : la pochette, le
+         titre, et dessous l'artiste et l'album ; plus de numéro, de colonnes ni de durée. -->
+    <div class="tracks" class:covers={item.kind === "playlist"}>
       <div class="row header">
         <div class="track" class:artists={showArtists}>
           <span class="num">#</span>
           <span>{t("music.detail.columns.title")}</span>
-          {#if showArtists}<span>{t("music.detail.columns.album")}</span>{/if}
+          {#if showArtists}<span class="album">{t("music.detail.columns.album")}</span>{/if}
           <span class="dur"><Icon name="clock" size={16} /></span>
         </div>
         {#if stars}<span class="rate"></span>{/if}
@@ -189,7 +193,11 @@
             {#if item.kind === "playlist" && tr.poster}<img src={tr.poster} alt="" loading="lazy" />{/if}
             <span class="text">
               <span class="t">{tr.title}</span>
-              {#if showArtists && tr.subtitle}<span class="a">{tr.subtitle}</span>{/if}
+              {#if showArtists && tr.subtitle}
+                <!-- L'album à la suite de l'artiste : téléphone seulement (ailleurs il a sa colonne), et pas s'il
+                     porte le nom du titre. -->
+                <span class="a">{tr.subtitle}{#if item.kind === "playlist" && tr.albumTitle && tr.albumTitle !== tr.title}<span class="alb">{tr.albumTitle}</span>{/if}</span>
+              {/if}
             </span>
           </span>
           {#if showArtists}<span class="album">{tr.albumTitle ?? ""}</span>{/if}
@@ -293,6 +301,12 @@
     .cover-play span {
       width: 48px;
       height: 48px;
+    }
+
+    /* Photo ronde d'un artiste : le coin est hors du rond, qui rognait le bouton. Il se met au centre. */
+    .cover.round .cover-play {
+      place-items: center;
+      padding: 0;
     }
   }
 
@@ -560,6 +574,76 @@
     font-size: 13px;
   }
 
+  /* L'en-tête de la colonne Album garde l'écriture des autres en-têtes. */
+  .header .album {
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .alb {
+    display: none;
+  }
+
+  /* ---------- Téléphone : la liste des titres ---------- */
+
+  /* Pas de colonne Album : le titre garde toute la largeur. */
+  :global(html.phone) .track.artists {
+    grid-template-columns: 44px minmax(0, 1fr) 64px;
+  }
+
+  :global(html.phone) .album {
+    display: none;
+  }
+
+  /* Playlist : des lignes aérées. La pochette, puis le titre et dessous « artiste · album », sur toute la largeur
+     jusqu'au menu « ⋮ » ; ni en-tête, ni numéro, ni durée. Le titre en cours se reconnaît à sa couleur. */
+  :global(html.phone) .covers .row.header,
+  :global(html.phone) .covers .num,
+  :global(html.phone) .covers .dur {
+    display: none;
+  }
+
+  :global(html.phone) .covers .track,
+  :global(html.phone) .covers .track.artists {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 68px;
+    padding: 6px 8px 6px 0;
+  }
+
+  :global(html.phone) .covers .name {
+    gap: 14px;
+  }
+
+  :global(html.phone) .covers .name img {
+    width: 52px;
+    height: 52px;
+  }
+
+  :global(html.phone) .covers .text {
+    gap: 3px;
+  }
+
+  :global(html.phone) .covers .t {
+    font-size: 16px;
+  }
+
+  :global(html.phone) .covers .a {
+    font-size: 14px;
+  }
+
+  :global(html.phone) .covers .alb {
+    display: inline;
+  }
+
+  :global(html.phone) .covers .alb::before {
+    content: "·";
+    margin: 0 6px;
+  }
+
+  :global(html.phone) .covers .dots {
+    margin-right: 0;
+  }
+
   .dur {
     display: flex;
     justify-content: flex-end;
@@ -617,17 +701,33 @@
     font-size: 26px;
   }
 
+  /* Une seule ligne : « Lire » prend la place libre, les autres boutons sont des carrés de 44 px à icône seule,
+     comme « ⋮ ». */
   :global(html.phone) .actions {
-    flex-wrap: wrap;
+    gap: 8px;
   }
 
-  :global(html.phone) .actions > :global(.btn),
+  :global(html.phone) .actions > .btn.primary {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 12px;
+  }
+
+  :global(html.phone) .lbl {
+    display: none;
+  }
+
+  :global(html.phone) .actions > .btn.icon,
+  :global(html.phone) .actions > .btn.round-more,
+  :global(html.phone) .actions > :global(.download .btn) {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--radius);
+  }
+
   :global(html.phone) .actions > :global(.download) {
-    flex: 1 1 auto;
-  }
-
-  /* Le bouton « ⋮ » garde sa largeur : c'est « Télécharger » qui prend la place restante. */
-  :global(html.phone) .actions > :global(.btn.round-more) {
     flex: none;
   }
 

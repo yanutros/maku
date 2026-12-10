@@ -92,9 +92,10 @@ test("téléphone : le bouton Télécharger a la hauteur des boutons voisins", a
   const a = (await lire.boundingBox())!;
   const b = (await telecharger.boundingBox())!;
   expect(Math.round(b.height)).toBe(Math.round(a.height));
-  // Et il occupe sa place dans la rangée, au lieu de laisser « ⋮ » s'étirer à sa place.
+  // Sur la ligne de « ⋮ », en icône de la même taille que lui (voir titres-playlist.spec.ts).
   const plus = (await page.locator(".actions > .round-more").boundingBox())!;
-  expect(b.width).toBeGreaterThan(plus.width);
+  expect(Math.round(b.width)).toBe(Math.round(plus.width));
+  expect(Math.round(b.y)).toBe(Math.round(plus.y));
 });
 
 test("téléchargements : une playlist et chaque saison sont un dossier, qui s'ouvre sur son contenu", async ({ page }, info) => {

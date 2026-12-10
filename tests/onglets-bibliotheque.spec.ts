@@ -166,6 +166,8 @@ test("téléchargements : la page ne répète pas son nom", async ({ page }, inf
 });
 
 test("ordinateur : les filtres d'une bibliothèque et les boutons des playlists sont dans la barre du haut", async ({ page }, info) => {
+  // Deux bibliothèques et deux largeurs de fenêtre : plus de 30 s dans Safari quand la machine est chargée.
+  test.slow();
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "barre du haut : ordinateur");
   const boite = async (s: string) => (await page.locator(s).first().boundingBox())!;
   for (const [vue, onglet, outils, bouton] of [

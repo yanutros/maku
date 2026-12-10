@@ -31,6 +31,8 @@ const PAGES = [
 test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont sur la ligne de la recherche", async ({ page }, info) => {
   const a = appareil(info);
   test.skip(a !== "pc" && a !== "safari", "barre du haut : ordinateur");
+  // Sept pages à la suite : plus de 30 s dans Safari quand la machine est chargée.
+  test.slow();
   // L'allure de référence : les onglets d'une bibliothèque de films.
   await ouvrir(page, info, "films");
   await expect(page.locator("main > header .tabs")).toHaveCount(1);
