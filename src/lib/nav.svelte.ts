@@ -27,6 +27,8 @@ export type View =
       title: string;
       kind: string;
       tab?: "recommended" | "library" | "collections" | "categories";
+      /** Bibliothèque musicale : l'onglet ouvert, pour le retrouver au retour d'une fiche. */
+      musicTab?: "recommended" | "artists" | "albums" | "playlists";
       /** Catégorie ouverte (la bibliothèque filtrée sur ce genre). */
       genre?: Genre | null;
       /** Pour revenir au même endroit : jaquette sélectionnée, défilement, nombre de titres chargés. */
@@ -49,7 +51,8 @@ export type View =
   | { name: "downloads" }
   /** `seerr` : acteur connu par Seerr (TMDB) : ses films et séries, à demander, plutôt que ceux du serveur. */
   | { name: "person"; id: string; personName: string; photo: string | null; seerr?: boolean }
-  | { name: "settings"; page?: string }
+  /** `current` : la rubrique ouverte ensuite dans la page, pour la retrouver au retour d'une autre page. */
+  | { name: "settings"; page?: string; current?: string }
   /** Catégorie Admin (administrateur, sauf au téléviseur) : Dashboard, Réglages du serveur ou Demandes (Seerr), et
    *  leur section. */
   | { name: "admin"; page: "dashboard" | "settings" | "requests" | "books"; tab?: string };

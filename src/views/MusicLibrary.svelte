@@ -11,7 +11,7 @@
   import Row from "../components/Row.svelte";
   import FeaturePanels, { type Panel } from "../components/FeaturePanels.svelte";
   import TrackGrid from "../components/TrackGrid.svelte";
-  import { go, toast } from "../lib/nav.svelte";
+  import { go, nav, toast } from "../lib/nav.svelte";
   import { playMusic } from "../lib/player.svelte";
   import TvRows from "../components/TvRows.svelte";
   import TvGrid from "../components/TvGrid.svelte";
@@ -36,7 +36,10 @@
   const KIND: Record<"artists" | "albums", number> = { artists: 8, albums: 9 };
   const PAGE_SIZE = 120;
 
-  let tab = $state<Tab>("recommended");
+  // L'onglet ouvert est noté dans la vue : au retour d'une fiche (playlist, album, artiste), on le retrouve.
+  // svelte-ignore state_referenced_locally
+  const memo = nav.view.name === "section" && nav.view.key === sectionKey ? nav.view : null;
+  let tab = $state<Tab>(memo?.musicTab ?? "recommended");
   let hubs = $state<Hub[] | null>(null);
   let items = $state<Item[]>([]);
   let total = $state(0);
@@ -200,6 +203,7 @@
     keepTabFocus();
     generation++;
     tab = next;
+    if (memo) memo.musicTab = next;
     items = [];
     total = 0;
     error = null;

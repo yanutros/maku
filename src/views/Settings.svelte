@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nav } from "../lib/nav.svelte";
   import { inTopbar } from "../lib/topbar.svelte";
   import "./settings/settings.css";
   import { onMount } from "svelte";
@@ -17,7 +18,12 @@
   // Les anciennes adresses de leurs rubriques ouvrent le compte.
   const SERVER_PAGES = ["server", "dashboard", "general", "library", "network", "transcoder", "dlna", "extras", "butler"];
   // svelte-ignore state_referenced_locally
-  let page = $state(initialPage && !SERVER_PAGES.includes(initialPage) ? initialPage : "account");
+  // La rubrique ouverte est notée dans la vue : au retour d'une autre page (Statistiques, depuis Services), on la
+  // retrouve.
+  const memo = nav.view.name === "settings" ? nav.view : null;
+  // svelte-ignore state_referenced_locally
+  const asked = memo?.current ?? initialPage;
+  let page = $state(asked && !SERVER_PAGES.includes(asked) ? asked : "account");
 
   // Ordinateur et téléviseur : les rubriques en onglets sous le titre, le contenu sur toute la largeur. Téléphone : une
   // bande de rubriques qui défile au doigt.
@@ -33,6 +39,7 @@
     clearTimeout(previewTimer);
     if (id === page) return;
     page = id;
+    if (memo) memo.current = id;
     document.querySelector(".content")?.scrollTo({ top: 0 });
   }
 
