@@ -366,10 +366,13 @@
     <main data-nav-zone>
       {#if device.phone}
         <!-- Téléphone : en-tête compact (logo et recherche), sous la barre d'état. -->
-        <header class="phone-header">
-          {#if !TAB_VIEWS.includes(nav.view.name) && nav.history.length}
-            <button class="icon-btn" onclick={back} aria-label={t("common.c1.back")}><Icon name="back" /></button>
-          {/if}
+        <!-- Le nom est au milieu de l'écran : les deux côtés (retour, loupe) ont la même largeur, même vides. -->
+        <header class="phone-header" class:searching={nav.view.name === "search"}>
+          <span class="side">
+            {#if !TAB_VIEWS.includes(nav.view.name) && nav.history.length}
+              <button class="icon-btn" onclick={back} aria-label={t("common.c1.back")}><Icon name="back" /></button>
+            {/if}
+          </span>
           {#if nav.view.name === "search"}
             <label class="search">
               <Icon name="search" size={18} />
@@ -384,11 +387,13 @@
             </span>
             <!-- Pas de loupe dans les livres : elle ne cherche que films, séries et artistes ; la bibliothèque de
                  livres a sa propre recherche, dans la page. -->
-            {#if !bookPage}
-              <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
-                <Icon name="search" />
-              </button>
-            {/if}
+            <span class="side end">
+              {#if !bookPage}
+                <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
+                  <Icon name="search" />
+                </button>
+              {/if}
+            </span>
           {/if}
         </header>
       {/if}
@@ -619,12 +624,27 @@
   .phone-header {
     position: relative;
     z-index: 10;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(40px, 1fr) auto minmax(40px, 1fr);
     align-items: center;
     gap: 8px;
     min-height: 56px;
-    padding: calc(var(--safe-top) + 6px) 12px 6px 16px;
+    padding: calc(var(--safe-top) + 6px) 12px 6px;
     background: var(--bg);
+  }
+
+  /* Page de recherche : le retour, puis le champ sur toute la place. */
+  .phone-header.searching {
+    grid-template-columns: auto 1fr;
+  }
+
+  .phone-header .side {
+    display: flex;
+    min-width: 0;
+  }
+
+  .phone-header .side.end {
+    justify-content: flex-end;
   }
 
   .phone-header .search {
@@ -634,7 +654,6 @@
 
   .brand {
     display: flex;
-    flex: 1;
     min-width: 0;
     align-items: center;
     gap: 9px;
