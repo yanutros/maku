@@ -673,8 +673,8 @@ const kavitaMarks: Record<string, unknown>[] = [];
 /** Les chapitres de démonstration d'une série : 11 et 12 (volume 1), 13 et 14 (volume 2), 15 (hors volume). */
 const kavitaChapterIds = (seriesId: number, volumeId?: number) =>
   [11, 12, 13, 14, 15].map((n) => seriesId * 100 + n).filter((c) => volumeId === undefined || (c % 100 <= 12 ? 1 : c % 100 <= 14 ? 2 : 3) === volumeId % 100);
-const kavitaChapter = (id: number, volumeId: number, number: string, pages: number, pagesRead: number) => ({
-  id, volumeId, number, title: "", pages, pagesRead: kavitaRead.has(id) ? (kavitaRead.get(id) ? pages : 0) : pagesRead, cover: poster(`Chapitre ${number}`, ""), special: false,
+const kavitaChapter = (id: number, volumeId: number, number: string, pages: number, pagesRead: number, title = "") => ({
+  id, volumeId, number, title, pages, pagesRead: kavitaRead.has(id) ? (kavitaRead.get(id) ? pages : 0) : pagesRead, cover: poster(`Chapitre ${number}`, ""), special: false,
 });
 /** Volume de démonstration : ses pages lues sont celles de ses chapitres. */
 const kavitaVolume = (id: number, name: string, cover: string, chapters: ReturnType<typeof kavitaChapter>[]) => ({
@@ -1346,7 +1346,8 @@ function handle(cmd: string, a: Args): unknown {
               )
             : []),
         ],
-        chapters: [kavitaChapter(base + 15, base + 3, "5", 20, 0)],
+        // Comme Kavita : le titre reprend le numéro.
+        chapters: [kavitaChapter(base + 15, base + 3, "5", 20, 0, "Chapitre 5")],
         specials: [],
         continueChapter: base + 13,
         writers: [kavitaWriter(series.libraryId)],

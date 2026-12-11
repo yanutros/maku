@@ -945,3 +945,44 @@ test("téléphone : le tri des livres remplit la ligne sous la recherche, à par
     expect(choix[2].r.x + choix[2].r.width).toBeCloseTo(barre.x + barre.width - 4, 0);
   }
 });
+
+test("le nom d'un chapitre ne se répète pas : numéro et titre fondus en un seul", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita");
+  const nom = (numero: string, titre: string) =>
+    page.evaluate(
+      async ([n, t]) => (await import(/* @vite-ignore */ "/src/lib/chapterLabel.ts" as string)).chapterLabel(n, t, (x: string) => `Chapitre ${x}`, "Sans titre"),
+      [numero, titre],
+    );
+  for (const [numero, titre, attendu] of [
+    // Le titre n'est que le numéro.
+    ["1", "Chapitre 1", "Chapitre 1"],
+    ["1", "Chapter 1", "Chapitre 1"],
+    ["01", "Ch. 1", "Chapitre 01"],
+    ["1", "", "Chapitre 1"],
+    // Le titre commence par le numéro : il n'est dit qu'une fois.
+    ["1", "Chapitre 1: La Maison du lac", "Chapitre 1 · La Maison du lac"],
+    ["2", "Chapitre 2 - Le départ", "Chapitre 2 · Le départ"],
+    ["3", "3. La tour du nord", "Chapitre 3 · La tour du nord"],
+    ["12.5", "Chapitre 12.5 : Bonus", "Chapitre 12.5 · Bonus"],
+    // Un autre numéro, ou un nombre qui fait partie du titre, n'est pas retiré.
+    ["1", "Chapitre 10: La suite", "Chapitre 1 · Chapitre 10: La suite"],
+    ["8", "8.2 lieues", "Chapitre 8 · 8.2 lieues"],
+    ["4", "Le dernier phare", "Chapitre 4 · Le dernier phare"],
+    // Hors-série ou livre seul : le « numéro » est un nom, sans « Chapitre » devant, dit une seule fois.
+    ["Le Carnet du gardien", "Le Carnet du gardien", "Le Carnet du gardien"],
+    ["Le Carnet du gardien (2021) [Digital]", "Le Carnet du gardien (2021) [Digital]", "Le Carnet du gardien"],
+    // Nom de fichier : les mentions de fin (année, édition) ne sont pas affichées ; un nom fait d'une seule mention reste.
+    ["(Bonus)", "(Bonus)", "(Bonus)"],
+    ["Le Carnet (1) du gardien", "", "Le Carnet (1) du gardien"],
+    ["Le Carnet du gardien", "", "Le Carnet du gardien"],
+    ["", "Bonus", "Bonus"],
+    ["", "", "Sans titre"],
+  ] as const) {
+    expect(await nom(numero, titre), `${numero} / ${titre}`).toBe(attendu);
+  }
+  // Dans la fiche d'une série : « Chapitre 5 », pas « Chapitre 5 · Chapitre 5 ».
+  await ouvrirMangas(page);
+  await page.getByRole("button", { name: "Le Gardien des Marées" }).first().click();
+  await expect(page.locator(".label", { hasText: "Chapitre 5" })).toHaveText("Chapitre 5");
+});

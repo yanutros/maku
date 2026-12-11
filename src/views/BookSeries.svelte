@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chapterLabel as labelOf } from "../lib/chapterLabel";
   // Série Kavita : couverture, résumé, « Lire » ou « Continuer », puis ses volumes, ses chapitres hors volume et ses
   // hors-séries. Les livres EPUB s'ouvrent dans leur propre lecteur (EpubReader), les autres dans celui des images.
   // La série, chaque volume et chaque chapitre ont leur menu « ⋮ », comme dans Kavita : lire, marquer comme lu ou
@@ -110,8 +111,8 @@
       list.push({ icon: "info", label: t("books.details.open"), run: () => (details = { title: menuTitle(target), cover: target.chapter.cover, chapterId: target.chapter.id }) });
     return list;
   }
-  const chapterLabel = (c: BookChapter) =>
-    [c.number && t("books.chapter", { number: c.number }), c.title].filter(Boolean).join(" · ") || t("books.untitled");
+  // Sans redite : Kavita répète souvent le numéro dans le titre (voir lib/chapterLabel).
+  const chapterLabel = (c: BookChapter) => labelOf(c.number, c.title, (number) => t("books.chapter", { number }), t("books.untitled"));
 
   // --- Informations, comme sur une fiche : auteurs · année · volumes · genres · statut ---
   const facts = $derived.by(() => {
