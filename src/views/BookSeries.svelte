@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { chapterLabel as labelOf } from "../lib/chapterLabel";
+  import { chapterLabel as labelOf, mergeTwins } from "../lib/chapterLabel";
   // Série Kavita : couverture, résumé, « Lire » ou « Continuer », puis ses volumes, ses chapitres hors volume et ses
   // hors-séries. Les livres EPUB s'ouvrent dans leur propre lecteur (EpubReader), les autres dans celui des images.
   // La série, chaque volume et chaque chapitre ont leur menu « ⋮ », comme dans Kavita : lire, marquer comme lu ou
@@ -74,7 +74,7 @@
   const ratio = (x: { pages: number; pagesRead: number }) => (x.pages > 0 ? Math.min(1, x.pagesRead / x.pages) : 0);
 
   // --- Menus « ⋮ » : la série, un volume ou un chapitre ---
-  type Target = { kind: "series" } | { kind: "volume"; volume: BookVolume } | { kind: "chapter"; chapter: BookChapter };
+  type Target = { kind: "series" } | { kind: "volume"; volume: BookVolume } | { kind: "chapter"; chapter: BookChapter; twins?: BookChapter[] };
   let menu = $state<{ x: number; y: number; target: Target } | null>(null);
   let details = $state<{ title: string; cover: string; volumeId?: number; chapterId?: number } | null>(null);
 
@@ -85,12 +85,9 @@
   }
 
   async function markRead(target: Target, read: boolean) {
-    await api.kavitaMarkRead({
-      seriesId: id,
-      volumeId: target.kind === "volume" ? target.volume.id : null,
-      chapterId: target.kind === "chapter" ? target.chapter.id : null,
-      read,
-    });
+    // Un chapitre en double : tous ses jumeaux avec lui, sinon la série ne serait jamais finie.
+    const ids = target.kind === "chapter" ? (target.twins ?? [target.chapter]).map((c) => c.id) : [null];
+    for (const chapterId of ids) await api.kavitaMarkRead({ seriesId: id, volumeId: target.kind === "volume" ? target.volume.id : null, chapterId, read });
     toast(read ? t("books.markedRead") : t("books.markedUnread"));
     await load();
   }
@@ -146,8 +143,9 @@
   const ordered = <T,>(list: T[]) => (newestFirst ? [...list].reverse() : list);
   const matches = (text: string) => !find.trim() || text.toLowerCase().includes(find.trim().toLowerCase());
   const volumes = $derived(detail ? ordered(detail.volumes.filter((v) => matches(v.name) || v.chapters.some((c) => matches(c.number)))) : []);
-  const chapters = $derived(detail ? ordered(detail.chapters.filter((c) => matches(chapterLabel(c)))) : []);
-  const specials = $derived(detail ? ordered(detail.specials.filter((c) => matches(chapterLabel(c)))) : []);
+  // Un chapitre présent en double (deux fichiers, le même numéro) : une seule ligne.
+  const chapters = $derived(detail ? ordered(mergeTwins(detail.chapters).filter((r) => matches(chapterLabel(r.chapter)))) : []);
+  const specials = $derived(detail ? ordered(detail.specials.filter((c) => matches(chapterLabel(c))).map((c) => ({ chapter: c, twins: [c] }))) : []);
   /** Plus de 12 volumes ou chapitres : de quoi trier et chercher. */
   const long = $derived(!!detail && detail.volumes.length + detail.chapters.length > 12);
 </script>
@@ -218,19 +216,19 @@
       </div>
     {/if}
 
-    {#each [["chapters", chapters], ["specials", specials]] as [key, list] (key)}
-      {#if (list as BookChapter[]).length}
+    {#each [{ key: "chapters", list: chapters }, { key: "specials", list: specials }] as { key, list } (key)}
+      {#if list.length}
         <h2>{t(`books.${key}`)}</h2>
         <div class="rows">
-          {#each list as BookChapter[] as c (c.id)}
-            <div class="row-wrap" role="group" oncontextmenu={(e) => openMenu(e, { kind: "chapter", chapter: c })}>
+          {#each list as { chapter: c, twins } (c.id)}
+            <div class="row-wrap" role="group" oncontextmenu={(e) => openMenu(e, { kind: "chapter", chapter: c, twins })}>
               <button class="row" onclick={() => read(c.id)} disabled={!readable}>
                 <img src={c.cover} alt="" loading="lazy" />
                 <span class="label">{chapterLabel(c)}</span>
                 <span class="muted small">{t("books.pages", { count: c.pages })}</span>
                 {#if ratio(c) >= 1}<span class="check"><Icon name="check" size={16} /></span>{:else if ratio(c) > 0}<span class="pct">{Math.round(ratio(c) * 100)} %</span>{/if}
               </button>
-              <button class="dots" onclick={(e) => openMenu(e, { kind: "chapter", chapter: c })} title={t("common.c1.moreActions")} aria-label={t("common.c1.moreActions")}>
+              <button class="dots" onclick={(e) => openMenu(e, { kind: "chapter", chapter: c, twins })} title={t("common.c1.moreActions")} aria-label={t("common.c1.moreActions")}>
                 <Icon name="more" size={18} />
               </button>
             </div>

@@ -1347,7 +1347,8 @@ function handle(cmd: string, a: Args): unknown {
             : []),
         ],
         // Comme Kavita : le titre reprend le numéro.
-        chapters: [kavitaChapter(base + 15, base + 3, "5", 20, 0, "Chapitre 5")],
+        // Le chapitre 6 en double (deux fichiers pour le même numéro), le second entamé : une seule ligne dans la fiche.
+        chapters: [kavitaChapter(base + 15, base + 3, "5", 20, 0, "Chapitre 5"), kavitaChapter(base + 16, base + 3, "6", 20, 0), kavitaChapter(base + 17, base + 3, "6", 20, 10)],
         specials: [],
         continueChapter: base + 13,
         writers: [kavitaWriter(series.libraryId)],

@@ -986,3 +986,42 @@ test("le nom d'un chapitre ne se répète pas : numéro et titre fondus en un se
   await page.getByRole("button", { name: "Le Gardien des Marées" }).first().click();
   await expect(page.locator(".label", { hasText: "Chapitre 5" })).toHaveText("Chapitre 5");
 });
+
+test("série Kavita : un chapitre présent en double n'a qu'une ligne, la plus avancée, et se marque en entier", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita");
+
+  // La règle : un numéro, une ligne, à la place du premier ; le jumeau le plus avancé y est montré.
+  const fusion = (liste: [number, string, number][]) =>
+    page.evaluate(async (l) => {
+      const { mergeTwins } = await import(/* @vite-ignore */ "/src/lib/chapterLabel.ts" as string);
+      return mergeTwins(l.map(([id, number, pagesRead]) => ({ id, number, pagesRead }))).map((r: { chapter: { id: number }; twins: { id: number }[] }) => [r.chapter.id, r.twins.map((c) => c.id)]);
+    }, liste);
+  expect(await fusion([[1, "1", 0], [2, " 2", 0], [3, "2", 7], [4, "3", 0], [5, "2 ", 9]])).toEqual([[1, [1]], [5, [2, 3, 5]], [4, [4]]]);
+  // À égalité, le premier ; sans numéro, rien n'est regroupé.
+  expect(await fusion([[1, "4", 3], [2, "4", 3], [3, "", 0], [4, "", 0]])).toEqual([[1, [1, 2]], [3, [3]], [4, [4]]]);
+
+  // La fiche : le chapitre 6 existe en double dans la démonstration, le second lu à moitié.
+  await ouvrirMangas(page);
+  await page.getByRole("button", { name: "Le Gardien des Marées" }).first().click();
+  const chapitre = page.getByRole("group").filter({ hasText: "Chapitre 6" });
+  await expect(chapitre).toHaveCount(1);
+  await expect(chapitre.locator(".pct")).toHaveText("50 %");
+
+  // Marqué comme lu : les deux fichiers, sinon la série resterait inachevée.
+  await chapitre.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Marquer comme lu" }).click();
+  await expect.poll(() => marques(page)).toEqual([
+    { seriesId: 12, volumeId: null, chapterId: 1216, read: true },
+    { seriesId: 12, volumeId: null, chapterId: 1217, read: true },
+  ]);
+  await expect(chapitre).toHaveCount(1);
+  await expect(chapitre.locator(".check")).toBeVisible();
+  // Par le clic droit aussi.
+  await chapitre.click({ button: "right" });
+  await page.getByRole("menu").getByRole("menuitem", { name: "Marquer comme non lu" }).click();
+  await expect.poll(async () => (await marques(page)).slice(2)).toEqual([
+    { seriesId: 12, volumeId: null, chapterId: 1216, read: false },
+    { seriesId: 12, volumeId: null, chapterId: 1217, read: false },
+  ]);
+});

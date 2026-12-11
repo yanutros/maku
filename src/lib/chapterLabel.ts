@@ -22,3 +22,22 @@ export function chapterLabel(number: string, title: string, numbered: (number: s
   const rest = (named.test(full) ? full.replace(named, "") : full.replace(bare, "")).trim();
   return rest ? `${numbered(n)} · ${rest}` : numbered(n);
 }
+
+/**
+ * Chapitres en double : deux fichiers pour le même numéro donnent deux chapitres dans Kavita. La fiche n'en montre
+ * qu'un par numéro, à la place du premier : le plus avancé dans la lecture (le premier à égalité). `twins` garde tous
+ * les chapitres du numéro, pour les marquer comme lus ensemble.
+ */
+export function mergeTwins<T extends { number: string; pagesRead: number }>(list: T[]): { chapter: T; twins: T[] }[] {
+  const rows: { chapter: T; twins: T[] }[] = [];
+  for (const c of list) {
+    const n = c.number.trim();
+    const row = n ? rows.find((r) => r.chapter.number.trim() === n) : undefined;
+    if (!row) rows.push({ chapter: c, twins: [c] });
+    else {
+      row.twins.push(c);
+      if (c.pagesRead > row.chapter.pagesRead) row.chapter = c;
+    }
+  }
+  return rows;
+}
