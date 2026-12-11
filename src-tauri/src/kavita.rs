@@ -176,6 +176,27 @@ fn chapter_label(info: &Value) -> String {
 }
 
 /// Pages en largeur, d'après les dimensions que Kavita relève en préparant le chapitre.
+/// Chapitre voisin, sans tourner en rond sur un doublon. Quand deux chapitres portent le même numéro (deux fichiers
+/// pour un chapitre), Kavita répond l'un des deux, ou le chapitre lu lui-même : le lecteur n'en sortait plus. On
+/// saute alors au premier chapitre d'un autre numéro, dans l'ordre de la fiche (`groups` : les chapitres de chaque
+/// volume, puis ceux hors volume, avec leur numéro). Sans doublon, la réponse de Kavita est gardée telle quelle.
+fn past_duplicates(groups: &[Vec<(i64, String)>], current: i64, answer: i64, forward: bool) -> i64 {
+    let Some((g, i)) = groups.iter().enumerate().find_map(|(g, list)| list.iter().position(|c| c.0 == current).map(|i| (g, i))) else {
+        return answer;
+    };
+    let number = &groups[g][i].1;
+    let twin = |id: i64| groups[g].iter().any(|c| c.0 == id && &c.1 == number);
+    if number.is_empty() || !twin(answer) {
+        return answer;
+    }
+    let other = |c: &&(i64, String)| &c.1 != number;
+    if forward {
+        groups[g][i..].iter().find(other).or_else(|| groups[g + 1..].iter().find_map(|l| l.first())).map_or(-1, |c| c.0)
+    } else {
+        groups[g][..i].iter().rev().find(other).or_else(|| groups[..g].iter().rev().find_map(|l| l.last())).map_or(-1, |c| c.0)
+    }
+}
+
 fn wide_pages(dimensions: &Value, pages: i64) -> Vec<bool> {
     let mut wide = vec![false; pages.max(0) as usize];
     for d in dimensions.as_array().into_iter().flatten() {
@@ -601,7 +622,20 @@ impl Kavita {
             format!("/api/Reader/next-chapter?seriesId={series_id}&volumeId={volume_id}&currentChapterId={chapter_id}"),
             format!("/api/Reader/prev-chapter?seriesId={series_id}&volumeId={volume_id}&currentChapterId={chapter_id}"),
         );
-        let (next, prev) = tokio::join!(self.json(Method::GET, &next_path, None), self.json(Method::GET, &prev_path, None));
+        let detail_path = format!("/api/Series/series-detail?seriesId={series_id}");
+        let (next, prev, detail) =
+            tokio::join!(self.json(Method::GET, &next_path, None), self.json(Method::GET, &prev_path, None), self.json(Method::GET, &detail_path, None));
+        // L'ordre de la fiche : les chapitres de chaque volume, puis ceux hors volume (voir past_duplicates).
+        let detail = detail.unwrap_or(Value::Null);
+        let numbered = |list: &Value| -> Vec<(i64, String)> {
+            list.as_array().into_iter().flatten().filter_map(|c| self.chapter(c)).map(|c| (c.id, c.number)).collect()
+        };
+        let mut groups: Vec<Vec<(i64, String)>> = detail["volumes"].as_array().into_iter().flatten().map(|v| numbered(&v["chapters"])).collect();
+        groups.push(numbered(&detail["chapters"]));
+        let neighbour = |answer: Result<Value>, forward: bool| {
+            past_duplicates(&groups, chapter_id, answer.ok().and_then(|v| v.as_i64()).unwrap_or(-1), forward)
+        };
+        let (next_chapter, prev_chapter) = (neighbour(next, true), neighbour(prev, false));
         let pages = int(&info["pages"]);
         // Chapitre fini : on le relit depuis le début.
         let read = progress.ok().map(|p| int(&p["pageNum"])).unwrap_or(0);
@@ -620,8 +654,8 @@ impl Kavita {
             format,
             page_url: self.image(&format!("/api/Reader/image?chapterId={chapter_id}&page={{page}}&extractPdf={}", format == "pdf")),
             resume_page,
-            next_chapter: next.ok().and_then(|v| v.as_i64()).unwrap_or(-1),
-            prev_chapter: prev.ok().and_then(|v| v.as_i64()).unwrap_or(-1),
+            next_chapter,
+            prev_chapter,
             wide: wide_pages(&info["pageDimensions"], pages),
         })
     }
@@ -990,6 +1024,33 @@ mod tests {
         assert!(bodies.iter().all(|b| b["statements"][0]["value"] == "1"));
     }
 
+    #[test]
+    fn chapitre_voisin_sans_boucle_sur_un_doublon() {
+        let c = |id: i64, n: &str| (id, n.to_string());
+        // Un volume (1, 2), puis hors volume : 93, 94 en double, 95 en double, 96.
+        let groups = vec![vec![c(1, "1"), c(2, "2"), c(3, "2")], vec![c(930, "93"), c(940, "94"), c(941, "94"), c(950, "95"), c(951, "95"), c(960, "96")]];
+        // Kavita répond le doublon, ou le chapitre lui-même : on passe au numéro suivant.
+        assert_eq!(past_duplicates(&groups, 940, 941, true), 950);
+        assert_eq!(past_duplicates(&groups, 941, 941, true), 950);
+        assert_eq!(past_duplicates(&groups, 941, 940, true), 950);
+        // De même vers l'arrière.
+        assert_eq!(past_duplicates(&groups, 941, 940, false), 930);
+        assert_eq!(past_duplicates(&groups, 940, 940, false), 930);
+        // Une réponse d'un autre numéro est gardée, même si elle n'est pas la voisine de la fiche.
+        assert_eq!(past_duplicates(&groups, 940, 950, true), 950);
+        assert_eq!(past_duplicates(&groups, 930, 940, true), 940);
+        assert_eq!(past_duplicates(&groups, 960, -1, true), -1);
+        assert_eq!(past_duplicates(&groups, 940, 2, false), 2);
+        // Doublon en fin de volume : le premier chapitre du groupe suivant ; en début de liste : rien avant.
+        assert_eq!(past_duplicates(&groups, 2, 3, true), 930);
+        assert_eq!(past_duplicates(&groups, 3, 3, true), 930);
+        assert_eq!(past_duplicates(&[vec![c(1, "1"), c(2, "1")]], 2, 1, false), -1);
+        assert_eq!(past_duplicates(&[vec![c(1, "1"), c(2, "1")]], 1, 2, true), -1);
+        // Chapitre sans numéro, ou absent de la fiche : la réponse de Kavita.
+        assert_eq!(past_duplicates(&[vec![c(1, ""), c(2, "")]], 1, 2, true), 2);
+        assert_eq!(past_duplicates(&groups, 7, 7, true), 7);
+    }
+
     #[tokio::test]
     async fn chapitre_et_progression() {
         let (base, log) = faux_kavita().await;
@@ -998,6 +1059,8 @@ mod tests {
         // Chapitre déjà fini (20 pages lues sur 20) : relu depuis le début.
         assert_eq!(c.resume_page, 0);
         assert_eq!((c.format, c.next_chapter, c.prev_chapter), ("pdf", 1009, -1));
+        // Kavita désigne comme suivant le chapitre lu lui-même (doublon) : pas de suivant, plutôt qu'une boucle.
+        assert_eq!(k.chapter_info(1009).await.unwrap().next_chapter, -1);
         // Sous le nom de la série : le titre du chapitre, puis son volume et son numéro.
         assert_eq!(c.title, "Le départ — Volume 1 Chapitre 1");
         // Page 4 en largeur ; une page hors du chapitre est ignorée.
