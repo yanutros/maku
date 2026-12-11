@@ -555,7 +555,9 @@
     flex: 1 1 0;
     min-width: 0;
     padding: 0 4px;
+    overflow: hidden;
     font-size: 12.5px;
+    text-overflow: ellipsis;
   }
 
   .count {

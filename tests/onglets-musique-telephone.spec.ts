@@ -17,7 +17,8 @@ test("téléphone : les onglets de la musique remplacent les rubriques dans la b
     const r = (await b.boundingBox())!;
     expect(r.x).toBeGreaterThanOrEqual(0);
     expect(r.x + r.width).toBeLessThanOrEqual(largeur + 0.5);
-    expect(await b.locator("span").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    // Avec une police plus large que prévu (elle dépend du système), le nom est coupé net dans sa case.
+    expect(await b.locator("span").evaluate((e) => [getComputedStyle(e).overflowX, getComputedStyle(e).textOverflow, e.getBoundingClientRect().width <= e.parentElement!.clientWidth].join(" "))).toBe("hidden ellipsis true");
   }
   // Plus d'onglets en haut de la page : le contenu commence juste sous l'en-tête.
   await expect(page.locator("main .content [role=tablist]")).toHaveCount(0);

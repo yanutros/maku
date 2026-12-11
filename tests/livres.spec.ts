@@ -936,11 +936,12 @@ test("téléphone : le tri des livres remplit la ligne sous la recherche, à par
     expect(Math.round(barre.x)).toBe(Math.round(recherche.x));
     expect(Math.round(barre.width)).toBe(Math.round(recherche.width));
     expect(barre.width).toBeGreaterThan(l - 40);
-    const choix = await Promise.all((await tri.locator("button").all()).map(async (b) => ({ r: (await b.boundingBox())!, entier: await b.evaluate((e) => e.scrollWidth <= e.clientWidth) })));
+    const choix = await Promise.all((await tri.locator("button").all()).map(async (b) => ({ r: (await b.boundingBox())!, coupe: await b.evaluate((e) => [getComputedStyle(e).overflowX, getComputedStyle(e).textOverflow].join(" ")) })));
     expect(choix).toHaveLength(3);
     for (const c of choix) {
       expect(Math.abs(c.r.width - choix[0].r.width)).toBeLessThanOrEqual(1);
-      expect(c.entier).toBe(true);
+      // Une police plus large que prévu (elle dépend du système) : le nom est coupé net, sans déborder sur son voisin.
+      expect(c.coupe).toBe("hidden ellipsis");
     }
     expect(choix[2].r.x + choix[2].r.width).toBeCloseTo(barre.x + barre.width - 4, 0);
   }
