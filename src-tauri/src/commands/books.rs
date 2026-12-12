@@ -32,7 +32,7 @@ pub async fn kavita_configure(state: State<'_, AppState>, url: String, key: Stri
         return Ok(None);
     }
     let k = Kavita::new(state.http.clone(), &url, &key)?;
-    k.libraries().await?;
+    k.check().await?;
     let base = k.base().to_owned();
     let key = key.trim().to_owned();
     state.update_cfg(|c| {

@@ -97,7 +97,10 @@
     "sessionExpired": "Seerr session expired: sign in again in Settings.",
     "pluginNoAccount": "Your account has no Seerr account. The administrator needs to import it into Seerr, or link it in the Maku plugin settings in Jellyfin.",
     "notSeerr": "No Seerr answers at this address: check the Seerr address (the requests site, not the server).",
-    "loginRefusedAccount": "Seerr refused the sign-in ({{status}}): check your username and password. Your account must also have been imported into Seerr by the administrator."
+    "loginRefusedAccount": "Seerr refused the sign-in ({{status}}): check your username and password. Your account must also have been imported into Seerr by the administrator.",
+    "forbidden": "Your Seerr account is not allowed to do this: the administrator can grant it in Seerr.",
+    "passwordLoginOff": "This Seerr does not accept password sign-in: the administrator must allow it in Seerr (Settings → Users).",
+    "mediaLoginOff": "This Seerr does not accept sign-in with the server account: the administrator must allow it in Seerr (Settings → Users)."
   },
   "tracearr": {
     "invalidUrl": "Invalid Tracearr address: {{url}}",
@@ -115,7 +118,8 @@
     "jellyfinOnly": "This sign-in is for Jellyfin accounts only.",
     "memberLoginOffEmby": "This Tracearr doesn't accept member sign-in through Emby: it needs Tracearr 3.3 or later, turned on by the administrator: Settings → Sign in.",
     "embyOnly": "This sign-in is for Emby accounts only.",
-    "embyNeedsPassword": "With Emby, sign in to Tracearr with your Emby username and password: Settings › Services."
+    "embyNeedsPassword": "With Emby, sign in to Tracearr with your Emby username and password: Settings › Services.",
+    "ssoOnly": "This Tracearr only accepts the single sign-on (SSO) chosen by its administrator: Maku cannot sign in with the server account."
   },
   "update": {
     "invalidName": "invalid package name",
@@ -229,7 +233,8 @@
     "replied": "Kavita replied {{status}}",
     "notFound": "Series not found in Kavita",
     "notConfigured": "Kavita is not connected (Settings › Services)",
-    "relayFailed": "Maku Server could not do it: {{error}}"
+    "relayFailed": "Maku Server could not do it: {{error}}",
+    "tooOld": "This Kavita runs version {{version}}: Maku needs Kavita 0.8.9 or later."
   },
   "subtitles": {
     "notAdded": "The server didn't add these subtitles. Try again, or pick other ones.",

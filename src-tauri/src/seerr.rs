@@ -120,6 +120,12 @@ fn is_seerr(public: &Value) -> bool {
     public.get("initialized").is_some_and(Value::is_boolean)
 }
 
+/// Ce moyen de connexion (`localLogin` : par mot de passe ; `mediaServerLogin` : avec le compte du serveur) est-il
+/// ouvert ? Un Seerr qui n'en dit rien (version d'avant) est réputé l'accepter.
+fn login_allowed(public: &Value, method: &str) -> bool {
+    public[method].as_bool().unwrap_or(true)
+}
+
 impl Seerr {
     fn new(base: &str, plex_token: Option<String>, saved_cookies: Option<&str>, relay: Option<crate::maku_server::Relay>) -> Result<Self> {
         let plugin = relay.as_ref().is_some_and(|r| r.is_plugin());
@@ -169,9 +175,14 @@ impl Seerr {
         }
         // Seerr ne gère qu'un type de serveur : 2 Jellyfin, 3 Emby. Un Seerr prévu pour Plex
         // accepte encore ses comptes locaux (adresse e-mail et mot de passe).
-        let (path, body) = match public["mediaServerType"].as_u64() {
-            Some(2 | 3) => ("/auth/jellyfin", json!({ "username": username, "password": password })),
-            _ => ("/auth/local", json!({ "email": username, "password": password })),
+        let media_server = matches!(public["mediaServerType"].as_u64(), Some(2 | 3)) && login_allowed(&public, "mediaServerLogin");
+        let (path, body) = if media_server {
+            ("/auth/jellyfin", json!({ "username": username, "password": password }))
+        } else if login_allowed(&public, "localLogin") {
+            ("/auth/local", json!({ "email": username, "password": password }))
+        } else {
+            // L'administrateur a fermé la connexion par mot de passe : inutile d'accuser l'identifiant.
+            bail!(crate::i18n::tr("seerr.passwordLoginOff"));
         };
         let resp = seerr.builder(Method::POST, path).json(&body).send().await?;
         if !resp.status().is_success() {
@@ -199,8 +210,12 @@ impl Seerr {
 
     async fn login(&self) -> Result<()> {
         let Some(token) = &self.plex_token else { bail!(crate::i18n::tr("seerr.sessionExpired")) };
-        if !is_seerr(&self.prepare().await?) {
+        let public = self.prepare().await?;
+        if !is_seerr(&public) {
             bail!(crate::i18n::tr("seerr.notSeerr"));
+        }
+        if !login_allowed(&public, "mediaServerLogin") {
+            bail!(crate::i18n::tr("seerr.mediaLoginOff"));
         }
         let resp = self
             .builder(Method::POST, "/auth/plex")
@@ -237,6 +252,11 @@ impl Seerr {
         }
     }
 
+    /// La session est-elle ouverte ? (`/auth/me` ne demande aucun droit.)
+    async fn signed_in(&self) -> bool {
+        self.builder(Method::GET, "/auth/me").send().await.is_ok_and(|r| r.status().is_success())
+    }
+
     /// Envoie une requête et rouvre la session une fois si elle a expiré.
     async fn request(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Response> {
         let mut relogged = false;
@@ -249,6 +269,11 @@ impl Seerr {
             let status = resp.status();
             // Par le plugin, pas de session à rouvrir : le refus est définitif (compte Seerr introuvable…).
             if (status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN) && !relogged && !self.plugin {
+                // Seerr répond 403 sans session comme sans le droit requis. Session encore ouverte : c'est un
+                // droit qui manque, et la rouvrir n'y changerait rien (ou dirait à tort qu'elle a expiré).
+                if status == StatusCode::FORBIDDEN && self.signed_in().await {
+                    bail!(crate::i18n::tr("seerr.forbidden"));
+                }
                 relogged = true;
                 self.login().await?;
                 continue;
@@ -1016,6 +1041,18 @@ mod tests {
                     } else {
                         ("401 Unauthorized", "", r#"{"message":"Unauthorized"}"#.to_owned())
                     }
+                } else if text.starts_with("POST /api/v1/auth/plex") {
+                    ("200 OK", "Set-Cookie: connect.sid=abc; Path=/; HttpOnly\r\n", "{}".to_owned())
+                } else if text.starts_with("GET /api/v1/auth/me") || text.starts_with("GET /api/v1/discover") {
+                    // Ouvert à toute session, sans droit particulier.
+                    if text.contains("connect.sid=abc") {
+                        ("200 OK", "", r#"{"results":[]}"#.to_owned())
+                    } else {
+                        ("403 Forbidden", "", r#"{"message":"You do not have permission to access this endpoint"}"#.to_owned())
+                    }
+                } else if text.starts_with("GET /api/v1/user") {
+                    // Réservé à un droit que ce compte n'a pas : le même refus que sans session.
+                    ("403 Forbidden", "", r#"{"message":"You do not have permission to access this endpoint"}"#.to_owned())
                 } else {
                     ("404 Not Found", "", "{}".to_owned())
                 };
@@ -1050,5 +1087,41 @@ mod tests {
         assert_eq!(wrong, crate::i18n::tr("seerr.notSeerr"));
         let other = fake(json!({ "ServerName": "Salon", "Version": "12.4.0" })).await;
         assert_eq!(Seerr::connect_jellyfin(&other, "moi", "secret", None).await.err().unwrap().to_string(), crate::i18n::tr("seerr.notSeerr"));
+    }
+
+    #[tokio::test]
+    async fn refus_de_droit_distingue_d_une_session_expiree() {
+        let base = fake(json!({ "initialized": true, "mediaServerType": 1 })).await;
+        // Session ouverte, droit manquant : dit tel quel, sans parler de session expirée ni se reconnecter.
+        let seerr = Seerr::new(&base, None, Some("connect.sid=abc"), None).unwrap();
+        let denied = seerr.request(Method::GET, "/user", None).await.err().unwrap().to_string();
+        assert_eq!(denied, crate::i18n::tr("seerr.forbidden"));
+        // Session expirée, compte Plex : rouverte, et l'appel repris.
+        let seerr = Seerr::new(&base, Some("jeton".into()), None, None).unwrap();
+        assert!(seerr.request(Method::GET, "/discover/trending", None).await.is_ok());
+        assert_eq!(seerr.saved_cookies().as_deref(), Some("connect.sid=abc"));
+        // Session expirée, sans compte Plex : à rouvrir dans les réglages.
+        let seerr = Seerr::new(&base, None, None, None).unwrap();
+        let expired = seerr.request(Method::GET, "/discover/trending", None).await.err().unwrap().to_string();
+        assert_eq!(expired, crate::i18n::tr("seerr.sessionExpired"));
+    }
+
+    #[tokio::test]
+    async fn moyen_de_connexion_ferme_par_l_administrateur() {
+        // Seerr pour Plex, connexion par mot de passe fermée : dit tel quel, sans accuser l'identifiant.
+        let closed = fake(json!({ "initialized": true, "mediaServerType": 1, "localLogin": false })).await;
+        assert_eq!(Seerr::connect_jellyfin(&closed, "moi", "secret", None).await.err().unwrap().to_string(), crate::i18n::tr("seerr.passwordLoginOff"));
+        // Seerr pour Emby, connexion par le serveur fermée : le compte local de Seerr est essayé à la place.
+        let local = fake(json!({ "initialized": true, "mediaServerType": 3, "mediaServerLogin": false, "localLogin": true })).await;
+        let refused = Seerr::connect_jellyfin(&local, "moi", "secret", None).await.err().unwrap().to_string();
+        assert_eq!(refused, crate::i18n::tr_with("seerr.loginRefusedAccount", &[("status", "404 Not Found")]));
+        // Les deux fermées : rien à essayer.
+        let none = fake(json!({ "initialized": true, "mediaServerType": 3, "mediaServerLogin": false, "localLogin": false })).await;
+        assert_eq!(Seerr::connect_jellyfin(&none, "moi", "secret", None).await.err().unwrap().to_string(), crate::i18n::tr("seerr.passwordLoginOff"));
+        // Compte Plex, connexion par le serveur fermée.
+        let seerr = Seerr::new(&none, Some("jeton".into()), None, None).unwrap();
+        assert_eq!(seerr.login().await.err().unwrap().to_string(), crate::i18n::tr("seerr.mediaLoginOff"));
+        // Un Seerr qui n'en dit rien les accepte.
+        assert!(login_allowed(&json!({ "initialized": true }), "localLogin"));
     }
 }

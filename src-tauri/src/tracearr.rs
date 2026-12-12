@@ -228,6 +228,9 @@ impl Tracearr {
             .await
             .map_err(|e| anyhow!(crate::i18n::tr_with("tracearr.unreachable", &[("error", &e.to_string())])))?;
         if !resp.status().is_success() {
+            if self.sso_only().await {
+                bail!(crate::i18n::tr("tracearr.ssoOnly"));
+            }
             bail!(crate::i18n::tr_with("tracearr.loginRefused", &[("status", &resp.status().to_string())]));
         }
         let login: LoginStart = resp.json().await?;
@@ -242,7 +245,7 @@ impl Tracearr {
     /// serveur, Maku le valide avec la session Jellyfin de l'utilisateur, puis Tracearr ouvre la sienne.
     /// `server_name` : nom du serveur Jellyfin, pour le retrouver parmi ceux de Tracearr.
     pub async fn jellyfin_login(&self, server_name: &str, jellyfin: &crate::jellyfin::JellyfinServer) -> Result<()> {
-        let status = self.post_or_get(Method::GET, "/setup/status?all=true", None).await?;
+        let status = self.member_status("jellyfin").await?;
         let server = pick_member_server(&member_servers(&status, "jellyfin"), server_name, "tracearr.memberLoginOff")?;
         if !quick_connect_on(server) {
             bail!(crate::i18n::tr("tracearr.quickConnectOff"));
@@ -271,11 +274,12 @@ impl Tracearr {
         bail!(crate::i18n::tr("tracearr.refused"))
     }
 
-    /// Connexion d'un compte Emby (Tracearr 3.3 et suivants) : par son identifiant et son mot de passe, envoyés à
+    /// Connexion d'un compte Emby (la route existe depuis Tracearr 2.8 ; `passwordSignIn`, qui dit si elle est
+    /// ouverte, depuis la 3.3) : par son identifiant et son mot de passe, envoyés à
     /// Tracearr qui les vérifie auprès du serveur Emby. Maku ne les garde pas : seule la session de Tracearr l'est.
     /// `server_name` : nom du serveur Emby, pour le retrouver parmi ceux de Tracearr.
     pub async fn emby_login(&self, server_name: &str, username: &str, password: &str) -> Result<()> {
-        let status = self.post_or_get(Method::GET, "/setup/status?all=true", None).await?;
+        let status = self.member_status("emby").await?;
         let server = pick_member_server(&member_servers(&status, "emby"), server_name, "tracearr.memberLoginOffEmby")?;
         if server["passwordSignIn"].as_bool() == Some(false) {
             bail!(crate::i18n::tr("tracearr.memberLoginOffEmby"));
@@ -284,6 +288,23 @@ impl Tracearr {
         self.post_or_get(Method::POST, "/auth/emby/sign-in", Some(json!({ "serverId": server_id, "username": username.trim(), "password": password })))
             .await?;
         Ok(())
+    }
+
+    /// Ce que Tracearr propose pour se connecter, tous serveurs compris (`?all`). Aucun serveur de ce type : si
+    /// c'est parce que Tracearr n'accepte que la connexion unique, le dire, plutôt que d'envoyer l'administrateur
+    /// activer une connexion des membres qui n'y changerait rien.
+    async fn member_status(&self, kind: &str) -> Result<Value> {
+        let status = self.post_or_get(Method::GET, "/setup/status?all=true", None).await?;
+        if member_servers(&status, kind).is_empty() && self.sso_only().await {
+            bail!(crate::i18n::tr("tracearr.ssoOnly"));
+        }
+        Ok(status)
+    }
+
+    /// Tracearr n'accepte-t-il que la connexion unique (SSO) ? Il ne le dit que sans `?all`, qui montre les autres
+    /// moyens à un administrateur dont le fournisseur d'identité est en panne.
+    async fn sso_only(&self) -> bool {
+        self.post_or_get(Method::GET, "/setup/status", None).await.is_ok_and(|s| s["authMethods"]["ssoOnly"].as_bool() == Some(true))
     }
 
     /// Appel de connexion : la réponse en JSON, ou le message d'erreur de Tracearr.
@@ -927,5 +948,31 @@ mod tests {
         );
         assert_eq!(rating_key_of("/library/metadata/12/thumb").as_deref(), Some("12"));
         assert_eq!(rating_key_of("https://image.tmdb.org/x.jpg"), None);
+    }
+
+    #[tokio::test]
+    async fn connexion_unique_imposee() {
+        // Sans « ?all », Tracearr dit qu'il n'accepte que la connexion unique ; avec, il ne propose aucun serveur.
+        let sso = |only: bool| {
+            fake_http(move |text, _| {
+                if text.starts_with("GET /api/v1/setup/status?all=true") {
+                    ("200 OK", String::new(), json!({ "memberLoginServers": [] }).to_string())
+                } else if text.starts_with("GET /api/v1/setup/status ") {
+                    ("200 OK", String::new(), json!({ "authMethods": { "ssoOnly": only } }).to_string())
+                } else {
+                    ("403 Forbidden", String::new(), "{}".to_owned())
+                }
+            })
+        };
+        let t = Tracearr::new(&sso(true).await, None, None).unwrap();
+        let only = crate::i18n::tr("tracearr.ssoOnly");
+        assert_eq!(t.emby_login("Salon", "moi", "secret").await.err().unwrap().to_string(), only);
+        assert_eq!(t.member_status("jellyfin").await.err().unwrap().to_string(), only);
+        assert_eq!(t.start_login().await.err().unwrap().to_string(), only);
+        // Connexion des membres simplement fermée : les messages d'avant.
+        let t = Tracearr::new(&sso(false).await, None, None).unwrap();
+        assert_eq!(t.emby_login("Salon", "moi", "secret").await.err().unwrap().to_string(), crate::i18n::tr("tracearr.memberLoginOffEmby"));
+        assert!(t.member_status("jellyfin").await.is_ok());
+        assert_eq!(t.start_login().await.err().unwrap().to_string(), crate::i18n::tr_with("tracearr.loginRefused", &[("status", "403 Forbidden")]));
     }
 }

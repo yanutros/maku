@@ -97,7 +97,10 @@
     "sessionExpired": "Session Seerr expirée : reconnecte-toi dans les Réglages.",
     "pluginNoAccount": "Votre compte n'a pas de compte Seerr. L'administrateur doit l'importer dans Seerr, ou le lier dans les réglages du plugin Maku de Jellyfin.",
     "notSeerr": "Aucun Seerr ne répond à cette adresse : vérifie l'adresse de Seerr (celle du site des demandes, pas celle du serveur).",
-    "loginRefusedAccount": "Seerr a refusé la connexion ({{status}}) : vérifie ton identifiant et ton mot de passe. Ton compte doit aussi avoir été importé dans Seerr par l'administrateur."
+    "loginRefusedAccount": "Seerr a refusé la connexion ({{status}}) : vérifie ton identifiant et ton mot de passe. Ton compte doit aussi avoir été importé dans Seerr par l'administrateur.",
+    "forbidden": "Ton compte Seerr n'a pas le droit de faire cela : l'administrateur peut te l'accorder dans Seerr.",
+    "passwordLoginOff": "Ce Seerr n'accepte pas la connexion par mot de passe : l'administrateur doit l'autoriser dans Seerr (Réglages → Utilisateurs).",
+    "mediaLoginOff": "Ce Seerr n'accepte pas la connexion avec le compte du serveur : l'administrateur doit l'autoriser dans Seerr (Réglages → Utilisateurs)."
   },
   "tracearr": {
     "invalidUrl": "Adresse Tracearr invalide : {{url}}",
@@ -115,7 +118,8 @@
     "jellyfinOnly": "Cette connexion est réservée aux comptes Jellyfin.",
     "memberLoginOffEmby": "Ce Tracearr n'accepte pas la connexion des membres par Emby : il faut Tracearr 3.3 ou plus, et que l'administrateur l'active : Réglages → Se connecter.",
     "embyOnly": "Cette connexion est réservée aux comptes Emby.",
-    "embyNeedsPassword": "Avec Emby, la connexion à Tracearr se fait avec ton identifiant et ton mot de passe Emby : Réglages › Services."
+    "embyNeedsPassword": "Avec Emby, la connexion à Tracearr se fait avec ton identifiant et ton mot de passe Emby : Réglages › Services.",
+    "ssoOnly": "Ce Tracearr n'accepte que la connexion unique (SSO) choisie par son administrateur : Maku ne peut pas s'y connecter avec le compte du serveur."
   },
   "update": {
     "invalidName": "nom de paquet invalide",
@@ -229,7 +233,8 @@
     "replied": "Kavita a répondu {{status}}",
     "notFound": "Série introuvable dans Kavita",
     "notConfigured": "Kavita n'est pas connecté (Réglages › Services)",
-    "relayFailed": "Maku Server n'a pas pu le faire : {{error}}"
+    "relayFailed": "Maku Server n'a pas pu le faire : {{error}}",
+    "tooOld": "Ce Kavita est en version {{version}} : Maku demande Kavita 0.8.9 ou plus récent."
   },
   "subtitles": {
     "notAdded": "Le serveur n'a pas ajouté ce sous-titre. Réessaie, ou choisis-en un autre.",

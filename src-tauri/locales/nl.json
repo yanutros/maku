@@ -97,7 +97,10 @@
     "sessionExpired": "Seerr-sessie verlopen: meld je opnieuw aan in Instellingen.",
     "pluginNoAccount": "Je account heeft geen Seerr-account. De beheerder moet het in Seerr importeren of koppelen in de instellingen van de Maku-plugin in Jellyfin.",
     "notSeerr": "Op dit adres antwoordt geen Seerr: controleer het Seerr-adres (dat van de verzoekensite, niet dat van de server).",
-    "loginRefusedAccount": "Seerr weigerde de aanmelding ({{status}}): controleer je gebruikersnaam en wachtwoord. Je account moet ook door de beheerder in Seerr zijn geïmporteerd."
+    "loginRefusedAccount": "Seerr weigerde de aanmelding ({{status}}): controleer je gebruikersnaam en wachtwoord. Je account moet ook door de beheerder in Seerr zijn geïmporteerd.",
+    "forbidden": "Je Seerr-account mag dit niet doen: de beheerder kan het je in Seerr toestaan.",
+    "passwordLoginOff": "Deze Seerr accepteert geen aanmelding met wachtwoord: de beheerder moet dit in Seerr toestaan (Instellingen → Gebruikers).",
+    "mediaLoginOff": "Deze Seerr accepteert geen aanmelding met het serveraccount: de beheerder moet dit in Seerr toestaan (Instellingen → Gebruikers)."
   },
   "tracearr": {
     "invalidUrl": "Ongeldig Tracearr-adres: {{url}}",
@@ -115,7 +118,8 @@
     "jellyfinOnly": "Deze aanmelding is alleen voor Jellyfin-accounts.",
     "memberLoginOffEmby": "Deze Tracearr staat aanmelden van leden via Emby niet toe: daarvoor is Tracearr 3.3 of nieuwer nodig, ingeschakeld door de beheerder: Instellingen → Aanmelden.",
     "embyOnly": "Deze aanmelding is alleen voor Emby-accounts.",
-    "embyNeedsPassword": "Met Emby meld je je bij Tracearr aan met je Emby-gebruikersnaam en wachtwoord: Instellingen › Diensten."
+    "embyNeedsPassword": "Met Emby meld je je bij Tracearr aan met je Emby-gebruikersnaam en wachtwoord: Instellingen › Diensten.",
+    "ssoOnly": "Deze Tracearr accepteert alleen de eenmalige aanmelding (SSO) die de beheerder heeft gekozen: Maku kan zich niet aanmelden met het serveraccount."
   },
   "update": {
     "invalidName": "ongeldige pakketnaam",
@@ -229,7 +233,8 @@
     "replied": "Kavita antwoordde {{status}}",
     "notFound": "Serie niet gevonden in Kavita",
     "notConfigured": "Kavita is niet verbonden (Instellingen › Diensten)",
-    "relayFailed": "Maku Server kon het niet uitvoeren: {{error}}"
+    "relayFailed": "Maku Server kon het niet uitvoeren: {{error}}",
+    "tooOld": "Deze Kavita draait versie {{version}}: Maku heeft Kavita 0.8.9 of nieuwer nodig."
   },
   "subtitles": {
     "notAdded": "De server heeft deze ondertitels niet toegevoegd. Probeer het opnieuw of kies andere.",

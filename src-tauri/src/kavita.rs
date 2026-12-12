@@ -382,6 +382,16 @@ pub fn clean_url(url: &str) -> Result<String> {
     Ok(base)
 }
 
+/// Première version de Kavita qui accepte la clé dans l'en-tête `x-api-key`.
+const MIN_VERSION: [u32; 3] = [0, 8, 9];
+
+/// La version (« 0.8.6.2 ») est-elle antérieure à celle qu'il faut ?
+fn too_old(version: &str) -> bool {
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let found: [u32; 3] = std::array::from_fn(|_| parts.next().unwrap_or(0));
+    found < MIN_VERSION
+}
+
 impl Kavita {
     pub fn new(http: Client, url: &str, key: &str) -> Result<Self> {
         let key = key.trim();
@@ -466,6 +476,26 @@ impl Kavita {
     }
 
     /// Bibliothèques auxquelles le compte a accès.
+    /// Vérifie l'adresse et la clé. Clé refusée par un Kavita d'avant la 0.8.9, qui ne connaît pas l'en-tête
+    /// `x-api-key` : c'est la version qu'il faut changer, pas la clé.
+    pub async fn check(&self) -> Result<()> {
+        let Err(error) = self.libraries().await else { return Ok(()) };
+        if error.to_string() == crate::i18n::tr("kavita.refused") {
+            if let Some(version) = self.version().await.filter(|v| too_old(v)) {
+                bail!(crate::i18n::tr_with("kavita.tooOld", &[("version", &version)]));
+            }
+        }
+        Err(error)
+    }
+
+    /// Version de Kavita, par la route des extensions : la seule que les anciennes versions ouvrent à une clé.
+    async fn version(&self) -> Option<String> {
+        let url = format!("{}/api/Plugin/version?apiKey={}", self.base, self.key);
+        let resp = self.http.get(url).headers(self.relay.clone()).send().await.ok()?;
+        let text = resp.status().is_success().then_some(resp.text().await.ok()?)?;
+        Some(text.trim().trim_matches('"').to_owned()).filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
+    }
+
     pub async fn libraries(&self) -> Result<Vec<BookLibrary>> {
         let v = self.json(Method::GET, "/api/Library/libraries", None).await?;
         Ok(v.as_array()
@@ -862,7 +892,21 @@ mod tests {
                     }
                     seen.lock().unwrap().push((method, target.clone(), key.clone(), body));
                     let path = target.split('?').next().unwrap_or_default();
-                    let (status, extra, reply): (&str, &str, &str) = if key != "cle-ok" {
+                    let (status, extra, reply): (&str, &str, &str) = if path == "/api/Plugin/version" {
+                        // La clé dans l'adresse, comme avant la 0.8.9.
+                        if target.contains("apiKey=cle-ancienne") {
+                            ("200 OK", "", "\"0.8.6.2\"")
+                        } else if target.contains("apiKey=cle-page") {
+                            // Autre chose qu'un Kavita répond à cette adresse.
+                            ("200 OK", "", "<html>0.1</html>")
+                        } else if target.contains("apiKey=cle-vide") {
+                            ("200 OK", "", "")
+                        } else if target.contains("apiKey=cle-recente") {
+                            ("200 OK", "", "0.9.1.4")
+                        } else {
+                            ("401 Unauthorized", "", "")
+                        }
+                    } else if key != "cle-ok" {
                         ("401 Unauthorized", "", "")
                     } else {
                         match path {
@@ -1204,6 +1248,30 @@ mod tests {
         Kavita::new(Client::new(), &base, "cle-ok").unwrap().through(relay).libraries().await.unwrap();
         let log = log.lock().unwrap();
         assert!(log.iter().any(|r| r.0 == "JETON" && r.2 == "jeton-plex"), "{log:?}");
+    }
+
+    #[tokio::test]
+    async fn kavita_trop_ancien_dit_tel_quel() {
+        let (base, _) = faux_kavita().await;
+        let check = |key: &'static str| {
+            let base = base.clone();
+            async move { Kavita::new(Client::new(), &base, key).unwrap().check().await.map_err(|e| e.to_string()) }
+        };
+        assert_eq!(check("cle-ok").await, Ok(()));
+        // Clé refusée par l'en-tête, mais reconnue par un Kavita ancien : c'est la version.
+        assert_eq!(check("cle-ancienne").await, Err(crate::i18n::tr_with("kavita.tooOld", &[("version", "0.8.6.2")])));
+        // Kavita récent, ou clé inconnue : c'est bien la clé.
+        assert_eq!(check("cle-recente").await, Err(crate::i18n::tr("kavita.refused")));
+        assert_eq!(check("cle-fausse").await, Err(crate::i18n::tr("kavita.refused")));
+        // Une réponse qui n'est pas un numéro de version n'est pas répétée à l'utilisateur.
+        assert_eq!(check("cle-page").await, Err(crate::i18n::tr("kavita.refused")));
+        assert_eq!(check("cle-vide").await, Err(crate::i18n::tr("kavita.refused")));
+        for old in ["0.8.8", "0.8.8.9", "0.7.14", "0.8"] {
+            assert!(too_old(old), "{old}");
+        }
+        for recent in ["0.8.9", "0.8.9.1", "0.9.1.4", "0.10.0", "1.0"] {
+            assert!(!too_old(recent), "{recent}");
+        }
     }
 
     #[test]
