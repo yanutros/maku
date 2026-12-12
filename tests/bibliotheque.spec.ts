@@ -307,3 +307,41 @@ test("collections : bandeau des lettres sur ordinateur (lettres sans collection 
   // Démo : « Science-fiction » et « Soirées d'été », toutes deux en S.
   await expect(page.locator(".letters button:not(:disabled)")).toHaveText(["S"]);
 });
+
+// Mesuré sur un téléviseur : quand la sélection fait apparaître une transformation sur une jaquette qui n'en avait
+// pas, le navigateur refait la mise en page de toute la grille à chaque flèche. Les jaquettes en ont donc une,
+// neutre, au repos ; et la case par défaut de la page n'est notée que sur une case.
+test("bibliothèque TV : une flèche ne touche que la case quittée et la case visée", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "navigation à la télécommande");
+  await ouvrir(page, info, "films");
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  await page.locator("[data-index='0']").focus();
+  const sansTransformation = (selecteur: string) =>
+    page.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => getComputedStyle(el).transform === "none").length, selecteur);
+  expect(await page.locator(".tv-grid .cell").count()).toBeGreaterThan(6);
+  expect(await sansTransformation(".tv-grid .cell .img")).toBe(0);
+  // La jaquette sélectionnée grossit toujours.
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".tv-grid .cell:focus .img")!).transform)).toBe("matrix(1.05, 0, 0, 1.05, 0, 0)");
+
+  const parDefaut = () => page.evaluate(() => [...document.querySelectorAll(".tv-grid [data-nav-default]")].map((el) => (el as HTMLElement).dataset.index));
+  expect(await parDefaut()).toEqual(["0"]);
+  await touche(page, "ArrowRight");
+  expect(await parDefaut()).toEqual(["1"]);
+  // Après un tri, la case à cet indice n'est plus la même jaquette : la marque la suit.
+  await page.getByRole("button", { name: "Par Titre" }).click();
+  await page.getByRole("menuitemradio", { name: "Année" }).click();
+  await expect(page.getByRole("button", { name: "Par Année" })).toBeVisible();
+  await expect.poll(parDefaut).toEqual(["1"]);
+});
+
+test("accueil TV : les jaquettes des rangées ont elles aussi une transformation neutre au repos", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "navigation à la télécommande");
+  await ouvrir(page, info, "accueil");
+  await expect(page.locator(".tv-rows .card").first()).toBeVisible();
+  const cartes = await page.evaluate(() => [...document.querySelectorAll(".tv-rows .card")].map((el) => getComputedStyle(el).transform));
+  expect(cartes.length).toBeGreaterThan(6);
+  expect(cartes.filter((t) => t === "none")).toEqual([]);
+  // La jaquette sélectionnée passe devant ses voisines, qui ont maintenant chacune leur propre plan.
+  await page.locator(".tv-rows .card").first().focus();
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".tv-rows .card:focus")!).zIndex)).toBe("1");
+});

@@ -26,6 +26,17 @@
   let index = $state(0);
   let root = $state<HTMLElement>();
 
+  // La case par défaut de la page (`data-nav-default`) : posée sur une seule case, plutôt que recalculée pour
+  // chacune à chaque flèche.
+  let marked: Element | null = null;
+  $effect(() => {
+    const el = cards.length ? (root?.querySelector(`[data-index="${index}"]`) ?? null) : null;
+    if (el === marked) return;
+    marked?.removeAttribute("data-nav-default");
+    el?.setAttribute("data-nav-default", "");
+    marked = el;
+  });
+
   // Au retour d'une fiche, la sélection par défaut est la jaquette qu'on avait quittée, dès que la
   // grille se dessine (voir Library.restore), pour ne pas passer par la première.
   let seeded = false;
@@ -111,7 +122,6 @@
       class="cell"
       data-index={i}
       data-key={card.key}
-      data-nav-default={i === index ? "" : undefined}
       onclick={card.open}
       use:menuable={card.item}
       aria-label={card.title}
@@ -272,6 +282,9 @@
     overflow: hidden;
     border-radius: 10px;
     background: var(--bg-elev);
+    /* Au repos, une transformation neutre : sans elle, la sélection en fait apparaître une, et le téléviseur
+       refait alors la mise en page de toute la grille à chaque flèche (mesuré : 4 fois plus long à 400 jaquettes). */
+    transform: scale(1);
     transition: transform 0.15s;
   }
 

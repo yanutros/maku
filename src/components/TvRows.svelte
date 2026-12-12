@@ -322,6 +322,9 @@
     border: none;
     border-radius: 10px;
     background: var(--bg-elev);
+    /* Au repos, une transformation neutre : sans elle, la sélection en fait apparaître une, et le téléviseur
+       refait alors la mise en page de toute la page à chaque flèche (voir TvGrid). */
+    transform: scale(1);
     transition: transform 0.15s;
   }
 
@@ -339,6 +342,8 @@
     outline: 3px solid var(--accent);
     outline-offset: 3px;
     transform: scale(1.05);
+    /* Devant ses voisines, qui ont maintenant chacune leur propre plan. */
+    z-index: 1;
   }
 
   /* Titre vu : une petite coche discrète dans le coin, sur un rond translucide, comme dans Plex. */
