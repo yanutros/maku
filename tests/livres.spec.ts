@@ -1003,14 +1003,17 @@ test("série Kavita : un chapitre présent en double n'a qu'une ligne, la plus a
   await ouvrir(page, info, "accueil&kavita");
 
   // La règle : un numéro, une ligne, à la place du premier ; le jumeau le plus avancé y est montré.
-  const fusion = (liste: [number, string, number][]) =>
+  const fusion = (liste: [number, string, number, number?][]) =>
     page.evaluate(async (l) => {
       const { mergeTwins } = await import(/* @vite-ignore */ "/src/lib/chapterLabel.ts" as string);
-      return mergeTwins(l.map(([id, number, pagesRead]) => ({ id, number, pagesRead }))).map((r: { chapter: { id: number }; twins: { id: number }[] }) => [r.chapter.id, r.twins.map((c) => c.id)]);
+      return mergeTwins(l.map(([id, number, pagesRead, volumeId = 9]) => ({ id, number, pagesRead, volumeId }))).map((r: { chapter: { id: number }; twins: { id: number }[] }) => [r.chapter.id, r.twins.map((c) => c.id)]);
     }, liste);
   expect(await fusion([[1, "1", 0], [2, " 2", 0], [3, "2", 7], [4, "3", 0], [5, "2 ", 9]])).toEqual([[1, [1]], [5, [2, 3, 5]], [4, [4]]]);
   // À égalité, le premier ; sans numéro, rien n'est regroupé.
   expect(await fusion([[1, "4", 3], [2, "4", 3], [3, "", 0], [4, "", 0]])).toEqual([[1, [1, 2]], [3, [3]], [4, [4]]]);
+
+  // La numérotation repart à 1 dans chaque volume : ce ne sont pas des doublons, seuls ceux d'un même volume le sont.
+  expect(await fusion([[1, "1", 0, 1], [2, "2", 0, 1], [3, "1", 0, 2], [4, "2", 5, 2], [5, "2", 0, 2], [6, "1", 0, 1]])).toEqual([[1, [1, 6]], [2, [2]], [3, [3]], [4, [4, 5]]]);
 
   // La fiche : le chapitre 6 existe en double dans la démonstration, le second lu à moitié.
   await ouvrirMangas(page);

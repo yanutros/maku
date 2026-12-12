@@ -178,8 +178,10 @@ fn chapter_label(info: &Value) -> String {
 /// Pages en largeur, d'après les dimensions que Kavita relève en préparant le chapitre.
 /// Chapitre voisin, sans tourner en rond sur un doublon. Quand deux chapitres portent le même numéro (deux fichiers
 /// pour un chapitre), Kavita répond l'un des deux, ou le chapitre lu lui-même : le lecteur n'en sortait plus. On
-/// saute alors au premier chapitre d'un autre numéro, dans l'ordre de la fiche (`groups` : les chapitres de chaque
+/// saute alors au premier chapitre d'un autre numéro, dans l'ordre de lecture (`groups` : les chapitres de chaque
 /// volume, puis ceux hors volume, avec leur numéro). Sans doublon, la réponse de Kavita est gardée telle quelle.
+/// D'après le code de Kavita, seul « suivant » boucle (il compare l'ordre de tri, égal pour deux jumeaux) ;
+/// « précédent » est rattrapé de la même façon, par précaution.
 fn past_duplicates(groups: &[Vec<(i64, String)>], current: i64, answer: i64, forward: bool) -> i64 {
     let Some((g, i)) = groups.iter().enumerate().find_map(|(g, list)| list.iter().position(|c| c.0 == current).map(|i| (g, i))) else {
         return answer;
@@ -195,6 +197,15 @@ fn past_duplicates(groups: &[Vec<(i64, String)>], current: i64, answer: i64, for
     } else {
         groups[g][..i].iter().rev().find(other).or_else(|| groups[..g].iter().rev().find_map(|l| l.last())).map_or(-1, |c| c.0)
     }
+}
+
+/// L'ordre de lecture d'une série : les chapitres de chaque volume, puis ceux hors volume. Le champ « chapters » de
+/// Kavita reprend aussi les chapitres des volumes : seuls ceux d'aucun volume forment le dernier groupe, sinon un
+/// doublon en fin de volume ramènerait au début de la série.
+fn reading_groups(mut volumes: Vec<Vec<(i64, String)>>, chapters: Vec<(i64, String)>) -> Vec<Vec<(i64, String)>> {
+    let loose = chapters.into_iter().filter(|c| !volumes.iter().flatten().any(|v| v.0 == c.0)).collect();
+    volumes.push(loose);
+    volumes
 }
 
 fn wide_pages(dimensions: &Value, pages: i64) -> Vec<bool> {
@@ -625,13 +636,11 @@ impl Kavita {
         let detail_path = format!("/api/Series/series-detail?seriesId={series_id}");
         let (next, prev, detail) =
             tokio::join!(self.json(Method::GET, &next_path, None), self.json(Method::GET, &prev_path, None), self.json(Method::GET, &detail_path, None));
-        // L'ordre de la fiche : les chapitres de chaque volume, puis ceux hors volume (voir past_duplicates).
         let detail = detail.unwrap_or(Value::Null);
         let numbered = |list: &Value| -> Vec<(i64, String)> {
             list.as_array().into_iter().flatten().filter_map(|c| self.chapter(c)).map(|c| (c.id, c.number)).collect()
         };
-        let mut groups: Vec<Vec<(i64, String)>> = detail["volumes"].as_array().into_iter().flatten().map(|v| numbered(&v["chapters"])).collect();
-        groups.push(numbered(&detail["chapters"]));
+        let groups = reading_groups(detail["volumes"].as_array().into_iter().flatten().map(|v| numbered(&v["chapters"])).collect(), numbered(&detail["chapters"]));
         let neighbour = |answer: Result<Value>, forward: bool| {
             past_duplicates(&groups, chapter_id, answer.ok().and_then(|v| v.as_i64()).unwrap_or(-1), forward)
         };
@@ -1022,6 +1031,21 @@ mod tests {
         assert!(bodies.iter().any(|b| b["statements"][1] == json!({ "comparison": 5, "field": 17, "value": "7,8" })));
         assert!(bodies.iter().any(|b| b["statements"][1] == json!({ "comparison": 5, "field": 18, "value": "3" })));
         assert!(bodies.iter().all(|b| b["statements"][0]["value"] == "1"));
+    }
+
+    #[test]
+    fn ordre_de_lecture_sans_reprendre_les_chapitres_des_volumes() {
+        let c = |id: i64, n: &str| (id, n.to_string());
+        // Kavita liste dans « chapters » les chapitres des volumes (1, 2 en double) avec ceux hors volume (3, 4).
+        let volumes = vec![vec![c(11, "1"), c(12, "2"), c(13, "2")]];
+        let chapters = vec![c(11, "1"), c(12, "2"), c(13, "2"), c(21, "3"), c(22, "4")];
+        let groups = reading_groups(volumes, chapters);
+        assert_eq!(groups, vec![vec![c(11, "1"), c(12, "2"), c(13, "2")], vec![c(21, "3"), c(22, "4")]]);
+        // Un doublon en fin de volume mène au premier chapitre hors volume, pas au début de la série.
+        assert_eq!(past_duplicates(&groups, 12, 13, true), 21);
+        // Rien que des volumes : pas de groupe fantôme, la série se termine.
+        let groups = reading_groups(vec![vec![c(11, "1"), c(12, "1")]], vec![c(11, "1"), c(12, "1")]);
+        assert_eq!(past_duplicates(&groups, 11, 12, true), -1);
     }
 
     #[test]
