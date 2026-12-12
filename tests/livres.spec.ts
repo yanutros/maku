@@ -733,6 +733,16 @@ test("fiche de série immersive : fond et logo trouvés en ligne, informations, 
   await expect(page.getByRole("heading", { name: "La Lune de Papier" })).toBeVisible();
   await expect(page.locator(".backdrop img.cover-art")).toBeVisible();
   await expect(page.locator(".backdrop img.art")).toHaveCount(0);
+
+  // Elle reprend dans un hors-série, dont le « numéro » est le nom du fichier : son nom sans les mentions, sans « chap. ».
+  await expect(page.locator(".resume")).toHaveText("Reprise : Carnet de croquis, page 5");
+  await expect(page.getByRole("group").filter({ hasText: "Carnet de croquis" }).locator(".label")).toHaveText("Carnet de croquis");
+  // Un chapitre numéroté garde « chap. » et son numéro.
+  const lieu = (numero: string, nom: string) =>
+    page.evaluate(async ([n, l]) => (await import(/* @vite-ignore */ "/src/lib/chapterLabel.ts" as string)).resumePlace(n, l, (x: string) => `chap. ${x}`), [numero, nom]);
+  expect(await lieu(" 12.5 ", "Chapitre 12.5 · Le phare")).toBe("chap. 12.5");
+  expect(await lieu("Carnet (2021)", "Carnet")).toBe("Carnet");
+  expect(await lieu("", "Sans titre")).toBe("Sans titre");
 });
 
 test("illustrations en ligne : un interrupteur dans Services › Kavita, et rien n'est cherché une fois coupé", async ({ page }, info) => {

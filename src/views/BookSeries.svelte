@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { chapterLabel as labelOf, mergeTwins } from "../lib/chapterLabel";
+  import { chapterLabel as labelOf, mergeTwins, resumePlace } from "../lib/chapterLabel";
   // Série Kavita : couverture, résumé, « Lire » ou « Continuer », puis ses volumes, ses chapitres hors volume et ses
   // hors-séries. Les livres EPUB s'ouvrent dans leur propre lecteur (EpubReader), les autres dans celui des images.
   // La série, chaque volume et chaque chapitre ont leur menu « ⋮ », comme dans Kavita : lire, marquer comme lu ou
@@ -136,7 +136,7 @@
     const chapter = [...d.volumes.flatMap((v) => v.chapters), ...d.chapters, ...d.specials].find((c) => c.id === id);
     if (!chapter) return null;
     const page = Math.min(chapter.pages, chapter.pagesRead + 1);
-    const where = volume ? t("books.atVolume", { volume: volume.name.replace(/^\D+/, "") || volume.name }) : t("books.atChapter", { chapter: chapter.number || chapterLabel(chapter) });
+    const where = volume ? t("books.atVolume", { volume: volume.name.replace(/^\D+/, "") || volume.name }) : resumePlace(chapter.number, chapterLabel(chapter), (chapter) => t("books.atChapter", { chapter }));
     return t("books.resumeAt", { where, page });
   });
 

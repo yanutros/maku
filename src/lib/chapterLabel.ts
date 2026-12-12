@@ -9,11 +9,14 @@
 /** Nom de fichier : les mentions entre parenthèses ou crochets à la fin (année, édition, équipe) sont retirées. */
 const clean = (name: string) => name.replace(/(\s*[[(][^\])]*[\])])+$/, "").trim() || name;
 
+/** Un vrai numéro : 1, 12.5, 3-4. Sinon c'est un nom (le fichier d'un hors-série ou d'un livre seul). */
+const isNumber = (number: string) => /^\d+([.,]\d+)?(\s*-\s*\d+([.,]\d+)?)?$/.test(number.trim());
+
 export function chapterLabel(number: string, title: string, numbered: (number: string) => string, untitled: string): string {
   const n = number.trim();
   const full = title.trim();
-  // Un vrai numéro : 1, 12.5, 3-4. Sinon c'est un nom (fichier d'un hors-série), qui ne se préfixe pas de « Chapitre ».
-  if (!/^\d+([.,]\d+)?(\s*-\s*\d+([.,]\d+)?)?$/.test(n)) return clean(full || n) || untitled;
+  // Un nom (fichier d'un hors-série) ne se préfixe pas de « Chapitre ».
+  if (!isNumber(n)) return clean(full || n) || untitled;
   if (!full) return numbered(n);
   const num = n.replace(/^0+(?=\d)/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // « Chapitre 1: Le départ », « Ch. 01 - Le départ », « #1 Le départ », « 1. Le départ » : le numéro en tête est retiré.
@@ -22,6 +25,9 @@ export function chapterLabel(number: string, title: string, numbered: (number: s
   const rest = (named.test(full) ? full.replace(named, "") : full.replace(bare, "")).trim();
   return rest ? `${numbered(n)} · ${rest}` : numbered(n);
 }
+
+/** Où reprend la lecture : « chap. 5 » pour un chapitre numéroté, sinon son nom (un hors-série, un livre seul). */
+export const resumePlace = (number: string, label: string, atChapter: (number: string) => string) => (isNumber(number) ? atChapter(number.trim()) : label);
 
 /**
  * Chapitres en double : deux fichiers pour le même numéro donnent deux chapitres dans Kavita. La fiche n'en montre

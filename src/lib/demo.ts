@@ -1349,8 +1349,9 @@ function handle(cmd: string, a: Args): unknown {
         // Comme Kavita : le titre reprend le numéro.
         // Le chapitre 6 en double (deux fichiers pour le même numéro), le second entamé : une seule ligne dans la fiche.
         chapters: [kavitaChapter(base + 15, base + 3, "5", 20, 0, "Chapitre 5"), kavitaChapter(base + 16, base + 3, "6", 20, 0), kavitaChapter(base + 17, base + 3, "6", 20, 10)],
-        specials: [],
-        continueChapter: base + 13,
+        // Un hors-série dont le « numéro » est le nom du fichier, avec ses mentions : la série 11 y reprend sa lecture.
+        specials: series.id === 11 ? [{ ...kavitaChapter(base + 18, base + 3, "Carnet de croquis (2021) [Digital-1920] (Atelier)", 20, 4, "Carnet de croquis (2021) [Digital-1920] (Atelier)"), special: true }] : [],
+        continueChapter: series.id === 11 ? base + 18 : base + 13,
         writers: [kavitaWriter(series.libraryId)],
         genres: ["Aventure", "Fantastique"],
         year: 2019,
