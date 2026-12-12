@@ -68,7 +68,7 @@ pub async fn forward(State(app): State<Shared>, ConnectInfo(peer): ConnectInfo<S
     };
     if kavita {
         // Kavita : le jeton du serveur, ou (pour les images) une clé Kavita vue récemment ; Kavita vérifie ensuite la clé.
-        if let Err(r) = crate::kavita::gate(&app, req.headers(), req.uri().query()).await {
+        if let Err(r) = crate::kavita::gate(&app, req.method(), rest, req.headers(), req.uri().query()).await {
             return *r;
         }
     } else {

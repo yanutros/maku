@@ -159,11 +159,11 @@ impl Kavita {
     }
 
     /// Toutes les clés d'un compte (celle de Maku, et celle que Kavita met dans les adresses des images d'un livre).
+    /// Aucune si Kavita refuse la clé : une chaîne quelconque ne doit pas devenir une clé « vue ».
     async fn keys_of(&self, http: &reqwest::Client, key: &str) -> Vec<String> {
+        let Ok(answer) = self.call(http, Method::GET, "/api/Account/auth-keys", Auth::Key(key), None).await else { return Vec::new() };
         let mut keys = vec![key.to_owned()];
-        if let Ok(Value::Array(list)) = self.call(http, Method::GET, "/api/Account/auth-keys", Auth::Key(key), None).await {
-            keys.extend(list.iter().filter_map(|k| k["key"].as_str().map(str::to_owned)));
-        }
+        keys.extend(answer.as_array().into_iter().flatten().filter_map(|k| k["key"].as_str().map(str::to_owned)));
         keys
     }
 
@@ -492,9 +492,18 @@ pub async fn admin_set(State(app): State<Shared>, headers: HeaderMap, Path(id): 
     Json(json!({ "id": id, "name": account.name, "username": account.username, "libraries": account.libraries })).into_response()
 }
 
+/// Ce que la page charge sans en-tête, donc sans le jeton du serveur : les couvertures, les pages d'un chapitre et les
+/// images d'un livre. En lecture seulement ; tout le reste de l'API exige le jeton.
+fn image_request(method: &Method, path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    let image = path.starts_with("/api/image/") || path == "/api/reader/image" || (path.starts_with("/api/book/") && path.ends_with("/book-resources"));
+    image && method == Method::GET
+}
+
 /// Appel de l'API de Kavita par le relais : avec le jeton du serveur (l'API, depuis le moteur de Maku), ou avec une clé
-/// vue récemment (les images, que la page charge sans en-tête). Avec le jeton, la clé utilisée devient « vue ».
-pub async fn gate(app: &Shared, headers: &HeaderMap, query: Option<&str>) -> Result<(), Box<Response>> {
+/// vue récemment (les images seulement, que la page charge sans en-tête). Avec le jeton, la clé utilisée devient « vue »
+/// si Kavita la reconnaît.
+pub async fn gate(app: &Shared, method: &Method, path: &str, headers: &HeaderMap, query: Option<&str>) -> Result<(), Box<Response>> {
     let Some(k) = app.kavita.as_ref() else { return Err(Box::new(error(StatusCode::NOT_FOUND, "not found"))) };
     let key = headers
         .get("x-api-key")
@@ -504,7 +513,7 @@ pub async fn gate(app: &Shared, headers: &HeaderMap, query: Option<&str>) -> Res
         .unwrap_or_default();
     let token = headers.get(crate::proxy::TOKEN_HEADER).and_then(|v| v.to_str().ok()).unwrap_or_default();
     if token.is_empty() {
-        return if !key.is_empty() && k.fresh(&key) { Ok(()) } else { Err(Box::new(error(StatusCode::UNAUTHORIZED, "not a user of this server"))) };
+        return if !key.is_empty() && image_request(method, path) && k.fresh(&key) { Ok(()) } else { Err(Box::new(error(StatusCode::UNAUTHORIZED, "not a user of this server"))) };
     }
     match auth::check(app, token).await {
         Verdict::Allowed => {}

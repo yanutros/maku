@@ -305,6 +305,31 @@ async fn api_et_images_de_kavita() {
 }
 
 #[tokio::test]
+async fn sans_jeton_rien_que_des_images_et_des_cles_reconnues() {
+    let b = bench().await;
+    b.grant("proprio", "plex:42", &[2]).await;
+    b.get("/maku/kavita", Some("ami")).await;
+    let sans_jeton = |method: reqwest::Method, path: &str| b.http.request(method, format!("{}/kavita{path}", b.base)).send();
+    // La clé des images, vue auprès d'un utilisateur reconnu, ouvre les images : couvertures, pages, images d'un livre.
+    assert_eq!(sans_jeton(reqwest::Method::GET, "/api/image/series-cover?seriesId=5&apiKey=image-ami").await.unwrap().status(), 200);
+    // (Le faux Kavita répond 400 à ces deux chemins : la porte du relais, elle, a laissé passer.)
+    for path in ["/api/Reader/image?chapterId=1&page=0&apiKey=image-ami", "/api/book/7/book-resources?file=a.png&apiKey=image-ami"] {
+        assert_eq!(sans_jeton(reqwest::Method::GET, path).await.unwrap().status(), 400, "{path}");
+    }
+    // Mais pas le reste de l'API, ni une écriture, même sur un chemin d'image.
+    for path in ["/api/Series/5?apiKey=image-ami", "/api/Account/auth-keys?apiKey=image-ami", "/api/Reader/imagex?apiKey=image-ami", "/api/book/7/book-info?apiKey=image-ami", "/api/Series/5/book-resources?apiKey=image-ami"] {
+        assert_eq!(sans_jeton(reqwest::Method::GET, path).await.unwrap().status(), 401, "{path}");
+    }
+    assert_eq!(sans_jeton(reqwest::Method::POST, "/api/image/series-cover?seriesId=5&apiKey=image-ami").await.unwrap().status(), 401);
+
+    // Une chaîne quelconque envoyée avec un jeton valide n'est pas une clé : Kavita la refuse, elle n'ouvre rien ensuite.
+    b.http.get(format!("{}/kavita/api/Series/5", b.base)).header("X-Maku-Token", "ami").header("x-api-key", "abc").send().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(sans_jeton(reqwest::Method::GET, "/api/image/series-cover?seriesId=5&apiKey=abc").await.unwrap().status(), 401);
+    let _ = std::fs::remove_dir_all(&b.data);
+}
+
+#[tokio::test]
 async fn cle_utilisee_avec_le_jeton_ouvre_ses_images() {
     let b = bench().await;
     b.grant("proprio", "plex:42", &[2]).await;
