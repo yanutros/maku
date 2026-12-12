@@ -1,6 +1,7 @@
 <script lang="ts">
   // Paroles du morceau en cours : la ligne chantée ressort et reste au milieu ; un clic sur une ligne y saute.
   // Après un défilement à la main, le suivi reprend au bout de quelques secondes.
+  import { smooth } from "../lib/motion";
   import { t } from "../lib/i18n";
   import { lineAt, lyrics } from "../lib/lyrics.svelte";
   import { onMount } from "svelte";
@@ -36,7 +37,7 @@
     if (!el) return;
     // Mesuré dans la zone des paroles (offsetTop part du premier bloc positionné : sur téléphone, toute la page).
     const top = box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    box.scrollTo({ top: top - box.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
+    box.scrollTo({ top: top - box.clientHeight / 2 + el.clientHeight / 2, behavior: smooth() });
   });
 
   // Retour en haut à chaque nouveau morceau.

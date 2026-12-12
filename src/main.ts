@@ -2,6 +2,7 @@
 import "./lib/androidBridge";
 // Puis le relevé des refus de la CSP, pour les noter dès le premier chargement (voir cspWatch.ts).
 import "./lib/cspWatch";
+import { smooth } from "./lib/motion";
 // Et le secours des images que la page n'arrive pas à charger (voir imageRescue.ts).
 import "./lib/imageRescue";
 import "./app.css";
@@ -44,7 +45,7 @@ async function start() {
   if (device.phone) {
     document.addEventListener("click", (e) => {
       const tab = (e.target as HTMLElement).closest<HTMLElement>('[role="tablist"] > button, .settings .menu button');
-      tab?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+      tab?.scrollIntoView({ inline: "center", block: "nearest", behavior: smooth() });
     });
   }
     mount(App, { target: document.getElementById("app")! });

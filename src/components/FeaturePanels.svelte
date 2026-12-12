@@ -17,6 +17,7 @@
 </script>
 
 <script lang="ts">
+  import { smooth } from "../lib/motion";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
 
@@ -38,7 +39,7 @@
   }
 
   function scrollBy(dir: number) {
-    scroller?.scrollBy({ left: dir * scroller.clientWidth * 0.9, behavior: "smooth" });
+    scroller?.scrollBy({ left: dir * scroller.clientWidth * 0.9, behavior: smooth() });
   }
 
   $effect(() => {

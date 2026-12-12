@@ -3,6 +3,7 @@
   // information), un titre, une phrase d'explication, et au besoin un geste (« Réessayer ») et le message technique
   // (« Détails »). Elles partent seules ; la souris dessus, ou les détails ouverts, les retiennent. Sur téléviseur,
   // elles n'ont ni bouton ni croix : la télécommande ne doit pas y être attirée, elles s'effacent seules.
+  import { span } from "../lib/motion";
   import { flip } from "svelte/animate";
   import { fade, fly } from "svelte/transition";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -37,8 +38,8 @@
       role={n.kind === "error" ? "alert" : "status"}
       onmouseenter={() => holdToast(n.id)}
       onmouseleave={() => !open[n.id] && releaseToast(n.id)}
-      in:fly={{ x: device.phone ? 0 : 24, y: device.phone ? 16 : 0, duration: 220 }}
-      out:fade={{ duration: 160 }}
+      in:fly={{ x: device.phone ? 0 : 24, y: device.phone ? 16 : 0, duration: span(220) }}
+      out:fade={{ duration: span(160) }}
       animate:flip={{ duration: 200 }}
     >
       <span class="icon"><Icon name={(n.icon as IconName | undefined) ?? ICONS[n.kind]} size={19} /></span>

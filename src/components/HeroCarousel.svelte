@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reducedMotion } from "../lib/motion";
   import { onDestroy, onMount } from "svelte";
   import { episodeTitle, errorText, formatDuration, type Item } from "../lib/api";
   import { go, toast } from "../lib/nav.svelte";
@@ -36,7 +37,8 @@
     cycle++;
     clearInterval(timer);
     timer = setInterval(() => {
-      if (!hovering && slides.length > 1) slide = (slide + 1) % slides.length;
+      // Animations réduites : le bandeau ne change plus tout seul.
+      if (!hovering && !reducedMotion() && slides.length > 1) slide = (slide + 1) % slides.length;
     }, SLIDE_MS);
   }
 
@@ -273,6 +275,13 @@
     background: var(--accent);
     transform-origin: left;
     animation: fill linear forwards;
+  }
+
+  /* Animations réduites : le bandeau ne tourne plus, sa jauge ne se remplit pas. */
+  @media (prefers-reduced-motion: reduce) {
+    .fill {
+      animation-name: none;
+    }
   }
 
   .fill.paused {

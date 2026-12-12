@@ -5,6 +5,7 @@
   // défilement, en plein écran si l'on veut. Police, taille du texte, interligne, marges, thème et présentation, comme
   // dans le lecteur de Kavita, sont retenus par bibliothèque ; Kavita ne gardant que la section, l'endroit dans la
   // section est retenu sur l'appareil.
+  import { span } from "../lib/motion";
   import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import "./readerBars.css";
@@ -538,7 +539,7 @@
 
   {#if info && controls}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="rb rb-top" transition:fly={{ y: -64, duration: 150 }} onpointerenter={() => (overBars = true)} onpointerleave={() => (overBars = false)}>
+    <div class="rb rb-top" transition:fly={{ y: -64, duration: span(150) }} onpointerenter={() => (overBars = true)} onpointerleave={() => (overBars = false)}>
       <button class="icon-btn" onclick={close} aria-label={t("common.c1.close")} title={t("common.c1.close")}><Icon name="x" size={22} /></button>
       <div class="rb-heading"><strong>{info.seriesName}</strong>{#if info.title}<span>{info.title}</span>{/if}</div>
       {#if toc.length}
@@ -567,7 +568,7 @@
       </button>
     </div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="rb rb-bottom" transition:fly={{ y: 64, duration: 150 }} onpointerenter={() => (overBars = true)} onpointerleave={() => (overBars = false)}>
+    <div class="rb rb-bottom" transition:fly={{ y: 64, duration: span(150) }} onpointerenter={() => (overBars = true)} onpointerleave={() => (overBars = false)}>
       {#if info.prevChapter > 0}<button class="rb-chip" onclick={() => goChapter(info!.prevChapter)} aria-label={t("books.prevChapter")} title={t("books.prevChapter")}><Icon name="skipPrev" size={16} /><span class="rb-label">{t("books.prevShort")}</span></button>{/if}
       <input
         type="range"

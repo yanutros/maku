@@ -8,7 +8,8 @@
   --border: #ffffff14;
   --text: #f1f1f3;
   --text-dim: #a0a3ab;
-  --text-faint: #6c7079;
+  /* Le texte le plus pâle garde un contraste de 4,5 sur le fond des cartes (--bg-elev), pour chaque fond. */
+  --text-faint: #83868e;
   /* Couleur du thème (Jaune par défaut ; les autres plus bas) : teinte, survol, texte posé
      dessus, et les deux extrémités du dégradé des logos. */
   --accent: #e5a00d;
@@ -35,6 +36,7 @@
   --bg-sidebar: #121212;
   --bg-elev: #242424;
   --bg-hover: #313131;
+  --text-faint: #888b92;
 }
 
 [data-background="minuit"] {
@@ -42,7 +44,7 @@
   --bg-sidebar: #0b111d;
   --bg-elev: #1a2334;
   --bg-hover: #273248;
-  --text-faint: #737c8c;
+  --text-faint: #828a98;
 }
 
 [data-background="marine"] {
@@ -50,7 +52,7 @@
   --bg-sidebar: #0f1622;
   --bg-elev: #1f2839;
   --bg-hover: #2c374c;
-  --text-faint: #788194;
+  --text-faint: #878fa0;
 }
 
 [data-background="ardoise"] {
@@ -58,7 +60,8 @@
   --bg-sidebar: #263035;
   --bg-elev: #39434a;
   --bg-hover: #47535b;
-  --text-faint: #8d979e;
+  --text-dim: #c9cbcf;
+  --text-faint: #a7aeb4;
 }
 
 [data-theme="rouge"] {
@@ -556,3 +559,15 @@ html.tv *:not(.update-backdrop) {
   z-index: 1;
 }
 
+/* Réglage du système « réduire les animations » : animations et transitions écourtées, défilement direct.
+   Ce que le code anime lui-même passe par lib/motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

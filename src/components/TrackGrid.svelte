@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { smooth } from "../lib/motion";
   import { errorText, type Item } from "../lib/api";
   import { go, nav, toast } from "../lib/nav.svelte";
   import { current, player, playMusic } from "../lib/player.svelte";
@@ -21,7 +22,7 @@
   }
 
   function scrollBy(dir: number) {
-    scroller?.scrollBy({ left: dir * scroller.clientWidth * 0.9, behavior: "smooth" });
+    scroller?.scrollBy({ left: dir * scroller.clientWidth * 0.9, behavior: smooth() });
   }
 
   function start(t: Item) {
