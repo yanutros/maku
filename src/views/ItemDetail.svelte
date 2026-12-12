@@ -27,6 +27,7 @@
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
   import { onMount, tick } from "svelte";
+  import { gradual } from "../lib/gradual.svelte";
   import { listen } from "@tauri-apps/api/event";
   import { api, errorText, formatDuration, isMusic, type Item, type ItemDetail } from "../lib/api";
   import { heroBackdrop } from "../lib/heroArt";
@@ -95,6 +96,10 @@
     if (media) pickTracks(media);
   }
   let related = $state<Item[]>(cached?.related ?? []);
+  // Titres similaires : seules les jaquettes visibles sont construites à l'arrivée, les autres quand on entre dans
+  // la rangée (voir gradual.svelte.ts). Fiche déjà vue : toutes, pour que la sélection retrouve sa place.
+  // svelte-ignore state_referenced_locally
+  const relatedShown = gradual(() => related, device.tv ? 8 : 12, !!cached);
   let summaryOpen = $state(false);
   let root = $state<HTMLElement>();
   let fade = $state(0);
@@ -777,17 +782,24 @@
       <SeasonEpisodes episodes={children} {target} onplay={startEpisode} onmenu={(e, ep) => openMenu(e, ep, false)} bind:list={listEl} />
     {/if}
 
-    <CastRow cast={item.cast} />
+    <CastRow cast={item.cast} whole={!!cached} />
 
     {#if related.length}
-      <Row title={t("item.related")}>
-        {#each related as r (r.ratingKey)}<PosterCard item={r} />{/each}
-      </Row>
+      <div class="entered" use:relatedShown.entered>
+        <Row title={t("item.related")}>
+          {#each relatedShown.items as r (r.ratingKey)}<PosterCard item={r} />{/each}
+        </Row>
+      </div>
     {/if}
   </div>
 {/if}
 
 <style>
+  /* Enveloppe sans boîte : elle ne sert qu'à savoir qu'on entre dans la rangée. */
+  .entered {
+    display: contents;
+  }
+
   /* ---------- Bandeau : le fond du titre plein écran, sous l'en-tête transparent ---------- */
 
   .backdrop {

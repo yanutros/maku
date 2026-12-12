@@ -4,8 +4,15 @@
   import type { ItemDetail } from "../../lib/api";
   import { go } from "../../lib/nav.svelte";
   import { t } from "../../lib/i18n";
+  import { device } from "../../lib/device";
+  import { gradual } from "../../lib/gradual.svelte";
 
-  let { cast }: { cast: ItemDetail["cast"] } = $props();
+  /** `whole` : toute la distribution d'un coup (retour sur une fiche déjà vue). */
+  let { cast, whole = false }: { cast: ItemDetail["cast"]; whole?: boolean } = $props();
+
+  // Les acteurs visibles d'abord, les autres quand on entre dans la rangée (voir gradual.svelte.ts).
+  // svelte-ignore state_referenced_locally
+  const people = gradual(() => cast, device.tv ? 8 : 12, whole);
 
   /** Rangée de la distribution, que ses flèches font défiler (ordinateur). */
   let castRow = $state<HTMLElement>();
@@ -13,8 +20,8 @@
 
 {#if cast.length}
   <h2 class="row-title">{t("item.cast")}<ScrollArrows target={castRow} /></h2>
-  <div class="cast" data-nav-row bind:this={castRow}>
-    {#each cast as person (person.name + person.role)}
+  <div class="cast" data-nav-row bind:this={castRow} use:people.entered>
+    {#each people.items as person (person.name + person.role)}
       <!-- Comme dans Plex : un acteur ouvre la liste de ses films et séries du serveur. -->
       <button
         class="person"

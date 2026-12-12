@@ -1,6 +1,6 @@
 // Fiches : fond jusqu'au bord gauche (menu plié, déplié), navigation série → saison → épisode, sélection visible.
 import { expect, test } from "@playwright/test";
-import { appareil, ecart, ouvrir, pixel, selectionVisible, touche } from "./outils";
+import { appareil, ecart, ouvrir, pixel, retour, selectionVisible, touche } from "./outils";
 
 const FOND = { r: 0x14, g: 0x15, b: 0x18 };
 
@@ -252,4 +252,52 @@ test("le fond d'une fiche est demandé en priorité, à la taille que l'écran p
   expect(densite.ailleurs).toBe(2);
   // Sans indication, la fiche compte avec cette densité-là : sur le téléviseur, 1920 points, et non 2560.
   expect(densite.fiche).toBe(appareil(info) === "tv" ? "ecran" : "grand");
+});
+
+test("fiche : seul le début de la distribution et des titres similaires est construit, la suite quand on entre dans la rangée", async ({ page }, info) => {
+  // `&longue` : trente acteurs et trente titres similaires.
+  await ouvrir(page, info, "fiche&longue");
+  const tv = appareil(info) === "tv";
+  const debut = tv ? 8 : 12;
+  const acteurs = page.locator(".cast .person");
+  const similaires = page.locator(".entered .scroller .card");
+  await expect(acteurs).toHaveCount(debut);
+  await expect(similaires).toHaveCount(debut);
+  // Sans y entrer, rien de plus n'est construit.
+  await page.waitForTimeout(400);
+  expect([await acteurs.count(), await similaires.count()]).toEqual([debut, debut]);
+
+  // Entrer dans une rangée : sélection à la télécommande, souris à l'ordinateur, défilement au doigt.
+  const entrer = async (rangee: string, element: string) => {
+    if (tv) await page.locator(`${rangee} ${element}`).first().focus();
+    else if (appareil(info) === "telephone") await page.locator(rangee).evaluate((el) => el.scrollBy({ left: 120 }));
+    else await page.locator(`${rangee} ${element}`).first().hover();
+  };
+  await entrer(".cast", ".person");
+  await expect(acteurs).toHaveCount(30);
+  // L'autre rangée n'a pas bougé.
+  await expect(similaires).toHaveCount(debut);
+  await entrer(".entered .scroller", tv ? ".card .open" : ".card");
+  await expect(similaires).toHaveCount(30);
+
+  // Retour sur la fiche déjà vue : tout est là d'emblée, pour que la sélection retrouve sa place.
+  // Un titre similaire s'ouvre : sa fiche, neuve, n'a que son début.
+  await similaires.nth(20).locator(".open").evaluate((el: HTMLElement) => el.click());
+  await expect(acteurs).toHaveCount(debut);
+  await expect(similaires).toHaveCount(debut);
+  // Dès sa première image : le plus petit nombre d'acteurs et de jaquettes vu à partir du retour est noté.
+  await page.evaluate(() => {
+    const vu = ((window as unknown as { __rangees: number[] }).__rangees = [Infinity, Infinity]);
+    const compter = () => {
+      const n = [document.querySelectorAll(".cast .person").length, document.querySelectorAll(".entered .scroller .card").length];
+      // La fiche quittée (douze au plus) ne compte pas : seule la fiche retrouvée a ses trente titres.
+      if (!document.querySelector('[data-key="similaire-29"]') && n[1] <= 12) return;
+      n.forEach((v, i) => (vu[i] = Math.min(vu[i], v)));
+    };
+    new MutationObserver(compter).observe(document.body, { childList: true, subtree: true });
+  });
+  await retour(page);
+  await expect(similaires).toHaveCount(30);
+  await expect(acteurs).toHaveCount(30);
+  expect(await page.evaluate(() => (window as unknown as { __rangees: number[] }).__rangees)).toEqual([30, 30]);
 });

@@ -281,6 +281,11 @@ function demoSubtitleResults(language: string) {
   return names.map((name, i) => ({ id: `/demo/sous-titres/${language}/${i}`, name: `${name}.${language}`, language, format: "srt", provider: "OpenSubtitles", downloads: [2496, 392, 0][i] }));
 }
 
+// `&longue` : une fiche fournie (trente acteurs, trente titres similaires), pour les rangées dont seul le début est
+// construit à l'arrivée.
+const LONG = new URLSearchParams(location.search).has("longue");
+const LONG_CAST = Array.from({ length: 30 }, (_, i) => `${CAST[i % CAST.length]} ${Math.floor(i / CAST.length) + 1}`);
+
 function detail(key: string): ItemDetail {
   const base = findItem(key) ?? movies[0];
   return {
@@ -294,7 +299,7 @@ function detail(key: string): ItemDetail {
     releaseDate: `${base.year}-03-14`,
     directors: base.kind === "movie" || base.kind === "episode" ? ["Claire Vasseur"] : [],
     writers: base.kind === "movie" || base.kind === "episode" ? ["Antoine Rey", "Claire Vasseur"] : [],
-    cast: base.kind === "movie" || base.kind === "show" ? CAST.map((name, i) => ({ id: String(i + 1), name, role: ROLES[i], photo: avatar(name) })) : [],
+    cast: base.kind === "movie" || base.kind === "show" ? (LONG ? LONG_CAST : CAST).map((name, i) => ({ id: String(i + 1), name, role: ROLES[i % ROLES.length], photo: avatar(name) })) : [],
     video: base.playable ? "4K (HEVC)" : null,
     audioTracks: base.playable
       ? [
@@ -1137,6 +1142,8 @@ function handle(cmd: string, a: Args): unknown {
       return a.logo && a.logo === chosenLogo ? null : demoLogo("#f00", "EN LIGNE");
     case "plex_metadata":
       return detail(a.ratingKey);
+    case "plex_related":
+      return LONG ? Array.from({ length: 30 }, (_, i) => ({ ...movies[i % movies.length], ratingKey: `similaire-${i}`, title: `${movies[i % movies.length].title} ${i + 1}` })) : null;
     // Épisodes voisins dans leur saison (bouton suivant, écran de fin).
     case "plex_adjacent": {
       const eps = [...seasonEpisodes.values()].find((l) => l.some((e) => e.ratingKey === a.ratingKey)) ?? [];
