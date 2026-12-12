@@ -12,6 +12,7 @@
   import { api, errorText, type BookChapterInfo, type BookTocItem } from "../lib/api";
   import {
     books,
+    bookResourceBase,
     cleanBookHtml,
     EPUB_FONTS,
     EPUB_LINE_HEIGHTS,
@@ -135,6 +136,8 @@
     viewport.append(clip);
     root.append(sheet, viewport);
     viewport.addEventListener("click", onContentClick);
+    // Clic du milieu sur un lien : il ouvrirait une autre fenêtre.
+    viewport.addEventListener("auxclick", onContentClick);
     viewport.addEventListener("scroll", onScroll, { passive: true });
     // Une image chargée, un écran redimensionné : la section se remet en pages.
     root.addEventListener("load", relayout, true);
@@ -294,7 +297,7 @@
       if (mine !== token) return;
       section = n;
       moved = false;
-      content.replaceChildren(cleanBookHtml(html));
+      content.replaceChildren(cleanBookHtml(html, bookResourceBase(info.pageUrl)));
       viewport!.scrollTop = 0;
       loading = false;
       await tick();

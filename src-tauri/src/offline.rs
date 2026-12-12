@@ -184,12 +184,19 @@ fn needs_art(d: &Download) -> bool {
     old_track(d) || (d.poster_url.is_some() && d.poster.as_deref() != Some(art_name(d).as_str())) || (cover_name(d).is_some() && d.cover.is_none())
 }
 
+/// Extensions gardées pour un téléchargement : de la vidéo et du son. Le fichier est rangé là où le protocole `asset`
+/// le sert à la page ; une extension choisie par le serveur (`.html`, `.svg`) en ferait autre chose qu'un média.
+const MEDIA_EXTENSIONS: [&str; 30] = [
+    "mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts", "mts", "wmv", "flv", "mpg", "mpeg", "ogv", "3gp", "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav",
+    "wma", "aiff", "aif", "ape", "wv", "dsf",
+];
+
 /// Extension du fichier d'origine, d'après son adresse (`…/file.mkv?…`), sinon `.mkv`.
 fn extension(url: &str) -> String {
     let path = url.split('?').next().unwrap_or_default();
-    let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("");
-    if (2..=4).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()) {
-        format!(".{}", ext.to_ascii_lowercase())
+    let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if MEDIA_EXTENSIONS.contains(&ext.as_str()) {
+        format!(".{ext}")
     } else {
         ".mkv".into()
     }
@@ -771,6 +778,10 @@ mod tests {
         assert_eq!(super::extension("http://x/library/parts/1/2/file.mkv?X-Plex-Token=a"), ".mkv");
         assert_eq!(super::extension("http://x/Videos/abc/stream?static=true"), ".mkv");
         assert_eq!(super::extension("http://x/a/b.FLAC"), ".flac");
+        // Jamais une extension de page ou de dessin, même si le serveur la donne.
+        for other in ["http://x/a/b.html", "http://x/a/b.svg", "http://x/a/b.js", "http://x/a/b.htm?x=1"] {
+            assert_eq!(super::extension(other), ".mkv", "{other}");
+        }
     }
 
     #[test]

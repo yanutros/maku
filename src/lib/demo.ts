@@ -690,12 +690,14 @@ const epubText = (n: number, count: number) =>
   ).join("");
 /** Comme Kavita : les styles du « body » de l'EPUB reportés sur `.book-content` (marges, taille du texte en pixels). */
 const epubBody = "<style>.book-content { margin: 0 9%; padding-left: 40px; font-size: 18px; line-height: 1.1; font-family: monospace; }</style>";
+/** Kavita de la démonstration : d'où viennent les images d'un livre (aucune n'y est, le nom ne mène nulle part). */
+const KAVITA_DEMO = "https://kavita-demo.invalid";
 function epubSection(page: number): string {
   return epubBody + epubSectionHtml(page);
 }
 function epubSectionHtml(page: number): string {
   if (page === 0)
-    return `<div class="ouverture"><style>.book-content h1 { letter-spacing: 2px; }</style><h1 id="debut">Le Phare de l'Ouest</h1><script>window.__epubPwned = 1</script><img src="data:image/png;base64,AAAA" alt="" onerror="window.__epubPwned = 2"><p><a kavita-page="2" kavita-part="note-1" href="javascript:void(0)">Voir la note</a></p>${epubText(1, 40)}</div>`;
+    return `<div class="ouverture"><style>.book-content h1 { letter-spacing: 2px; }</style><h1 id="debut">Le Phare de l'Ouest</h1><script>window.__epubPwned = 1</script><img src="data:image/png;base64,AAAA" alt="" onerror="window.__epubPwned = 2"><img src="${KAVITA_DEMO}/api/book/1/book-resources?file=a.png" alt=""><img src="https://ailleurs.invalid/a.png" alt=""><p><a kavita-page="2" kavita-part="note-1" href="javascript:void(0)">Voir la note</a> · <a href="https://exemple.org/phare">Le site du phare</a></p>${epubText(1, 40)}</div>`;
   if (page === 2) return `<div><h2>La nuit</h2>${epubText(3, 14)}<h2 id="note-1">Note</h2><p>La note du gardien.</p>${epubText(3, 6)}</div>`;
   return `<div><h2>${page === 1 ? "La tempête" : "Épilogue"}</h2>${epubText(page + 1, page === 3 ? 3 : 40)}</div>`;
 }
@@ -1371,7 +1373,8 @@ function handle(cmd: string, a: Args): unknown {
       return {
         chapterId: id, volumeId: seriesId * 100 + (at < 2 ? 1 : at < 4 ? 2 : 3), seriesId, libraryId: series.libraryId,
         libraryKind: kavitaLibraries.find((l) => l.id === series.libraryId)?.kind ?? "comic",
-        seriesName: series.name, title: `Chapitre ${at + 1}`, pages: series.format === "epub" ? 4 : 20, format: series.format, pageUrl: kavitaPage(id),
+        seriesName: series.name, title: `Chapitre ${at + 1}`, pages: series.format === "epub" ? 4 : 20, format: series.format,
+        pageUrl: series.format === "epub" ? `${KAVITA_DEMO}/api/Reader/image?chapterId=${id}&page={page}` : kavitaPage(id),
         resumePage: id % 100 === 13 ? (series.format === "epub" ? 1 : 5) : 0, nextChapter: order[at + 1] ?? -1, prevChapter: order[at - 1] ?? -1,
         // La 10e page est une double page (en largeur).
         wide: Array.from({ length: 20 }, (_, i) => i === 9),

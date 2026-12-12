@@ -325,6 +325,8 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // La fenêtre ne quitte pas l'application pour une origine locale qui sert du contenu d'un serveur.
+        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("navigation").on_navigation(|_, url| net::may_navigate(url)).build())
         // Images du serveur servies par Maku quand la page n'y arrive pas (voir `commands::serve_rescued_image`).
         .register_asynchronous_uri_scheme_protocol("makuimg", |ctx, request, responder| {
             let app = ctx.app_handle().clone();

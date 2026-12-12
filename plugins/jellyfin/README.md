@@ -13,9 +13,10 @@ Jellyfin, sans Docker ni port en plus, et sans que ces services soient exposés 
   la session par Quick Connect, validé par Maku lui-même : l'administrateur autorise la connexion des membres dans
   Tracearr (Réglages → Se connecter, et sur le serveur dans Connexions).
 - **Kavita** : chaque utilisateur reçoit **son propre compte Kavita**, avec sa propre progression. Le plugin le crée
-  avec la clé d'API de l'administrateur de Kavita, qui ne quitte jamais le serveur, et l'administrateur de Jellyfin
-  choisit qui lit quoi dans Maku, **Admin → Livres**. Les comptes sont retenus dans les réglages du plugin. Les
-  administrateurs de Jellyfin lisent avec le compte administrateur de Kavita.
+  avec la clé d'API de l'administrateur de Kavita, et l'administrateur de Jellyfin choisit qui lit quoi dans Maku,
+  **Admin → Livres**. Les comptes sont retenus dans les réglages du plugin. Les administrateurs de Jellyfin lisent
+  avec le compte administrateur de Kavita : leur Maku reçoit cette clé, donc tout administrateur de Jellyfin a la
+  main sur Kavita. Les autres utilisateurs ne la reçoivent jamais.
 - Seule l'API de Seerr, de Tracearr et de Kavita passe, jamais leurs pages d'administration.
 
 ## Installation

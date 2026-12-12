@@ -99,8 +99,9 @@ compte Kavita**, avec sa propre progression de lecture, et l'administrateur choi
 
 Ce qu'il faut savoir :
 
-- **La clé administrateur ne quitte jamais le relais.** Chaque utilisateur reçoit la clé de son propre compte : Kavita
-  lui refuse tout ce que vous ne lui avez pas ouvert, même avec une application modifiée.
+- **La clé administrateur n'est remise qu'au propriétaire du serveur**, qui lit avec ce compte : son Maku la reçoit
+  du relais. Tout autre utilisateur reçoit la clé de son propre compte : Kavita lui refuse tout ce que vous ne lui
+  avez pas ouvert, même avec une application modifiée.
 - Pour savoir **qui** est un utilisateur Plex, le relais demande à plex.tv. Le jeton qu'un ami reçoit pour un serveur
   partagé n'ouvre pas plex.tv : Maku joint donc le jeton de son compte (`X-Maku-Plex`), qu'il confie déjà au relais
   pour se connecter à Seerr. Le relais vérifie que ce compte a bien votre serveur parmi les siens, et ne le transmet

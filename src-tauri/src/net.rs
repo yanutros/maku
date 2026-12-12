@@ -113,7 +113,7 @@ pub async fn fetch_server_image(http: &reqwest::Client, base: &str, url: &str) -
     }
     let resp = http.get(url).timeout(std::time::Duration::from_secs(20)).send().await?.error_for_status()?;
     let mime = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
-    if !mime.starts_with("image/") {
+    if !raster(&mime) {
         anyhow::bail!(crate::i18n::tr("app.imageNotImage"));
     }
     if resp.content_length().is_some_and(|n| n as usize > MAX_IMAGE) {
@@ -124,6 +124,20 @@ pub async fn fetch_server_image(http: &reqwest::Client, base: &str, url: &str) -
         anyhow::bail!(crate::i18n::tr("app.imageTooLarge"));
     }
     Ok((mime, bytes.to_vec()))
+}
+
+/// Image matricielle ? Les seuls formats que Maku recharge pour la page : un SVG peut porter du script, et il serait
+/// servi depuis une origine locale de l'application.
+fn raster(mime: &str) -> bool {
+    matches!(mime.split(';').next().unwrap_or_default().trim(), "image/jpeg" | "image/jpg" | "image/png" | "image/webp" | "image/gif" | "image/avif")
+}
+
+/// La fenêtre peut-elle aller à cette adresse ? Jamais vers un protocole local qui sert du contenu venu d'un serveur
+/// (`makuimg`, `asset`) ni vers un fichier : une page ouverte depuis une de ces origines compterait comme une page
+/// de l'application, avec ses commandes. Ces protocoles ne servent qu'à des images et des vidéos dans la page.
+pub fn may_navigate(url: &reqwest::Url) -> bool {
+    let local = |name: &str| url.scheme() == name || url.host_str().is_some_and(|h| h.eq_ignore_ascii_case(&format!("{name}.localhost")));
+    !(local("makuimg") || local("asset") || url.scheme() == "file")
 }
 
 /// Adresse d'origine d'une image demandée par le protocole `makuimg` : le chemin, sans sa barre, est l'adresse
@@ -154,6 +168,24 @@ pub fn describe_route(uri: &str) -> String {
     };
     let port = url.port_or_known_default().map(|p| format!(", port {p}")).unwrap_or_default();
     format!("{} · {kind}{port}", url.scheme())
+}
+
+/// L'hôte est-il sur le réseau local (ou la machine elle-même) ? Une adresse IP locale, un nom `plex.direct` qui en
+/// écrit une, ou un nom sans domaine public (`nas`, `nas.local`). Un nom de domaine ordinaire ne l'est pas : rien ne
+/// dit où il mène.
+pub fn local_host(host: &str) -> bool {
+    let host = host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => is_local_v4(ip),
+        Ok(std::net::IpAddr::V6(ip)) => match ip.to_ipv4_mapped() {
+            Some(v4) => is_local_v4(v4),
+            None => ip.is_loopback() || (ip.segments()[0] & 0xfe00) == 0xfc00 || (ip.segments()[0] & 0xffc0) == 0xfe80,
+        },
+        Err(_) => match host.strip_suffix(".plex.direct") {
+            Some(rest) => rest.split('.').next().unwrap_or_default().replace('-', ".").parse().is_ok_and(is_local_v4),
+            None => !host.is_empty() && (!host.contains('.') || [".local", ".lan", ".home.arpa", ".internal", ".localhost"].iter().any(|end| host.ends_with(end))),
+        },
+    }
 }
 
 /// Adresse IPv4 d'un réseau local (privée, partagée des opérateurs, de la machine, ou attribuée sans serveur DHCP).
@@ -196,7 +228,15 @@ mod tests {
                 let mut buf = vec![0u8; 4096];
                 let n = s.read(&mut buf).await.unwrap_or(0);
                 let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                let (kind, body): (&str, &[u8]) = if text.starts_with("GET /photo") { ("image/jpeg", b"\xff\xd8\xff image") } else { ("text/html", b"<html>") };
+                let (kind, body): (&str, &[u8]) = if text.starts_with("GET /photo") {
+                    ("image/jpeg", b"\xff\xd8\xff image")
+                } else if text.starts_with("GET /dessin") {
+                    ("image/svg+xml", b"<svg onload=\"x()\"/>")
+                } else if text.starts_with("GET /png") {
+                    ("image/png; charset=binary", b"png")
+                } else {
+                    ("text/html", b"<html>")
+                };
                 let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                 let _ = s.write_all(head.as_bytes()).await;
                 let _ = s.write_all(body).await;
@@ -208,9 +248,36 @@ mod tests {
         // Une page, pas une image : refusée.
         let page = fetch_server_image(&http, &base, &format!("{base}/web/index.html")).await.err().unwrap().to_string();
         assert_eq!(page, crate::i18n::tr("app.imageNotImage"));
+        // Un dessin vectoriel peut porter du script : refusé lui aussi. Un format photo suivi d'un paramètre passe.
+        let drawing = fetch_server_image(&http, &base, &format!("{base}/dessin.svg")).await.err().unwrap().to_string();
+        assert_eq!(drawing, crate::i18n::tr("app.imageNotImage"));
+        assert!(fetch_server_image(&http, &base, &format!("{base}/png")).await.is_ok());
         // Hors du serveur : refusée sans rien demander.
         let away = fetch_server_image(&http, &base, "http://127.0.0.2:1/photo").await.err().unwrap().to_string();
         assert_eq!(away, crate::i18n::tr("app.imageNotServer"));
+    }
+
+    #[test]
+    fn hote_du_reseau_local() {
+        for local in ["192.168.1.20", "10.0.0.2", "172.16.4.4", "127.0.0.1", "169.254.3.3", "100.100.1.1", "[fe80::1]", "fd00::2", "::1", "::ffff:10.0.0.4", "10-0-0-2.abc.plex.direct", "nas", "NAS.local", "serveur.lan", "localhost"] {
+            assert!(local_host(local), "{local}");
+        }
+        for away in ["8.8.8.8", "172.32.0.1", "100.128.0.1", "2001:db8::1", "::ffff:8.8.8.8", "8-8-8-8.abc.plex.direct", "abc.plex.direct", "exemple.fr", "nas.exemple.fr", "local.exemple.fr", "10.0.0.2.exemple.fr", ""] {
+            assert!(!local_host(away), "{away}");
+        }
+    }
+
+    #[test]
+    fn pas_de_navigation_vers_les_protocoles_locaux() {
+        let go = |u: &str| may_navigate(&reqwest::Url::parse(u).unwrap());
+        // L'application elle-même, et le web (bande-annonce dans son cadre).
+        for ok in ["tauri://localhost/", "http://tauri.localhost/index.html", "https://tauri.localhost/", "http://localhost:1420/", "https://www.youtube-nocookie.com/embed/x", "about:blank"] {
+            assert!(go(ok), "{ok}");
+        }
+        // Contenu venu d'un serveur, servi par un protocole local (les deux formes, selon le système), et fichiers.
+        for no in ["makuimg://localhost/https%3A%2F%2Fs%2Fa.svg", "http://makuimg.localhost/x", "https://MAKUIMG.localhost/x", "asset://localhost/C%3A/x.html", "http://asset.localhost/x.html", "file:///C:/x.html"] {
+            assert!(!go(no), "{no}");
+        }
     }
 
     #[test]

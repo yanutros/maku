@@ -177,25 +177,112 @@ export function saveEpubPosition(chapterId: number, page: number, at: number) {
   }
 }
 
-/** Éléments retirés d'une page de livre : rien qui exécute, charge une autre page ou envoie un formulaire. */
-const UNSAFE = "script, iframe, frame, frameset, object, embed, applet, form, base, meta, link, set, animate, animateTransform, animateMotion";
+/**
+ * Éléments retirés d'une page de livre : rien qui exécute, charge une autre page ou envoie un formulaire, ni zone
+ * cliquable d'image (`area` : un clic ferait quitter l'application à toute la fenêtre) ni champ de saisie.
+ */
+const UNSAFE =
+  "script, iframe, frame, frameset, object, embed, applet, form, base, meta, link, set, animate, animateTransform, animateMotion, map, area, input, button, select, textarea";
+/** Attributs qui font charger quelque chose. */
+const LOADING = new Set(["src", "srcset", "poster", "background", "href", "xlink:href", "action", "ping", "data"]);
+
+/** Adresse de Kavita d'après celle d'une page de chapitre (`…/api/Reader/image?…`) : là d'où viennent les images d'un livre. */
+export function bookResourceBase(pageUrl: string): string | null {
+  const at = pageUrl.indexOf("/api/Reader/");
+  return at > 0 && /^https?:\/\//i.test(pageUrl) ? pageUrl.slice(0, at) : null;
+}
 
 /**
- * Page de livre prête à afficher : le HTML de Kavita, sans script, cadre ni formulaire, sans attribut « on… » ni
- * adresse « javascript: ». Les liens internes de Kavita (`kavita-page`) restent, sans adresse : le lecteur les suit.
+ * Une page de livre peut-elle charger cette adresse ? Seulement une donnée déjà dans la page (`data:`) ou une
+ * ressource de Kavita : l'adresse de ses images porte la clé du compte, qu'une adresse externe choisie par une
+ * feuille de style du livre ferait sortir.
  */
-export function cleanBookHtml(html: string): DocumentFragment {
+function loadable(raw: string, base: string | null): boolean {
+  const value = raw.trim();
+  if (/^data:/i.test(value)) return true;
+  if (!base) return false;
+  try {
+    const url = new URL(value);
+    const root = new URL(base + "/api/");
+    return url.origin === root.origin && url.pathname.startsWith(root.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** Déclarations CSS qui chargent autre chose qu'une ressource permise : retirées. Rend vrai si quelque chose a changé. */
+function cleanDeclarations(style: CSSStyleDeclaration, base: string | null): boolean {
+  let changed = false;
+  for (const name of [...style]) {
+    const value = style.getPropertyValue(name);
+    // Une variable est reprise telle quelle, échappements compris : aucune fonction n'y passe.
+    const unsafe = name.startsWith("--")
+      ? /[(\\]/.test(value)
+      : /url\(/i.test(value.replace(/url\("((?:[^"\\]|\\.)*)"\)/gi, (all, url: string) => (url.startsWith("#") || loadable(url.replace(/\\(.)/g, "$1"), base) ? "" : all)));
+    if (unsafe) {
+      style.removeProperty(name);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function cleanRules(rules: CSSRuleList, base: string | null) {
+  for (const rule of rules) {
+    const r = rule as CSSRule & { style?: CSSStyleDeclaration; cssRules?: CSSRuleList };
+    if (r.style) cleanDeclarations(r.style, base);
+    if (r.cssRules) cleanRules(r.cssRules, base);
+  }
+}
+
+/**
+ * Feuille de style d'un livre, relue par le navigateur (qui lève les échappements et ignore `@import`) puis réécrite
+ * sans les déclarations qui chargent une adresse externe. Illisible : vide.
+ */
+function cleanStyleSheet(css: string, base: string | null): string {
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    cleanRules(sheet.cssRules, base);
+    return [...sheet.cssRules].map((r) => r.cssText).join("\n");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Page de livre prête à afficher : le HTML de Kavita, sans script, cadre, formulaire ni zone cliquable, sans attribut
+ * « on… », et qui ne charge rien d'autre que les ressources du livre chez Kavita (`base`). Les liens internes de
+ * Kavita (`kavita-page`) restent, sans adresse : le lecteur les suit ; les liens vers le web gardent la leur, que le
+ * lecteur ouvre dans le navigateur.
+ */
+export function cleanBookHtml(html: string, base: string | null = null): DocumentFragment {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   const frag = tpl.content;
   for (const el of frag.querySelectorAll(UNSAFE)) el.remove();
+  for (const el of frag.querySelectorAll("style")) el.textContent = cleanStyleSheet(el.textContent ?? "", base);
   for (const el of frag.querySelectorAll("*")) {
+    const link = el.localName === "a";
     for (const attr of [...el.attributes]) {
       const name = attr.name.toLowerCase();
-      const value = attr.value.replace(/[\s\u0000-\u001f]/g, "").toLowerCase();
-      if (name.startsWith("on") || name === "srcdoc" || name === "formaction" || name === "autoplay") el.removeAttribute(attr.name);
-      else if ((name === "href" || name === "src" || name === "xlink:href" || name === "action") && (value.startsWith("javascript:") || value.startsWith("vbscript:")))
-        el.removeAttribute(attr.name);
+      const value = attr.value.replace(/[\s\u0000-\u001f]/g, "");
+      if (name.startsWith("on") || name === "srcdoc" || name === "formaction" || name === "autoplay" || name === "usemap" || name === "target") el.removeAttribute(attr.name);
+      else if (name === "style") {
+        // Rien à vérifier sans fonction ni échappement ; sinon le style relu par le navigateur, ou rien.
+        const style = (el as HTMLElement).style;
+        if (!/[(\\]/.test(attr.value)) continue;
+        if (style?.length) cleanDeclarations(style, base);
+        else el.removeAttribute(attr.name);
+      } else if (!LOADING.has(name)) {
+        // Attribut de dessin (`fill`, `mask`, `filter`…) : une référence dans la page (`url(#…)`), rien d'autre.
+        if (/url\((?!["']?#)/i.test(value)) el.removeAttribute(attr.name);
+      } else if (link && (name === "href" || name === "xlink:href")) {
+        // Lien : jamais suivi par la page. Seule une adresse du web est gardée, pour le navigateur.
+        if (!/^https?:\/\//i.test(value)) el.removeAttribute(attr.name);
+      } else if (name === "srcset") {
+        if (!attr.value.split(",").every((part) => loadable(part.trim().split(/\s+/)[0] ?? "", base))) el.removeAttribute(attr.name);
+      } else if (!(value.startsWith("#") || loadable(attr.value, base))) el.removeAttribute(attr.name);
     }
   }
   return frag;

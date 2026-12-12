@@ -264,9 +264,13 @@ test("livre EPUB : sections, pages tournées, sommaire, note et progression", as
       script: root.querySelectorAll("script").length,
       onerror: root.querySelectorAll("[onerror]").length,
       execute: (window as unknown as { __epubPwned?: number }).__epubPwned ?? null,
+      // Les images du livre viennent de Kavita ; une adresse d'ailleurs n'est pas chargée.
+      images: [...root.querySelectorAll("img")].map((img) => (img.getAttribute("src") ?? "").split("/").slice(0, 3).join("/")),
+      // Clic du milieu sur un lien : il n'ouvre pas une autre fenêtre.
+      milieu: !root.querySelector('a[href^="https://exemple.org"]')!.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, composed: true, button: 1 })),
     };
   });
-  expect(propre).toEqual({ script: 0, onerror: 0, execute: null });
+  expect(propre).toEqual({ script: 0, onerror: 0, execute: null, images: ["data:image/png;base64,AAAA", "https://kavita-demo.invalid", ""], milieu: true });
 
   // Lien interne du livre : la note, dans la section 3, à l'écran qui la contient.
   await lecteur.getByText("Voir la note").click();
@@ -1174,4 +1178,89 @@ test("téléphone : le haut d'une série en pastilles, jauge de lecture, « Cont
   const seul = bord(await boite(".meta span"));
   expect(Math.abs(seul[0] - seul[1])).toBeLessThanOrEqual(1);
   expect(seul[0]).toBeGreaterThan(50);
+});
+
+test("livre EPUB : une page ne charge que les ressources du livre, et ne fait pas quitter l'application", async ({ page }, info) => {
+  await ouvrir(page, info, "accueil");
+  const rendu = await page.evaluate(async () => {
+    const { cleanBookHtml, bookResourceBase } = await import("/src/lib/books.svelte.ts");
+    const base = bookResourceBase("https://livres.exemple/kavita/api/Reader/image?chapterId=7&page={page}&apiKey=cle");
+    const res = (file: string) => `https://livres.exemple/kavita/api/book/7/book-resources?apiKey=cle&file=${file}`;
+    const html = `
+      <style>
+        @import url(https://ailleurs.exemple/tout.css);
+        .book-content p { color: red; background: url(${res("fond.png")}); }
+        .book-content img[src*="apiKey=c"] { background-image: url(https://ailleurs.exemple/c); }
+        .book-content i { background: u\\72l(https://ailleurs.exemple/echappe); }
+        .book-content b { background-image: image-set("https://ailleurs.exemple/jeu" 1x); }
+        .book-content u { --fuite: url(https://ailleurs.exemple/variable); background: var(--fuite); }
+        @font-face { font-family: Livre; src: url(${res("police.woff2")}); }
+        @font-face { font-family: Ailleurs; src: url(https://ailleurs.exemple/police.woff2); }
+        @media (min-width: 1px) { .book-content em { background: url(https://ailleurs.exemple/media); margin: 1px; } }
+      </style>
+      <img id="dedans" src="${res("a.jpg")}" srcset="${res("a.jpg")} 1x, ${res("b.jpg")} 2x" usemap="#zones">
+      <img id="donnee" src="data:image/png;base64,AAAA">
+      <img id="dehors" src="https://ailleurs.exemple/p.png">
+      <img id="voisin" src="https://livres.exemple/autre/api/x.png">
+      <img id="faux" src="https://livres.exemple.ailleurs.exemple/kavita/api/x.png">
+      <img id="relatif" src="/api/book/7/book-resources?file=a">
+      <img id="jeu" srcset="${res("a.jpg")} 1x, https://ailleurs.exemple/b.jpg 2x">
+      <video id="film" poster="https://ailleurs.exemple/p.jpg"></video>
+      <map name="zones"><area id="zone" href="makuimg://localhost/x" shape="rect" coords="0,0,9,9"></map>
+      <input id="champ"><button id="bouton">x</button><textarea></textarea><select></select>
+      <a id="web" href="https://exemple.org/page" target="_blank" ping="https://ailleurs.exemple/ping">web</a>
+      <a id="local" href="makuimg://localhost/x">local</a>
+      <a id="note" kavita-page="3" href="javascript:void(0)">note</a>
+      <p id="style-ok" style="color: red; margin: calc(1px + 2px)">a</p>
+      <p id="style-dehors" style="color: red; background: url(https://ailleurs.exemple/s)">b</p>
+      <p id="style-dedans" style="background: url(${res("s.png")})">c</p>
+      <svg><image id="dessin" href="https://ailleurs.exemple/i.png"/><rect id="rempli" fill="url(#degrade)" mask="url(https://ailleurs.exemple/m.svg#m)"/><a id="lien-svg" xlink:href="makuimg://localhost/x"><text>x</text></a></svg>`;
+    const root = document.createElement("div");
+    root.append(cleanBookHtml(html, base));
+    const attr = (id: string, name: string) => root.querySelector(`#${id}`)?.getAttribute(name) ?? null;
+    const css = root.querySelector("style")!.textContent ?? "";
+    // Sans adresse de Kavita connue (page de démonstration) : seules les données déjà dans la page.
+    const sans = document.createElement("div");
+    sans.append(cleanBookHtml(`<img id="a" src="${res("a.jpg")}"><img id="b" src="data:image/png;base64,AAAA">`));
+    return {
+      base,
+      retires: root.querySelectorAll("map, area, input, button, textarea, select").length,
+      dedans: [attr("dedans", "src") === res("a.jpg"), attr("dedans", "srcset") !== null, attr("dedans", "usemap")],
+      donnee: attr("donnee", "src"),
+      externes: ["dehors", "voisin", "faux", "relatif"].map((id) => attr(id, "src")),
+      jeu: attr("jeu", "srcset"),
+      affiche: attr("film", "poster"),
+      web: [attr("web", "href"), attr("web", "target"), attr("web", "ping")],
+      local: [attr("local", "href"), attr("lien-svg", "xlink:href"), attr("note", "href"), attr("note", "kavita-page")],
+      // Le reste d'un style en ligne est gardé (le navigateur développe « background » en ses propriétés).
+      styles: [attr("style-ok", "style"), /^color: red;(?!.*(url|ailleurs))/.test(attr("style-dehors", "style") ?? ""), (attr("style-dedans", "style") ?? "").includes("s.png")],
+      dessin: [attr("dessin", "href"), attr("rempli", "fill"), attr("rempli", "mask")],
+      css: {
+        ailleurs: css.includes("ailleurs.exemple"),
+        fond: css.includes("fond.png"),
+        police: css.includes("police.woff2"),
+        couleur: /color:\s*red/.test(css),
+        marge: /margin:\s*1px/.test(css),
+        importe: css.includes("@import"),
+      },
+      sans: [sans.querySelector("#a")!.getAttribute("src"), sans.querySelector("#b")!.getAttribute("src")],
+      hors: [bookResourceBase("data:image/svg+xml;utf8,<svg/>"), bookResourceBase("fichier/api/Reader/image")],
+    };
+  });
+  expect(rendu).toEqual({
+    base: "https://livres.exemple/kavita",
+    retires: 0,
+    dedans: [true, true, null],
+    donnee: "data:image/png;base64,AAAA",
+    externes: [null, null, null, null],
+    jeu: null,
+    affiche: null,
+    web: ["https://exemple.org/page", null, null],
+    local: [null, null, null, "3"],
+    styles: ["color: red; margin: calc(1px + 2px)", true, true],
+    dessin: [null, "url(#degrade)", null],
+    css: { ailleurs: false, fond: true, police: true, couleur: true, marge: true, importe: false },
+    sans: [null, "data:image/png;base64,AAAA"],
+    hors: [null, null],
+  });
 });

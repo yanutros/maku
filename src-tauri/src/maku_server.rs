@@ -253,8 +253,9 @@ pub async fn discover(http: &Client, server: &SavedServer, pinned: Option<&str>)
 }
 
 /// Adresses où chercher Maku Server : la machine du serveur, à son port par défaut. En `https` d'abord : l'adresse
-/// retenue est celle où partiront ensuite les jetons, qui ne passent en clair que si le relais ne répond pas
-/// autrement (réseau local, sans proxy inverse).
+/// retenue est celle où partiront ensuite les jetons. En clair seulement sur le réseau local (un relais sans proxy
+/// inverse, chez soi) : ailleurs, quiconque est sur le chemin n'aurait qu'à laisser échouer le `https` et répondre
+/// en `http` avec l'identifiant du serveur, qui est public, pour recevoir les jetons.
 ///
 /// La machine du serveur est celle de la connexion en cours, la seule dont Maku vient de vérifier qu'elle est bien
 /// ce serveur. Ses autres adresses connues (celles du réseau local, quand on est ailleurs) ne sont pas essayées :
@@ -264,7 +265,8 @@ fn candidates(server: &SavedServer) -> Vec<String> {
     let Some(host) = Url::parse(&server.uri).ok().and_then(|u| u.host_str().map(str::to_owned)) else { return Vec::new() };
     let host = host.trim_start_matches('[').trim_end_matches(']');
     let host = if host.contains(':') { format!("[{host}]") } else { host.to_owned() };
-    ["https", "http"].iter().map(|scheme| format!("{scheme}://{host}:{PORT}")).collect()
+    let schemes: &[&str] = if crate::net::local_host(&host) { &["https", "http"] } else { &["https"] };
+    schemes.iter().map(|scheme| format!("{scheme}://{host}:{PORT}")).collect()
 }
 
 #[cfg(test)]
@@ -298,7 +300,12 @@ mod tests {
 
     #[test]
     fn relais_cherche_sur_la_machine_du_serveur_en_https_d_abord() {
-        assert_eq!(candidates(&server("", "https://h.example:32400")), ["https://h.example:32700", "http://h.example:32700"]);
+        // Sur le réseau local, en clair si le relais ne répond pas autrement ; ailleurs, jamais.
+        assert_eq!(candidates(&server("", "http://192.168.1.20:32400")), ["https://192.168.1.20:32700", "http://192.168.1.20:32700"]);
+        assert_eq!(candidates(&server("", "https://10-0-0-2.abc.plex.direct:32400")), ["https://10-0-0-2.abc.plex.direct:32700", "http://10-0-0-2.abc.plex.direct:32700"]);
+        assert_eq!(candidates(&server("", "https://h.example:32400")), ["https://h.example:32700"]);
+        assert_eq!(candidates(&server("", "http://h.example:32400")), ["https://h.example:32700"]);
+        assert_eq!(candidates(&server("", "https://8-8-8-8.abc.plex.direct:32400")), ["https://8-8-8-8.abc.plex.direct:32700"]);
         assert_eq!(candidates(&server("", "http://[fe80::1]:32400")), ["https://[fe80::1]:32700", "http://[fe80::1]:32700"]);
         assert!(candidates(&server("", "pas une adresse")).is_empty());
     }

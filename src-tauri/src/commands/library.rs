@@ -19,7 +19,13 @@ pub async fn serve_rescued_image(app: &AppHandle, path: &str) -> tauri::http::Re
         (Some(base), Some(url)) => net::fetch_server_image(&state.http, &base, &url).await.map_err(|e| net::redact(&e.to_string())),
         _ => Err(crate::i18n::tr("app.imageNotServer")),
     };
-    let response = tauri::http::Response::builder();
+    rescued_response(fetched)
+}
+
+/// Réponse du protocole `makuimg`. Elle ne peut servir que d'image : le type annoncé n'est pas deviné autrement
+/// (`nosniff`), et ouverte comme une page elle n'exécuterait rien (`sandbox`).
+fn rescued_response(fetched: Result<(String, Vec<u8>), String>) -> tauri::http::Response<Vec<u8>> {
+    let response = tauri::http::Response::builder().header("X-Content-Type-Options", "nosniff").header("Content-Security-Policy", "sandbox; default-src 'none'");
     match fetched {
         Ok((mime, bytes)) => response.status(200).header("Content-Type", mime).header("Cache-Control", "max-age=3600").body(bytes),
         Err(message) => response.status(502).header("Content-Type", "text/plain; charset=utf-8").body(message.into_bytes()),
@@ -259,4 +265,20 @@ pub async fn allocine_ratings(state: State<'_, AppState>, imdb_id: String, show:
 #[tauri::command]
 pub async fn track_lyrics(state: State<'_, AppState>, artist: String, title: String, album: Option<String>, duration: f64) -> CmdResult<lyrics::Lyrics> {
     Ok(lyrics::fetch(&state.http, &artist, &title, album.as_deref(), duration).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reponse_du_protocole_makuimg_seulement_une_image() {
+        for fetched in [Ok(("image/png".to_owned(), b"png".to_vec())), Err("non".to_owned())] {
+            let ok = fetched.is_ok();
+            let r = super::rescued_response(fetched);
+            assert_eq!(r.status(), if ok { 200 } else { 502 });
+            assert_eq!(r.headers()["Content-Type"], if ok { "image/png" } else { "text/plain; charset=utf-8" });
+            // Jamais une page : le type annoncé n'est pas deviné autrement, et rien ne s'y exécuterait.
+            assert_eq!(r.headers()["X-Content-Type-Options"], "nosniff");
+            assert_eq!(r.headers()["Content-Security-Policy"], "sandbox; default-src 'none'");
+        }
+    }
 }
