@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 
 namespace Jellyfin.Plugin.Maku.Relay;
 
@@ -20,6 +21,12 @@ public static class RelayRules
         // Seerr : la clé d'API et l'utilisateur sont posés par le relais, jamais repris de l'appel.
         "x-api-key", "x-api-user",
     };
+
+    /// <summary>
+    /// Gets le client HTTP du relais. Il ne suit pas les redirections : elles sont rendues à Maku telles quelles, sinon
+    /// un service qui redirige ailleurs y enverrait la clé d'API ou les cookies de l'appel.
+    /// </summary>
+    public static HttpClient Http { get; } = new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
 
     /// <summary>
     /// Chemin à transmettre (« api/v1/… ») : l'API seulement, et rien qui remonte d'un dossier, même encodé.

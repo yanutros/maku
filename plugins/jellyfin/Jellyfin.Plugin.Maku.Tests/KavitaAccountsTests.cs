@@ -121,6 +121,8 @@ public class KavitaAccountsTests
         Assert.False(accounts.Fresh("image-alice", now.AddHours(25)));
         Assert.False(accounts.Fresh("autre", now));
         Assert.False(accounts.Fresh(string.Empty, now));
+        // Une chaîne que Kavita refuse n'est pas une clé : rien à retenir.
+        Assert.Empty(await KavitaAccounts.KeysOf(http, "http://kavita.invalid:5000", "abc", CancellationToken.None));
     }
 
     [Fact]
@@ -157,13 +159,33 @@ public class KavitaAccountsTests
         var now = DateTime.UtcNow;
         accounts.MarkSeen(["image-alice"], now);
         // Un utilisateur reconnu par Jellyfin passe (Kavita vérifie sa clé).
-        Assert.True(accounts.MayPass(true, string.Empty, now));
+        const string Cover = "api/image/series-cover";
+        Assert.True(accounts.MayPass(true, string.Empty, "POST", "api/Series/5", now));
         // Sans jeton : seulement une clé vue récemment.
-        Assert.True(accounts.MayPass(false, "image-alice", now));
-        Assert.False(accounts.MayPass(false, "cle-inconnue", now));
-        Assert.False(accounts.MayPass(false, string.Empty, now));
-        Assert.False(accounts.MayPass(false, "image-alice", now.AddDays(2)));
+        Assert.True(accounts.MayPass(false, "image-alice", "GET", Cover, now));
+        Assert.False(accounts.MayPass(false, "cle-inconnue", "GET", Cover, now));
+        Assert.False(accounts.MayPass(false, string.Empty, "GET", Cover, now));
+        Assert.False(accounts.MayPass(false, "image-alice", "GET", Cover, now.AddDays(2)));
+        // Et seulement pour lire une image : pas le reste de l'API, ni une écriture.
+        Assert.False(accounts.MayPass(false, "image-alice", "GET", "api/Series/5", now));
+        Assert.False(accounts.MayPass(false, "image-alice", "POST", Cover, now));
     }
+
+    [Theory]
+    [InlineData("GET", "api/image/series-cover", true)]
+    [InlineData("get", "/API/Image/chapter-cover", true)]
+    [InlineData("GET", "api/Reader/image", true)]
+    [InlineData("GET", "api/book/7/book-resources", true)]
+    [InlineData("GET", "api/Reader/imagex", false)]
+    [InlineData("GET", "api/Reader/chapter-info", false)]
+    [InlineData("GET", "api/book/7/book-info", false)]
+    [InlineData("GET", "api/Series/5/book-resources", false)]
+    [InlineData("GET", "api/imagex/series-cover", false)]
+    [InlineData("GET", "api/Account/auth-keys", false)]
+    [InlineData("POST", "api/image/series-cover", false)]
+    [InlineData("DELETE", "api/book/7/book-resources", false)]
+    public void Sans_jeton_rien_que_la_lecture_des_images(string method, string path, bool expected)
+        => Assert.Equal(expected, KavitaAccounts.ImageRequest(method, path));
 
     [Theory]
     [InlineData("Élodie Lectrice", Alice, "Elodie-Lectrice.abcdef")]

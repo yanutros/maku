@@ -1,4 +1,6 @@
+using System.Net.Http;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Jellyfin.Plugin.Maku.Relay;
 using Xunit;
 
@@ -6,6 +8,32 @@ namespace Jellyfin.Plugin.Maku.Tests;
 
 public class RelayRulesTests
 {
+    [Fact]
+    public async Task Redirection_du_service_rendue_telle_quelle()
+    {
+        // Le service redirige ailleurs : le relais ne suit pas, la clé de l'appel n'y part pas.
+        using var elsewhere = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        elsewhere.Start();
+        using var service = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        service.Start();
+        var target = $"http://127.0.0.1:{((System.Net.IPEndPoint)elsewhere.LocalEndpoint).Port}/vol";
+        var serving = Task.Run(async () =>
+        {
+            using var client = await service.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            var read = await stream.ReadAsync(new byte[4096]);
+            Assert.True(read > 0);
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 302 Found\r\nLocation: {target}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{((System.Net.IPEndPoint)service.LocalEndpoint).Port}/api/v1/status");
+        request.Headers.TryAddWithoutValidation("x-api-key", "cle");
+        using var response = await RelayRules.Http.SendAsync(request);
+        await serving;
+        Assert.Equal(System.Net.HttpStatusCode.Found, response.StatusCode);
+        Assert.Equal(target, response.Headers.Location?.ToString());
+        Assert.False(elsewhere.Pending());
+    }
+
     [Theory]
     [InlineData("api/v1/request", "api/v1/request")]
     [InlineData("/api/v1/auth/me", "api/v1/auth/me")]

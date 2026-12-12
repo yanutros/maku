@@ -110,13 +110,31 @@ public sealed class KavitaAccounts : IDisposable
 
     /// <summary>
     /// Appel de l'API de Kavita par le relais : avec le jeton Jellyfin d'un utilisateur (les appels du moteur de Maku), ou
-    /// avec une clé vue depuis moins d'un jour (les images, que la page charge sans en-tête).
+    /// avec une clé vue depuis moins d'un jour (les images seulement, que la page charge sans en-tête).
     /// </summary>
     /// <param name="recognized">Jellyfin a reconnu l'utilisateur de l'appel.</param>
     /// <param name="key">Clé Kavita de l'appel (en-tête ou paramètre « apiKey »).</param>
+    /// <param name="method">Méthode de l'appel.</param>
+    /// <param name="apiPath">Chemin de l'appel (« api/… »).</param>
     /// <param name="now">Heure (pour les tests).</param>
     /// <returns>Vrai si l'appel passe ; Kavita vérifie ensuite la clé.</returns>
-    public bool MayPass(bool recognized, string key, DateTime? now = null) => recognized || Fresh(key, now);
+    public bool MayPass(bool recognized, string key, string method, string apiPath, DateTime? now = null)
+        => recognized || (ImageRequest(method, apiPath) && Fresh(key, now));
+
+    /// <summary>
+    /// Ce que la page charge sans en-tête, donc sans jeton Jellyfin : les couvertures, les pages d'un chapitre et les
+    /// images d'un livre. En lecture seulement ; tout le reste de l'API exige le jeton.
+    /// </summary>
+    /// <param name="method">Méthode de l'appel.</param>
+    /// <param name="apiPath">Chemin de l'appel (« api/… »).</param>
+    /// <returns>Vrai pour la lecture d'une image.</returns>
+    public static bool ImageRequest(string method, string apiPath)
+    {
+        var p = apiPath.TrimStart('/').ToLowerInvariant();
+        var image = p.StartsWith("api/image/", StringComparison.Ordinal) || p == "api/reader/image"
+            || (p.StartsWith("api/book/", StringComparison.Ordinal) && p.EndsWith("/book-resources", StringComparison.Ordinal));
+        return image && method.Equals("GET", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Clé Kavita d'un utilisateur : celle de l'administrateur de Kavita pour un administrateur du serveur, sinon celle de
@@ -157,7 +175,10 @@ public sealed class KavitaAccounts : IDisposable
         return hex && userId != RelayRules.NormalizeUserId(me) ? userId : null;
     }
 
-    /// <summary>Toutes les clés d'un compte : celle de Maku, et celle que Kavita met dans les adresses des images d'un livre.</summary>
+    /// <summary>
+    /// Toutes les clés d'un compte : celle de Maku, et celle que Kavita met dans les adresses des images d'un livre.
+    /// Aucune si Kavita refuse la clé : une chaîne quelconque ne doit pas devenir une clé « vue ».
+    /// </summary>
     /// <param name="http">Client HTTP.</param>
     /// <param name="baseUrl">Adresse de Kavita.</param>
     /// <param name="key">Une clé du compte.</param>
@@ -165,21 +186,21 @@ public sealed class KavitaAccounts : IDisposable
     /// <returns>Les clés.</returns>
     public static async Task<IReadOnlyList<string>> KeysOf(HttpClient http, string baseUrl, string key, CancellationToken cancel)
     {
-        var keys = new List<string> { key };
         try
         {
+            var keys = new List<string> { key };
             using var doc = await Call(http, HttpMethod.Get, baseUrl, "/api/Account/auth-keys", key, null, null, cancel).ConfigureAwait(false);
             if (doc?.RootElement.ValueKind == JsonValueKind.Array)
             {
                 keys.AddRange(doc.RootElement.EnumerateArray().Select(k => Text(k, "key")).OfType<string>());
             }
+
+            return keys;
         }
         catch (Exception e) when (e is HttpRequestException or KavitaException or TaskCanceledException or JsonException)
         {
-            // La clé seule suffit à ce que l'API passe.
+            return [];
         }
-
-        return keys;
     }
 
     /// <summary>Bibliothèques de Kavita (clé de l'administrateur).</summary>

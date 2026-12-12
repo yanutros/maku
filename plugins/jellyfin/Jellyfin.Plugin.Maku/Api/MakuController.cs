@@ -36,7 +36,6 @@ public class MakuController : ControllerBase
     /// <summary>Taille maximale d'un envoi (demandes, réglages : tout petits).</summary>
     private const int MaxBody = 4 * 1024 * 1024;
 
-    private readonly IHttpClientFactory _httpFactory;
     private readonly IApplicationHost _host;
     private readonly IUserManager _users;
     private readonly ILogger<MakuController> _logger;
@@ -44,13 +43,11 @@ public class MakuController : ControllerBase
     /// <summary>
     /// Initializes a new instance of the <see cref="MakuController"/> class.
     /// </summary>
-    /// <param name="httpFactory">Clients HTTP de Jellyfin.</param>
     /// <param name="host">Le serveur (son identifiant).</param>
     /// <param name="users">Les utilisateurs du serveur (Admin › Livres).</param>
     /// <param name="logger">Journal.</param>
-    public MakuController(IHttpClientFactory httpFactory, IApplicationHost host, IUserManager users, ILogger<MakuController> logger)
+    public MakuController(IApplicationHost host, IUserManager users, ILogger<MakuController> logger)
     {
-        _httpFactory = httpFactory;
         _host = host;
         _users = users;
         _logger = logger;
@@ -105,7 +102,7 @@ public class MakuController : ControllerBase
             return Error(HttpStatusCode.Forbidden, "a user token is required");
         }
 
-        var http = _httpFactory.CreateClient();
+        var http = RelayRules.Http;
         int? account;
         try
         {
@@ -206,7 +203,7 @@ public class MakuController : ControllerBase
 
         try
         {
-            using var response = await _httpFactory.CreateClient().SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+            using var response = await RelayRules.Http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
             return await Relay(response, keepCookies: true, cancel).ConfigureAwait(false);
         }
         catch (HttpRequestException e)
@@ -232,7 +229,7 @@ public class MakuController : ControllerBase
 
         try
         {
-            var accounts = await SeerrAccounts.Shared.Accounts(_httpFactory.CreateClient(), c, true, cancel).ConfigureAwait(false);
+            var accounts = await SeerrAccounts.Shared.Accounts(RelayRules.Http, c, true, cancel).ConfigureAwait(false);
             return Ok(accounts.Select(a => new { id = a.Id, name = a.Name, jellyfinUserId = a.JellyfinUserId }));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
@@ -271,7 +268,7 @@ public class MakuController : ControllerBase
             return Error(HttpStatusCode.Forbidden, "no access");
         }
 
-        var keys = await KavitaAccounts.KeysOf(_httpFactory.CreateClient(), RelayRules.CleanBase(c.KavitaUrl), key, cancel).ConfigureAwait(false);
+        var keys = await KavitaAccounts.KeysOf(RelayRules.Http, RelayRules.CleanBase(c.KavitaUrl), key, cancel).ConfigureAwait(false);
         KavitaAccounts.Shared.MarkSeen(keys);
         return Ok(new { key, admin });
     }
@@ -293,7 +290,7 @@ public class MakuController : ControllerBase
         IReadOnlyList<KavitaLibrary> libraries;
         try
         {
-            libraries = await KavitaAccounts.Libraries(_httpFactory.CreateClient(), c, cancel).ConfigureAwait(false);
+            libraries = await KavitaAccounts.Libraries(RelayRules.Http, c, cancel).ConfigureAwait(false);
         }
         catch (Exception e) when (e is HttpRequestException or KavitaException or TaskCanceledException or System.Text.Json.JsonException)
         {
@@ -345,7 +342,7 @@ public class MakuController : ControllerBase
         var name = (grant.Name ?? string.Empty).Trim();
         name = name.Length > 100 ? name[..100] : name;
         var libraries = (grant.Libraries ?? []).Distinct().Order().ToList();
-        var http = _httpFactory.CreateClient();
+        var http = RelayRules.Http;
         await KavitaAccounts.Shared.Writing.WaitAsync(cancel).ConfigureAwait(false);
         try
         {
@@ -416,7 +413,7 @@ public class MakuController : ControllerBase
         }
 
         var recognized = JellyfinUserId() is not null;
-        if (!KavitaAccounts.Shared.MayPass(recognized, key))
+        if (!KavitaAccounts.Shared.MayPass(recognized, key, Request.Method, apiPath))
         {
             return Error(HttpStatusCode.Unauthorized, "not a user of this server");
         }
@@ -424,7 +421,7 @@ public class MakuController : ControllerBase
         // Clé d'un utilisateur reconnu : elle et ses voisines (celle des images d'un livre) ouvrent les images.
         if (recognized && key.Length > 0 && !KavitaAccounts.Shared.Fresh(key))
         {
-            var keys = await KavitaAccounts.KeysOf(_httpFactory.CreateClient(), baseUrl, key, cancel).ConfigureAwait(false);
+            var keys = await KavitaAccounts.KeysOf(RelayRules.Http, baseUrl, key, cancel).ConfigureAwait(false);
             KavitaAccounts.Shared.MarkSeen(keys);
         }
 
@@ -455,7 +452,7 @@ public class MakuController : ControllerBase
 
         try
         {
-            using var response = await _httpFactory.CreateClient().SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+            using var response = await RelayRules.Http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
             return await Relay(response, keepCookies: false, cancel).ConfigureAwait(false);
         }
         catch (HttpRequestException e)
