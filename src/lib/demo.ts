@@ -282,8 +282,10 @@ function demoSubtitleResults(language: string) {
 }
 
 // `&longue` : une fiche fournie (trente acteurs, trente titres similaires), pour les rangées dont seul le début est
-// construit à l'arrivée.
+// construit à l'arrivée ; et une bibliothèque de films plus longue (64 cases, la liste étant montrée deux fois : trois blocs, le dernier
+// incomplet), pour la grille par blocs du téléviseur.
 const LONG = new URLSearchParams(location.search).has("longue");
+const LONG_MOVIES = [0, 1, 2].flatMap((n) => movies.map((m) => (n ? { ...m, ratingKey: `${m.ratingKey}-${n}`, title: `${m.title} ${n + 1}` } : m))).slice(0, 32);
 const LONG_CAST = Array.from({ length: 30 }, (_, i) => `${CAST[i % CAST.length]} ${Math.floor(i / CAST.length) + 1}`);
 
 function detail(key: string): ItemDetail {
@@ -554,7 +556,7 @@ type Args = Record<string, any>;
 /** Contenu d'une bibliothèque de la démo : genre, filtres et tri de l'onglet Bibliothèque. */
 function sectionList(a: Args): Item[] {
   const s = SECTIONS.find((x) => x.key === a.key)!;
-  let list = a.kind === 9 ? albums : a.kind === 10 ? albums.flatMap(tracksOf).slice(0, 16) : s.items;
+  let list = a.kind === 9 ? albums : a.kind === 10 ? albums.flatMap(tracksOf).slice(0, 16) : LONG && s.key === "1" ? LONG_MOVIES : s.items;
   if (a.genre !== null && a.genre !== undefined) {
     const g = genres(a.key).find((x) => x.id === a.genre);
     list = list.filter((m) => g && m.genres.includes(g.title));

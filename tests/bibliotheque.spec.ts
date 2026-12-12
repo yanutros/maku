@@ -345,3 +345,59 @@ test("accueil TV : les jaquettes des rangées ont elles aussi une transformation
   await page.locator(".tv-rows .card").first().focus();
   expect(await page.evaluate(() => getComputedStyle(document.querySelector(".tv-rows .card:focus")!).zIndex)).toBe("1");
 });
+
+// Mesuré sur un téléviseur : dans une seule grille, le dessin d'une flèche grandit avec le nombre de jaquettes
+// chargées (30 ms à 840), même sans défilement. Les cases sont donc rangées par blocs de quatre lignes, que le
+// navigateur ignore hors de l'écran.
+test("bibliothèque TV : les cases sont rangées par blocs de quatre lignes, sans rien changer à la grille", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "grille des téléviseurs");
+  // `&longue` : une bibliothèque de films assez longue pour plusieurs blocs.
+  await ouvrir(page, info, "films&longue");
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  await page.locator("[data-index='0']").focus();
+  const etat = await page.evaluate(() => {
+    const blocs = [...document.querySelectorAll<HTMLElement>(".tv-grid .block")];
+    const cases = [...document.querySelectorAll<HTMLElement>(".tv-grid .cell")];
+    const style = getComputedStyle(blocs[0]);
+    return {
+      blocs: blocs.map((b) => b.children.length),
+      total: cases.length,
+      // Les cases se suivent d'un bloc à l'autre, sans trou ni doublon.
+      indices: cases.every((c, i) => c.dataset.index === String(i)),
+      colonnes: style.gridTemplateColumns.split(" ").length,
+      ignore: style.contentVisibility,
+      // Hauteur estimée d'après le nombre de lignes, tant que le bloc n'a pas été dessiné.
+      lignes: blocs.map((b) => b.style.getPropertyValue("--rows")),
+      estimees: blocs.map((b) => getComputedStyle(b).containIntrinsicHeight),
+      // Même colonne, à la même abscisse, dans le premier et le deuxième bloc.
+      alignes: blocs.length > 1 && Math.abs(blocs[0].children[2].getBoundingClientRect().left - blocs[1].children[2].getBoundingClientRect().left) < 0.5,
+    };
+  });
+  expect(etat.total).toBe(64);
+  expect(etat.blocs).toEqual([24, 24, 16]);
+  expect(etat.lignes).toEqual(["4", "4", "3"]);
+  // 304 px par ligne, moins l'écart après la dernière : sans cette estimation, un bloc hors de l'écran n'aurait
+  // aucune hauteur et la page sauterait.
+  expect(etat.estimees).toEqual(["auto 1212px", "auto 1212px", "auto 908px"]);
+  expect(etat.colonnes).toBe(6);
+  expect(etat.ignore).toBe("auto");
+  expect(etat.indices).toBe(true);
+  expect(etat.alignes).toBe(true);
+  // Quatre lignes de six par bloc ; le dernier a ce qui reste, et annonce son nombre de lignes.
+  expect(etat.blocs.slice(0, -1).every((n) => n === 24)).toBe(true);
+  expect(etat.blocs.reduce((a, b) => a + b, 0)).toBe(etat.total);
+  expect(etat.lignes.slice(0, -1).every((l) => l === "4")).toBe(true);
+  expect(etat.lignes.at(-1)).toBe(String(Math.ceil(etat.blocs.at(-1)! / 6)));
+
+  // Bas depuis la dernière ligne d'un bloc : la case du dessous, dans le bloc suivant, sans écart entre les lignes.
+  await page.locator("[data-index='20']").focus();
+  await touche(page, "ArrowDown");
+  await expect(page.locator("[data-index='26']")).toBeFocused();
+  await selectionVisible(page);
+  // Relevées au même instant (la page glisse) : d'une ligne à l'autre, le même pas dans un bloc et entre deux blocs.
+  const [dans, entre] = await page.evaluate(() => {
+    const haut = (i: number) => document.querySelector(`[data-index='${i}']`)!.getBoundingClientRect().top;
+    return [haut(20) - haut(14), haut(26) - haut(20)];
+  });
+  expect(Math.abs(entre - dans)).toBeLessThan(0.5);
+});

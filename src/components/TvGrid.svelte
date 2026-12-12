@@ -23,6 +23,17 @@
   const shape = $derived(cards[0]?.shape ?? "poster");
   const columns = $derived(shape === "wide" ? 4 : shape === "tile" ? 2 : shape === "poster" ? 6 : 5);
 
+  // Les cases sont rangées par blocs de quelques lignes, chacun sa propre grille. Dans une seule grille, le
+  // téléviseur examinait toutes les cases à chaque image, même hors de l'écran : le dessin d'une flèche passait
+  // de 11 ms à 30 ms entre 200 et 840 jaquettes. Par blocs, il ne regarde que ceux qui sont à l'écran.
+  const BLOCK_ROWS = 4;
+  const blocks = $derived.by(() => {
+    const size = columns * BLOCK_ROWS;
+    const list: { start: number; cards: TvCard[] }[] = [];
+    for (let start = 0; start < cards.length; start += size) list.push({ start, cards: cards.slice(start, start + size) });
+    return list;
+  });
+
   let index = $state(0);
   let root = $state<HTMLElement>();
 
@@ -117,7 +128,10 @@
   onfocusin={onFocusIn}
   onkeydown={onKey}
 >
-  {#each cards as card, i (card.key)}
+  {#each blocks as block (block.start)}
+  <div class="block" style:--rows={Math.ceil(block.cards.length / columns)}>
+  {#each block.cards as card, j (card.key)}
+    {@const i = block.start + j}
     <button
       class="cell"
       data-index={i}
@@ -152,17 +166,27 @@
       {#if shape !== "wide" && shape !== "tile"}<span class="label">{card.label}</span>{/if}
     </button>
   {/each}
+  </div>
+  {/each}
 </div>
 
 <style>
   .tv-grid {
     --ratio: 2 / 3;
+    margin: 0 -12px;
+    padding: 0 0 36px;
+  }
+
+  /* Un bloc de quelques lignes : hors de l'écran, ni lui ni ses cases ne sont examinés. Sa hauteur est alors
+     estimée d'après son nombre de lignes, puis retenue une fois qu'il a été dessiné. */
+  .block {
     display: grid;
     grid-template-columns: repeat(var(--columns), 1fr);
     /* L'espace entre les cases vient de leur marge intérieure (voir .cell). */
     gap: 4px 0;
-    margin: 0 -12px;
-    padding: 0 0 36px;
+    margin-bottom: 4px;
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--rows) * 304px - 4px);
   }
 
   .tv-grid.square,
