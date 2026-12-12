@@ -20,6 +20,8 @@ test("le chargement de l'accueil ne fait pas de rectangle gris ni de marque en h
     const invoke = w.__TAURI_INTERNALS__.invoke;
     w.__TAURI_INTERNALS__.invoke = (c, a, o) => (c === "plex_home" ? new Promise(() => {}) : invoke(c, a, o));
   });
+  // Premier affichage de l'accueil : rien en mémoire (la démonstration l'a déjà montré avant d'ouvrir les réglages).
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).scopeChanged());
   await page.getByRole("button", { name: "Accueil" }).first().click();
   await expect(page.locator(".hero-skeleton")).toBeVisible();
   await page.waitForTimeout(300);

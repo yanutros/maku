@@ -1,3 +1,20 @@
+<script lang="ts" module>
+  import type { Home as KeptHome, Item as KeptItem, SeerrMedia as KeptMedia } from "../lib/api";
+  import { onScopeChange } from "../lib/nav.svelte";
+
+  /**
+   * Le dernier accueil affiché : au retour d'une fiche, il s'affiche aussitôt à la place quittée, au lieu d'une
+   * page vide le temps que le serveur réponde (un quart de seconde sur un téléphone). Il est ensuite remis à jour.
+   */
+  let kept: { home: KeptHome | null; trending: KeptMedia[]; libItems: Record<string, KeptItem[]> } | null = null;
+
+  // Autre serveur ou autre profil : cet accueil n'est plus le sien.
+  onScopeChange(() => (kept = null));
+
+  /** Même contenu : l'accueil affiché n'est pas reconstruit pour rien. */
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+</script>
+
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
@@ -22,10 +39,14 @@
   /** Bibliothèques du serveur, déjà demandées par l'application : l'accueil ne les redemande pas. */
   let { sections = [] }: { sections?: Section[] } = $props();
 
-  let home = $state<Home | null>(null);
-  let trending = $state<SeerrMedia[]>([]);
+  let home = $state<Home | null>(kept?.home ?? null);
+  let trending = $state<SeerrMedia[]>(kept?.trending ?? []);
   // Derniers ajouts des bibliothèques épinglées, chargés à la demande.
-  let libItems = $state<Record<string, Item[]>>({});
+  let libItems = $state<Record<string, Item[]>>(kept?.libItems ?? {});
+
+  $effect(() => {
+    kept = { home, trending, libItems };
+  });
   let error = $state<string | null>(null);
 
   // Rangées choisies (Réglages → Interface), dans leur ordre.
@@ -38,7 +59,8 @@
 
   async function load() {
     try {
-      home = await api.home();
+      const next = await api.home();
+      if (!same(next, home)) home = next;
       error = null;
     } catch (e) {
       // Un rechargement raté (fin d'une lecture, serveur qui tarde) ne remplace pas l'accueil déjà affiché par une
@@ -53,18 +75,27 @@
   $effect(() => {
     for (const r of rows) {
       const s = section(r.id);
-      if (!s || libItems[s.key]) continue;
-      libItems[s.key] = [];
-      api
-        .sectionItems(s.key, 0, 24, s.kind === "artist" ? 9 : null, null, "addedAt:desc")
-        .then((p) => (libItems[s.key] = p?.items ?? []), () => {});
+      if (!s) continue;
+      api.sectionItems(s.key, 0, 24, s.kind === "artist" ? 9 : null, null, "addedAt:desc").then(
+        (p) => {
+          const items = p?.items ?? [];
+          if (!same(items, libItems[s.key])) libItems[s.key] = items;
+        },
+        () => {},
+      );
     }
   });
 
   onMount(() => {
     load();
     // Seerr est facultatif : la rangée n'apparaît que s'il répond.
-    api.seerrTrending().then((r) => (trending = r.filter((m) => m.status !== 5)), () => {});
+    api.seerrTrending().then(
+      (r) => {
+        const next = r.filter((m) => m.status !== 5);
+        if (!same(next, trending)) trending = next;
+      },
+      () => {},
+    );
     // Fin d'une lecture : mpv sur ordinateur, lecteur du système sur Android / TV.
     const unlisten = listen("player-stopped", load);
     const off = onPlaybackEnded(load);

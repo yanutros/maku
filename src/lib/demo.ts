@@ -958,11 +958,16 @@ function handle(cmd: string, a: Args): unknown {
     case "plex_sections":
       return SECTIONS.map(({ key, title, kind }) => ({ key, title, kind }));
     case "plex_home":
-      return { onDeck, recentlyAdded: [...movies.slice(6), ...shows.slice(0, 4), ...movies.slice(0, 4)] };
+      // `__accueilSuivant` (tests) : le serveur a changé entre deux visites de l'accueil, le premier titre à suivre est fini.
+      return {
+        onDeck: (window as { __accueilSuivant?: boolean }).__accueilSuivant ? onDeck.slice(1) : onDeck,
+        recentlyAdded: [...movies.slice(6), ...shows.slice(0, 4), ...movies.slice(0, 4)],
+      };
     case "plex_section_hubs":
       return hubs(a.key);
     case "plex_section_items": {
-      const all = sectionList(a);
+      // `__accueilSuivant` (tests) : le dernier ajout d'une bibliothèque a été retiré entre deux visites de l'accueil.
+      const all = sectionList(a).slice((window as { __accueilSuivant?: boolean }).__accueilSuivant ? 1 : 0);
       return { items: all.slice(Number(a.start ?? 0), Number(a.start ?? 0) + Number(a.size ?? all.length)), total: all.length };
     }
     // Comme Plex : les titres comptés par première lettre (chiffres et symboles sous « # »), dans l'ordre alphabétique.

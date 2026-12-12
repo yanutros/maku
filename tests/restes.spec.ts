@@ -1,7 +1,7 @@
 // Petits défauts : un rechargement raté ne remplace pas la page affichée, la tête de lecture tenue ne saute pas, et
 // ce que Maku garde par bibliothèque ou par fiche ne passe pas d'un serveur ou d'un profil à l'autre.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, ouvrir, retour } from "./outils";
 
 type Invoke = (cmd: string, args?: unknown) => Promise<unknown>;
 const invoke = <T>(page: Page, cmd: string, args: unknown = {}) =>
@@ -147,4 +147,87 @@ test("fiche gardée en mémoire : oubliée quand le serveur ou le profil change"
   await page.waitForTimeout(400);
   await expect(fiche).toHaveCount(0);
   await expect(fiche).toBeVisible({ timeout: 4000 });
+});
+
+test("accueil gardé en mémoire : affiché aussitôt au retour d'une fiche, puis remis à jour ; oublié quand le serveur change", async ({ page }, info) => {
+  await ouvrir(page, info, "vide");
+  const attente = page.locator(".hero-skeleton");
+  const accueil = await invoke<{ onDeck: { title: string; ratingKey: string }[]; recentlyAdded: { ratingKey: string }[] }>(page, "plex_home");
+  // Les titres à suivre : cinq à la première visite (cartes de la télé, fonds du bandeau ailleurs).
+  const suivre =
+    appareil(info) === "tv"
+      ? page.locator(accueil.onDeck.map((i) => `main [data-key="${i.ratingKey}"]`).join(", "))
+      : page.locator(".hero .slide-bg");
+  await expect(suivre).toHaveCount(5);
+  // Le dernier ajout de la première bibliothèque, dans sa rangée de l'accueil.
+  const ajouts = await invoke<{ items: { ratingKey: string }[] }>(page, "plex_section_items", { key: "1", start: 0, size: 24, sort: "addedAt:desc" });
+  const ajout = page.locator(`main [data-key="${ajouts.items[0].ratingKey}"]`);
+  await expect(ajout).toHaveCount(1);
+  // Un titre de la rangée des tendances (Seerr).
+  const tendances = await invoke<{ title: string; status: number; mediaType: string; tmdbId: number }[]>(page, "seerr_trending");
+  const demandable = tendances.find((m) => m.status !== 5)!;
+  const tendance =
+    appareil(info) === "tv"
+      ? page.locator(`main [data-key="${demandable.mediaType}${demandable.tmdbId}"]`)
+      : page.locator("main").getByText(demandable.title, { exact: true }).first();
+  await expect(tendance).toBeAttached();
+  const aller = (vue: object) => module(page, "/src/lib/nav.svelte.ts", "m.go(arg);", vue);
+  const revenir = () => retour(page);
+  const fiche = { name: "item", ratingKey: accueil.recentlyAdded[0].ratingKey };
+  await aller(fiche);
+  await expect(suivre).toHaveCount(0);
+  await expect(ajout).toHaveCount(0);
+  // Le serveur met 3 s à redonner l'accueil, qui a changé entre-temps : seule la mémoire peut l'afficher tout de suite.
+  for (const cmd of ["plex_home", "plex_section_items", "seerr_trending"]) await serveur(page, cmd, { delay: 3000 });
+  await page.evaluate(() => ((window as unknown as { __accueilSuivant: boolean }).__accueilSuivant = true));
+  await revenir();
+  await expect(suivre, "accueil gardé en mémoire au retour").toHaveCount(5, { timeout: 1500 });
+  await expect(ajout).toHaveCount(1, { timeout: 1000 });
+  await expect(tendance).toBeAttached({ timeout: 1000 });
+  await expect(attente).toHaveCount(0);
+  // … puis la réponse du serveur le remplace : le titre fini n'y est plus.
+  await expect(suivre).toHaveCount(4, { timeout: 6000 });
+  await expect(ajout).toHaveCount(0, { timeout: 6000 });
+  // Changement de profil ou de serveur : l'accueil n'est plus affiché depuis la mémoire.
+  await aller(fiche);
+  await module(page, "/src/lib/nav.svelte.ts", "m.scopeChanged();");
+  await revenir();
+  await expect(attente).toBeAttached({ timeout: 1500 });
+  await expect(attente).toHaveCount(0, { timeout: 6000 });
+});
+
+test("accueil : un rechargement qui redonne le même contenu ne redessine rien", async ({ page }, info) => {
+  await ouvrir(page, info, "vide");
+  await expect(page.locator("main [data-key]").first()).toBeAttached();
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    const w = window as unknown as { __redessine: number; __cartes: number };
+    w.__redessine = w.__cartes = 0;
+    new MutationObserver((l) => {
+      w.__redessine += l.length;
+      // Une carte dont le titre a été remplacé, même par un titre identique, voit ses repères réécrits.
+      w.__cartes += l.filter((r) => r.attributeName === "data-menu" || r.attributeName === "data-cell").length;
+    }).observe(document.querySelector("main")!, { childList: true, subtree: true, attributes: true, characterData: true });
+  });
+  // Fin d'une lecture : l'accueil est redemandé au serveur, qui répond la même chose.
+  await evenement(page, "player-stopped", null);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as unknown as { __redessine: number }).__redessine)).toBe(0);
+  // Retour d'une fiche : l'accueil sort de la mémoire, puis le serveur redonne la même chose, rangées et tendances
+  // comprises. Le bandeau et les rangées s'installent, mais aucune carte n'est refaite.
+  await module(page, "/src/lib/nav.svelte.ts", "m.go(arg);", { name: "item", ratingKey: "m7" });
+  await expect(page.locator("main [data-key]").first()).toBeAttached();
+  for (const cmd of ["plex_home", "plex_section_items", "seerr_trending"]) await serveur(page, cmd, { delay: 2000 });
+  await retour(page);
+  // La télé finit de poser ses rangées ; les réponses du serveur arrivent ensuite.
+  await page.waitForTimeout(700);
+  await page.evaluate(() => ((window as unknown as { __cartes: number }).__cartes = 0));
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as unknown as { __cartes: number }).__cartes)).toBe(0);
+  // Le contenu a changé : l'accueil suit.
+  await page.evaluate(() => ((window as unknown as { __accueilSuivant: boolean }).__accueilSuivant = true));
+  for (const cmd of ["plex_home", "plex_section_items", "seerr_trending"]) await serveur(page, cmd, null);
+  await page.evaluate(() => ((window as unknown as { __redessine: number }).__redessine = 0));
+  await evenement(page, "player-stopped", null);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __redessine: number }).__redessine)).toBeGreaterThan(0);
 });
