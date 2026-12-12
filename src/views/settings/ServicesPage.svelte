@@ -347,8 +347,8 @@
     {#if qr === "invite"}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div class="qr-open" tabindex="0">
+        <!-- Le mode d'emploi est déjà sur la ligne, au-dessus : il n'est pas redit sous le code. -->
         {#if relayUrl}<QrCode text={relayUrl} size={device.tv ? 260 : 190} />{:else}<div class="qr-wait skeleton"></div>{/if}
-        <p class="muted">{t("settings.invite.phoneHint")}</p>
       </div>
       {#if relayError}<ErrorCard message={relayError} />{/if}
     {/if}

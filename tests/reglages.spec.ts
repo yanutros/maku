@@ -307,3 +307,20 @@ test.describe("système en allemand", () => {
   });
 });
 
+
+test("téléviseur : sous le code de la configuration rapide, le mode d'emploi n'est pas redit", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "le code à scanner est proposé au téléviseur et à la tablette");
+  // `&android` : la démonstration se présente comme un appareil Android, où le code est proposé.
+  await ouvrir(page, info, "reglages&android");
+  // La rubrique suit la sélection de ses onglets.
+  await page.getByRole("tab", { name: "Services" }).focus();
+  const consigne = page.getByText("Scanne ce code avec ton téléphone, connecté au même Wi-Fi", { exact: false });
+  await expect(consigne).toHaveCount(1);
+  const bouton = page.locator(".settings .card.list .line .btn").first();
+  await bouton.focus();
+  await touche(page, "Enter");
+  await expect(page.locator(".qr-open")).toBeVisible();
+  await expect(consigne).toHaveCount(1);
+  // La consigne reste sur la ligne, au-dessus du code.
+  await expect(page.locator(".settings .card.list .line").first()).toContainText("Scanne ce code avec ton téléphone");
+});

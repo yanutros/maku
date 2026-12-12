@@ -164,7 +164,9 @@ sélectionné, lignes des Réglages sans saut, plus de cases à cocher, pas de b
 comparent des captures à des images de référence (`tests/images/`). Après un changement voulu de l'affichage,
 `npm run test:update` met ces images à jour. Les navigateurs s'installent une fois avec
 `npx playwright install chromium webkit`. Sur GitHub, les tests passent à chaque envoi sur `main` et avant la
-construction des paquets d'une version (les images de référence, prises sous Windows, n'y sont pas comparées).
+construction des paquets d'une version (les images de référence, prises sous Windows, n'y sont pas comparées). Chaque
+appareil y a son propre job, pour qu'ils tournent en même temps ; avant eux, `npm run check` vérifie les types de
+l'interface (TypeScript et Svelte), où une erreur arrête l'envoi.
 
 **Tests du Rust.** Les règles qui ne dépendent ni d'un serveur ni d'un appareil ont leurs tests dans le code
 (`#[cfg(test)]`) : commandes que l'interface peut envoyer à mpv, redirections suivies, jetons retirés des messages

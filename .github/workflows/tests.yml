@@ -1,7 +1,7 @@
 # Tests de l'interface (Playwright, voir playwright.config.ts) : Maku en mode démo, sur ordinateur, téléviseur,
-# téléphone et moteur de Safari. À chaque envoi sur main, et avant la construction des paquets d'une version
+# téléphone et moteur de Safari, un job par appareil pour qu'ils tournent en même temps. À chaque envoi sur main, et avant la construction des paquets d'une version
 # (paquets.yml) : une version ne part pas avec un test cassé. En cas d'échec, le rapport (captures, traces) est
-# joint à l'exécution.
+# joint à l'exécution. Avant eux, les contrôles sans navigateur : versions, contrat avec le Rust, types.
 name: Tests
 
 on:
@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  interface:
-    name: Interface (Playwright)
+  controles:
+    name: Versions, contrat et types
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -37,16 +37,42 @@ jobs:
           node scripts/check-version.mjs "$TAG"
           node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs
 
-      - name: Navigateurs (Chromium et WebKit)
-        run: npx playwright install --with-deps chromium webkit
+      # Types de l'interface (TypeScript et Svelte) : une erreur arrête, un avertissement non.
+      - name: Types
+        run: npm run check
+
+  interface:
+    name: Interface (${{ matrix.appareil }})
+    runs-on: ubuntu-22.04
+    strategy:
+      # Un appareil qui échoue n'arrête pas les autres : on voit d'un coup tout ce qui est cassé.
+      fail-fast: false
+      matrix:
+        include:
+          - { appareil: pc, navigateur: chromium }
+          - { appareil: tv, navigateur: chromium }
+          - { appareil: telephone, navigateur: chromium }
+          - { appareil: safari, navigateur: webkit }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - name: Navigateur
+        run: npx playwright install --with-deps ${{ matrix.navigateur }}
 
       - name: Tests
-        run: npx playwright test
+        run: npx playwright test --project=${{ matrix.appareil }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
-          name: rapport-tests
+          name: rapport-tests-${{ matrix.appareil }}
           path: playwright-report
           retention-days: 14
 
