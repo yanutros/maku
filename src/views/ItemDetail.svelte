@@ -29,6 +29,7 @@
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { api, errorText, formatDuration, isMusic, type Item, type ItemDetail } from "../lib/api";
+  import { heroBackdrop } from "../lib/heroArt";
   import MusicDetail from "./MusicDetail.svelte";
   import { go, nav, replace, toast } from "../lib/nav.svelte";
   import { onPlaybackEnded, play, player, type PlayOptions } from "../lib/player.svelte";
@@ -468,7 +469,7 @@
   // quand la saison n'a pas le sien), en haute définition : plus soigné que l'image d'un épisode,
   // gardée en dernier recours.
   const heroArt = $derived(
-    item?.backdropHd ??
+    (item && heroBackdrop(item)) ??
       item?.backdrop ??
       // Une collection sans fond prend celui de son premier film.
       (item?.kind === "collection" ? children.find((c) => c.backdrop)?.backdrop : undefined) ??
@@ -554,7 +555,7 @@
        ne change que l'agrandissement de l'image et l'opacité du voile, chacun sur son calque : rien n'est
        redessiné à chaque image (une variable de style forçait à repeindre tout le fond, saccadé sur TV). -->
   <div class="backdrop">
-    {#if heroArt}<img src={heroArt} alt="" style:transform="scale({1 + fade * 0.05})" />{/if}
+    {#if heroArt}<img src={heroArt} fetchpriority="high" alt="" style:transform="scale({1 + fade * 0.05})" />{/if}
     <div class="veil" style:opacity={fade * 0.72}></div>
   </div>
 

@@ -209,3 +209,47 @@ test("téléphone : un épisode a son résumé sous la vignette, sur toute la la
   await vu.locator(".ep-summary").evaluate((e) => (e.textContent = "Une phrase assez longue pour remplir la largeur d'un téléphone. ".repeat(10)));
   expect((await vu.locator(".ep-summary").boundingBox())!.height).toBeCloseTo(uneLigne * 3, 0);
 });
+
+// Mesuré sur un téléviseur : demandé en priorité et à la taille de l'écran, le fond arrive presque deux fois plus
+// vite après la fiche, pour la même image à l'écran.
+test("le fond d'une fiche est demandé en priorité, à la taille que l'écran peut montrer", async ({ page }, info) => {
+  await ouvrir(page, info, "fiche");
+  const fond = page.locator(".backdrop img");
+  await expect(fond).toHaveAttribute("fetchpriority", "high");
+  const choix = await page.evaluate(async () => {
+    const { heroBackdrop } = await import("/src/lib/heroArt.ts");
+    const item = { backdropHd: "grand", backdrop1080: "ecran" };
+    return {
+      // Téléviseur : 1280 × 720 points, soit 1920 × 1080 à l'écran.
+      tele: heroBackdrop(item, 1280, 720, 1.5),
+      fenetre1080: heroBackdrop(item, 1920, 1080, 1),
+      // Plus de 1920 points de large à l'écran : la grande taille.
+      fenetre1440: heroBackdrop(item, 2560, 1440, 1),
+      ordinateurRetina: heroBackdrop(item, 1440, 900, 2),
+      // Téléphone tenu droit : l'image, rognée sur les côtés, est plus large que l'écran.
+      telephone: heroBackdrop(item, 412, 915, 2.625),
+      fenetreHaute: heroBackdrop(item, 1000, 2000, 1),
+      // Un serveur qui ne donne que la grande taille.
+      sansEcran: heroBackdrop({ backdropHd: "grand", backdrop1080: null }, 1280, 720, 1.5),
+      rien: heroBackdrop({ backdropHd: null, backdrop1080: null }, 1280, 720, 1.5),
+      ici: heroBackdrop(item),
+    };
+  });
+  expect(choix).toMatchObject({ tele: "ecran", fenetre1080: "ecran", fenetre1440: "grand", ordinateurRetina: "grand", telephone: "grand", fenetreHaute: "grand", sansEcran: "grand", rien: null });
+  // La fiche affichée suit ce choix (dans la démonstration, la taille « écran » porte le fragment #1080).
+  const src = (await fond.getAttribute("src")) ?? "";
+  expect(src.endsWith("#1080")).toBe(choix.ici === "ecran");
+  await expect.poll(() => fond.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  // Téléviseur 1080p (valeurs relevées sur un vrai) : la page de 1280 points est mise à l'échelle d'un écran de
+  // 960 points à la densité 2, soit 1,5 point d'écran par point de page ; ailleurs, la densité de l'écran.
+  const densite = await page.evaluate(async () => {
+    const { heroBackdrop, screenDensity } = await import("/src/lib/heroArt.ts");
+    Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+    Object.defineProperty(window.screen, "width", { value: window.innerWidth * 0.75, configurable: true });
+    return { tele: screenDensity(true), ailleurs: screenDensity(false), fiche: heroBackdrop({ backdropHd: "grand", backdrop1080: "ecran" }, 1280, 720) };
+  });
+  expect(densite.tele).toBeCloseTo(1.5, 5);
+  expect(densite.ailleurs).toBe(2);
+  // Sans indication, la fiche compte avec cette densité-là : sur le téléviseur, 1920 points, et non 2560.
+  expect(densite.fiche).toBe(appareil(info) === "tv" ? "ecran" : "grand");
+});

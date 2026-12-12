@@ -270,6 +270,8 @@ export interface ItemDetail extends Item {
   tagline: string | null;
   originalTitle: string | null;
   backdropHd: string | null;
+  /** Le même fond en 1920 × 1080, pour un écran qui n'en montre pas plus. */
+  backdrop1080: string | null;
   studio: string | null;
   releaseDate: string | null;
   directors: string[];

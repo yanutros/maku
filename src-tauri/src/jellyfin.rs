@@ -577,6 +577,13 @@ impl JellyfinServer {
         format!("{}/Items/{id}/Images/{kind}?maxWidth={width}&quality=90&tag={tag}", self.base)
     }
 
+    /// Fond de la fiche, en grande taille et en 1920 points de large (voir `ItemDetail::backdrop_1080`) ; sans fond
+    /// propre, celui de la liste (série ou saison parente).
+    fn hero_backdrops(&self, v: &Value, item: &Item) -> (Option<String>, Option<String>) {
+        let at = |width| v["BackdropImageTags"][0].as_str().map(|t| self.image(&item.rating_key, "Backdrop", t, width)).or_else(|| item.backdrop.clone());
+        (at(2560), at(1920))
+    }
+
     fn to_item(&self, v: &Value) -> Item {
         let id = v["Id"].as_str().unwrap_or_default().to_string();
         let kind = kind_of(v["Type"].as_str().unwrap_or(""));
@@ -1105,12 +1112,14 @@ impl JellyfinServer {
         if let Some(r) = v["CriticRating"].as_f64().filter(|r| *r > 0.0) {
             site_ratings.push(crate::plex::SiteRating { source: "rtCritic", value: r as f32 / 10.0, good: r >= 60.0 });
         }
+        let (backdrop_hd, backdrop_1080) = self.hero_backdrops(&v, &item);
         Ok(ItemDetail {
             site_ratings,
             imdb_id: str_of(&v["ProviderIds"]["Imdb"]),
             tagline: str_of(&v["Taglines"][0]),
             original_title: str_of(&v["OriginalTitle"]).filter(|o| *o != item.title),
-            backdrop_hd: v["BackdropImageTags"][0].as_str().map(|t| self.image(&item.rating_key, "Backdrop", t, 2560)).or_else(|| item.backdrop.clone()),
+            backdrop_hd,
+            backdrop_1080,
             studio: str_of(&v["Studios"][0]["Name"]),
             release_date: str_of(&v["PremiereDate"]).map(|d| d.chars().take(10).collect()),
             directors: names("Director"),
@@ -1561,6 +1570,21 @@ fn jellyfin_filter(name: &str, value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fond_de_fiche_a_la_largeur_voulue() {
+        let server = JellyfinServer { http: Client::new(), base: "http://serveur".into(), token: "t".into(), user_id: "u1".into(), client_id: "c".into(), tracks: Default::default() };
+        let v = serde_json::json!({ "Id": "a1", "Type": "Movie", "Name": "Marées", "BackdropImageTags": ["b1"] });
+        let item = server.to_item(&v);
+        let (hd, ecran) = server.hero_backdrops(&v, &item);
+        assert_eq!(hd.as_deref(), Some("http://serveur/Items/a1/Images/Backdrop?maxWidth=2560&quality=90&tag=b1"));
+        assert_eq!(ecran.as_deref(), Some("http://serveur/Items/a1/Images/Backdrop?maxWidth=1920&quality=90&tag=b1"));
+        // Sans fond propre (un épisode) : celui de la série, déjà connu de la liste.
+        let v = serde_json::json!({ "Id": "e1", "Type": "Episode", "Name": "Pilote", "ParentBackdropItemId": "s1", "ParentBackdropImageTags": ["p1"] });
+        let item = server.to_item(&v);
+        assert!(item.backdrop.as_deref().is_some_and(|b| b.contains("/Items/s1/Images/Backdrop")), "{:?}", item.backdrop);
+        assert_eq!(server.hero_backdrops(&v, &item), (item.backdrop.clone(), item.backdrop.clone()));
+    }
 
     #[test]
     fn utilisateurs_et_droit_de_telecharger() {

@@ -288,6 +288,8 @@ function detail(key: string): ItemDetail {
     tagline: base.kind === "movie" ? MOVIE_DATA.find((m) => m[0] === base.title)?.[4] ?? null : null,
     originalTitle: null,
     backdropHd: base.backdrop,
+    // Même image, marquée d'un fragment : les tests voient laquelle des deux tailles la fiche a choisie.
+    backdrop1080: base.backdrop ? base.backdrop + "#1080" : null,
     studio: "Studio Fictif",
     releaseDate: `${base.year}-03-14`,
     directors: base.kind === "movie" || base.kind === "episode" ? ["Claire Vasseur"] : [],

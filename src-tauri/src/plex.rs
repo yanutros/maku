@@ -824,6 +824,9 @@ pub struct ItemDetail {
     pub original_title: Option<String>,
     /// Fond en haute définition, pour le bandeau plein écran de la fiche.
     pub backdrop_hd: Option<String>,
+    /// Le même fond en 1920 × 1080 : sur un écran qui n'en montre pas plus (téléviseur, fenêtre 1080p), il arrive
+    /// plus vite et se décode plus vite, pour la même image à l'écran.
+    pub backdrop_1080: Option<String>,
     pub studio: Option<String>,
     pub release_date: Option<String>,
     pub directors: Vec<String>,
@@ -1303,6 +1306,17 @@ impl PlexServer {
     pub(crate) fn file_url(&self, key: &str) -> String {
         let sep = if key.contains('?') { '&' } else { '?' };
         format!("{}{}{sep}X-Plex-Token={}", self.base, key, self.token)
+    }
+
+    /// Un acteur de la distribution. Sa photo est demandée réduite au serveur : celle d'origine fait souvent plus
+    /// de 2 000 pixels de côté pour un rond de 148, et une quinzaine de ces photos à décoder figent un téléviseur.
+    fn cast_member(&self, r: RawRole) -> CastMember {
+        CastMember { id: r.id.map(|i| i.to_string()), name: r.tag, role: r.role, photo: r.thumb.map(|t| self.image(&t, 300, 300)) }
+    }
+
+    /// Fond de la fiche, en grande taille et en 1920 × 1080 (voir `ItemDetail::backdrop_1080`).
+    fn hero_backdrops(&self, art: Option<&str>) -> (Option<String>, Option<String>) {
+        (art.map(|p| self.image(p, 2560, 1440)), art.map(|p| self.image(p, 1920, 1080)))
     }
 
     pub(crate) fn image(&self, path: &str, width: u32, height: u32) -> String {
@@ -2131,10 +2145,10 @@ impl PlexServer {
         let cast = std::mem::take(&mut m.role)
             .into_iter()
             .take(30)
-            .map(|r| CastMember { id: r.id.map(|i| i.to_string()), name: r.tag, role: r.role, photo: r.thumb })
+            .map(|r| self.cast_member(r))
             .collect();
         let original_title = m.original_title.take().filter(|o| !o.trim().is_empty() && *o != m.title);
-        let backdrop_hd = m.art.as_ref().map(|p| self.image(p, 2560, 1440));
+        let (backdrop_hd, backdrop_1080) = self.hero_backdrops(m.art.as_deref());
         let site_ratings = site_ratings(&m.site_ratings);
         let imdb_id = imdb_of(&m.guids);
         let mut detail = ItemDetail {
@@ -2143,6 +2157,7 @@ impl PlexServer {
             tagline: m.tagline.take(),
             original_title,
             backdrop_hd,
+            backdrop_1080,
             studio: m.studio.take(),
             release_date: m.originally_available_at.take(),
             directors: std::mem::take(&mut m.director).into_iter().map(|t| t.tag).collect(),
@@ -2877,6 +2892,26 @@ mod tests {
         let server = with_tracks(&base, None, None, &[]);
         assert_eq!(server.track_ref("42", Some(102)).await.unwrap(), ("7".to_string(), Some("fr".to_string())));
         assert_eq!(server.track_ref("42", None).await.unwrap(), ("7".to_string(), None));
+    }
+
+    #[test]
+    fn photo_d_acteur_demandee_reduite_au_serveur() {
+        let server = PlexServer { http: Client::new(), base: "http://serveur".into(), token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let role = RawRole { id: Some(7), tag: "Ada".into(), role: Some("Capitaine".into()), thumb: Some("https://images.example/ada.jpg".into()) };
+        let member = server.cast_member(role);
+        assert_eq!((member.id.as_deref(), member.name.as_str(), member.role.as_deref()), (Some("7"), "Ada", Some("Capitaine")));
+        // Par le serveur, à 300 pixels, et non l'adresse d'origine telle quelle.
+        assert_eq!(
+            member.photo.as_deref(),
+            Some("http://serveur/photo/:/transcode?width=300&height=300&minSize=1&upscale=1&url=https%3A%2F%2Fimages.example%2Fada.jpg&X-Plex-Token=t")
+        );
+        // Fond de la fiche : la grande taille, et la même image en 1920 × 1080.
+        let (hd, ecran) = server.hero_backdrops(Some("/art"));
+        assert_eq!(hd.as_deref(), Some("http://serveur/photo/:/transcode?width=2560&height=1440&minSize=1&upscale=1&url=%2Fart&X-Plex-Token=t"));
+        assert_eq!(ecran.as_deref(), Some("http://serveur/photo/:/transcode?width=1920&height=1080&minSize=1&upscale=1&url=%2Fart&X-Plex-Token=t"));
+        assert_eq!(server.hero_backdrops(None), (None, None));
+        // Sans photo, rien : l'interface affiche l'initiale.
+        assert_eq!(server.cast_member(RawRole { tag: "Bo".into(), ..Default::default() }).photo, None);
     }
 
     #[tokio::test]

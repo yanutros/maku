@@ -45,6 +45,7 @@
       tagline: null,
       originalTitle: null,
       backdropHd: null,
+      backdrop1080: null,
       studio: null,
       releaseDate: null,
       directors: [],
