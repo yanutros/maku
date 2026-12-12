@@ -90,6 +90,8 @@ export interface BookSeries {
   cover: string;
   pages: number;
   pagesRead: number;
+  /** Temps de lecture estimé par Kavita, en heures (0 : inconnu). Pour un EPUB, `pages` compte des sections. */
+  hours: number;
   format: "images" | "epub" | "pdf" | "unknown";
 }
 
@@ -100,6 +102,7 @@ export interface BookChapter {
   title: string;
   pages: number;
   pagesRead: number;
+  hours: number;
   cover: string;
   special: boolean;
 }
@@ -110,6 +113,7 @@ export interface BookVolume {
   cover: string;
   pages: number;
   pagesRead: number;
+  hours: number;
   chapters: BookChapter[];
 }
 

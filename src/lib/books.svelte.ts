@@ -1,6 +1,7 @@
 // Kavita : bibliothèques de livres, BD et mangas, mêlées à celles du serveur vidéo (sauf au téléviseur), et
 // préférences du lecteur. Les appels passent par le moteur (kavita.rs), qui garde la clé d'API.
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { t } from "./i18n";
 import { api, type BookArt, type BookLibrary, type BookSeries, type Section } from "./api";
 
 export const books = $state({
@@ -11,6 +12,17 @@ export const books = $state({
 });
 
 /** Clé d'une bibliothèque Kavita parmi les bibliothèques de Maku. */
+/**
+ * Longueur d'un livre, d'un volume ou d'un chapitre, telle qu'on l'affiche. Pour un EPUB, Kavita compte dans
+ * `pages` les sections du fichier (trois pour tout un roman) : on donne à la place son temps de lecture, que
+ * Kavita calcule d'après le nombre de mots, ou rien s'il ne l'a pas.
+ */
+export function bookLength(format: BookSeries["format"], pages: number, hours: number): string {
+  if (format !== "epub") return pages > 0 ? t("books.pages", { count: pages }) : "";
+  if (hours <= 0) return "";
+  return hours < 1 ? t("books.readTimeUnderHour") : t("books.readTime", { hours: Math.round(hours) });
+}
+
 export const bookKey = (id: number) => `kavita:${id}`;
 
 /** Numéro Kavita d'une clé « kavita:<numéro> », ou null. */

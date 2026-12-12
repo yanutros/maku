@@ -54,6 +54,9 @@ pub struct BookSeries {
     pub cover: String,
     pub pages: i64,
     pub pages_read: i64,
+    /// Temps de lecture estimé par Kavita, en heures (0 quand il ne l'a pas calculé). Pour un EPUB, c'est la seule
+    /// mesure de sa longueur : `pages` y compte les sections du fichier, pas des pages.
+    pub hours: f64,
     /// « images » (archive ou dossier d'images), « epub », « pdf » ou « unknown ».
     pub format: &'static str,
 }
@@ -75,6 +78,7 @@ pub struct BookChapter {
     pub title: String,
     pub pages: i64,
     pub pages_read: i64,
+    pub hours: f64,
     pub cover: String,
     pub special: bool,
 }
@@ -87,6 +91,7 @@ pub struct BookVolume {
     pub cover: String,
     pub pages: i64,
     pub pages_read: i64,
+    pub hours: f64,
     pub chapters: Vec<BookChapter>,
 }
 
@@ -279,6 +284,11 @@ fn format(f: &Value) -> &'static str {
     }
 }
 
+/// Temps de lecture qu'une série, un volume ou un chapitre de Kavita annonce (`avgHoursToRead`).
+fn hours(v: &Value) -> f64 {
+    v["avgHoursToRead"].as_f64().unwrap_or(0.0)
+}
+
 fn int(v: &Value) -> i64 {
     v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)).unwrap_or(0)
 }
@@ -454,6 +464,7 @@ impl Kavita {
             cover: self.image(&format!("/api/image/series-cover?seriesId={id}")),
             pages: int(&s["pages"]),
             pages_read: int(&s["pagesRead"]),
+            hours: hours(s),
             format: format(&s["format"]),
         })
     }
@@ -470,6 +481,7 @@ impl Kavita {
             title: text(&c["titleName"]).or_else(|| text(&c["title"])).unwrap_or_default(),
             pages: int(&c["pages"]),
             pages_read: int(&c["pagesRead"]),
+            hours: hours(c),
             cover: self.image(&format!("/api/image/chapter-cover?chapterId={id}")),
             special: c["isSpecial"].as_bool().unwrap_or(false),
         })
@@ -630,6 +642,7 @@ impl Kavita {
                     cover: self.image(&format!("/api/image/volume-cover?volumeId={id}")),
                     pages: int(&v["pages"]),
                     pages_read: int(&v["pagesRead"]),
+                    hours: hours(v),
                     chapters: v["chapters"].as_array().into_iter().flatten().filter_map(|c| self.chapter(c)).collect(),
                 })
             })
@@ -914,7 +927,7 @@ mod tests {
                             "/api/Series/all-v2" => (
                                 "200 OK",
                                 "Pagination: {\"currentPage\":1,\"itemsPerPage\":2,\"totalItems\":57,\"totalPages\":29}\r\n",
-                                r#"[{"id":11,"name":"La Lune","libraryId":1,"pages":120,"pagesRead":45,"format":1},{"id":12,"name":"Roman","libraryId":1,"pages":300,"pagesRead":0,"format":3}]"#,
+                                r#"[{"id":11,"name":"La Lune","libraryId":1,"pages":120,"pagesRead":45,"format":1},{"id":12,"name":"Roman","libraryId":1,"pages":3,"pagesRead":0,"format":3,"wordCount":96000,"avgHoursToRead":6.4}]"#,
                             ),
                             "/api/Series/11" => ("200 OK", "", r##"{"id":11,"name":"La Lune","libraryId":1,"pages":120,"pagesRead":45,"format":1,"aniListId":0,"primaryColor":"#A1b2c3"}"##),
                             "/api/Series/12" => ("200 OK", "", r#"{"id":12,"name":"Roman","libraryId":1,"pages":300,"pagesRead":0,"format":3}"#),
@@ -931,7 +944,7 @@ mod tests {
                             "/api/Series/series-detail" => (
                                 "200 OK",
                                 "",
-                                r#"{"libraryType":0,"volumes":[{"id":101,"name":"Volume 1","minNumber":1,"pages":40,"pagesRead":40,"chapters":[{"id":1001,"volumeId":101,"range":"1","pages":20,"pagesRead":20,"isSpecial":false}]},{"id":199,"name":"","minNumber":-100000,"chapters":[]}],"chapters":[{"id":1009,"volumeId":199,"range":"9","titleName":"La fin","pages":20,"pagesRead":0}],"specials":[{"id":1500,"volumeId":150,"range":"100000","title":"Bonus","pages":5,"isSpecial":true}]}"#,
+                                r#"{"libraryType":0,"volumes":[{"id":101,"name":"Volume 1","minNumber":1,"pages":40,"pagesRead":40,"avgHoursToRead":0.5,"chapters":[{"id":1001,"volumeId":101,"range":"1","pages":20,"pagesRead":20,"avgHoursToRead":0.25,"isSpecial":false}]},{"id":199,"name":"","minNumber":-100000,"chapters":[]}],"chapters":[{"id":1009,"volumeId":199,"range":"9","titleName":"La fin","pages":20,"pagesRead":0}],"specials":[{"id":1500,"volumeId":150,"range":"100000","title":"Bonus","pages":5,"isSpecial":true}]}"#,
                             ),
                             "/api/Reader/continue-point" => ("200 OK", "", r#"{"id":1009}"#),
                             "/api/Reader/chapter-info" => (
@@ -984,6 +997,8 @@ mod tests {
         assert_eq!(page.total, 57, "le total vient de l'en-tête Pagination");
         assert_eq!(page.items.len(), 2);
         assert_eq!((page.items[0].format, page.items[1].format), ("images", "epub"));
+        // EPUB : `pages` compte les sections du fichier ; sa longueur est le temps de lecture de Kavita. Sans lui, zéro.
+        assert_eq!((page.items[1].pages, page.items[1].hours, page.items[0].hours), (3, 6.4, 0.0));
         assert_eq!(page.items[0].cover, format!("{base}/api/image/series-cover?seriesId=11&apiKey=cle-ok"));
         // La demande : la bonne page, filtrée sur la bibliothèque, triée par nom, avec la clé en en-tête.
         let log = log.lock().unwrap();
@@ -1012,6 +1027,8 @@ mod tests {
         // Le volume « hors volume » de Kavita n'est pas un vrai volume : ses chapitres sont listés à part.
         assert_eq!(d.volumes.len(), 1);
         assert_eq!(d.volumes[0].chapters[0].number, "1");
+        // Temps de lecture du volume et du chapitre ; aucun pour le chapitre qui n'en annonce pas.
+        assert_eq!((d.volumes[0].hours, d.volumes[0].chapters[0].hours, d.chapters[0].hours), (0.5, 0.25, 0.0));
         assert_eq!((d.chapters[0].id, d.chapters[0].title.as_str()), (1009, "La fin"));
         // Numéro réservé des hors-séries : pas affiché.
         assert_eq!((d.specials[0].number.as_str(), d.specials[0].title.as_str(), d.specials[0].special), ("", "Bonus", true));

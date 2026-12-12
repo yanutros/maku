@@ -13,8 +13,9 @@
     cover,
     volumeId,
     chapterId,
+    sections = false,
     onclose,
-  }: { title: string; cover: string; volumeId?: number; chapterId?: number; onclose: () => void } = $props();
+  }: { title: string; cover: string; volumeId?: number; chapterId?: number; /** EPUB : Kavita compte des sections, pas des pages. */ sections?: boolean; onclose: () => void } = $props();
 
   let info = $state<BookDetails | null>(null);
 
@@ -36,7 +37,7 @@
 
   const rows = $derived.by(() => {
     if (!info) return [];
-    const r: [string, string][] = [[t("books.details.pages"), t("books.pages", { count: info.pages })]];
+    const r: [string, string][] = [sections ? [t("books.details.sections"), String(info.pages)] : [t("books.details.pages"), t("books.pages", { count: info.pages })]];
     if (info.words > 0) r.push([t("books.details.words"), info.words.toLocaleString(locale)]);
     if (info.hours > 0) r.push([t("books.details.readingTime"), info.hours < 1 ? t("books.details.underHour") : t("books.details.hours", { count: Math.round(info.hours) })]);
     if (info.bytes > 0) r.push([t("books.details.size"), formatSize(info.bytes)]);

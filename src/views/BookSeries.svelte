@@ -8,7 +8,7 @@
   // ligne, sinon la couverture floutée, teintée de sa couleur), et son logo à la place du titre quand il existe.
   import { onMount } from "svelte";
   import { api, errorText, type BookArt, type BookChapter, type BookSeriesDetail, type BookVolume } from "../lib/api";
-  import { books, seriesArt } from "../lib/books.svelte";
+  import { bookLength, books, seriesArt } from "../lib/books.svelte";
   import { toast } from "../lib/nav.svelte";
   import { device } from "../lib/device";
   import { t } from "../lib/i18n";
@@ -137,7 +137,8 @@
     if (!chapter) return null;
     const page = Math.min(chapter.pages, chapter.pagesRead + 1);
     const where = volume ? t("books.atVolume", { volume: volume.name.replace(/^\D+/, "") || volume.name }) : resumePlace(chapter.number, chapterLabel(chapter), (chapter) => t("books.atChapter", { chapter }));
-    return t("books.resumeAt", { where, page });
+    // EPUB : Kavita compte des sections, pas des pages.
+    return t(d.series.format === "epub" ? "books.resumeAtSection" : "books.resumeAt", { where, page });
   });
 
   // --- Volumes et chapitres : du premier au dernier, ou l'inverse ; filtre « aller au n° » pour les longues séries ---
@@ -174,7 +175,7 @@
         {#if facts.length}<div class="facts">{#each facts as f, i (i)}<span>{f}</span>{/each}</div>{/if}
         {#if device.phone && progress > 0}<div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}><i style:width="{progress * 100}%"></i></div>{/if}
         <div class="meta">
-          {#if detail.series.pages}<span>{t("books.pages", { count: detail.series.pages })}</span>{/if}
+          {#if bookLength(detail.series.format, detail.series.pages, detail.series.hours)}<span>{bookLength(detail.series.format, detail.series.pages, detail.series.hours)}</span>{/if}
           {#if progress > 0}<span>{t("books.readPercent", { percent: Math.round(progress * 100) })}</span>{/if}
         </div>
         <div class="actions">
@@ -233,7 +234,7 @@
               <button class="row" onclick={() => read(c.id)} disabled={!readable}>
                 <img src={c.cover} alt="" loading="lazy" />
                 <span class="label">{chapterLabel(c)}</span>
-                <span class="muted small">{t("books.pages", { count: c.pages })}</span>
+                <span class="muted small">{bookLength(detail.series.format, c.pages, c.hours)}</span>
                 {#if ratio(c) >= 1}<span class="check"><Icon name="check" size={16} /></span>{:else if ratio(c) > 0}<span class="pct">{Math.round(ratio(c) * 100)} %</span>{/if}
               </button>
               <button class="dots" onclick={(e) => openMenu(e, { kind: "chapter", chapter: c, twins })} title={t("common.c1.moreActions")} aria-label={t("common.c1.moreActions")}>
@@ -254,7 +255,7 @@
   <BookMenu x={menu.x} y={menu.y} title={menuTitle(menu.target)} entries={entries(menu.target)} onclose={() => (menu = null)} />
 {/if}
 {#if details}
-  <BookDetails {...details} onclose={() => (details = null)} />
+  <BookDetails {...details} sections={detail?.series.format === "epub"} onclose={() => (details = null)} />
 {/if}
 
 <style>

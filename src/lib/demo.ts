@@ -661,7 +661,8 @@ const kavitaSeries = [
   { id: 11, name: "La Lune de Papier", libraryId: 1, pages: 120, pagesRead: 45, format: "images" },
   { id: 12, name: "Le Gardien des Marées", libraryId: 1, pages: 80, pagesRead: 45, format: "images" },
   { id: 13, name: "Neige sur Kyoto", libraryId: 1, pages: 60, pagesRead: 60, format: "images" },
-  { id: 21, name: "Le Phare de l'Ouest", libraryId: 2, pages: 320, pagesRead: 0, format: "epub" },
+  // Roman EPUB : pour Kavita, ses « pages » sont les 4 sections du fichier. `&entame` : une section déjà lue.
+  { id: 21, name: "Le Phare de l'Ouest", libraryId: 2, pages: 4, pagesRead: new URLSearchParams(location.search).has("entame") ? 1 : 0, hours: 6.4, format: "epub" },
   // BD : six albums par lettre (ni Q, ni X, ni Y), un titre qui commence par un chiffre et un par une lettre accentuée,
   // classés comme Kavita (nom en capitales ; les accents après Z).
   ...[
@@ -671,7 +672,7 @@ const kavitaSeries = [
     { id: 299, name: "2 Mondes", libraryId: 3, pages: 48, pagesRead: 0, format: "images" },
     { id: 298, name: "Étoile filante", libraryId: 3, pages: 48, pagesRead: 0, format: "images" },
   ].sort((a, b) => (a.name.toUpperCase() < b.name.toUpperCase() ? -1 : 1)),
-].map((x) => ({ ...x, cover: poster(x.name, x.libraryId === 1 ? "Manga" : x.libraryId === 2 ? "Roman" : "BD") }));
+].map((x) => ({ hours: 0, ...x, cover: poster(x.name, x.libraryId === 1 ? "Manga" : x.libraryId === 2 ? "Roman" : "BD") }));
 /** Auteur des séries d'une bibliothèque de démonstration. */
 const kavitaWriter = (libraryId: number) => (libraryId === 1 ? "Aiko Tanaka" : libraryId === 2 ? "Jeanne Marin" : "Paul Moreau");
 /** Chapitres marqués comme lus (true) ou non lus (false) depuis un menu « ⋮ ». */
@@ -683,11 +684,12 @@ const kavitaMarks: Record<string, unknown>[] = [];
 const kavitaChapterIds = (seriesId: number, volumeId?: number) =>
   [11, 12, 13, 14, 15].map((n) => seriesId * 100 + n).filter((c) => volumeId === undefined || (c % 100 <= 12 ? 1 : c % 100 <= 14 ? 2 : 3) === volumeId % 100);
 const kavitaChapter = (id: number, volumeId: number, number: string, pages: number, pagesRead: number, title = "") => ({
-  id, volumeId, number, title, pages, pagesRead: kavitaRead.has(id) ? (kavitaRead.get(id) ? pages : 0) : pagesRead, cover: poster(`Chapitre ${number}`, ""), special: false,
+  // Temps de lecture de Kavita : vingt « pages » font 0,4 h.
+  id, volumeId, number, title, pages, hours: pages / 50, pagesRead: kavitaRead.has(id) ? (kavitaRead.get(id) ? pages : 0) : pagesRead, cover: poster(`Chapitre ${number}`, ""), special: false,
 });
 /** Volume de démonstration : ses pages lues sont celles de ses chapitres. */
 const kavitaVolume = (id: number, name: string, cover: string, chapters: ReturnType<typeof kavitaChapter>[]) => ({
-  id, name, cover, chapters, pages: chapters.reduce((n, c) => n + c.pages, 0), pagesRead: chapters.reduce((n, c) => n + c.pagesRead, 0),
+  id, name, cover, chapters, pages: chapters.reduce((n, c) => n + c.pages, 0), hours: chapters.reduce((n, c) => n + c.hours, 0), pagesRead: chapters.reduce((n, c) => n + c.pagesRead, 0),
 });
 /** Livre EPUB de démonstration : 4 sections de texte ; la première contient de quoi vérifier le nettoyage (script,
  *  attribut « onerror ») et un lien interne vers la note de la section 3. */

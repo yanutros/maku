@@ -5,6 +5,7 @@
   import BookMore from "./BookMore.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
+  import { bookLength } from "../lib/books.svelte";
 
   let { series, onclick, onmenu }: { series: BookSeries; onclick: () => void; onmenu?: (e: MouseEvent) => void } = $props();
 
@@ -17,7 +18,7 @@
   const progress = $derived(series.pages > 0 ? Math.min(1, series.pagesRead / series.pages) : 0);
   /** Sous le nom : où en est la lecture, sinon la longueur. */
   const sub = $derived(
-    progress >= 1 ? t("books.readDone") : progress > 0 ? t("books.readPercent", { percent: Math.round(progress * 100) }) : series.pages > 0 ? t("books.pages", { count: series.pages }) : "",
+    progress >= 1 ? t("books.readDone") : progress > 0 ? t("books.readPercent", { percent: Math.round(progress * 100) }) : bookLength(series.format, series.pages, series.hours),
   );
   let broken = $state(false);
 </script>

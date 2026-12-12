@@ -1264,3 +1264,45 @@ test("livre EPUB : une page ne charge que les ressources du livre, et ne fait pa
     hors: [null, null],
   });
 });
+
+test("livre EPUB : sa longueur est le temps de lecture de Kavita, jamais un nombre de pages", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita");
+  const aller = (vue: object) => page.evaluate(async (vue) => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go(vue), vue);
+  // Dans la bibliothèque : Kavita compte 4 « pages » pour ce roman, les sections de son fichier.
+  await aller({ name: "section", key: "kavita:2", title: "Romans", kind: "book" });
+  await expect(page.locator('[data-series="21"] .sub').last()).toHaveText("≈ 6 h de lecture");
+  // Sa fiche : le temps de lecture, et celui de chaque chapitre (moins d'une heure : pas de « 0 h »).
+  await aller({ name: "book", id: 21 });
+  const fiche = page.locator(".page.detail");
+  await expect(fiche.locator(".meta")).toHaveText("≈ 6 h de lecture");
+  await expect(fiche.locator(".row .small").first()).toHaveText("Moins d'une heure de lecture");
+  await expect(fiche.getByText(/\d+ pages?/)).toHaveCount(0);
+  // Détails d'un chapitre : des sections.
+  await fiche.locator(".row-wrap").first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Détails" }).click();
+  const details = page.getByRole("dialog", { name: "Détails" });
+  await expect(details.getByText("Sections")).toBeVisible();
+  await expect(details.getByText(/pages?/i)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // Les cas que la démonstration ne montre pas : un EPUB sans temps de lecture ne dit rien (surtout pas « 0 h »),
+  // un livre d'images sans pages non plus, et les heures sont arrondies.
+  const longueurs = await page.evaluate(async () => {
+    const { bookLength } = await import(/* @vite-ignore */ "/src/lib/books.svelte.ts" as string);
+    return [bookLength("epub", 3, 0), bookLength("epub", 3, 0.9), bookLength("epub", 3, 1), bookLength("epub", 3, 11.6), bookLength("images", 0, 5), bookLength("pdf", 1, 5)];
+  });
+  expect(longueurs).toEqual(["", "Moins d'une heure de lecture", "≈ 1 h de lecture", "≈ 12 h de lecture", "", "1 page"]);
+  // Une BD garde ses pages, partout.
+  await aller({ name: "book", id: 11 });
+  await expect(fiche.locator(".meta")).toContainText("120 pages");
+  await expect(fiche.locator(".row .small").first()).toHaveText("20 pages");
+});
+
+test("livre EPUB en cours : la reprise nomme une section, celle d'une BD une page", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita&entame");
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 21 }));
+  await expect(page.locator(".page.detail").getByText(/^Reprise : .*, section \d+$/)).toBeVisible();
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 11 }));
+  await expect(page.locator(".page.detail").getByText(/^Reprise : .*, page \d+$/)).toBeVisible();
+});
