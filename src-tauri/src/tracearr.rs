@@ -23,6 +23,15 @@ pub struct Tracearr {
     base: Url,
 }
 
+/// L'adresse où valider la connexion à Tracearr : une page `https` de Plex, ou de Tracearr lui-même. Tout le reste
+/// est refusé (fichier, chemin réseau, autre protocole, autre site) : un faux Tracearr, reçu par une invitation,
+/// ferait sinon ouvrir par le système l'adresse de son choix.
+fn safe_auth_url(url: &str, tracearr: &Url) -> bool {
+    let Ok(url) = Url::parse(url) else { return false };
+    let host = url.host_str().unwrap_or_default();
+    url.scheme() == "https" && (host == "plex.tv" || host.ends_with(".plex.tv") || Some(host) == tracearr.host_str())
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginStart {
@@ -221,7 +230,12 @@ impl Tracearr {
         if !resp.status().is_success() {
             bail!(crate::i18n::tr_with("tracearr.loginRefused", &[("status", &resp.status().to_string())]));
         }
-        Ok(resp.json().await?)
+        let login: LoginStart = resp.json().await?;
+        // Cette adresse est ouverte par le système, ou montrée en QR code : elle vient du serveur, donc elle est contrôlée.
+        if !safe_auth_url(&login.auth_url, &self.base) {
+            bail!(crate::i18n::tr_with("app.urlRefused", &[("url", &login.auth_url)]));
+        }
+        Ok(login)
     }
 
     /// Connexion d'un compte Jellyfin, sans mot de passe ni navigateur : Tracearr demande un code Quick Connect au
@@ -571,6 +585,42 @@ mod tests {
         assert_eq!(tracearr_server_id(&servers, &saved("jellyfin", "zzz", "Autre")), None);
         // Tracearr peut aussi rendre une simple liste.
         assert_eq!(tracearr_server_id(&json!([{ "id": "x", "name": "N", "type": "plex", "machineIdentifier": "m" }]), &saved("", "m", "")).as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn adresse_d_autorisation_controlee() {
+        let tracearr = Url::parse("https://stats.exemple.test:8443/").unwrap();
+        // La page de Plex, ou une page de Tracearr lui-même, en https.
+        assert!(safe_auth_url("https://app.plex.tv/auth#?clientID=abc&code=xyz", &tracearr));
+        assert!(safe_auth_url("https://plex.tv/link", &tracearr));
+        assert!(safe_auth_url("https://stats.exemple.test:8443/login", &tracearr));
+        // En clair, un autre site, un site qui imite Plex, un fichier, un chemin réseau, un autre protocole, rien.
+        for refused in [
+            "http://app.plex.tv/auth",
+            "https://ailleurs.test/auth",
+            "https://app.plex.tv.ailleurs.test/auth",
+            "https://fauxplex.tv/auth",
+            "file:///C:/Windows/System32/calc.exe",
+            "\\\\ailleurs.test\\partage\\outil.exe",
+            "ms-settings:privacy",
+            "javascript:alert(1)",
+            "",
+        ] {
+            assert!(!safe_auth_url(refused, &tracearr), "{refused}");
+        }
+        // Un Tracearr joint en clair ne rend pas pour autant acceptable une adresse en clair.
+        assert!(!safe_auth_url("http://stats.exemple.test/login", &Url::parse("http://stats.exemple.test/").unwrap()));
+    }
+
+    #[tokio::test]
+    async fn connexion_plex_refusee_si_l_adresse_n_est_pas_sure() {
+        let reply = |auth: &'static str| async move {
+            let base = fake_http(move |_, _| ("200 OK", String::new(), json!({ "handle": "h", "authUrl": auth }).to_string())).await;
+            Tracearr::new(&base, None, None).unwrap().start_login().await
+        };
+        assert_eq!(reply("https://app.plex.tv/auth#?code=xyz").await.unwrap().handle, "h");
+        let error = reply("file:///C:/Windows/System32/calc.exe").await.err().unwrap().to_string();
+        assert!(error.contains("calc.exe"), "{error}");
     }
 
     #[test]
