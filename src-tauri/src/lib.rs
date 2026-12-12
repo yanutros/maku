@@ -336,7 +336,7 @@ pub fn run() {
             let config = Config::load(&config_path);
             config.save(&config_path)?;
             app.manage(AppState {
-                http: reqwest::Client::builder().timeout(Duration::from_secs(30)).redirect(net::same_host()).build()?,
+                http: net::api_client()?,
                 config_path,
                 config: Mutex::new(config),
                 seerr: tokio::sync::Mutex::new(None),
@@ -351,11 +351,7 @@ pub fn run() {
                 logo_slots: tokio::sync::Semaphore::new(4),
                 choosing: Default::default(),
                 offline: Arc::new(offline::Offline::new(app.path().app_local_data_dir()?.join("offline"))),
-                download_http: reqwest::Client::builder()
-                    .connect_timeout(Duration::from_secs(20))
-                    .read_timeout(Duration::from_secs(90))
-                    .redirect(net::same_host())
-                    .build()?,
+                download_http: net::download_client()?,
                 cast: std::sync::Mutex::new(None),
                 relays: maku_server::Known::default(),
                 overlay,

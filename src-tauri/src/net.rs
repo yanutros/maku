@@ -1,6 +1,7 @@
 //! Règles réseau communes aux clients HTTP de Maku.
 
 use reqwest::redirect::{Attempt, Policy};
+use std::time::Duration;
 
 /// Nombre maximal de redirections suivies, comme le réglage par défaut de reqwest.
 const MAX_REDIRECTS: usize = 10;
@@ -15,6 +16,18 @@ pub fn same_host() -> Policy {
         let same = attempt.previous().last().is_some_and(|from| same_machine(from, attempt.url()));
         follow_if(attempt, same)
     })
+}
+
+/// Client des requêtes aux serveurs. Il demande des réponses compressées (gzip) et les décompresse : les listes
+/// d'une grande bibliothèque pèsent plusieurs mégaoctets en JSON, et bien moins une fois compressées.
+pub fn api_client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder().timeout(Duration::from_secs(30)).redirect(same_host()).build()
+}
+
+/// Client des téléchargements pour le hors-ligne : pas de délai total (un film est long à venir), et pas de
+/// compression, pour que le serveur annonce la taille du fichier et accepte les reprises.
+pub fn download_client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder().connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(90)).redirect(same_host()).no_gzip().build()
 }
 
 /// La redirection de `from` vers `to` reste-t-elle sur la même machine, sans quitter `https` ?
@@ -242,6 +255,45 @@ mod tests {
         let resp = client.get(url).send().await;
         // Redirection non suivie : la réponse 302 revient telle quelle.
         !matches!(resp, Ok(r) if r.status() == 302)
+    }
+
+    /// Petit serveur local : rend ce que le client a envoyé, et lui répond un corps compressé en gzip.
+    async fn asked_gzip(client: reqwest::Client) -> (String, reqwest::Result<serde_json::Value>) {
+        // {"titre":"Marées","annee":2021}, compressé.
+        const BODY: [u8; 52] = [
+            31, 139, 8, 0, 0, 0, 0, 0, 0, 10, 171, 86, 42, 201, 44, 41, 74, 85, 178, 82, 242, 77, 44, 58, 188, 50, 181, 88, 73, 71, 41, 49, 47, 47, 53, 85, 201, 202, 200, 192, 200,
+            176, 22, 0, 96, 47, 236, 68, 32, 0, 0, 0,
+        ];
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 2048];
+            let n = s.read(&mut buf).await.unwrap();
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", BODY.len());
+            let _ = s.write_all(head.as_bytes()).await;
+            let _ = s.write_all(&BODY).await;
+            String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase()
+        });
+        let resp = client.get(format!("http://127.0.0.1:{port}/liste")).send().await.unwrap();
+        let json = resp.json::<serde_json::Value>().await;
+        (seen.await.unwrap(), json)
+    }
+
+    #[tokio::test]
+    async fn les_reponses_des_serveurs_sont_demandees_compressees() {
+        let (request, json) = asked_gzip(api_client().unwrap()).await;
+        assert!(request.contains("accept-encoding: gzip"), "{request}");
+        assert_eq!(json.unwrap()["titre"], "Marées");
+    }
+
+    #[tokio::test]
+    async fn les_telechargements_ne_demandent_pas_de_compression() {
+        let (request, json) = asked_gzip(download_client().unwrap()).await;
+        assert!(!request.contains("accept-encoding"), "{request}");
+        // Le corps n'est pas décompressé : le fichier est écrit tel que le serveur l'envoie.
+        assert!(json.is_err());
     }
 
     #[test]
