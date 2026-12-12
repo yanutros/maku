@@ -13,6 +13,29 @@
   min-width: 220px;
 }
 
+/* Invitation à confirmer : ses adresses, lisibles en entier, avant toute connexion. */
+.settings .confirm {
+  display: grid;
+  gap: 8px;
+}
+.settings .confirm dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+.settings .confirm dt {
+  color: var(--muted);
+}
+.settings .confirm dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+}
+.settings .confirm .row {
+  justify-content: flex-end;
+}
+
 .settings .steps {
   margin: 4px 0 0;
   padding: 0;

@@ -70,6 +70,13 @@
       "seerrConnectedAccount": "Connected to Seerr"
     },
     "invite": {
+      "confirmTitle": "Connect to these addresses?",
+      "confirmHint": "Check that they come from your server's administrator: Maku will sign in to them with your account.",
+      "confirm": "Connect",
+      "decline": "Cancel",
+      "declined": "Invitation declined.",
+      "labelSeerr": "Requests (Seerr)",
+      "labelTracearr": "Statistics (Tracearr)",
       "invalid": "This invite code is not valid.",
       "configured": "Seerr and Tracearr are set up",
       "noQr": "No QR code found in this image.",

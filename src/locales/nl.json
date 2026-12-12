@@ -70,6 +70,13 @@
       "seerrConnectedAccount": "Verbonden met Seerr"
     },
     "invite": {
+      "confirmTitle": "Verbinden met deze adressen?",
+      "confirmHint": "Controleer of ze echt van de beheerder van je server komen: Maku meldt zich er aan met je account.",
+      "confirm": "Verbinden",
+      "decline": "Annuleren",
+      "declined": "Uitnodiging geweigerd.",
+      "labelSeerr": "Verzoeken (Seerr)",
+      "labelTracearr": "Statistieken (Tracearr)",
       "invalid": "Deze uitnodigingscode is niet geldig.",
       "configured": "Seerr en Tracearr zijn ingesteld",
       "noQr": "Geen QR-code gevonden in deze afbeelding.",

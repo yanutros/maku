@@ -230,3 +230,48 @@ test("une erreur des Réglages garde son titre, à la taille des autres", async 
   await expect(titre).toHaveText("Aucun QR code trouvé dans cette image.");
   expect(await titre.evaluate((e) => getComputedStyle(e).fontSize)).toBe("14px");
 });
+
+test("une invitation montre ses adresses et attend un accord avant de s'y connecter", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "le code se colle sur ordinateur ; même mécanisme ailleurs");
+  await ouvrir(page, info, "reglages");
+  await page.getByRole("tab", { name: "Services" }).first().click();
+  const code = await page.evaluate(async () => {
+    const { encodeInvite } = await import(/* @vite-ignore */ "/src/lib/invite.ts" as string);
+    return encodeInvite({ seerr: "https://demandes.exemple.test", tracearr: "https://stats.exemple.test" });
+  });
+  // Les commandes envoyées au moteur de Maku, pour voir ce qui part et quand.
+  const appels = () => page.evaluate(() => (window as unknown as { __appels?: string[] }).__appels ?? []);
+  await page.evaluate(async () => {
+    const { api } = await import(/* @vite-ignore */ "/src/lib/api.ts" as string);
+    const w = window as unknown as { __appels: string[] };
+    w.__appels = [];
+    for (const nom of ["seerrConfigure", "tracearrConfigure"] as const) {
+      const vrai = api[nom];
+      api[nom] = (...a: unknown[]) => (w.__appels.push(nom + " " + a[0]), vrai(...a));
+    }
+  });
+  const coller = async () => {
+    await page.getByPlaceholder("MAKU-INVITE:…").fill(code);
+    await page.getByRole("button", { name: "Appliquer" }).click();
+  };
+  const accord = page.getByRole("alertdialog");
+  await coller();
+  // Les deux adresses, en entier, et rien d'envoyé.
+  await expect(accord).toContainText("https://demandes.exemple.test");
+  await expect(accord).toContainText("https://stats.exemple.test");
+  await page.waitForTimeout(300);
+  expect(await appels()).toEqual([]);
+  // Le focus est sur le refus : un appui machinal (télécommande, Entrée) n'accepte pas.
+  await expect(accord.getByRole("button", { name: "Annuler" })).toBeFocused();
+  await expect(page.locator(".settings .steps")).toHaveCount(0);
+  // Refus : la demande disparaît, toujours rien d'envoyé.
+  await accord.getByRole("button", { name: "Annuler" }).click();
+  await expect(accord).toHaveCount(0);
+  expect(await appels()).toEqual([]);
+  // Accord : Maku se connecte aux adresses montrées.
+  await coller();
+  await accord.getByRole("button", { name: "Connecter", exact: true }).click();
+  await expect(accord).toHaveCount(0);
+  await expect.poll(appels).toEqual(["seerrConfigure https://demandes.exemple.test", "tracearrConfigure https://stats.exemple.test"]);
+  await expect(page.locator(".settings .steps li")).toHaveCount(2);
+});

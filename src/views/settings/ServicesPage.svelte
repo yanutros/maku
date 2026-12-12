@@ -10,7 +10,7 @@
   import Banner from "./Banner.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
-  import { applyInvite, decodeInvite, encodeInvite, readQrImage, type InviteStatus } from "../../lib/invite";
+  import { applyInvite, decodeInvite, encodeInvite, readQrImage, type Invite, type InviteStatus } from "../../lib/invite";
   import { api, errorText, tracearrLogin, type RelayFound, type Session } from "../../lib/api";
   import { go, nav, toast } from "../../lib/nav.svelte";
   import { device } from "../../lib/device";
@@ -188,7 +188,14 @@
   let pasted = $state("");
   let inviteError = $state<string | null>(null);
 
-  async function runInvite(text: string, phone: boolean) {
+  /** Invitation lue, en attente d'accord : ses adresses sont montrées avant que Maku s'y connecte. */
+  let pending = $state<{ invite: Invite; phone: boolean } | null>(null);
+
+  /**
+   * Une invitation peut venir de n'importe qui (image, code collé, téléphone du réseau) : rien n'est enregistré ni
+   * contacté avant que l'utilisateur ait vu les adresses et accepté, sur cet appareil.
+   */
+  function runInvite(text: string, phone: boolean) {
     const invite = decodeInvite(text);
     if (!invite) {
       inviteError = t("settings.invite.invalid");
@@ -196,6 +203,18 @@
       return;
     }
     inviteError = null;
+    pending = { invite, phone };
+  }
+
+  function declineInvite() {
+    if (pending?.phone) api.relayStatus({ step: "error", error: t("settings.invite.declined") }).catch(() => {});
+    pending = null;
+  }
+
+  async function acceptInvite() {
+    if (!pending) return;
+    const { invite, phone } = pending;
+    pending = null;
     const result = await applyInvite(
       invite,
       (status) => {
@@ -339,6 +358,21 @@
       <button class="btn primary" disabled={!pasted.trim() || applying?.step === "running"} onclick={() => runInvite(pasted, false)}>
         {t("settings.invite.apply")}
       </button>
+    </div>
+  {/if}
+  {#if pending}
+    <!-- Le refus reçoit le focus : à la télécommande, un appui machinal sur OK n'accepte pas une invitation venue du réseau. -->
+    <div class="line-body confirm" role="alertdialog" aria-labelledby="invite-confirm">
+      <strong id="invite-confirm">{t("settings.invite.confirmTitle")}</strong>
+      <dl>
+        {#if pending.invite.seerr}<dt>{t("settings.invite.labelSeerr")}</dt><dd>{pending.invite.seerr}</dd>{/if}
+        {#if pending.invite.tracearr}<dt>{t("settings.invite.labelTracearr")}</dt><dd>{pending.invite.tracearr}</dd>{/if}
+      </dl>
+      <p class="muted small">{t("settings.invite.confirmHint")}</p>
+      <div class="row">
+        <button class="btn" onclick={declineInvite} {@attach (b) => b.focus()}>{t("settings.invite.decline")}</button>
+        <button class="btn primary" onclick={acceptInvite}>{t("settings.invite.confirm")}</button>
+      </div>
     </div>
   {/if}
   {#if applying}
