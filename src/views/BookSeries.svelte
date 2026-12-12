@@ -10,6 +10,7 @@
   import { api, errorText, type BookArt, type BookChapter, type BookSeriesDetail, type BookVolume } from "../lib/api";
   import { books, seriesArt } from "../lib/books.svelte";
   import { toast } from "../lib/nav.svelte";
+  import { device } from "../lib/device";
   import { t } from "../lib/i18n";
   import ErrorCard from "../components/ErrorCard.svelte";
   import Icon from "../components/Icon.svelte";
@@ -56,6 +57,8 @@
 
   const readable = $derived(detail ? detail.series.format !== "unknown" : false);
   const progress = $derived(detail && detail.series.pages > 0 ? Math.min(1, detail.series.pagesRead / detail.series.pages) : 0);
+  /** Téléphone : le résumé tient en quatre lignes, le reste au toucher. */
+  let summaryOpen = $state(false);
   const kindLabel = $derived(detail ? t(`books.kind.${detail.libraryKind}`) : "");
 
   /** Premier chapitre de la série, pour « Lire » quand Kavita ne propose pas de point de reprise. */
@@ -169,6 +172,7 @@
         <div class="eyebrow">{kindLabel}</div>
         <h1 class="title" style:--logo-h="150px" style:--logo-w="min(520px, 100%)"><TitleLogo logo={art.logo} title={detail.series.name} /></h1>
         {#if facts.length}<div class="facts">{#each facts as f, i (i)}<span>{f}</span>{/each}</div>{/if}
+        {#if device.phone && progress > 0}<div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}><i style:width="{progress * 100}%"></i></div>{/if}
         <div class="meta">
           {#if detail.series.pages}<span>{t("books.pages", { count: detail.series.pages })}</span>{/if}
           {#if progress > 0}<span>{t("books.readPercent", { percent: Math.round(progress * 100) })}</span>{/if}
@@ -184,7 +188,11 @@
           </button>
           {#if resumeAt}<span class="resume">{resumeAt}</span>{/if}
         </div>
-        {#if detail.summary}<p class="summary">{detail.summary}</p>{/if}
+        {#if detail.summary && device.phone}
+          <button class="summary" class:open={summaryOpen} aria-expanded={summaryOpen} onclick={() => (summaryOpen = !summaryOpen)}>{detail.summary}</button>
+        {:else if detail.summary}
+          <p class="summary">{detail.summary}</p>
+        {/if}
       </div>
     </div>
 
@@ -404,8 +412,21 @@
     color: var(--text-faint);
   }
 
+  /* Téléphone : des pastilles, sans point qui traîne en fin de ligne. */
   :global(html.phone) .facts {
     justify-content: center;
+    gap: 6px;
+    margin: 12px 0 0;
+  }
+
+  :global(html.phone) .facts span {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #ffffff1a;
+  }
+
+  :global(html.phone) .facts span::after {
+    content: none;
   }
 
   .resume {
@@ -500,8 +521,54 @@
     margin-top: 18px;
   }
 
-  :global(html.phone) .actions {
-    justify-content: center;
+  /* Téléphone : « Lire » sur toute la ligne avec le « ⋮ » au bout, comme sur une playlist ; le point de reprise dessous. */
+  :global(html.phone) .actions .btn.primary {
+    flex: 1 1 0;
+  }
+
+  :global(html.phone) .resume {
+    flex: 1 1 100%;
+  }
+
+  /* Téléphone : la progression en jauge, sur toute la largeur, au-dessus des pages et du pourcentage. */
+  .gauge {
+    height: 4px;
+    margin: 14px 0 8px;
+    border-radius: 2px;
+    background: #ffffff24;
+  }
+
+  .gauge i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+
+  :global(html.phone) .meta {
+    justify-content: space-between;
+  }
+
+  :global(html.phone) .meta > :only-child {
+    margin: 0 auto;
+  }
+
+  /* Téléphone : le résumé aligné à gauche, quatre lignes, déplié au toucher (comme la fiche d'un film). */
+  button.summary {
+    display: -webkit-box;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: none;
+    background: none;
+    text-align: left;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+
+  button.summary.open {
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
   }
 
   .summary {
@@ -663,6 +730,33 @@
     color: var(--accent);
     font-size: 13px;
     font-weight: 700;
+  }
+
+  /* Téléphone et tablette : comme un titre de playlist, le nom sur toute la ligne et le nombre de pages dessous. */
+  :global(html:is(.phone, .mobile:not(.tv))) .row {
+    grid-template-columns: 44px 1fr auto;
+    row-gap: 2px;
+  }
+
+  :global(html:is(.phone, .mobile:not(.tv))) .row img {
+    grid-row: 1 / span 2;
+  }
+
+  :global(html:is(.phone, .mobile:not(.tv))) .label {
+    align-self: end;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(html:is(.phone, .mobile:not(.tv))) .row .small {
+    grid-area: 2 / 2;
+    align-self: start;
+  }
+
+  :global(html:is(.phone, .mobile:not(.tv))) .row .check,
+  :global(html:is(.phone, .mobile:not(.tv))) .row .pct {
+    grid-area: 1 / 3 / span 2;
   }
 
   button:disabled {

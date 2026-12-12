@@ -1026,3 +1026,139 @@ test("série Kavita : un chapitre présent en double n'a qu'une ligne, la plus a
     { seriesId: 12, volumeId: null, chapterId: 1217, read: false },
   ]);
 });
+
+test("chapitres : au téléphone, le nom sur toute la ligne et le nombre de pages dessous ; à l'ordinateur, côte à côte", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita");
+  await ouvrirMangas(page);
+  await page.getByRole("button", { name: "Le Gardien des Marées" }).first().click();
+  // Le chapitre 6 est entamé : son pourcentage est au bout de la ligne.
+  const ligne = page.getByRole("group").filter({ hasText: "Chapitre 6" }).locator(".row");
+  const boite = async (sel: string) => (await ligne.locator(sel).boundingBox())!;
+  const [l, image, nom, pages, pct] = [(await ligne.boundingBox())!, await boite("img"), await boite(".label"), await boite(".small"), await boite(".pct")];
+  await expect(ligne.locator(".small")).toHaveText("20 pages");
+  if (appareil(info) !== "telephone") {
+    expect(pages.x).toBeGreaterThanOrEqual(nom.x + nom.width);
+    expect(Math.abs(pages.y + pages.height / 2 - (nom.y + nom.height / 2))).toBeLessThan(2);
+    return;
+  }
+  // Dessous, alignés à gauche, et les deux lignes ensemble au milieu de la couverture.
+  expect(pages.y).toBeGreaterThanOrEqual(nom.y + nom.height);
+  expect(pages.x).toBe(nom.x);
+  expect(nom.x).toBeGreaterThan(image.x + image.width);
+  expect(Math.abs((nom.y + pages.y + pages.height) / 2 - (image.y + image.height / 2))).toBeLessThan(2);
+  expect(pages.y - (nom.y + nom.height)).toBeLessThan(6);
+  // Le nom dispose de toute la largeur jusqu'au pourcentage, lui-même au bout, à mi-hauteur.
+  expect(nom.x + nom.width).toBeGreaterThan(pct.x - 20);
+  expect(nom.x + nom.width).toBeLessThanOrEqual(pct.x);
+  expect(pct.x + pct.width).toBeGreaterThan(l.x + l.width - 14);
+  expect(Math.abs(pct.y + pct.height / 2 - (image.y + image.height / 2))).toBeLessThan(2);
+  // Un chapitre jamais ouvert, sans pourcentage au bout : la même disposition, et le nom va jusqu'au bord.
+  const neuf = page.getByRole("group").filter({ hasText: "Chapitre 5" }).locator(".row");
+  await expect(neuf.locator(".pct, .check")).toHaveCount(0);
+  const [n, nNom, nPages] = [(await neuf.boundingBox())!, (await neuf.locator(".label").boundingBox())!, (await neuf.locator(".small").boundingBox())!];
+  expect(nPages.y).toBeGreaterThanOrEqual(nNom.y + nNom.height);
+  expect(nPages.x).toBe(nNom.x);
+  expect(nPages.y - (nNom.y + nNom.height)).toBeLessThan(6);
+  expect(nNom.x + nNom.width).toBeGreaterThan(n.x + n.width - 26);
+  // Un nom trop long est coupé net, sur une ligne.
+  await ligne.locator(".label").evaluate((e) => (e.textContent = "Chapitre 6 · Un nom de chapitre vraiment très long pour un petit écran de téléphone"));
+  const long = await boite(".label");
+  expect(long.height).toBe(nom.height);
+  expect(await ligne.locator(".label").evaluate((e) => getComputedStyle(e).textOverflow)).toBe("ellipsis");
+  expect(long.x + long.width).toBeLessThanOrEqual(pct.x);
+});
+
+test("téléphone : le haut d'une série en pastilles, jauge de lecture, « Continuer » sur la ligne et résumé dépliable", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  await ouvrir(page, info, "accueil&kavita");
+  await ouvrirMangas(page);
+  await page.getByRole("button", { name: "Le Gardien des Marées" }).first().click();
+  const haut = page.locator(".page.detail .info");
+  await expect(haut.locator(".facts span")).toHaveText(["Aiko Tanaka", "2019", "2 volumes", "Aventure, Fantastique", "En cours"]);
+  const style = (sel: string, pseudo: string | null, prop: string) => haut.locator(sel).first().evaluate((e, [ps, p]) => getComputedStyle(e, ps).getPropertyValue(p as string), [pseudo, prop]);
+  if (appareil(info) !== "telephone") {
+    // Ailleurs : les informations séparées par des points, pas de jauge, et le résumé en simple texte.
+    expect(await style(".facts span", "::after", "content")).toBe('"·"');
+    await expect(haut.locator(".gauge")).toHaveCount(0);
+    await expect(haut.locator("p.summary")).toHaveText("Une série de démonstration, pour essayer la lecture.");
+    await expect(haut.locator("button.summary")).toHaveCount(0);
+    return;
+  }
+  const boite = async (sel: string) => (await haut.locator(sel).first().boundingBox())!;
+  const cadre = (await haut.boundingBox())!;
+  const bord = (b: { x: number; width: number }) => [Math.round(b.x - cadre.x), Math.round(cadre.x + cadre.width - b.x - b.width)];
+
+  // Des pastilles arrondies, sans point de séparation, centrées.
+  expect(await style(".facts span", "::after", "content")).toBe("none");
+  expect(await style(".facts span", null, "background-color")).not.toBe("rgba(0, 0, 0, 0)");
+  expect(parseFloat(await style(".facts span", null, "border-top-left-radius"))).toBeGreaterThan(10);
+  const pastilles = await haut.locator(".facts span").evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, d: r.right })));
+  const ligne1 = pastilles.filter((p) => p.y === pastilles[0].y);
+  expect(Math.abs(ligne1[0].x - cadre.x - (cadre.x + cadre.width - ligne1[ligne1.length - 1].d))).toBeLessThan(2);
+  expect(ligne1[1].x - ligne1[0].d).toBeGreaterThanOrEqual(6);
+  // Du texte à l'aise dans sa pastille, et de l'air sous le titre.
+  expect(parseFloat(await style(".facts span", null, "padding-left"))).toBeGreaterThanOrEqual(8);
+  expect(parseFloat(await style(".facts span", null, "padding-top"))).toBeGreaterThanOrEqual(3);
+  const titre = await boite("h1");
+  expect(pastilles[0].y - (titre.y + titre.height)).toBeGreaterThanOrEqual(12);
+
+  // La jauge de lecture sur toute la largeur, remplie à 56 % ; dessous, les pages à gauche et le pourcentage à droite.
+  const jauge = await boite(".gauge");
+  expect(bord(jauge)).toEqual([0, 0]);
+  await expect(haut.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "56");
+  const plein = await boite(".gauge i");
+  expect(plein.width / jauge.width).toBeCloseTo(0.5625, 2);
+  expect(jauge.y - pastilles[pastilles.length - 1].y).toBeGreaterThan(36);
+  expect(jauge.height).toBe(4);
+  // Le fond de la jauge se voit, sa partie pleine est de la couleur du bouton « Continuer ».
+  expect(await style(".gauge", null, "background-color")).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await style(".gauge", null, "border-top-left-radius")).toBe("2px");
+  expect(await style(".gauge i", null, "background-color")).toBe(await style(".actions .btn.primary", null, "background-color"));
+  expect(plein.height).toBe(4);
+  await expect(haut.locator(".meta span")).toHaveText(["80 pages", "Lu à 56 %"]);
+  const [pages, lu] = [await boite(".meta span:first-child"), await boite(".meta span:last-child")];
+  expect(pages.y - (jauge.y + jauge.height)).toBeGreaterThanOrEqual(8);
+  expect(bord(pages)[0]).toBe(0);
+  expect(bord(lu)[1]).toBe(0);
+
+  // « Continuer » remplit la ligne jusqu'au « ⋮ » ; le point de reprise dessous, centré.
+  const [lire, plus, reprise] = [await boite(".actions .btn.primary"), await boite(".actions .btn.round"), await boite(".resume")];
+  expect(bord(lire)[0]).toBe(0);
+  expect(bord(plus)[1]).toBe(0);
+  expect(Math.abs(lire.y + lire.height / 2 - (plus.y + plus.height / 2))).toBeLessThan(1);
+  expect(plus.x - (lire.x + lire.width)).toBeLessThanOrEqual(12);
+  expect(reprise.y).toBeGreaterThanOrEqual(lire.y + lire.height);
+  expect(bord(reprise)).toEqual([0, 0]);
+  expect(await style(".resume", null, "text-align")).toBe("center");
+
+  // Le résumé : aligné à gauche, quatre lignes au plus, le reste au toucher.
+  const resume = haut.locator("button.summary");
+  await expect(resume).toHaveAttribute("aria-expanded", "false");
+  expect(await style("button.summary", null, "text-align")).toBe("left");
+  const uneLigne = (await resume.boundingBox())!.height;
+  // Même court, il part du bord gauche ; c'est du texte, pas un bouton dessiné.
+  expect(bord((await resume.boundingBox())!)).toEqual([0, 0]);
+  expect(await style("button.summary", null, "overflow-y")).toBe("hidden");
+  expect(await style("button.summary", null, "border-top-width")).toBe("0px");
+  expect(await style("button.summary", null, "padding-left")).toBe("0px");
+  expect(await style("button.summary", null, "background-color")).toBe("rgba(0, 0, 0, 0)");
+  await resume.evaluate((e) => (e.textContent = "Une phrase assez longue pour remplir la largeur d'un téléphone. ".repeat(12)));
+  const replie = (await resume.boundingBox())!;
+  expect(replie.height).toBeCloseTo(uneLigne * 4, 0);
+  expect(bord(replie)).toEqual([0, 0]);
+  await resume.click();
+  await expect(resume).toHaveAttribute("aria-expanded", "true");
+  expect((await resume.boundingBox())!.height).toBeGreaterThan(replie.height * 2);
+  await resume.click();
+  expect((await resume.boundingBox())!.height).toBe(replie.height);
+
+  // Une série jamais ouverte : pas de jauge, et le nombre de pages seul, au centre.
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 301 }));
+  await expect(page.getByRole("heading", { name: "Aube 1" })).toBeVisible();
+  await expect(haut.locator(".meta span")).toHaveText(["48 pages"]);
+  await expect(haut.locator(".gauge")).toHaveCount(0);
+  const seul = bord(await boite(".meta span"));
+  expect(Math.abs(seul[0] - seul[1])).toBeLessThanOrEqual(1);
+  expect(seul[0]).toBeGreaterThan(50);
+});
