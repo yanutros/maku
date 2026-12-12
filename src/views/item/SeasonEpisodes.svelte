@@ -231,23 +231,49 @@
     opacity: 1;
   }
 
+  /* Téléphone : la vignette, avec le titre et les informations à sa droite, centrés sur elle ; le résumé dessous,
+     sur toute la largeur. Le titre, les informations et le résumé deviennent des cases de la grille de l'épisode. */
   :global(html.phone) .episode {
     grid-template-columns: 132px minmax(0, 1fr);
-    gap: 12px;
+    gap: 0 12px;
     padding: 6px;
+  }
+
+  :global(html.phone) .ep-body {
+    display: contents;
+  }
+
+  :global(html.phone) .thumb {
+    grid-row: 1 / span 2;
   }
 
   :global(html.phone) .ep-more {
     display: none;
   }
 
+  /* Le numéro est déjà sur la vignette (« E3 ») : le titre a toute la place, sur deux lignes au plus, et ne passe
+     plus à la ligne d'un bloc sous son numéro. */
   :global(html.phone) .ep-title {
+    display: -webkit-box;
+    align-self: end;
+    overflow: hidden;
     font-size: 15px;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  :global(html.phone) .ep-num {
+    display: none;
+  }
+
+  :global(html.phone) .ep-title :global(.badge) {
+    margin-left: 6px;
+    vertical-align: top;
   }
 
   :global(html.phone) .ep-summary {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    grid-column: 1 / -1;
     font-size: 13px;
   }
 </style>

@@ -146,3 +146,66 @@ test("TV : OK maintenu sur la vignette d'un épisode ouvre son menu (vu / non vu
   await touche(page, "Enter");
   await expect(page.locator(".overlay")).toBeVisible();
 });
+
+test("téléphone : un épisode a son résumé sous la vignette, sur toute la largeur, et son titre sans numéro à côté", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "liste d'épisodes à la télécommande");
+  await ouvrir(page, info, "serie");
+  await page.getByText("Saison 2", { exact: true }).first().click();
+  const episode = page.locator(".episode.target");
+  await expect(episode.locator(".ep-title")).toContainText("Aurore");
+  const boite = async (sel: string) => (await episode.locator(sel).first().boundingBox())!;
+  const [ligne, vignette, titre, infos, resume] = [(await episode.boundingBox())!, await boite(".thumb"), await boite(".ep-title"), await boite(".ep-meta"), await boite(".ep-summary")];
+  if (appareil(info) !== "telephone") {
+    // Ailleurs : tout à droite de la vignette, le numéro devant le titre.
+    await expect(episode.locator(".ep-num")).toBeVisible();
+    expect(resume.x).toBeGreaterThan(vignette.x + vignette.width);
+    expect(resume.x).toBe(titre.x);
+    return;
+  }
+  // Le résumé : sous la vignette, du bord gauche de la vignette au bord droit de la ligne.
+  expect(resume.y).toBeGreaterThanOrEqual(vignette.y + vignette.height + 6);
+  expect(resume.y).toBeLessThan(vignette.y + vignette.height + 16);
+  expect(resume.x).toBe(vignette.x);
+  expect(Math.abs(resume.x + resume.width - (ligne.x + ligne.width - (vignette.x - ligne.x)))).toBeLessThan(1);
+  // Le titre puis les informations à droite de la vignette, ensemble à mi-hauteur.
+  expect(titre.x).toBeGreaterThan(vignette.x + vignette.width);
+  expect(infos.x).toBe(titre.x);
+  expect(infos.y).toBeGreaterThanOrEqual(titre.y + titre.height);
+  expect(infos.y - (titre.y + titre.height)).toBeLessThan(8);
+  expect(Math.abs((titre.y + infos.y + infos.height) / 2 - (vignette.y + vignette.height / 2))).toBeLessThan(3);
+  // Le numéro est sur la vignette (« E4 »), pas devant le titre.
+  await expect(episode.locator(".ep-num")).toBeHidden();
+  await expect(episode.locator(".ep-badge")).toHaveText("E4");
+
+  // Un titre long : deux lignes qui partent du même bord, sans rien pousser sous la vignette ; plus long encore, il est coupé.
+  const ecrire = (texte: string) =>
+    episode.locator(".ep-title").evaluate((e, x) => {
+      for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent!.trim()) n.textContent = ` ${x} `;
+    }, texte);
+  await ecrire("Elle tient bon comme un vieux chêne, capitaine");
+  const long = await boite(".ep-title");
+  expect(long.x).toBe(titre.x);
+  expect(long.height).toBeCloseTo(titre.height * 2, 0);
+  expect(long.y).toBeGreaterThanOrEqual(vignette.y);
+  expect((await boite(".ep-summary")).y).toBeGreaterThanOrEqual(vignette.y + vignette.height + 6);
+  await ecrire("Un titre interminable, ".repeat(8));
+  expect((await boite(".ep-title")).height).toBe(long.height);
+  expect(await episode.locator(".ep-title").evaluate((e) => getComputedStyle(e).overflowY)).toBe("hidden");
+
+  // Un épisode vu : « Vu » à la suite du titre, sur sa ligne.
+  const vu = page.locator(".episode").first();
+  const [t, b] = [(await vu.locator(".ep-title").boundingBox())!, (await vu.locator(".ep-title .badge").boundingBox())!];
+  expect(t.height).toBe(titre.height);
+  expect(b.y).toBeGreaterThanOrEqual(t.y);
+  expect(b.y + b.height).toBeLessThanOrEqual(t.y + t.height);
+  const fin = await vu.locator(".ep-title").evaluate((e) => {
+    const r = document.createRange();
+    r.selectNodeContents([...e.childNodes].find((n) => n.nodeType === 3 && n.textContent!.trim())!);
+    return r.getBoundingClientRect().right;
+  });
+  expect(b.x - fin).toBeGreaterThanOrEqual(6);
+  // Le résumé : trois lignes au plus.
+  const uneLigne = parseFloat(await vu.locator(".ep-summary").evaluate((e) => getComputedStyle(e).lineHeight));
+  await vu.locator(".ep-summary").evaluate((e) => (e.textContent = "Une phrase assez longue pour remplir la largeur d'un téléphone. ".repeat(10)));
+  expect((await vu.locator(".ep-summary").boundingBox())!.height).toBeCloseTo(uneLigne * 3, 0);
+});
