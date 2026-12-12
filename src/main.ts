@@ -14,6 +14,8 @@ async function start() {
   // Préférences de l'interface gardées par Maku : remises dans le stockage du navigateur avant le chargement des
   // modules qui les lisent (langue, menu, notes, accueil…).
   await (await import("./lib/prefs")).restorePrefs();
+  // Les textes de la langue choisie, avant les modules qui en affichent.
+  await (await import("./lib/i18n")).loadLanguage();
   const [{ mount }, { default: App }, { detectDevice, device }, { setupBackButton }, { enableSpatialNavigation }] =
     await Promise.all([
       import("svelte"),

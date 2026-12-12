@@ -1,7 +1,6 @@
 // Invitations : l'administrateur partage ses adresses Seerr et Tracearr dans un code (et son QR
 // code) ; l'utilisateur l'applique et Maku se connecte aux deux avec son compte Plex.
 // Le code ne contient que des adresses, aucun identifiant.
-import jsQR from "jsqr";
 import { api, errorText, tracearrLogin } from "./api";
 import { t } from "./i18n";
 
@@ -58,6 +57,8 @@ export async function readQrImage(file: Blob): Promise<string | null> {
   const ctx = canvas.getContext("2d")!;
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  // Le lecteur de QR code ne sert qu'ici : il n'est chargé qu'à la première image.
+  const { default: jsQR } = await import("jsqr");
   return jsQR(data.data, data.width, data.height, { inversionAttempts: "attemptBoth" })?.data ?? null;
 }
 

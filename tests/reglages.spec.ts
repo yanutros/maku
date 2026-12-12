@@ -275,3 +275,35 @@ test("une invitation montre ses adresses et attend un accord avant de s'y connec
   await expect.poll(appels).toEqual(["seerrConfigure https://demandes.exemple.test", "tracearrConfigure https://stats.exemple.test"]);
   await expect(page.locator(".settings .steps li")).toHaveCount(2);
 });
+
+test("au lancement, seule la langue choisie est chargée, et le lecteur de QR code attend une image", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même chargement partout");
+  const charges: string[] = [];
+  page.on("request", (r) => charges.push(new URL(r.url()).pathname));
+  await ouvrir(page, info, "reglages");
+  const langues = () => charges.filter((c) => /\/locales\/\w+\.json$/.test(c)).map((c) => c.slice(-7, -5));
+  const qr = () => charges.some((c) => c.includes("jsqr"));
+  expect(langues()).toEqual(["fr"]);
+  // Les textes sont bien là : un titre traduit, pas une clé.
+  await expect(page.getByRole("tab", { name: "Services" }).first()).toBeVisible();
+  expect(qr()).toBe(false);
+  await page.getByRole("tab", { name: "Services" }).first().click();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+  await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator(".settings .error-card .title")).toHaveText("Aucun QR code trouvé dans cette image.");
+  expect(qr()).toBe(true);
+});
+
+test.describe("système en allemand", () => {
+  test.use({ locale: "de-DE" });
+  test("une autre langue que le français se charge seule, et s'affiche", async ({ page }, info) => {
+    test.skip(appareil(info) !== "pc", "même chargement partout");
+    const charges: string[] = [];
+    page.on("request", (r) => charges.push(new URL(r.url()).pathname));
+    await ouvrir(page, info, "reglages");
+    expect(charges.filter((c) => /\/locales\/\w+\.json$/.test(c)).map((c) => c.slice(-7, -5))).toEqual(["de"]);
+    await expect(page.getByRole("tab", { name: "Player" }).first()).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  });
+});
+
