@@ -122,7 +122,11 @@ test("menu d'un titre : ouvert en bas de la fenêtre, il y reste quand une entr�
   await page.keyboard.press("Escape");
 
   // Une fenêtre plus basse que le menu : il part du haut, tient dedans et défile jusqu'à sa dernière entrée.
+  // Le redimensionnement ferme le menu ouvert : on attend que la page l'ait reçu avant d'ouvrir le menu, sans quoi,
+  // sur une machine lente, il arrive après et referme le menu tout juste ouvert.
+  const redimensionnee = page.evaluate(() => new Promise<void>((fini) => addEventListener("resize", () => requestAnimationFrame(() => fini()), { once: true })));
   await page.setViewportSize({ width: 1100, height: 220 });
+  await redimensionnee;
   await ouvrirEnBas();
   const derniere = page.getByRole("menuitem").last();
   await expect(page.getByRole("menuitem", { name: "Ajouter à la liste de visionnage" })).toBeAttached();
