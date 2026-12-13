@@ -101,6 +101,40 @@ test("menu d'un titre : la liste de visionnage Plex, à la TV comme ailleurs", a
   await expect(entree("Retirer de la liste de visionnage")).toHaveCount(0);
 });
 
+test("menu d'un titre : ouvert en bas de la fenêtre, il y reste quand une entrée arrive après coup ; trop haut, il défile", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "le menu au pointeur ; le téléviseur a son panneau");
+  await ouvrir(page, info, "films");
+  const item = { ...(await film(page)), logoGuid: "plex://movie/demo" };
+  const boite = async () => (await page.getByRole("menu").boundingBox())!;
+  const hauteur = () => page.evaluate(() => window.innerHeight);
+  const ouvrirEnBas = async () =>
+    nav(page, `nav.nav.serverKind = "plex"; nav.nav.menu = { item: arg, x: 200, y: window.innerHeight - 40 };`, item);
+
+  // La liste de visionnage répond après l'ouverture : le menu gagne une entrée, et remonte d'autant.
+  await page.evaluate(() => ((window as unknown as { __demoHooks: object }).__demoHooks = { plex_watchlisted: { delay: 600 } }));
+  await ouvrirEnBas();
+  await expect(page.getByRole("menu")).toBeVisible();
+  const avant = await boite();
+  expect(avant.y + avant.height).toBeLessThanOrEqual((await hauteur()) - 11);
+  await expect(page.getByRole("menuitem", { name: "Ajouter à la liste de visionnage" })).toBeVisible();
+  await expect.poll(async () => (await boite()).height).toBeGreaterThan(avant.height + 20);
+  await expect.poll(async () => { const b = await boite(); return b.y + b.height; }).toBeLessThanOrEqual((await hauteur()) - 11);
+  await page.keyboard.press("Escape");
+
+  // Une fenêtre plus basse que le menu : il part du haut, tient dedans et défile jusqu'à sa dernière entrée.
+  await page.setViewportSize({ width: 1100, height: 220 });
+  await ouvrirEnBas();
+  const derniere = page.getByRole("menuitem").last();
+  await expect(page.getByRole("menuitem", { name: "Ajouter à la liste de visionnage" })).toBeAttached();
+  await expect.poll(async () => (await boite()).y).toBe(12);
+  expect((await boite()).height).toBeLessThanOrEqual(220 - 24);
+  await derniere.scrollIntoViewIfNeeded();
+  const b = (await derniere.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(220 - 12);
+  await derniere.click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
 test("TV : le menu d'un titre ne propose la note en étoiles qu'avec Plex, et ouvre les informations", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "menu du téléviseur");
   await ouvrir(page, info, "films");

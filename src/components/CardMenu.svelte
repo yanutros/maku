@@ -20,19 +20,24 @@
   const editable = $derived(item.kind !== "playlist");
 
   let el = $state<HTMLElement>();
-  // Hauteur du menu, relue quand il passe au choix de la qualité (plus haut).
+  // Hauteur du menu, relue chaque fois qu'elle change : il s'allonge après son ouverture, quand la liste de
+  // visionnage a répondu ou qu'il passe au choix de la qualité.
   let height = $state(300);
   $effect(() => {
-    void choosing;
-    if (el) height = el.offsetHeight;
+    if (!el) return;
+    const node = el;
+    height = node.offsetHeight;
+    const watcher = new ResizeObserver(() => (height = node.offsetHeight));
+    watcher.observe(node);
+    return () => watcher.disconnect();
   });
-  // Le menu reste dans la fenêtre, même ouvert près d'un bord.
+  // Le menu reste dans la fenêtre, même ouvert près d'un bord ; plus haut qu'elle, il part du haut et défile.
   const pos = $derived.by(() => {
     const w = 240;
     const h = height;
     return {
       left: Math.min(menu.x, window.innerWidth - w - 12),
-      top: Math.min(menu.y, window.innerHeight - h - 12),
+      top: Math.max(12, Math.min(menu.y, window.innerHeight - h - 12)),
     };
   });
 
@@ -230,6 +235,9 @@
     position: fixed;
     z-index: 61;
     width: 240px;
+    /* Une fenêtre plus basse que le menu : il défile, au lieu de perdre ses dernières entrées. */
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
     padding: 6px;
     border: 1px solid #ffffff1a;
     border-radius: 12px;

@@ -625,6 +625,20 @@ async function menuDe(page: Page, info: TestInfo, element: Locator) {
 
 const marques = (page: Page) => page.evaluate(() => (window as unknown as { __kavitaMarks: unknown[] }).__kavitaMarks);
 
+test("série Kavita : dans une fenêtre plus basse que lui, le menu « ⋮ » défile jusqu'à sa dernière entrée", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "une fenêtre qu'on réduit : ordinateur");
+  await ouvrir(page, info, "accueil&kavita");
+  await ouvrirMangas(page);
+  await page.setViewportSize({ width: 1100, height: 150 });
+  const menu = await menuDe(page, info, page.locator('[data-series="12"]').last());
+  const boite = (await menu.boundingBox())!;
+  expect([boite.y, boite.height <= 150 - 24]).toEqual([12, true]);
+  const derniere = menu.getByRole("menuitem", { name: "Ouvrir la fiche" });
+  await derniere.scrollIntoViewIfNeeded();
+  const b = (await derniere.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(150 - 12);
+});
+
 test("série Kavita : menu « ⋮ » pour la marquer comme lue ou non lue, et ouvrir sa fiche", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavita");

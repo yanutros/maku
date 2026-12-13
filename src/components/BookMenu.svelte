@@ -57,6 +57,9 @@
     position: fixed;
     z-index: 61;
     width: 240px;
+    /* Une fenêtre plus basse que le menu : il défile, au lieu de perdre ses dernières entrées. */
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
     padding: 6px;
     border: 1px solid #ffffff1a;
     border-radius: 12px;
