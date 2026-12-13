@@ -1,12 +1,14 @@
 package io.github.yanutros.plexr
 
 import android.content.Context
+import android.os.SystemClock
 import android.support.v4.media.MediaBrowserCompat.MediaItem
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.concurrent.thread
 
 /**
  * Bibliothèque musicale d'un serveur Plex vue depuis Android Auto (voir MusicLibrary) : lue directement auprès du
@@ -30,26 +32,81 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
   @Synchronized
   private fun server(): Server {
     server?.let { return it }
+    val started = SystemClock.elapsedRealtime()
     val cfg = readConfig(context)
     val saved = cfg.optJSONObject("server") ?: throw NotSignedIn("server")
     val clientId = cfg.optString("client_id")
     val token = saved.getString("token")
-    val candidates = mutableListOf(saved.getString("uri"))
-    if (!reachable(candidates[0], token, clientId)) {
-      candidates.clear()
+    val first = saved.getString("uri")
+    val machine = saved.optString("machine_id")
+    // Les autres adresses du serveur, de la meilleure à la moins bonne, avec leur rôle pour le journal.
+    val others = {
       val account = cfg.optString("plex_token").takeIf { it.isNotEmpty() } ?: throw NotSignedIn("token")
-      val resources = JSONArray(get("https://clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", account, clientId))
+      val asked = SystemClock.elapsedRealtime()
+      val resources = runCatching { JSONArray(get("https://clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", account, clientId)) }
+        .onFailure { DiagLog.log(AutoTrace.failed("adresses demandées à plex.tv", it, SystemClock.elapsedRealtime() - asked)) }
+        .getOrThrow()
+      DiagLog.log("Android Auto : plex.tv répond en ${SystemClock.elapsedRealtime() - asked} ms")
+      val found = mutableListOf<Pair<String, String>>()
       for (i in 0 until resources.length()) {
         val res = resources.getJSONObject(i)
-        if (res.optString("clientIdentifier") != saved.optString("machine_id")) continue
+        if (res.optString("clientIdentifier") != machine) continue
         val connections = res.optJSONArray("connections") ?: JSONArray()
-        val list = (0 until connections.length()).map { connections.getJSONObject(it) }
         // Local d'abord, puis distant, le relais Plex en dernier.
-        candidates += list.sortedBy { if (it.optBoolean("relay")) 2 else if (it.optBoolean("local")) 0 else 1 }.map { it.getString("uri") }
+        found += (0 until connections.length()).map { connections.getJSONObject(it) }
+          .sortedBy { if (it.optBoolean("relay")) 2 else if (it.optBoolean("local")) 0 else 1 }
+          .map { it.getString("uri") to (if (it.optBoolean("relay")) "relais" else if (it.optBoolean("local")) "locale" else "distante") }
+      }
+      found.filter { it.first != first }
+    }
+    val base = runCatching { race(first, others) { uri, role -> answersAs(uri, machine, clientId, role) } }
+      .onFailure { DiagLog.log("Android Auto : serveur introuvable en ${SystemClock.elapsedRealtime() - started} ms") }
+      .getOrThrow()
+    DiagLog.log("Android Auto : serveur trouvé en ${SystemClock.elapsedRealtime() - started} ms")
+    return Server(base, token, clientId).also { server = it }
+  }
+
+  /**
+   * L'adresse enregistrée et celles de plex.tv, essayées toutes en même temps (règles dans AddressRace) : en voiture,
+   * celles de la maison ne retardent plus celle qui répond.
+   */
+  private fun race(first: String, others: () -> List<Pair<String, String>>, answers: (String, String) -> Boolean): String {
+    val lock = Object()
+    val race = AddressRace()
+    val uris = mutableListOf<String>()
+    var listError: Throwable? = null
+    // Appelée sous le verrou.
+    fun probe(uri: String, role: String) {
+      val index = race.add()
+      uris += uri
+      thread {
+        val ok = answers(uri, role)
+        synchronized(lock) {
+          race.answer(index, ok, SystemClock.elapsedRealtime())
+          lock.notifyAll()
+        }
       }
     }
-    val base = candidates.firstOrNull { reachable(it, token, clientId) } ?: throw java.io.IOException("Plex unreachable")
-    return Server(base, token, clientId).also { server = it }
+    synchronized(lock) { probe(first, "enregistrée") }
+    thread {
+      val list = runCatching { others() }
+      synchronized(lock) {
+        list.onSuccess {
+          DiagLog.log("Android Auto : ${it.size} autres adresses essayées en même temps")
+          for ((uri, role) in it) probe(uri, role)
+        }.onFailure { listError = it }
+        race.close()
+        lock.notifyAll()
+      }
+    }
+    synchronized(lock) {
+      while (true) {
+        val now = SystemClock.elapsedRealtime()
+        race.pick(now)?.let { return uris[it] }
+        if (race.lost) throw listError ?: java.io.IOException("Plex unreachable")
+        lock.wait(race.waitMs(now))
+      }
+    }
   }
 
   /** Après une erreur réseau, la prochaine requête cherche à nouveau la bonne adresse. */
@@ -57,15 +114,22 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
     server = null
   }
 
-  private fun reachable(base: String, token: String, clientId: String) =
-    runCatching { get("$base/identity", token, clientId, timeout = 3000); true }.getOrDefault(false)
+  /** Le serveur `machine` répond-il à cette adresse ? Demandé sans jeton (voir `isPlexServer`). */
+  private fun answersAs(base: String, machine: String, clientId: String, role: String): Boolean {
+    val started = SystemClock.elapsedRealtime()
+    // Le nom du serveur est masqué aussi dans les messages d'erreur qui le citent.
+    DiagLog.hide(runCatching { URL(base).host }.getOrNull())
+    val ok = runCatching { isPlexServer(get("$base/identity", null, clientId, timeout = 3000), machine) }.getOrDefault(false)
+    DiagLog.log(AutoTrace.probe(role, base, ok, SystemClock.elapsedRealtime() - started))
+    return ok
+  }
 
-  private fun get(url: String, token: String, clientId: String, timeout: Int = 10000): String {
+  private fun get(url: String, token: String?, clientId: String, timeout: Int = 10000): String {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = timeout
     conn.readTimeout = timeout
     conn.setRequestProperty("Accept", "application/json")
-    conn.setRequestProperty("X-Plex-Token", token)
+    if (token != null) conn.setRequestProperty("X-Plex-Token", token)
     conn.setRequestProperty("X-Plex-Client-Identifier", clientId)
     conn.setRequestProperty("X-Plex-Product", "Maku")
     conn.setRequestProperty("X-Plex-Platform", "Android")
@@ -78,16 +142,18 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
     }
   }
 
-  private fun container(path: String): JSONObject {
+  private fun container(path: String, start: Int = 0, size: Int = AUTO_PAGE): JSONObject {
     val s = server()
     val sep = if ('?' in path) '&' else '?'
-    return JSONObject(get("${s.base}$path${sep}X-Plex-Container-Start=0&X-Plex-Container-Size=500", s.token, s.clientId))
+    return JSONObject(get("${s.base}$path${sep}X-Plex-Container-Start=$start&X-Plex-Container-Size=$size", s.token, s.clientId))
       .getJSONObject("MediaContainer")
   }
 
-  private fun metadata(path: String): List<JSONObject> {
-    val list = container(path).optJSONArray("Metadata") ?: return emptyList()
-    return (0 until list.length()).map { list.getJSONObject(it) }
+  /** Toute la liste, page par page (voir `allPages`) ; `max` : au plus tant d'éléments. */
+  private fun metadata(path: String, max: Int = AUTO_MAX): List<JSONObject> = allPages(AUTO_PAGE, max) { start, size ->
+    val c = container(path, start, size)
+    val list = c.optJSONArray("Metadata") ?: JSONArray()
+    (0 until list.length()).map { list.getJSONObject(it) } to c.optInt("totalSize", start + list.length())
   }
 
   // ---------- Images ----------
@@ -109,7 +175,7 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
         else sections.map { (key, title) -> folder("section:$key", title, null) } + playlistsFolder()
       }
       "section" -> categories(arg, withPlaylists = false)
-      "recent" -> metadata("/library/sections/$arg/all?type=9&sort=addedAt:desc").take(60).map(::album)
+      "recent" -> metadata("/library/sections/$arg/all?type=9&sort=addedAt:desc", max = 60).map(::album)
       "albums" -> metadata("/library/sections/$arg/all?type=9&sort=titleSort").map(::album)
       "artists" -> listOf(playable("shuffle:$arg", context.getString(R.string.auto_shuffle), null, null)) +
         metadata("/library/sections/$arg/all?type=8&sort=titleSort").map {
@@ -162,7 +228,7 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
         val list = tracks(parent)
         list to list.indexOfFirst { it.id == key }.coerceAtLeast(0)
       }
-      "shuffle" -> metadata("/library/sections/$arg/all?type=10&sort=random").take(200).mapNotNull(::track) to 0
+      "shuffle" -> metadata("/library/sections/$arg/all?type=10&sort=random", max = 200).mapNotNull(::track) to 0
       "artistshuffle" -> metadata("/library/metadata/$arg/allLeaves").mapNotNull(::track).shuffled() to 0
       else -> tracks(id) to 0
     }

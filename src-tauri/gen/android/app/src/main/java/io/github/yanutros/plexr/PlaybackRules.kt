@@ -438,3 +438,136 @@ class MemoryGuard(
     return Collapse(freeMb, dropped, now - top.at, grown)
   }
 }
+
+/**
+ * Android Auto dans le journal de diagnostic : chaque étape (adresse essayée, liste, pochette) avec sa durée, pour
+ * voir en voiture où part le temps. Une adresse n'y est jamais écrite : seulement son genre (locale ou non, plage
+ * privée, publique), ce qui suffit à comprendre pourquoi elle ne répond pas hors de la maison.
+ */
+object AutoTrace {
+  /** « https · plex.direct · privée (10.x) · port 32400 », sans le nom ni l'adresse. */
+  fun address(uri: String): String {
+    val m = Regex("""^(https?)://(\[[^\]]+\]|[^/:]+)(?::(\d+))?""").find(uri) ?: return "adresse illisible"
+    val (scheme, host, port) = m.destructured
+    val direct = host.endsWith(".plex.direct")
+    // Adresse sécurisée de Plex : l'IP est dans le premier mot du nom (« 10-0-0-2.<identifiant>.plex.direct »).
+    val ip = if (direct) host.substringBefore('.').replace('-', '.') else host
+    return listOfNotNull(scheme, "plex.direct".takeIf { direct }, range(ip), port.takeIf { it.isNotEmpty() }?.let { "port $it" }).joinToString(" · ")
+  }
+
+  private fun range(host: String): String {
+    val n = host.split('.').map { it.toIntOrNull() }
+    if (n.size != 4 || n.any { it == null || it !in 0..255 }) return if (':' in host) "IPv6" else "nom de domaine"
+    val (a, b) = n[0]!! to n[1]!!
+    return when {
+      a == 10 -> "privée (10.x)"
+      a == 172 && b in 16..31 -> "privée (172.16-31)"
+      a == 192 && b == 168 -> "privée (192.168)"
+      a == 100 && b in 64..127 -> "privée (100.64-127, VPN ou opérateur)"
+      a == 127 -> "cet appareil"
+      else -> "publique"
+    }
+  }
+
+  /** Une adresse essayée : « locale · https · … : répond en 120 ms ». */
+  fun probe(role: String, uri: String, ok: Boolean, ms: Long) =
+    "Android Auto : adresse $role · ${address(uri)} : ${if (ok) "répond" else "ne répond pas"} en $ms ms"
+
+  /** Une liste demandée par la voiture : son genre seulement (« album », sans le numéro du titre). */
+  fun list(id: String, count: Int, ms: Long) = "Android Auto : liste « ${kind(id)} » : $count éléments en $ms ms"
+
+  fun failed(what: String, error: Throwable, ms: Long) =
+    "✖ Android Auto : $what : ${error.javaClass.simpleName}${error.message?.let { " ($it)" } ?: ""} après $ms ms"
+
+  fun kind(id: String) = id.substringBefore(':')
+
+  /** Une pochette ne vaut une ligne que si elle a tardé ; les autres sont comptées. */
+  const val SLOW_ART_MS = 1_000L
+}
+
+/** Taille d'une page demandée au serveur, et plafond d'une liste envoyée à la voiture. */
+const val AUTO_PAGE = 500
+const val AUTO_MAX = 5_000
+
+/**
+ * Une liste du serveur lue page par page, jusqu'au bout ou jusqu'à `max` éléments : une bibliothèque de plus de
+ * `pageSize` albums ou artistes ne s'arrête plus à la première page. `fetch(début, taille)` renvoie la page et le
+ * nombre total d'éléments annoncé par le serveur.
+ */
+fun <T> allPages(pageSize: Int, max: Int, fetch: (start: Int, size: Int) -> Pair<List<T>, Int>): List<T> {
+  val all = ArrayList<T>()
+  while (all.size < max) {
+    val (page, total) = fetch(all.size, minOf(pageSize, max - all.size))
+    all += page
+    if (page.isEmpty() || all.size >= total) break
+  }
+  return all.take(max)
+}
+
+/**
+ * Adresses du serveur essayées toutes en même temps (PlexLibrary). Elles sont rangées de la meilleure à la moins
+ * bonne : celle enregistrée par Maku, puis les locales, la distante, le relais. La meilleure qui répond est retenue
+ * dès que toutes celles d'avant ont dit non ; et pour ne pas attendre des adresses qui ne répondront jamais (celles
+ * de la maison, une fois en voiture : 3 s chacune), `graceMs` après la première réponse on prend la meilleure de
+ * celles qui ont répondu. `now` : une horloge qui ne recule pas.
+ */
+class AddressRace(private val graceMs: Long = 500) {
+  private val answers = ArrayList<Boolean?>()
+  private var firstYes: Long? = null
+  private var closed = false
+
+  /** Une adresse de plus à essayer ; renvoie son rang. */
+  fun add(): Int {
+    answers += null
+    return answers.size - 1
+  }
+
+  /** Plus aucune adresse ne s'ajoutera (la liste de plex.tv est arrivée, ou n'arrivera pas). */
+  fun close() {
+    closed = true
+  }
+
+  fun answer(index: Int, ok: Boolean, now: Long) {
+    answers[index] = ok
+    if (ok && firstYes == null) firstYes = now
+  }
+
+  /** Rang de l'adresse à retenir, ou rien : il faut encore attendre. */
+  fun pick(now: Long): Int? {
+    val best = answers.indexOf(true)
+    if (best < 0) return null
+    val betterPending = (0 until best).any { answers[it] == null }
+    return if (!betterPending || now - firstYes!! >= graceMs) best else null
+  }
+
+  /** Toutes ont répondu non, et aucune autre ne viendra. */
+  val lost get() = closed && answers.all { it == false }
+
+  /** Attente avant de redemander `pick` sans nouvelle réponse : le reste du délai de grâce, sinon une seconde. */
+  fun waitMs(now: Long): Long = firstYes?.let { (graceMs - (now - it)).coerceAtLeast(1) } ?: 1_000
+}
+
+/**
+ * La réponse à `/identity` est-elle celle du serveur `machineId` ? La question part sans jeton : sur un autre réseau,
+ * la même adresse locale peut être celle d'une autre machine, qui ne doit ni recevoir le jeton ni être prise pour le
+ * serveur (même règle que l'application, `answers_as` dans plex.rs).
+ */
+fun isPlexServer(identity: String, machineId: String): Boolean = machineId.isNotEmpty() && runCatching {
+  org.json.JSONObject(identity).getJSONObject("MediaContainer").optString("machineIdentifier") == machineId
+}.getOrDefault(false)
+
+/**
+ * Listes déjà lues, gardées quelques minutes : la voiture redemande les mêmes onglets à chaque connexion (elle, puis
+ * l'assistant vocal), et à chaque retour sur un dossier. `now` : une horloge qui ne recule pas.
+ */
+class ListCache<T>(private val ttlMs: Long = 5 * 60_000L) {
+  private val entries = HashMap<String, Pair<Long, T>>()
+
+  @Synchronized fun get(key: String, now: Long): T? = entries[key]?.takeIf { now - it.first < ttlMs }?.second
+
+  @Synchronized fun put(key: String, now: Long, value: T) {
+    entries[key] = now to value
+  }
+
+  @Synchronized fun clear() = entries.clear()
+}

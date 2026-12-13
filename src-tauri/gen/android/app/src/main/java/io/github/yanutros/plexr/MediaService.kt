@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
@@ -94,7 +95,7 @@ class MediaService : MediaBrowserServiceCompat() {
   }
 
   private val handler = Handler(Looper.getMainLooper())
-  private val library: MusicLibrary by lazy { AutoLibrary(this) }
+  private val library: MusicLibrary by lazy { AutoLibrary.shared(this) }
   private lateinit var session: MediaSessionCompat
   private var state = JSONObject()
   private var artUrl: String? = null
@@ -109,6 +110,9 @@ class MediaService : MediaBrowserServiceCompat() {
 
   override fun onCreate() {
     super.onCreate()
+    // La voiture peut démarrer Maku sans l'application : le journal s'ouvre ici aussi.
+    DiagLog.init(this)
+    DiagLog.log("Android Auto : service de musique démarré (${network()})")
     instance = this
     session = MediaSessionCompat(this, "Maku").apply {
       setCallback(object : MediaSessionCompat.Callback() {
@@ -191,8 +195,20 @@ class MediaService : MediaBrowserServiceCompat() {
     return MediaActions.trusted(info.packageName, packageName, BROWSERS, info.uid, Process.SYSTEM_UID)
   }
 
+  /** Wi-Fi, réseau mobile… : en voiture, les adresses de la maison ne répondent pas. */
+  private fun network(): String = runCatching {
+    val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "sans réseau"
+    listOfNotNull(
+      "Wi-Fi".takeIf { caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) },
+      "réseau mobile".takeIf { caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) },
+      "VPN".takeIf { caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) },
+    ).joinToString(" + ").ifEmpty { "autre réseau" }
+  }.getOrDefault("réseau inconnu")
+
   override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
     val trusted = MediaActions.trusted(clientPackageName, packageName, BROWSERS, clientUid, Process.SYSTEM_UID)
+    DiagLog.log("Android Auto : ${if (trusted) "connexion" else "connexion refusée"} de $clientPackageName (${network()})")
     return BrowserRoot(
       if (trusted) "root" else "empty",
       Bundle().apply {
@@ -206,10 +222,13 @@ class MediaService : MediaBrowserServiceCompat() {
     if (parentId == "empty") return result.sendResult(mutableListOf())
     result.detach()
     thread {
+      val started = SystemClock.elapsedRealtime()
       val items = runCatching { library.children(parentId) }.getOrElse {
+        DiagLog.log(AutoTrace.failed("liste « ${AutoTrace.kind(parentId)} »", it, SystemClock.elapsedRealtime() - started))
         handler.post { showError(it) }
         emptyList()
       }
+      DiagLog.log(AutoTrace.list(parentId, items.size, SystemClock.elapsedRealtime() - started))
       result.sendResult(items.toMutableList())
     }
   }
@@ -218,10 +237,14 @@ class MediaService : MediaBrowserServiceCompat() {
 
   private fun playNative(load: () -> Pair<List<MusicTrack>, Int>) {
     thread {
+      val started = SystemClock.elapsedRealtime()
       val result = runCatching {
         val (tracks, start) = load()
         Triple(tracks, start, tracks.map { library.streamUrl(it) to (it.thumb?.let { th -> library.artUrl(th) } ?: "") })
       }
+      val ms = SystemClock.elapsedRealtime() - started
+      result.onSuccess { DiagLog.log("Android Auto : file de lecture de ${it.first.size} morceaux prête en $ms ms") }
+        .onFailure { DiagLog.log(AutoTrace.failed("file de lecture", it, ms)) }
       handler.post {
         result.onSuccess { (tracks, start, urls) ->
           if (tracks.isEmpty()) showError(null) else startNative(tracks, start, urls.map { it.first }, urls.map { it.second })
@@ -330,6 +353,7 @@ class MediaService : MediaBrowserServiceCompat() {
   /** Erreur affichée sur l'écran de la voiture. */
   private fun showError(error: Throwable?) {
     Log.w("Maku", "Android Auto", error)
+    DiagLog.log("Android Auto : message d'erreur affiché à la voiture (${error?.javaClass?.simpleName ?: "rien à lire"})")
     val (code, message) = when (error) {
       null -> PlaybackStateCompat.ERROR_CODE_NOT_SUPPORTED to R.string.auto_nothing
       // Selon la cause : serveur à choisir, téléphone jamais déverrouillé depuis l'allumage, ou compte.

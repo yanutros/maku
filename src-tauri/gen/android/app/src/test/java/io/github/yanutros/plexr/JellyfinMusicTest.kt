@@ -120,6 +120,23 @@ class JellyfinMusicTest {
   }
 
   @Test
+  fun `albums et artistes — lus page par page jusqu'au nombre annoncé par le serveur`() {
+    routes["/Users/u1/Items"] = """{"TotalRecordCount":3,"Items":[{"Id":"a1","Type":"MusicAlbum","Name":"Large"}]}"""
+    assertEquals(3, music.children("albums:m1").size)
+    // La lecture aléatoire, puis trois artistes.
+    assertEquals(4, music.children("artists:m1").size)
+    val pages = requests().map { it.substringAfter("SortBy=SortName") }
+    assertEquals(List(2) { listOf("&StartIndex=0&Limit=500", "&StartIndex=1&Limit=500", "&StartIndex=2&Limit=500") }.flatten(), pages)
+  }
+
+  @Test
+  fun `albums — une seule demande quand le serveur n'annonce rien de plus`() {
+    routes["/Users/u1/Items"] = """{"Items":[{"Id":"a1","Type":"MusicAlbum","Name":"Large"}]}"""
+    assertEquals(1, music.children("albums:m1").size)
+    assertEquals(1, requests().size)
+  }
+
+  @Test
   fun `albums récents, albums, artistes avec la lecture aléatoire, albums d'un artiste`() {
     routes["/Users/u1/Items"] = """{"Items":[{"Id":"a1","Type":"MusicAlbum","Name":"Large","AlbumArtist":"Les Vagues","ImageTags":{"Primary":"at"}}]}"""
     val recent = music.children("recent:m1")

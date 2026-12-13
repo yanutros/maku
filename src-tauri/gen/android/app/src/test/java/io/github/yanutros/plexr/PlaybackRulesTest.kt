@@ -641,3 +641,159 @@ class DeviceRulesTest {
     assertEquals("Android phone|Nothing A063", DeviceRules.describe(false, 411, "", "Nothing A063"))
   }
 }
+
+/** Android Auto dans le journal de diagnostic : ce qui s'y écrit ne dit rien du serveur. */
+class AutoTraceTest {
+  @Test fun `une adresse est décrite par son genre, sans nom ni numéro`() {
+    assertEquals("https · plex.direct · privée (10.x) · port 32400", AutoTrace.address("https://10-0-0-2.0123456789abcdef0123456789abcdef.plex.direct:32400"))
+    assertEquals("https · plex.direct · publique · port 12345", AutoTrace.address("https://203-0-113-7.0123456789abcdef0123456789abcdef.plex.direct:12345"))
+    assertEquals("http · privée (192.168) · port 32400", AutoTrace.address("http://192.168.1.20:32400"))
+    assertEquals("http · privée (172.16-31) · port 32400", AutoTrace.address("http://172.20.0.3:32400/"))
+    assertEquals("http · publique · port 32400", AutoTrace.address("http://172.32.0.3:32400"))
+    assertEquals("http · privée (100.64-127, VPN ou opérateur) · port 8096", AutoTrace.address("http://100.100.1.2:8096"))
+    assertEquals("http · publique · port 8096", AutoTrace.address("http://100.128.1.2:8096"))
+    assertEquals("http · cet appareil · port 8096", AutoTrace.address("http://127.0.0.1:8096"))
+    assertEquals("https · nom de domaine", AutoTrace.address("https://musique.exemple.org/jellyfin"))
+    assertEquals("https · plex.direct · nom de domaine · port 8443", AutoTrace.address("https://relais.plex.direct:8443"))
+    assertEquals("http · IPv6 · port 32400", AutoTrace.address("http://[2001:db8::1]:32400"))
+    assertEquals("adresse illisible", AutoTrace.address("serveur"))
+  }
+
+  @Test fun `une adresse essayée dit son rôle, sa réponse, sa durée`() {
+    assertEquals("Android Auto : adresse locale · http · privée (10.x) · port 32400 : ne répond pas en 3004 ms", AutoTrace.probe("locale", "http://10.0.0.2:32400", false, 3004))
+    assertEquals("Android Auto : adresse distante · https · nom de domaine : répond en 180 ms", AutoTrace.probe("distante", "https://musique.exemple.org", true, 180))
+  }
+
+  @Test fun `une liste dit son genre, sans le numéro du titre`() {
+    assertEquals("Android Auto : liste « album » : 12 éléments en 340 ms", AutoTrace.list("album:4321", 12, 340))
+    assertEquals("Android Auto : liste « root » : 4 éléments en 9100 ms", AutoTrace.list("root", 4, 9100))
+  }
+
+  @Test fun `un échec dit ce qui a échoué, l'erreur, la durée`() {
+    assertEquals("✖ Android Auto : pochette : IOException (HTTP 404) après 220 ms", AutoTrace.failed("pochette", java.io.IOException("HTTP 404"), 220))
+    assertEquals("✖ Android Auto : file de lecture : IllegalStateException après 5 ms", AutoTrace.failed("file de lecture", IllegalStateException(), 5))
+  }
+}
+
+/** Listes de la voiture : lues en entier, serveur cherché une fois, gardées quelques minutes. */
+class AutoListsTest {
+  /** Un serveur de `total` éléments ; note les pages demandées. */
+  private class Pages(val total: Int) {
+    val asked = mutableListOf<Pair<Int, Int>>()
+    val fetch = { start: Int, size: Int ->
+      asked += start to size
+      (start until minOf(total, start + size)).toList() to total
+    }
+  }
+
+  @Test fun `une liste de plus d'une page est lue jusqu'au bout`() {
+    val p = Pages(1234)
+    assertEquals((0 until 1234).toList(), allPages(500, 5000, p.fetch))
+    assertEquals(listOf(0 to 500, 500 to 500, 1000 to 500), p.asked)
+  }
+
+  @Test fun `une liste d'une page ne demande rien de plus`() {
+    val p = Pages(500)
+    assertEquals(500, allPages(500, 5000, p.fetch).size)
+    assertEquals(listOf(0 to 500), p.asked)
+  }
+
+  @Test fun `le plafond arrête la lecture, et la dernière page ne demande que ce qui manque`() {
+    val p = Pages(9000)
+    assertEquals((0 until 1200).toList(), allPages(500, 1200, p.fetch))
+    assertEquals(listOf(0 to 500, 500 to 500, 1000 to 200), p.asked)
+    val few = Pages(9000)
+    assertEquals(60, allPages(500, 60, few.fetch).size)
+    assertEquals(listOf(0 to 60), few.asked)
+  }
+
+  @Test fun `une page vide arrête la lecture, même si le serveur annonçait davantage`() {
+    var calls = 0
+    assertEquals(listOf(1, 2), allPages(500, 5000) { start, _ -> calls++; (if (start == 0) listOf(1, 2) else emptyList()) to 800 })
+    assertEquals(2, calls)
+  }
+
+  /** Une course à quatre adresses : enregistrée (0), locale (1), distante (2), relais (3). */
+  private fun race(): AddressRace = AddressRace().also { r -> repeat(4) { r.add() }; r.close() }
+
+  @Test fun `l'adresse enregistrée qui répond est retenue aussitôt`() {
+    val r = AddressRace()
+    assertEquals(0, r.add())
+    assertNull(r.pick(0))
+    r.answer(0, true, 40)
+    assertEquals(0, r.pick(40))
+  }
+
+  @Test fun `en voiture, l'adresse distante est retenue une demi-seconde après sa réponse, sans attendre celles de la maison`() {
+    val r = race()
+    r.answer(2, true, 140)
+    assertNull(r.pick(140))
+    assertEquals(499, r.waitMs(141))
+    assertNull(r.pick(639))
+    assertEquals(1, r.waitMs(639))
+    assertEquals(2, r.pick(640))
+    assertEquals(1, r.waitMs(5_000))
+  }
+
+  @Test fun `une meilleure adresse qui répond pendant le délai passe devant`() {
+    val r = race()
+    r.answer(3, true, 100)
+    r.answer(2, true, 300)
+    assertNull(r.pick(599))
+    // Le délai court depuis la première réponse, pas depuis la dernière.
+    assertEquals(2, r.pick(600))
+    r.answer(1, true, 700)
+    assertEquals(1, r.pick(700))
+  }
+
+  @Test fun `quand toutes les meilleures ont dit non, celle qui répond est retenue sans délai`() {
+    val r = race()
+    r.answer(0, false, 10)
+    r.answer(1, false, 20)
+    assertNull(r.pick(20))
+    assertFalse(r.lost)
+    assertEquals(1_000, r.waitMs(20))
+    r.answer(2, true, 30)
+    assertEquals(2, r.pick(30))
+  }
+
+  @Test fun `la course n'est perdue que lorsque toutes ont dit non et qu'aucune autre ne viendra`() {
+    val r = AddressRace()
+    r.add()
+    r.answer(0, false, 3_000)
+    assertFalse(r.lost)
+    val next = r.add()
+    assertEquals(1, next)
+    r.close()
+    assertFalse(r.lost)
+    r.answer(1, false, 6_000)
+    assertTrue(r.lost)
+    assertNull(r.pick(9_000))
+    val alone = AddressRace().also { it.add(); it.close() }
+    alone.answer(0, true, 5)
+    assertFalse(alone.lost)
+  }
+
+  @Test fun `une adresse n'est celle du serveur que si elle donne son identifiant`() {
+    val identity = """{"MediaContainer":{"size":0,"machineIdentifier":"abc123","version":"1.0"}}"""
+    assertTrue(isPlexServer(identity, "abc123"))
+    assertFalse(isPlexServer(identity, "autre"))
+    assertFalse(isPlexServer(identity, ""))
+    assertFalse(isPlexServer("""{"MediaContainer":{}}""", ""))
+    assertFalse(isPlexServer("""{"machineIdentifier":"abc123"}""", "abc123"))
+    assertFalse(isPlexServer("<html>Portail du Wi-Fi</html>", "abc123"))
+  }
+
+  @Test fun `une liste est gardée cinq minutes, pas davantage`() {
+    val cache = ListCache<String>()
+    assertNull(cache.get("albums", 0))
+    cache.put("albums", 1_000, "liste")
+    assertEquals("liste", cache.get("albums", 1_000 + 299_999))
+    assertNull(cache.get("albums", 1_000 + 300_000))
+    assertNull(cache.get("artistes", 2_000))
+    cache.put("albums", 400_000, "nouvelle")
+    assertEquals("nouvelle", cache.get("albums", 500_000))
+    cache.clear()
+    assertNull(cache.get("albums", 500_000))
+  }
+}

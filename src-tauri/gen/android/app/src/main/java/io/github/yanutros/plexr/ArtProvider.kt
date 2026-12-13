@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
+import android.os.SystemClock
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.FileNotFoundException
@@ -15,7 +16,9 @@ import java.net.URL
  * Non exporté : seule la voiture y a accès, par les droits accordés dans AutoItems.
  */
 class ArtProvider : ContentProvider() {
-  private val library: MusicLibrary by lazy { AutoLibrary(context!!) }
+  private val library: MusicLibrary by lazy { AutoLibrary.shared(context!!) }
+
+  private val fetched = java.util.concurrent.atomic.AtomicInteger()
 
   override fun onCreate() = true
 
@@ -25,10 +28,19 @@ class ArtProvider : ContentProvider() {
     val file = File(dir, Integer.toHexString(thumb.hashCode()) + ".jpg")
     if (!file.exists()) {
       val tmp = File(dir, file.name + ".tmp")
+      val started = SystemClock.elapsedRealtime()
       runCatching {
         URL(library.artUrl(thumb)).openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
         tmp.renameTo(file)
-      }.onFailure { tmp.delete(); throw FileNotFoundException(thumb) }
+      }.onFailure {
+        DiagLog.log(AutoTrace.failed("pochette", it, SystemClock.elapsedRealtime() - started))
+        tmp.delete()
+        throw FileNotFoundException(thumb)
+      }
+      val ms = SystemClock.elapsedRealtime() - started
+      // Une ligne par pochette lente ; les autres sont comptées, pour ne pas noyer le journal.
+      if (ms >= AutoTrace.SLOW_ART_MS) DiagLog.log("Android Auto : pochette téléchargée en $ms ms")
+      else if (fetched.incrementAndGet() % 20 == 1) DiagLog.log("Android Auto : pochettes téléchargées (${fetched.get()} depuis le démarrage, la dernière en $ms ms)")
     }
     return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
   }

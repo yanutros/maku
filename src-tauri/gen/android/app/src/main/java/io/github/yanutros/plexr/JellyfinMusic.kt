@@ -68,6 +68,13 @@ class JellyfinMusic(
     return (0 until list.length()).map { list.getJSONObject(it) }
   }
 
+  /** Toute une liste, page par page (voir `allPages`) : une bibliothèque de plus de 500 albums ou artistes. */
+  private fun allItems(path: String): List<JSONObject> = allPages(AUTO_PAGE, AUTO_MAX) { start, size ->
+    val o = JSONObject(request("GET", "$path&StartIndex=$start&Limit=$size"))
+    val list = o.optJSONArray("Items") ?: JSONArray()
+    (0 until list.length()).map { list.getJSONObject(it) } to o.optInt("TotalRecordCount", start + list.length())
+  }
+
   // ---------- Arborescence ----------
 
   fun children(id: String): List<AutoNode> {
@@ -80,9 +87,9 @@ class JellyfinMusic(
       }
       "section" -> categories(arg, withPlaylists = false)
       "recent" -> items("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=60").map(::album)
-      "albums" -> items("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=SortName&Limit=500").map(::album)
+      "albums" -> allItems("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=SortName").map(::album)
       "artists" -> listOf(AutoNode("shuffle:$arg", labels.shuffle, playable = true)) +
-        items("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicArtist&Recursive=true&SortBy=SortName&Limit=500").map {
+        allItems("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicArtist&Recursive=true&SortBy=SortName").map {
           AutoNode("artist:${it.getString("Id")}", it.optString("Name"), thumb = image(it), browsable = true, grid = true)
         }
       "artist" -> listOf(AutoNode("artistshuffle:$arg", labels.shuffle, playable = true)) +

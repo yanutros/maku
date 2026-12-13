@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.support.v4.media.MediaBrowserCompat.MediaItem
 import android.support.v4.media.MediaDescriptionCompat
 import org.json.JSONObject
@@ -49,6 +50,7 @@ internal fun readConfig(context: Context): JSONObject {
  * après une erreur, pour suivre un changement de serveur fait sur le téléphone.
  */
 class AutoLibrary(private val context: Context) : MusicLibrary {
+  private val lists = ListCache<List<MediaItem>>()
   private var kind: String? = null
   private var current: MusicLibrary? = null
 
@@ -63,7 +65,17 @@ class AutoLibrary(private val context: Context) : MusicLibrary {
 
   override fun children(id: String): List<MediaItem> {
     if (id == "root") forgetIfSwitched()
-    return library().children(id)
+    lists.get(id, SystemClock.elapsedRealtime())?.let { return it }
+    // Une liste vide n'est pas gardée : elle peut venir d'un serveur encore en train de démarrer.
+    return library().children(id).also { if (it.isNotEmpty()) lists.put(id, SystemClock.elapsedRealtime(), it) }
+  }
+
+  companion object {
+    @Volatile private var instance: AutoLibrary? = null
+
+    /** La même bibliothèque pour les listes et pour les pochettes : le serveur n'est cherché qu'une fois. */
+    fun shared(context: Context): AutoLibrary =
+      instance ?: synchronized(this) { instance ?: AutoLibrary(context.applicationContext).also { instance = it } }
   }
 
   /** Autre serveur choisi depuis la dernière visite : l'ancienne bibliothèque est oubliée. */
@@ -74,6 +86,7 @@ class AutoLibrary(private val context: Context) : MusicLibrary {
     if (key != lastKey) {
       lastKey = key
       current = null
+      lists.clear()
     }
   }
 
@@ -91,6 +104,7 @@ class AutoLibrary(private val context: Context) : MusicLibrary {
   override fun forgetServer() {
     current?.forgetServer()
     current = null
+    lists.clear()
   }
 }
 
@@ -177,8 +191,13 @@ class JellyfinLibrary(private val context: Context) : MusicLibrary {
       playlists = context.getString(R.string.auto_playlists),
       shuffle = context.getString(R.string.auto_shuffle),
     )
-    val m = JellyfinMusic(saved.getString("uri").trimEnd('/'), token, user, cfg.optString("client_id"), BuildConfig.VERSION_NAME, labels)
-    if (!m.reachable()) throw java.io.IOException("server unreachable")
+    val uri = saved.getString("uri").trimEnd('/')
+    val m = JellyfinMusic(uri, token, user, cfg.optString("client_id"), BuildConfig.VERSION_NAME, labels)
+    DiagLog.hide(Uri.parse(uri).host)
+    val started = SystemClock.elapsedRealtime()
+    val ok = m.reachable()
+    DiagLog.log(AutoTrace.probe("enregistrée", uri, ok, SystemClock.elapsedRealtime() - started))
+    if (!ok) throw java.io.IOException("server unreachable")
     return m.also { music = it }
   }
 
