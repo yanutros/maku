@@ -63,6 +63,9 @@ class AutoLibrary(private val context: Context) : MusicLibrary {
     return (if (next == "jellyfin") JellyfinLibrary(context) else PlexLibrary(context)).also { current = it }
   }
 
+  /** Cette liste est-elle encore en mémoire ? (Le journal ne note pas celles qui en viennent.) */
+  fun cached(id: String) = lists.get(id, SystemClock.elapsedRealtime()) != null
+
   override fun children(id: String): List<MediaItem> {
     if (id == "root") forgetIfSwitched()
     lists.get(id, SystemClock.elapsedRealtime())?.let { return it }

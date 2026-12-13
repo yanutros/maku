@@ -474,7 +474,9 @@ object AutoTrace {
     "Android Auto : adresse $role · ${address(uri)} : ${if (ok) "répond" else "ne répond pas"} en $ms ms"
 
   /** Une liste demandée par la voiture : son genre seulement (« album », sans le numéro du titre). */
-  fun list(id: String, count: Int, ms: Long) = "Android Auto : liste « ${kind(id)} » : $count éléments en $ms ms"
+  /** Rien pour une liste relue depuis la mémoire (`cached`) : la voiture les redemande à chaque retour sur un onglet. */
+  fun list(id: String, count: Int, ms: Long, cached: Boolean = false): String? =
+    if (cached) null else "Android Auto : liste « ${kind(id)} » : $count éléments en $ms ms"
 
   fun failed(what: String, error: Throwable, ms: Long) =
     "✖ Android Auto : $what : ${error.javaClass.simpleName}${error.message?.let { " ($it)" } ?: ""} après $ms ms"
@@ -502,6 +504,31 @@ fun <T> allPages(pageSize: Int, max: Int, fetch: (start: Int, size: Int) -> Pair
     if (page.isEmpty() || all.size >= total) break
   }
   return all.take(max)
+}
+
+/**
+ * Adresses qui n'ont pas répondu, pour le journal : une seule ligne pour toutes (un serveur en annonce souvent une
+ * quinzaine, toutes muettes hors de la maison), avec leur rôle et la durée de la plus lente.
+ */
+class SilentAddresses {
+  private val roles = LinkedHashMap<String, Int>()
+  private var slowest = 0L
+
+  fun add(role: String, ms: Long) {
+    roles[role] = (roles[role] ?: 0) + 1
+    if (ms > slowest) slowest = ms
+  }
+
+  /** La ligne du journal, ou rien si toutes ont répondu ; les adresses comptées sont alors oubliées. */
+  fun summary(): String? {
+    val count = roles.values.sum()
+    if (count == 0) return null
+    val detail = roles.entries.joinToString(", ") { if (it.value == 1) it.key else "${it.key} × ${it.value}" }
+    val text = "Android Auto : $count adresse${if (count > 1) "s" else ""} sans réponse ($detail), ${if (count > 1) "la plus lente " else ""}en $slowest ms"
+    roles.clear()
+    slowest = 0
+    return text
+  }
 }
 
 /**

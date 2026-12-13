@@ -75,14 +75,26 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
     val race = AddressRace()
     val uris = mutableListOf<String>()
     var listError: Throwable? = null
-    // Appelée sous le verrou.
+    // Les adresses muettes tiennent en une ligne du journal, écrite quand la dernière a fini d'attendre.
+    val silent = SilentAddresses()
+    var pending = 0
+    var closed = false
+    // Appelées sous le verrou.
+    fun settle() {
+      if (closed && pending == 0) silent.summary()?.let(DiagLog::log)
+    }
     fun probe(uri: String, role: String) {
       val index = race.add()
       uris += uri
+      pending++
       thread {
+        val started = SystemClock.elapsedRealtime()
         val ok = answers(uri, role)
         synchronized(lock) {
           race.answer(index, ok, SystemClock.elapsedRealtime())
+          if (!ok) silent.add(role, SystemClock.elapsedRealtime() - started)
+          pending--
+          settle()
           lock.notifyAll()
         }
       }
@@ -96,6 +108,8 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
           for ((uri, role) in it) probe(uri, role)
         }.onFailure { listError = it }
         race.close()
+        closed = true
+        settle()
         lock.notifyAll()
       }
     }
@@ -120,7 +134,8 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
     // Le nom du serveur est masqué aussi dans les messages d'erreur qui le citent.
     DiagLog.hide(runCatching { URL(base).host }.getOrNull())
     val ok = runCatching { isPlexServer(get("$base/identity", null, clientId, timeout = 3000), machine) }.getOrDefault(false)
-    DiagLog.log(AutoTrace.probe(role, base, ok, SystemClock.elapsedRealtime() - started))
+    // Seule l'adresse qui répond a sa ligne ; les autres sont résumées (SilentAddresses).
+    if (ok) DiagLog.log(AutoTrace.probe(role, base, true, SystemClock.elapsedRealtime() - started))
     return ok
   }
 

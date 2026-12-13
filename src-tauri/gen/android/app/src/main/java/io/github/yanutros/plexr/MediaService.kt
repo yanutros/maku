@@ -238,12 +238,13 @@ class MediaService : MediaBrowserServiceCompat() {
     result.detach()
     thread {
       val started = SystemClock.elapsedRealtime()
+      val cached = library.cached(parentId)
       val items = runCatching { library.children(parentId) }.getOrElse {
         DiagLog.log(AutoTrace.failed("liste « ${AutoTrace.kind(parentId)} »", it, SystemClock.elapsedRealtime() - started))
         handler.post { showError(it) }
         emptyList()
       }
-      DiagLog.log(AutoTrace.list(parentId, items.size, SystemClock.elapsedRealtime() - started))
+      AutoTrace.list(parentId, items.size, SystemClock.elapsedRealtime() - started, cached)?.let(DiagLog::log)
       result.sendResult(items.toMutableList())
       // Le serveur répond : le dernier morceau écouté en voiture peut être proposé (pochette comprise).
       if (parentId == "root" && items.isNotEmpty()) offerResume()

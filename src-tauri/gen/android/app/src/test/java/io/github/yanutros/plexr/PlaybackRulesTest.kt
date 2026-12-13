@@ -667,6 +667,24 @@ class AutoTraceTest {
   @Test fun `une liste dit son genre, sans le numéro du titre`() {
     assertEquals("Android Auto : liste « album » : 12 éléments en 340 ms", AutoTrace.list("album:4321", 12, 340))
     assertEquals("Android Auto : liste « root » : 4 éléments en 9100 ms", AutoTrace.list("root", 4, 9100))
+    // Relue depuis la mémoire : rien au journal.
+    assertNull(AutoTrace.list("album:4321", 12, 0, cached = true))
+  }
+
+  @Test fun `les adresses sans réponse tiennent en une ligne`() {
+    val silent = SilentAddresses()
+    assertNull(silent.summary())
+    silent.add("enregistrée", 3002)
+    assertEquals("Android Auto : 1 adresse sans réponse (enregistrée), en 3002 ms", silent.summary())
+    // La ligne écrite, le compte repart de zéro.
+    assertNull(silent.summary())
+    silent.add("locale", 3540)
+    silent.add("enregistrée", 3002)
+    silent.add("locale", 4694)
+    silent.add("locale", 3290)
+    assertEquals("Android Auto : 4 adresses sans réponse (locale × 3, enregistrée), la plus lente en 4694 ms", silent.summary())
+    silent.add("relais", 10)
+    assertEquals("Android Auto : 1 adresse sans réponse (relais), en 10 ms", silent.summary())
   }
 
   @Test fun `un échec dit ce qui a échoué, l'erreur, la durée`() {
