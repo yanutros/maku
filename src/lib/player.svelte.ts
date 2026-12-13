@@ -8,6 +8,7 @@ import { nav, notify, toast } from "./nav.svelte";
 import { conversionFor, fileKey, forgetConversion, rememberConversion } from "./player/converted";
 import { hasEndScreen, loadUpNext, player, type MpvTrack, type NativeInfo, type PlayOptions, type Previews } from "./player/state.svelte";
 import { bridge, diag, nativeVideo, passthroughMode, setPassthroughMode } from "./player/bridge";
+import { serverLost } from "./serverCheck";
 import { cast, castCommand, sendToCast, type CastDevice } from "./player/cast.svelte";
 import "./player/notification.svelte";
 import { subtitleSearchInfo } from "./subtitleSearch";
@@ -706,7 +707,11 @@ const web = (() => {
       durationMs: Math.round(player.duration * 1000),
       session: player.session || null,
       watched: state === "stopped" && isFinished(),
-    }).catch((e) => diag(`Maku : progression non envoyée (${state}) : ${String(e).replace(/https?:\/\/\S+/g, "(adresse)").slice(0, 200)}`));
+    }).catch((e) => {
+      diag(`Maku : progression non envoyée (${state}) : ${String(e).replace(/https?:\/\/\S+/g, "(adresse)").slice(0, 200)}`);
+      // Hors du Wi-Fi sans que Maku l'ait su (page en veille au moment du changement) : l'adresse est revérifiée.
+      serverLost("progression non envoyée");
+    });
   }
 
   function bind(el: HTMLMediaElement) {

@@ -60,7 +60,10 @@ class MainActivity : TauriActivity() {
       override fun onAvailable(network: Network) {
         val changed = current != null && current != network
         current = network
-        if (changed) notifyPage("__makuNetwork")
+        if (changed) {
+          DiagLog.log("Réseau : il a changé, la page est prévenue" + (if (MediaService.webView == null) " (page absente)" else ""))
+          notifyPage("__makuNetwork")
+        }
       }
     }
     connectivity.registerDefaultNetworkCallback(callback)

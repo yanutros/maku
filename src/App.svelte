@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Section, type Session } from "./lib/api";
+  import { diag } from "./lib/player/bridge";
+  import { serverChecker, setServerLost } from "./lib/serverCheck";
   import { setServerRoute } from "./lib/imageRescue";
   import { back, go, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot } from "./lib/nav.svelte";
   import { topbar } from "./lib/topbar.svelte";
@@ -195,24 +197,22 @@
   // (Wi-Fi ↔ 4G). Sans cette vérification, la page attendait une adresse injoignable et restait vide.
   // La page elle-même peut aussi avoir été rechargée par Android pendant l'absence : on vérifie d'abord.
   let hiddenAt = 0;
-  let checking = false;
-  async function checkServer(force = false) {
-    if (checking || !session?.serverName) return;
+  // Les essais, leurs reprises après un échec et le journal sont dans serverCheck.ts.
+  const checker = serverChecker({
+    // Plex : son adresse a pu changer (Jellyfin et Emby n'en ont qu'une).
+    reconnect: () => (session?.serverKind === "jellyfin" ? Promise.resolve(false) : api.reconnect()),
+    changed: async () => {
+      sections = await api.sections().catch(() => sections);
+      reload();
+    },
+    // Avec tous les serveurs : ce qui a été regardé hors ligne lui est renvoyé, et les téléchargements reprennent.
+    after: syncOffline,
+    log: diag,
+  });
+  function checkServer(force = false, reason = "retour dans Maku") {
+    if (!session?.serverName) return;
     if (!force && Date.now() - hiddenAt < 15000) return;
-    checking = true;
-    try {
-      // Plex : son adresse a pu changer (Jellyfin et Emby n'en ont qu'une).
-      if (session.serverKind === "plex" && (await api.reconnect())) {
-        sections = await api.sections().catch(() => sections);
-        reload();
-      }
-      // Avec tous les serveurs : ce qui a été regardé hors ligne lui est renvoyé, et les téléchargements reprennent.
-      syncOffline();
-    } catch {
-      // Toujours injoignable : la page garde son message d'erreur, une nouvelle tentative viendra.
-    } finally {
-      checking = false;
-    }
+    void checker.check(reason);
   }
 
   onMount(() => {
@@ -223,14 +223,18 @@
       if (document.visibilityState === "hidden") hiddenAt = Date.now();
       else checkServer();
     };
-    const onOnline = () => checkServer(true);
+    const onOnline = () => checkServer(true, "réseau revenu");
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
     // Android (MainActivity.kt) : retour dans l'application et changement de réseau. La vérification est
     // rapide quand l'adresse répond toujours, on la fait donc à chaque retour.
     const w = window as { __makuResume?: () => void; __makuNetwork?: () => void };
     w.__makuResume = () => checkServer(true);
-    w.__makuNetwork = () => checkServer(true);
+    w.__makuNetwork = () => checkServer(true, "changement de réseau");
+    // Une progression de lecture non envoyée (player.svelte.ts) : l'adresse a peut-être changé sans signal.
+    setServerLost((reason) => {
+      if (session?.serverName) void checker.lost(reason);
+    });
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
