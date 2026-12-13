@@ -40,6 +40,7 @@ async function jouer(page: Page, reponses: Etape[], gestes: string[]) {
       const repos = () => new Promise((r) => setTimeout(r, 0));
       for (const g of gestes) {
         if (g === "check") void c.check("changement de réseau");
+        else if (g === "réseau") void c.check("changement de réseau", true);
         else if (g === "lost") void c.lost("progression non envoyée");
         else if (g === "minuterie") minuteries.filter((m) => !m.annulee).at(-1)!.fn();
         else heure += Number(g);
@@ -112,6 +113,29 @@ test("une demande qui échoue relance la revérification, au plus une fois par d
   expect(prevu.attentes).toEqual([3000]);
 });
 
+test("après un changement de réseau, une adresse inchangée est contrôlée de nouveau à 5 s puis 15 s", async ({ page }, info) => {
+  await ouvrir(page, info);
+  // Le Wi-Fi répond encore au moment du signal : c'est le deuxième contrôle qui voit la nouvelle adresse.
+  const r = await jouer(page, ["inchangée", "changée"], ["réseau", "minuterie"]);
+  expect(r.attentes).toEqual([5000]);
+  expect(r.journal).toEqual([
+    "Serveur : adresse revérifiée (changement de réseau) : inchangée",
+    "Serveur : adresse revérifiée (changement de réseau) : elle a changé",
+  ]);
+  expect(r.changements).toBe(1);
+  // Toujours inchangée : deux contrôles, pas davantage.
+  const stable = await jouer(page, [], ["réseau", "minuterie", "minuterie"]);
+  expect([stable.demandes, stable.attentes]).toEqual([3, [5000, 15000]]);
+  // Une adresse changée du premier coup n'est pas contrôlée de nouveau, et un simple retour dans Maku non plus.
+  expect((await jouer(page, ["changée"], ["réseau"])).attentes).toEqual([]);
+  expect((await jouer(page, [], ["check"])).attentes).toEqual([]);
+  // Un échec entre deux contrôles est repris comme les autres, puis les contrôles continuent.
+  const coupe = await jouer(page, ["inchangée", "échec", "inchangée"], ["réseau", "minuterie", "minuterie"]);
+  expect(coupe.attentes).toEqual([5000, 3000, 15000]);
+  // Un retour dans Maku pendant l'attente annule le contrôle prévu.
+  expect((await jouer(page, [], ["réseau", "check"])).attentes).toEqual([-5000]);
+});
+
 /** Les demandes de revérification faites à Maku par la page, avec leur issue imposée. */
 async function noterReconnexions(page: Page, reponses: ("échec" | boolean)[]) {
   await page.evaluate((reponses) => {
@@ -140,6 +164,8 @@ test("le signal de changement de réseau d'Android revérifie l'adresse, et reco
   await expect.poll(reconnexions).toBe(1);
   // Le nouvel essai vient trois secondes plus tard, sans autre signal.
   await expect.poll(reconnexions, { timeout: 6000 }).toBe(2);
+  // L'adresse est inchangée : elle est contrôlée de nouveau cinq secondes plus tard.
+  await expect.poll(reconnexions, { timeout: 8000 }).toBe(3);
 });
 
 test("une progression de lecture non envoyée fait revérifier l'adresse", async ({ page }, info) => {

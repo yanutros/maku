@@ -209,10 +209,10 @@
     after: syncOffline,
     log: diag,
   });
-  function checkServer(force = false, reason = "retour dans Maku") {
+  function checkServer(force = false, reason = "retour dans Maku", confirmed = false) {
     if (!session?.serverName) return;
     if (!force && Date.now() - hiddenAt < 15000) return;
-    void checker.check(reason);
+    void checker.check(reason, confirmed);
   }
 
   onMount(() => {
@@ -230,7 +230,8 @@
     // rapide quand l'adresse répond toujours, on la fait donc à chaque retour.
     const w = window as { __makuResume?: () => void; __makuNetwork?: () => void };
     w.__makuResume = () => checkServer(true);
-    w.__makuNetwork = () => checkServer(true, "changement de réseau");
+    // Android prévient pendant que l'ancien réseau répond encore : la vérification est contrôlée de nouveau ensuite.
+    w.__makuNetwork = () => checkServer(true, "changement de réseau", true);
     // Une progression de lecture non envoyée (player.svelte.ts) : l'adresse a peut-être changé sans signal.
     setServerLost((reason) => {
       if (session?.serverName) void checker.lost(reason);

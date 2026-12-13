@@ -4,10 +4,16 @@
  * Quand le téléphone quitte le Wi-Fi, le signal arrive souvent avant que le réseau mobile soit utilisable : une
  * seule tentative échouait, et Maku gardait l'adresse de la maison jusqu'au retour dans l'application. Elle est
  * donc refaite après un échec (3 s, 10 s, puis 30 s), et chaque essai est noté au journal de diagnostic.
+ *
+ * Le signal arrive aussi pendant que le Wi-Fi répond encore : l'adresse de la maison passe alors la vérification.
+ * Après un changement de réseau, une réponse « inchangée » est donc contrôlée de nouveau, 5 s puis 15 s plus tard.
  */
 
 /** Attentes avant chaque nouvel essai, après un échec. */
 export const RETRY_DELAYS = [3000, 10000, 30000];
+
+/** Après un changement de réseau, attentes avant de contrôler de nouveau une adresse trouvée inchangée. */
+export const CONFIRM_DELAYS = [5000, 15000];
 
 /** Une demande qui échoue ne relance la revérification qu'une fois par demi-minute. */
 export const LOST_GAP = 30000;
@@ -35,6 +41,15 @@ export function serverChecker(o: ServerCheckOptions) {
   let retry: unknown;
   let attempt = 0;
   let lastLost = -Infinity;
+  /** Rang du prochain contrôle après un changement de réseau ; -1 : aucun. */
+  let confirm = -1;
+
+  const later = (reason: string, delay: number) => {
+    retry = timer(() => {
+      retry = undefined;
+      void run(reason);
+    }, delay);
+  };
 
   async function run(reason: string) {
     if (running) return;
@@ -45,28 +60,29 @@ export function serverChecker(o: ServerCheckOptions) {
       attempt = 0;
       if (moved) await o.changed();
       o.after();
+      // L'ancien réseau répondait peut-être encore : on contrôle de nouveau un peu plus tard.
+      const delay = moved || confirm < 0 ? undefined : CONFIRM_DELAYS[confirm++];
+      if (delay) later(reason, delay);
     } catch (e) {
       const delay = RETRY_DELAYS[attempt++];
       o.log(`Serveur : adresse non revérifiée (${reason}) : ${clean(e)} ; ${delay ? `nouvel essai dans ${delay / 1000} s` : "abandon"}`);
-      if (delay) {
-        retry = timer(() => {
-          retry = undefined;
-          void run(reason);
-        }, delay);
-      } else {
-        attempt = 0;
-      }
+      if (delay) later(reason, delay);
+      else attempt = 0;
     } finally {
       running = false;
     }
   }
 
   return {
-    /** Retour dans l'application ou changement de réseau : on repart de zéro, l'essai en attente est oublié. */
-    check(reason: string) {
+    /**
+     * Retour dans l'application ou changement de réseau : on repart de zéro, l'essai en attente est oublié.
+     * `confirmed` (changement de réseau) : une adresse trouvée inchangée est contrôlée de nouveau un peu plus tard.
+     */
+    check(reason: string, confirmed = false) {
       if (retry !== undefined) cancel(retry);
       retry = undefined;
       attempt = 0;
+      confirm = confirmed ? 0 : -1;
       return run(reason);
     },
     /** Une demande au serveur vient d'échouer : rien si un essai est en cours ou prévu, ni plus d'une fois par demi-minute. */
