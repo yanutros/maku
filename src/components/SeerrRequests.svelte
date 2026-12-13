@@ -499,4 +499,12 @@
       white-space: normal;
     }
   }
+
+  /* Téléphone étroit : Approuver et Refuser sans leur icône. Selon la police de l'appareil, leur texte ne tenait
+     qu'à quelques pixels près à côté des deux icônes. */
+  @media (max-width: 360px) {
+    .actions .btn:not(:has(.opt-label), .ghost-danger) :global(svg) {
+      display: none;
+    }
+  }
 </style>

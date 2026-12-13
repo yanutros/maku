@@ -1289,8 +1289,10 @@
     display: none;
   }
 
+  /* Marges réduites : un libellé long (« Reprendre S1 · E4 ») tient plus souvent à côté des petits boutons. */
   :global(html.phone) .actions .btn.primary {
     flex: 1 1 auto;
+    padding: 0 16px;
   }
 
   :global(html.phone) .summary {

@@ -62,16 +62,27 @@ test("téléphone : quand ils ne tiennent pas à côté de « Lire », les petit
   expect(await page.locator(".actions .btn.primary").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
-test("téléphone : « Reprendre S1 · E4 » tient à côté de trois petits boutons", async ({ page }, info) => {
-  test.skip(appareil(info) !== "telephone", "téléphone");
-  // Largeur d'un téléphone courant (412 px) : le libellé long tient encore sur la ligne des boutons.
-  await ouvrir(page, info, "serie");
-  const [lire] = await boites(page.locator(".actions .btn.primary"));
-  const petits = await boites(page.locator(".actions .side .btn"));
-  expect(petits.length).toBe(3);
-  expect(new Set([lire, ...petits].map((b) => b.cy)).size).toBe(1);
-  expect(await page.locator(".actions .btn.primary").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-});
+for (const width of [412, 375, 340]) {
+  test(`téléphone (${width} px) : un libellé long à côté des petits boutons, ou tous les petits boutons dessous`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "telephone", "téléphone");
+    await page.setViewportSize({ width, height: 800 });
+    await ouvrir(page, info, "serie");
+    const [lire] = await boites(page.locator(".actions .btn.primary"));
+    const petits = await boites(page.locator(".actions .side .btn"));
+    const [rangee] = await boites(page.locator(".actions"));
+    expect(petits.length).toBe(3);
+    // Selon la police de l'appareil, « Reprendre S1 · E4 » tient ou non à côté des trois boutons. Dans les deux cas :
+    // les petits boutons restent ensemble, le libellé est entier, rien ne dépasse.
+    expect(new Set(petits.map((b) => b.cy)).size).toBe(1);
+    expect(await page.locator(".actions .btn.primary").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(lire.x).toBe(rangee.x);
+    expect(petits.at(-1)!.r).toBeLessThanOrEqual(rangee.r);
+    if (petits[0].cy === lire.cy) expect(lire.r).toBeLessThan(petits[0].x);
+    else expect([lire.r, petits[0].y >= lire.b]).toEqual([rangee.r, true]);
+    // Marges du bouton réduites, pour que le libellé tienne plus souvent sur la ligne.
+    expect(await page.locator(".actions .btn.primary").evaluate((el) => getComputedStyle(el).paddingLeft + " " + getComputedStyle(el).paddingRight)).toBe("16px 16px");
+  });
+}
 
 test("téléphone : une collection, sans petits boutons, garde « Lire » sur toute la largeur", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "téléphone");
@@ -117,6 +128,8 @@ for (const width of [375, 340]) {
     await expect(carte.getByRole("button", { name: "Modifier" })).toBeVisible();
     await expect(carte.getByRole("button", { name: "Supprimer" })).toBeVisible();
     expect(await carte.locator(".opt-label, .del-label").evaluateAll((els) => els.map((el) => getComputedStyle(el).display))).toEqual(["none", "none"]);
+    // Sur un téléphone étroit, Approuver et Refuser perdent leur icône pour garder de la marge.
+    expect(await carte.locator(".actions .btn").evaluateAll((els) => els.slice(0, 2).map((el) => getComputedStyle(el.querySelector("svg")!).display !== "none"))).toEqual([width > 360, width > 360]);
     // Approuver et Refuser gardent leur texte en entier.
     expect(await carte.locator(".actions .btn").evaluateAll((els) => els.slice(0, 2).map((el) => el.scrollWidth <= el.clientWidth))).toEqual([true, true]);
     // L'état : une pastille dans le coin de la carte, au niveau de la première ligne, sans recouvrir le texte.
