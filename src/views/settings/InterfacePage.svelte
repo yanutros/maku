@@ -129,7 +129,9 @@
       />
     </div>
   </div>
-  <!-- Barre du lecteur vidéo : la capsule complète, ou la rangée minimaliste. -->
+  <!-- Barre du lecteur vidéo : la capsule complète, ou la rangée minimaliste. Le téléviseur a la sienne, faite pour
+       la télécommande. -->
+  {#if !device.tv}
   <div class="line">
     <div class="line-text">
       <strong>{t("settings.interface.playerBar")}</strong>
@@ -147,6 +149,7 @@
       />
     </div>
   </div>
+  {/if}
   {#if device.tv}
     <label class="line">
       <div class="line-text">

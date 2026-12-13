@@ -112,8 +112,9 @@ test("TV : après la lecture d'un épisode lancé depuis sa vignette, la sélect
   const lance = await vignette.getAttribute("data-key");
   await touche(page, "Enter");
   await expect(page.locator(".overlay")).toBeVisible();
-  // Arrêt de la lecture (bouton ■) : retour sur la fiche, sur la même vignette, à l'écran.
-  await page.locator(".overlay").getByRole("button", { name: "Arrêter", exact: true }).first().click({ force: true });
+  // Fin de la lecture (Retour efface les commandes, le suivant quitte) : retour sur la fiche, sur la même vignette, à l'écran.
+  await retour(page);
+  await retour(page);
   await expect(page.locator(".overlay")).toHaveCount(0);
   await expect(page.locator(`[data-key="${lance}"]`)).toBeFocused();
   await selectionVisible(page);

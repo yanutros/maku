@@ -24,7 +24,7 @@
   import Icon from "./Icon.svelte";
   import EndScreen from "./EndScreen.svelte";
   import SubtitleSearch from "./SubtitleSearch.svelte";
-  import { t } from "../lib/i18n";
+  import { locale, t } from "../lib/i18n";
   import { rememberTrack } from "../lib/trackPrefs";
   import { device } from "../lib/device";
   import { playerBar } from "../lib/playerBar.svelte";
@@ -36,7 +36,12 @@
 
   let visible = $state(true);
   let fullscreen = $state(false);
-  let menu = $state<"audio" | "sub" | "subsearch" | "quality" | null>(null);
+  let menu = $state<"audio" | "sub" | "subsearch" | "quality" | "settings" | null>(null);
+  // Téléviseur : la liste ouverte l'a été depuis le panneau « Réglages » (Retour y revient), et celle qu'on vient
+  // de quitter (sa ligne reprend la sélection).
+  let fromSettings = $state(false);
+  let leftPanel: string | null = null;
+  let side = $state<HTMLElement>();
   let hoverTime = $state<number | null>(null);
   let hoverX = $state(0);
   let dragging = $state(false);
@@ -58,13 +63,8 @@
   // Vidéo convertie par le serveur : les pistes sont celles du serveur, choisies en relançant la conversion.
   const serverAudioId = $derived(player.streams.audioStream ?? player.serverAudio.find((t) => t.selected)?.id ?? null);
   const serverSubId = $derived(player.streams.subtitleStream ?? player.serverSubs.find((t) => t.selected)?.id ?? 0);
-  const audioLabel = $derived(
-    player.transcoded
-      ? (player.serverAudio.find((t) => t.id === serverAudioId)?.label ?? t("player.audio"))
-      : currentAudio
-        ? trackLabel(currentAudio)
-        : t("player.audio"),
-  );
+  const audioName = $derived(player.transcoded ? player.serverAudio.find((t) => t.id === serverAudioId)?.label : currentAudio && trackLabel(currentAudio));
+  const audioLabel = $derived(audioName ?? t("player.audio"));
   const subLabel = $derived(
     player.transcoded
       ? (player.serverSubs.find((t) => t.id === serverSubId)?.label ?? t("player.none"))
@@ -106,25 +106,111 @@
     clearTimeout(hideTimer);
     if (player.paused && !device.tv) return;
     hideTimer = setTimeout(() => {
-      if (canHide()) visible = false;
+      if (canHide()) hide();
     }, player.paused ? HIDE_PAUSED_TV : HIDE_PLAYING);
+  }
+
+  /** Les commandes s'effacent. Téléviseur : la sélection revient sur la barre de progression, d'où elle repartira. */
+  function hide() {
+    clearTimeout(hideTimer);
+    visible = false;
+    if (device.tv && document.activeElement !== skipEl) bar?.focus({ preventScroll: true });
+  }
+
+  /*
+   * Téléviseur : gauche et droite reculent et avancent dans le film, depuis la barre de progression ou sans
+   * même l'afficher. Un appui recule de 10 s ou avance de 30 s, et les appuis s'additionnent (le total s'affiche
+   * sur l'image). Touche maintenue, la tête de lecture file de plus en plus vite le long de la barre, avec son
+   * aperçu. Le film ne saute qu'une fois la télécommande au repos : une seule recherche, et non une par appui
+   * (une vidéo convertie repartirait du serveur à chaque fois).
+   */
+  const STEP_BACK = 10;
+  const STEP_FORWARD = 30;
+  const SCRUB_REST = 400;
+  let scrubTo: number | null = null;
+  let scrubTimer: ReturnType<typeof setTimeout> | undefined;
+  let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+  let holdSince = 0;
+  let holdLast = 0;
+  let nudge = $state<{ dir: -1 | 1; total: number } | null>(null);
+
+  function scrub(dir: -1 | 1, e: KeyboardEvent) {
+    if (!player.duration) return;
+    let by = dir < 0 ? STEP_BACK : STEP_FORWARD;
+    if (e.repeat) {
+      // Secondes de film par seconde de maintien : une minute, puis cinq après une seconde et demie.
+      by = (e.timeStamp - holdSince < 1500 ? 60 : 300) * Math.min(0.25, (e.timeStamp - holdLast) / 1000);
+      poke();
+    } else {
+      holdSince = e.timeStamp;
+    }
+    holdLast = e.timeStamp;
+    const from = scrubTo ?? player.position;
+    // Pas jusqu'au bout : le film se terminerait sous le doigt.
+    scrubTo = Math.max(0, Math.min(player.duration - 5, from + dir * by));
+    player.scrubbing = true;
+    player.position = scrubTo;
+    hoverTime = scrubTo;
+    if (bar) hoverX = (scrubTo / player.duration) * bar.clientWidth;
+    nudge = { dir, total: (nudge?.dir === dir ? nudge.total : 0) + Math.abs(scrubTo - from) };
+    clearTimeout(scrubTimer);
+    clearTimeout(nudgeTimer);
+    scrubTimer = setTimeout(() => {
+      mpv("seek", scrubTo, "absolute");
+      scrubTo = null;
+      player.scrubbing = false;
+      hoverTime = null;
+    }, SCRUB_REST);
+    nudgeTimer = setTimeout(() => (nudge = null), 1200);
   }
 
   // Retour (télécommande, Android) avec un menu de pistes ouvert : il se ferme, la sélection revient à son bouton, et
   // le film continue (sinon Retour quittait le film).
+  // Téléviseur, sans menu : Retour efface d'abord les commandes affichées, le suivant quitte le film.
   $effect(() => {
-    if (!menu) {
+    if (menu) {
+      nav.closePlayerMenu = () => {
+        // Une liste ouverte depuis « Réglages » : Retour revient au panneau, sur sa ligne.
+        if (fromSettings && menu !== "settings" && menu !== "subsearch") {
+          leftPanel = menu;
+          menu = "settings";
+          return;
+        }
+        const opener = document.querySelector<HTMLElement>(".overlay .pill.on");
+        menu = null;
+        opener?.focus({ preventScroll: true });
+        poke();
+      };
+    } else if (device.tv && visible && canHide() && !player.endScreen) {
+      nav.closePlayerMenu = hide;
+    } else {
       nav.closePlayerMenu = null;
       return;
     }
-    nav.closePlayerMenu = () => {
-      const opener = document.querySelector<HTMLElement>(".overlay .pill.on");
-      menu = null;
-      opener?.focus({ preventScroll: true });
-      poke();
-    };
     return () => (nav.closePlayerMenu = null);
   });
+
+  // Téléviseur : un panneau qui s'ouvre prend la sélection, sur le choix en cours (ou la ligne qu'on vient de quitter).
+  $effect(() => {
+    if (!side) return;
+    const from = menu === "settings" ? side.querySelector<HTMLElement>(`[data-panel="${leftPanel}"]`) : side.querySelector<HTMLElement>(".selected");
+    (from ?? side.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+  });
+
+  function openSettings() {
+    fromSettings = true;
+    leftPanel = null;
+    menu = "settings";
+  }
+
+  function openSubtitles() {
+    fromSettings = false;
+    menu = "sub";
+  }
+
+  // Téléviseur : l'heure, et celle où le film se terminera, en haut à droite.
+  let now = $state(Date.now());
+  const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 
   /** Ordinateur : la souris sort de la fenêtre, les commandes partent aussitôt (en pause comme en lecture). */
   function onPointerLeave(e: PointerEvent) {
@@ -150,6 +236,8 @@
     if (skipEl && document.activeElement === skipEl && e.key === "Enter") return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    // Gauche et droite reculent et avancent sans afficher les commandes.
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") return scrub(e.key === "ArrowRight" ? 1 : -1, e);
     poke();
   }
 
@@ -366,8 +454,23 @@
       }
       return;
     }
-    // Sur téléviseur, les flèches de la télécommande servent à passer d'un bouton à l'autre.
-    if (document.documentElement.classList.contains("tv") && e.key.startsWith("Arrow")) return;
+    if (device.tv) {
+      // Sélection sur la barre de progression : gauche et droite déplacent la tête de lecture, OK met en pause
+      // ou relance, haut rejoint les boutons. Sur un bouton, les flèches passent de l'un à l'autre.
+      if (e.target === bar) {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") scrub(e.key === "ArrowRight" ? 1 : -1, e);
+        else if (e.key === "ArrowUp") document.querySelector<HTMLElement>(".overlay .tv-actions button")?.focus({ preventScroll: true });
+        else if (e.key === "Enter") mpv("cycle", "pause");
+        else if (e.key !== "ArrowDown") return onPlainKey(e);
+        e.preventDefault();
+        return;
+      }
+      if (e.key.startsWith("Arrow")) return;
+    }
+    onPlainKey(e);
+  }
+
+  function onPlainKey(e: KeyboardEvent) {
     switch (e.key) {
       case "MediaPlayPause":
         mpv("cycle", "pause");
@@ -411,9 +514,13 @@
     e.preventDefault();
   }
 
+  let clockTimer: ReturnType<typeof setInterval> | undefined;
+
   onMount(async () => {
     poke();
-    // À la télécommande, le focus part du bouton lecture.
+    if (device.tv) clockTimer = setInterval(() => (now = Date.now()), 10000);
+    // Le focus part du bouton lecture. Sur téléviseur, sans ce bouton, la navigation à la télécommande le pose sur
+    // le premier élément du lecteur : la barre de progression.
     document.querySelector<HTMLElement>(".overlay .icon-btn.main")?.focus();
     if (device.phone) android?.setVideoMode?.(true);
     fullscreen = await appWindow.isFullscreen().catch(() => false);
@@ -426,10 +533,98 @@
     if (device.phone) android?.setVideoMode?.(false);
     clearTimeout(hideTimer);
     clearTimeout(clickTimer);
+    // Fermé en plein déplacement : le saut prévu n'a plus lieu, et la vidéo suivante garde la main sur sa position.
+    clearTimeout(scrubTimer);
+    clearInterval(clockTimer);
+    player.scrubbing = false;
   });
 </script>
 
 <svelte:window onkeydown={onKey} onkeydowncapture={onKeyCapture} />
+
+<!-- Les listes de la qualité, des sous-titres et de l'audio : sous leur pastille, ou dans le panneau de la télé. -->
+{#snippet qualityMenu()}
+    <div class="menu">
+      <div class="menu-title">{t("player.quality")}</div>
+      {#if player.autoConverted && !player.quality}
+        <div class="menu-note">{t("player.qualityConvertedHint")}</div>
+      {/if}
+      {#each QUALITIES as kbps (kbps)}
+        <button class:selected={qualitySelected(kbps)} onclick={() => selectQuality(kbps)}>
+          <span class="tick">{#if qualitySelected(kbps)}<Icon name="check" size={16} />{/if}</span>
+          {kbps === 0 && player.autoConverted ? t("player.playOriginal") : qualityLabel(kbps)}
+        </button>
+      {/each}
+    </div>
+{/snippet}
+
+{#snippet subMenu()}
+  {#if player.transcoded}
+    <div class="menu">
+      <div class="menu-title">{t("player.subtitles")}</div>
+      <button class:selected={serverSubId === 0} onclick={() => selectServerTrack("subtitle", 0)}>
+        <span class="tick">{#if serverSubId === 0}<Icon name="check" size={16} />{/if}</span>
+        {t("player.none")}
+      </button>
+      {#each player.serverSubs as track (track.id)}
+        <button class:selected={serverSubId === track.id} onclick={() => selectServerTrack("subtitle", track.id)}>
+          <span class="tick">{#if serverSubId === track.id}<Icon name="check" size={16} />{/if}</span>
+          {track.label}
+        </button>
+      {/each}
+      {#if canSearchSubs}
+        <button class="search-subs" onclick={() => (menu = "subsearch")}>
+          <span class="tick"><Icon name="search" size={16} /></span>
+          {t("subtitleSearch.open")}
+        </button>
+      {/if}
+    </div>
+  {:else}
+    <div class="menu">
+      <div class="menu-title">{t("player.subtitles")}</div>
+      <button class:selected={player.sid === null} onclick={() => selectTrack("sid", "no")}>
+        <span class="tick">{#if player.sid === null}<Icon name="check" size={16} />{/if}</span>
+        {t("player.none")}
+      </button>
+      {#each subTracks as track (track.id)}
+        <button class:selected={player.sid === track.id} onclick={() => selectTrack("sid", track.id)}>
+          <span class="tick">{#if player.sid === track.id}<Icon name="check" size={16} />{/if}</span>
+          {trackLabel(track)}
+        </button>
+      {/each}
+      {#if canSearchSubs}
+        <button class="search-subs" onclick={() => (menu = "subsearch")}>
+          <span class="tick"><Icon name="search" size={16} /></span>
+          {t("subtitleSearch.open")}
+        </button>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet audioMenu()}
+  {#if player.transcoded}
+    <div class="menu">
+      <div class="menu-title">{t("player.audio")}</div>
+      {#each player.serverAudio as track (track.id)}
+        <button class:selected={serverAudioId === track.id} onclick={() => selectServerTrack("audio", track.id)}>
+          <span class="tick">{#if serverAudioId === track.id}<Icon name="check" size={16} />{/if}</span>
+          {track.label}
+        </button>
+      {/each}
+    </div>
+  {:else}
+    <div class="menu">
+      <div class="menu-title">{t("player.audio")}</div>
+      {#each audioTracks as track (track.id)}
+        <button class:selected={player.aid === track.id} onclick={() => selectTrack("aid", track.id)}>
+          <span class="tick">{#if player.aid === track.id}<Icon name="check" size={16} />{/if}</span>
+          {trackLabel(track)}
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 <!-- Qualité, sous-titres et audio : en pastilles avec la piste en cours (barre complète), ou en icônes seules
      (barre minimaliste, la piste dans l'infobulle). -->
@@ -446,20 +641,7 @@
         <Icon name="sliders" size={16} />
         {#if !compact}<span>{shownQuality(player.quality)}</span>{/if}
       </button>
-      {#if menu === "quality"}
-        <div class="menu">
-          <div class="menu-title">{t("player.quality")}</div>
-          {#if player.autoConverted && !player.quality}
-            <div class="menu-note">{t("player.qualityConvertedHint")}</div>
-          {/if}
-          {#each QUALITIES as kbps (kbps)}
-            <button class:selected={qualitySelected(kbps)} onclick={() => selectQuality(kbps)}>
-              <span class="tick">{#if qualitySelected(kbps)}<Icon name="check" size={16} />{/if}</span>
-              {kbps === 0 && player.autoConverted ? t("player.playOriginal") : qualityLabel(kbps)}
-            </button>
-          {/each}
-        </div>
-      {/if}
+      {#if menu === "quality"}{@render qualityMenu()}{/if}
     </div>
     <div class="menu-anchor">
       <button
@@ -473,47 +655,7 @@
         <Icon name="subtitles" size={16} />
         {#if !compact}<span>{subLabel}</span>{/if}
       </button>
-      {#if menu === "sub" && player.transcoded}
-        <div class="menu">
-          <div class="menu-title">{t("player.subtitles")}</div>
-          <button class:selected={serverSubId === 0} onclick={() => selectServerTrack("subtitle", 0)}>
-            <span class="tick">{#if serverSubId === 0}<Icon name="check" size={16} />{/if}</span>
-            {t("player.none")}
-          </button>
-          {#each player.serverSubs as track (track.id)}
-            <button class:selected={serverSubId === track.id} onclick={() => selectServerTrack("subtitle", track.id)}>
-              <span class="tick">{#if serverSubId === track.id}<Icon name="check" size={16} />{/if}</span>
-              {track.label}
-            </button>
-          {/each}
-          {#if canSearchSubs}
-            <button class="search-subs" onclick={() => (menu = "subsearch")}>
-              <span class="tick"><Icon name="search" size={16} /></span>
-              {t("subtitleSearch.open")}
-            </button>
-          {/if}
-        </div>
-      {:else if menu === "sub"}
-        <div class="menu">
-          <div class="menu-title">{t("player.subtitles")}</div>
-          <button class:selected={player.sid === null} onclick={() => selectTrack("sid", "no")}>
-            <span class="tick">{#if player.sid === null}<Icon name="check" size={16} />{/if}</span>
-            {t("player.none")}
-          </button>
-          {#each subTracks as track (track.id)}
-            <button class:selected={player.sid === track.id} onclick={() => selectTrack("sid", track.id)}>
-              <span class="tick">{#if player.sid === track.id}<Icon name="check" size={16} />{/if}</span>
-              {trackLabel(track)}
-            </button>
-          {/each}
-          {#if canSearchSubs}
-            <button class="search-subs" onclick={() => (menu = "subsearch")}>
-              <span class="tick"><Icon name="search" size={16} /></span>
-              {t("subtitleSearch.open")}
-            </button>
-          {/if}
-        </div>
-      {/if}
+      {#if menu === "sub"}{@render subMenu()}{/if}
     </div>
     <div class="menu-anchor">
       <button
@@ -527,27 +669,7 @@
         <Icon name="audio" size={16} />
         {#if !compact}<span>{audioLabel}</span>{/if}
       </button>
-      {#if menu === "audio" && player.transcoded}
-        <div class="menu">
-          <div class="menu-title">{t("player.audio")}</div>
-          {#each player.serverAudio as track (track.id)}
-            <button class:selected={serverAudioId === track.id} onclick={() => selectServerTrack("audio", track.id)}>
-              <span class="tick">{#if serverAudioId === track.id}<Icon name="check" size={16} />{/if}</span>
-              {track.label}
-            </button>
-          {/each}
-        </div>
-      {:else if menu === "audio"}
-        <div class="menu">
-          <div class="menu-title">{t("player.audio")}</div>
-          {#each audioTracks as track (track.id)}
-            <button class:selected={player.aid === track.id} onclick={() => selectTrack("aid", track.id)}>
-              <span class="tick">{#if player.aid === track.id}<Icon name="check" size={16} />{/if}</span>
-              {trackLabel(track)}
-            </button>
-          {/each}
-        </div>
-      {/if}
+      {#if menu === "audio"}{@render audioMenu()}{/if}
     </div>
 {/snippet}
 
@@ -560,7 +682,8 @@
       onpointerup={onBarUp}
       onpointerleave={() => (hoverTime = null)}
       role="slider"
-      tabindex="-1"
+      tabindex={device.tv ? 0 : -1}
+      data-nav-grid={device.tv ? "" : undefined}
       aria-label={t("player.position")}
       aria-valuemin={0}
       aria-valuemax={player.duration}
@@ -631,6 +754,51 @@
   </div>
   {/if}
 
+  <!-- Téléviseur : le titre à gauche ; l'heure et celle de la fin du film à droite. -->
+  {#if device.tv}
+    <div class="top tv-top">
+      <div class="tv-title">
+        <strong>{player.title}</strong>
+        {#if player.subtitle}<span>{player.subtitle}</span>{/if}
+      </div>
+      <div class="tv-clock">
+        <strong>{clock(now)}</strong>
+        {#if player.duration}<span>{t("item.endsAt", { time: clock(now + (player.duration - player.position) * 1000) })}</span>{/if}
+      </div>
+    </div>
+  {/if}
+
+  <!-- Téléviseur : ce que les appuis sur gauche ou droite viennent de reculer ou d'avancer, du côté de la flèche. -->
+  {#if nudge}
+    <div class="nudge" class:back={nudge.dir < 0} role="status">
+      <Icon name={nudge.dir < 0 ? "backward" : "forward"} size={30} filled />
+      <span>{nudge.dir < 0 ? "−" : "+"}{fmt(nudge.total)}</span>
+    </div>
+  {/if}
+
+  <!-- Téléviseur : les sous-titres et les réglages s'ouvrent en panneau sur le côté droit. -->
+  {#if device.tv && menu && menu !== "subsearch"}
+    <div class="side" role="dialog" aria-label={menu === "sub" ? t("player.subtitles") : menu === "audio" ? t("player.audio") : menu === "quality" ? t("player.quality") : t("sidebar.settings")} bind:this={side}>
+      {#if menu === "settings"}
+        <div class="menu">
+          <div class="menu-title">{t("sidebar.settings")}</div>
+          <button data-panel="quality" onclick={() => (menu = "quality")}>
+            {t("player.quality")}<span class="value">{shownQuality(player.quality)}</span>
+          </button>
+          <button data-panel="sub" onclick={() => (menu = "sub")}>
+            {t("player.subtitles")}<span class="value">{subLabel}</span>
+          </button>
+          <button data-panel="audio" onclick={() => (menu = "audio")}>
+            {t("player.audio")}<span class="value">{audioName}</span>
+          </button>
+        </div>
+      {:else if menu === "quality"}{@render qualityMenu()}
+      {:else if menu === "sub"}{@render subMenu()}
+      {:else}{@render audioMenu()}
+      {/if}
+    </div>
+  {/if}
+
   <!-- Vidéo figée (Android) : prévenir au lieu de rester bloqué sans rien dire, avec de quoi repartir. -->
   {#if player.stalled && !player.endScreen}
     <div class="stalled" role="dialog" aria-label={t("player.stalled", { time: fmt(player.stalled.at) })} bind:this={stalledEl}>
@@ -668,7 +836,32 @@
     </button>
   {/if}
 
-  {#if playerBar.style === "minimal"}
+  {#if device.tv}
+  <!-- Téléviseur : la sélection vit sur la barre de progression (gauche et droite reculent et avancent, OK met en
+       pause ou relance), et deux boutons au-dessus à droite — sous-titres, réglages — plus l'épisode suivant d'une série. -->
+  <div class="bottom minimal" bind:clientHeight={controlsHeight}>
+    <div class="mini tv-bar">
+      <div class="mini-row">
+        <span class="time">{fmt(player.position)}</span>
+        <div class="mini-bar">{@render seekBar()}</div>
+        <span class="time end">−{fmt(player.duration - player.position)}</span>
+      </div>
+      <div class="tv-actions">
+        <button class="pill compact" class:on={!fromSettings && (menu === "sub" || menu === "subsearch")} onclick={openSubtitles} aria-label={t("player.subtitles")}>
+          <Icon name="subtitles" size={22} />
+        </button>
+        <button class="pill compact" class:on={fromSettings && !!menu} onclick={openSettings} aria-label={t("sidebar.settings")}>
+          <Icon name="settings" size={22} />
+        </button>
+        {#if player.nextKey}
+          <button class="pill compact" onclick={() => goTo(player.nextKey)} aria-label={t("player.nextEpisode")}>
+            <Icon name="skipNext" size={20} filled />
+          </button>
+        {/if}
+      </div>
+    </div>
+  </div>
+  {:else if playerBar.style === "minimal"}
   <!-- Barre minimaliste (Réglages → Interface) : sans cadre, sur un dégradé, le titre en petit puis une seule
        rangée — lecture, ±10 s, épisode suivant, arrêt, progression, temps restant, pistes, volume et plein écran. -->
   <div class="bottom minimal" bind:clientHeight={controlsHeight}>
@@ -1264,6 +1457,171 @@
   .pill.compact:hover,
   .pill.compact.on {
     background: #ffffff1f;
+  }
+
+  /* ---------- Téléviseur ---------- */
+
+  .tv-top {
+    align-items: flex-start;
+    padding: 36px 48px 70px;
+    background: linear-gradient(#000000b8, #0000);
+    pointer-events: none;
+  }
+
+  .tv-title,
+  .tv-clock {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    color: #fffc;
+    font-size: 16px;
+  }
+
+  .tv-title strong,
+  .tv-clock strong {
+    overflow: hidden;
+    color: #fff;
+    font-size: 22px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-clock {
+    flex-shrink: 0;
+    align-items: flex-end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Les boutons au-dessus de la barre, à droite : la barre vient d'abord dans la page (c'est d'elle que part la
+     sélection), ils sont remontés à l'affichage. */
+  .tv-bar {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    padding: 70px 48px 36px;
+  }
+
+  .tv-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 14px;
+  }
+
+  .tv-actions .pill {
+    width: 52px;
+    height: 52px;
+    background: #ffffff24;
+  }
+
+  .tv-actions .pill:focus {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .tv-bar .time {
+    font-size: 16px;
+    color: #fff;
+  }
+
+  /* La barre sélectionnée : pas de cadre autour, la tête de lecture grossit et prend la couleur d'accent. */
+  .tv-bar .bar:focus {
+    outline: none;
+  }
+
+  .tv-bar .track {
+    height: 6px;
+  }
+
+  .tv-bar .thumb {
+    transform: scale(1);
+  }
+
+  .tv-bar .bar:focus .track {
+    height: 8px;
+  }
+
+  .tv-bar .bar:focus .played {
+    background: var(--accent);
+  }
+
+  .tv-bar .bar:focus .thumb {
+    transform: scale(1.5);
+    box-shadow: 0 0 0 3px var(--accent), 0 2px 8px #0008;
+  }
+
+  .nudge {
+    position: absolute;
+    top: 50%;
+    right: 12%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    translate: 0 -50%;
+    font-size: 30px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    filter: drop-shadow(0 2px 12px #000a);
+    pointer-events: none;
+  }
+
+  .nudge.back {
+    right: auto;
+    left: 12%;
+  }
+
+  .side {
+    position: absolute;
+    top: 28px;
+    right: 28px;
+    bottom: 28px;
+    z-index: 2;
+    width: 460px;
+    overflow-y: auto;
+    padding: 18px;
+    border-radius: 18px;
+    background: #101215f2;
+    border: 1px solid #ffffff1a;
+    box-shadow: 0 16px 40px #000a;
+  }
+
+  .side .menu {
+    position: static;
+    min-width: 0;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .side .menu-title {
+    padding-bottom: 14px;
+    font-size: 15px;
+  }
+
+  .side .menu button {
+    padding: 14px 16px;
+    border-radius: 12px;
+    font-size: 18px;
+  }
+
+  .side .menu button:focus {
+    outline: none;
+    background: #fff;
+    color: #111;
+  }
+
+  .side .value {
+    margin-left: auto;
+    overflow: hidden;
+    opacity: 0.7;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .menu {
