@@ -175,17 +175,23 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
         else sections.map { (key, title) -> folder("section:$key", title, null) } + playlistsFolder()
       }
       "section" -> categories(arg, withPlaylists = false)
-      "recent" -> metadata("/library/sections/$arg/all?type=9&sort=addedAt:desc", max = 60).map(::album)
-      "albums" -> metadata("/library/sections/$arg/all?type=9&sort=titleSort").map(::album)
+      "recent" -> {
+        // Une rangée de playlists (les dernières écoutées), puis les albums récents, chaque groupe sous son titre.
+        val lists = runCatching {
+          homePlaylists(metadata("/playlists?playlistType=audio"), AUTO_HOME_PLAYLISTS) { it.optLong("lastViewedAt") }
+        }.getOrDefault(emptyList())
+        val added = context.getString(R.string.auto_recent_albums).takeIf { lists.isNotEmpty() }
+        lists.map { playlist(it, context.getString(R.string.auto_playlists)) } +
+          metadata("/library/sections/$arg/all?type=9&sort=addedAt:desc", max = 60).map { album(it, added) }
+      }
+      "albums" -> metadata("/library/sections/$arg/all?type=9&sort=titleSort").map { album(it) }
       "artists" -> listOf(playable("shuffle:$arg", context.getString(R.string.auto_shuffle), null, null)) +
         metadata("/library/sections/$arg/all?type=8&sort=titleSort").map {
         folder("artist:${it.getString("ratingKey")}", it.optString("title"), it.thumb(), grid = true)
       }
       "artist" -> listOf(playable("artistshuffle:$arg", context.getString(R.string.auto_shuffle), null, null)) +
-        metadata("/library/metadata/$arg/children").map(::album)
-      "playlists" -> metadata("/playlists?playlistType=audio").map {
-        items.both("playlist:${it.getString("ratingKey")}", it.optString("title"), null, it.thumb())
-      }
+        metadata("/library/metadata/$arg/children").map { album(it) }
+      "playlists" -> metadata("/playlists?playlistType=audio").map { playlist(it) }
       "album", "playlist" -> tracks(id).map { t ->
         playable("track:$id|${t.id}", t.title, t.artist, t.thumb)
       }
@@ -210,8 +216,11 @@ class PlexLibrary(private val context: Context) : MusicLibrary {
   private fun playlistsFolder() = listOf(folder("playlists", context.getString(R.string.auto_playlists), null, icon = R.drawable.ic_auto_playlists))
 
   // Album sans pochette : la photo de son artiste.
-  private fun album(it: JSONObject) =
-    items.both("album:${it.getString("ratingKey")}", it.optString("title"), it.optString("parentTitle"), it.thumb() ?: it.optString("parentThumb").ifEmpty { null })
+  private fun album(it: JSONObject, group: String? = null) =
+    items.both("album:${it.getString("ratingKey")}", it.optString("title"), it.optString("parentTitle"), it.thumb() ?: it.optString("parentThumb").ifEmpty { null }, group)
+
+  private fun playlist(it: JSONObject, group: String? = null) =
+    items.both("playlist:${it.getString("ratingKey")}", it.optString("title"), null, it.thumb(), group)
 
   private fun folder(id: String, title: String, thumb: String?, grid: Boolean = false, icon: Int = 0) = items.folder(id, title, thumb, grid, icon)
 

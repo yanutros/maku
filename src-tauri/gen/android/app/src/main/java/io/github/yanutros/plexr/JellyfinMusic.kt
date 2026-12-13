@@ -28,7 +28,11 @@ class JellyfinMusic(
   private val labels: Labels,
 ) {
   /** Titres des menus, traduits par Android. */
-  data class Labels(val recent: String, val artists: String, val albums: String, val playlists: String, val shuffle: String)
+  data class Labels(
+    val recent: String, val artists: String, val albums: String, val playlists: String, val shuffle: String,
+    /** Titre des albums ajoutés récemment, sous les playlists de l'accueil. */
+    val added: String = "",
+  )
 
   private val u get() = enc(userId)
 
@@ -86,7 +90,16 @@ class JellyfinMusic(
         else sections.map { (key, title) -> AutoNode("section:$key", title, browsable = true) } + playlistsFolder()
       }
       "section" -> categories(arg, withPlaylists = false)
-      "recent" -> items("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=60").map(::album)
+      "recent" -> {
+        // Une rangée de playlists (les dernières écoutées), puis les albums récents, chaque groupe sous son titre.
+        val lists = runCatching {
+          homePlaylists(items("/Users/$u/Items?IncludeItemTypes=Playlist&Recursive=true&MediaTypes=Audio&SortBy=SortName"), AUTO_HOME_PLAYLISTS) {
+            it.optJSONObject("UserData")?.optString("LastPlayedDate").orEmpty()
+          }
+        }.getOrDefault(emptyList())
+        val albums = items("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=60").map(::album)
+        lists.map { playlist(it).copy(group = labels.playlists) } + albums.map { if (lists.isEmpty()) it else it.copy(group = labels.added) }
+      }
       "albums" -> allItems("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=SortName").map(::album)
       "artists" -> listOf(AutoNode("shuffle:$arg", labels.shuffle, playable = true)) +
         allItems("/Users/$u/Items?ParentId=${enc(arg)}&IncludeItemTypes=MusicArtist&Recursive=true&SortBy=SortName").map {
@@ -94,9 +107,7 @@ class JellyfinMusic(
         }
       "artist" -> listOf(AutoNode("artistshuffle:$arg", labels.shuffle, playable = true)) +
         items("/Users/$u/Items?ArtistIds=${enc(arg)}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=PremiereDate,SortName&SortOrder=Descending").map(::album)
-      "playlists" -> items("/Users/$u/Items?IncludeItemTypes=Playlist&Recursive=true&MediaTypes=Audio&SortBy=SortName").map {
-        AutoNode("playlist:${it.getString("Id")}", it.optString("Name"), thumb = image(it), browsable = true, playable = true)
-      }
+      "playlists" -> items("/Users/$u/Items?IncludeItemTypes=Playlist&Recursive=true&MediaTypes=Audio&SortBy=SortName").map(::playlist)
       "album", "playlist" -> tracks(id).map { t -> AutoNode("track:$id|${t.id}", t.title, t.artist, t.thumb, playable = true) }
       else -> emptyList()
     }
@@ -112,6 +123,9 @@ class JellyfinMusic(
     AutoNode("artists:$section", labels.artists, browsable = true, icon = "artists"),
     AutoNode("albums:$section", labels.albums, browsable = true, grid = true, icon = "albums"),
   ) + (if (withPlaylists) playlistsFolder() else emptyList())
+
+  private fun playlist(it: JSONObject) =
+    AutoNode("playlist:${it.getString("Id")}", it.optString("Name"), thumb = image(it), browsable = true, playable = true)
 
   private fun playlistsFolder() = listOf(AutoNode("playlists", labels.playlists, browsable = true, icon = "playlists"))
 
@@ -263,6 +277,8 @@ data class AutoNode(
   val grid: Boolean = false,
   /** Pictogramme d'un onglet : `home`, `artists`, `albums` ou `playlists`. */
   val icon: String? = null,
+  /** Titre du groupe sous lequel la voiture range l'élément (accueil : playlists, puis albums récents). */
+  val group: String? = null,
 )
 
 /** Morceau prêt à lire. `source` : ce qui donne son fichier (chemin du fichier chez Plex, identifiant chez Jellyfin). */

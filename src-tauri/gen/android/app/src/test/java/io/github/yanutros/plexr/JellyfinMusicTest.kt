@@ -41,7 +41,7 @@ class JellyfinMusicTest {
         runCatching { socket.close() }
       }
     }
-    val labels = JellyfinMusic.Labels("Accueil", "Artistes", "Albums", "Playlists", "Lecture aléatoire")
+    val labels = JellyfinMusic.Labels("Accueil", "Artistes", "Albums", "Playlists", "Lecture aléatoire", "Ajouts récents")
     music = JellyfinMusic("http://127.0.0.1:${server.localPort}", "jeton", "u1", "appareil", "1.0", labels)
   }
 
@@ -67,7 +67,8 @@ class JellyfinMusicTest {
       seen += Triple("$method $target", body, headers["x-emby-token"])
       auths += headers["authorization"] to headers["x-emby-authorization"]
     }
-    val reply = routes[target.substringBefore("?")]
+    // Par adresse entière d'abord (deux demandes au même chemin), sinon par chemin.
+    val reply = routes[target] ?: routes[target.substringBefore("?")]
     val bytes = (reply ?: "").toByteArray()
     val status = if (reply != null) "200 OK" else if (method == "POST") "204 No Content" else "404 Not Found"
     val out = socket.getOutputStream()
@@ -136,8 +137,35 @@ class JellyfinMusicTest {
     assertEquals(1, requests().size)
   }
 
+  private val playlistsRequest = "/Users/u1/Items?IncludeItemTypes=Playlist&Recursive=true&MediaTypes=Audio&SortBy=SortName"
+
+  @Test
+  fun `accueil — une rangée de playlists, les dernières écoutées, puis les albums récents, sous leurs titres`() {
+    routes[playlistsRequest] = """{"Items":[
+      {"Id":"p1","Name":"Jamais"},
+      {"Id":"p2","Name":"Hier","UserData":{"LastPlayedDate":"2026-11-07T20:00:00Z"}},
+      {"Id":"p3","Name":"Aussi jamais"},
+      {"Id":"p4","Name":"Ce matin","UserData":{"LastPlayedDate":"2026-11-08T08:00:00Z"}}]}"""
+    routes["/Users/u1/Items"] = """{"Items":[{"Id":"a1","Type":"MusicAlbum","Name":"Large"},{"Id":"a2","Type":"MusicAlbum","Name":"Rive"}]}"""
+    val home = music.children("recent:m1")
+    assertEquals(listOf("playlist:p4", "playlist:p2", "playlist:p1", "album:a1", "album:a2"), home.map { it.id })
+    assertEquals(listOf("Playlists", "Playlists", "Playlists", "Ajouts récents", "Ajouts récents"), home.map { it.group })
+    assertTrue(home.all { it.browsable && it.playable })
+    assertEquals("GET $playlistsRequest", requests()[0])
+  }
+
+  @Test
+  fun `accueil sans playlist, ou playlists en échec — les albums récents seuls, sans titre de groupe`() {
+    routes["/Users/u1/Items"] = """{"Items":[{"Id":"a1","Type":"MusicAlbum","Name":"Large"}]}"""
+    routes[playlistsRequest] = """{"Items":[]}"""
+    assertEquals(listOf("album:a1" to null), music.children("recent:m1").map { it.id to it.group })
+    routes[playlistsRequest] = "illisible"
+    assertEquals(listOf("album:a1" to null), music.children("recent:m1").map { it.id to it.group })
+  }
+
   @Test
   fun `albums récents, albums, artistes avec la lecture aléatoire, albums d'un artiste`() {
+    routes[playlistsRequest] = """{"Items":[]}"""
     routes["/Users/u1/Items"] = """{"Items":[{"Id":"a1","Type":"MusicAlbum","Name":"Large","AlbumArtist":"Les Vagues","ImageTags":{"Primary":"at"}}]}"""
     val recent = music.children("recent:m1")
     assertEquals(listOf("album:a1"), recent.map { it.id })
@@ -154,7 +182,7 @@ class JellyfinMusicTest {
     assertTrue(artists[1].browsable && artists[1].grid)
     assertEquals("artistshuffle:r1", music.children("artist:r1").first().id)
 
-    val r = requests()
+    val r = requests().drop(1)
     assertTrue(r[0], r[0].startsWith("GET /Users/u1/Items?ParentId=m1&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=DateCreated&SortOrder=Descending"))
     assertTrue(r[1], r[1].startsWith("GET /Users/u1/Items?ParentId=m1&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=SortName"))
     assertTrue(r[2], r[2].startsWith("GET /Users/u1/Items?ParentId=m1&IncludeItemTypes=MusicArtist&Recursive=true&SortBy=SortName"))
@@ -260,7 +288,7 @@ class JellyfinMusicTest {
     // (sous Linux, sa fermeture se termine après coup, dans le fil qui l'attendait : la connexion pouvait encore passer).
     Socket().use { reserved ->
       reserved.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
-      val labels = JellyfinMusic.Labels("Accueil", "Artistes", "Albums", "Playlists", "Lecture aléatoire")
+      val labels = JellyfinMusic.Labels("Accueil", "Artistes", "Albums", "Playlists", "Lecture aléatoire", "Ajouts récents")
       val absent = JellyfinMusic("http://127.0.0.1:${reserved.localPort}", "jeton", "u1", "appareil", "1.0", labels)
       assertTrue(!absent.reachable())
     }

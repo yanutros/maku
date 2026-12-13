@@ -95,7 +95,12 @@ class MediaService : MediaBrowserServiceCompat() {
   }
 
   private val handler = Handler(Looper.getMainLooper())
-  private val library: MusicLibrary by lazy { AutoLibrary.shared(this) }
+  private val library: AutoLibrary by lazy { AutoLibrary.shared(this) }
+
+  /** Dernière file de la voiture, proposée en pause à la connexion (AutoResume) : morceaux, rang, position. */
+  private var resume: Triple<List<MusicTrack>, Int, Long>? = null
+  private val resumeFile by lazy { java.io.File(filesDir, "auto-resume.json") }
+  private val resumePrefs by lazy { getSharedPreferences("maku.auto", Context.MODE_PRIVATE) }
   private lateinit var session: MediaSessionCompat
   private var state = JSONObject()
   private var artUrl: String? = null
@@ -162,6 +167,16 @@ class MediaService : MediaBrowserServiceCompat() {
 
   /** Commande de la notification, de la voiture ou d'un casque : vers la lecture en cours. */
   private fun command(action: String) {
+    // Rien ne joue et le dernier morceau de la voiture est proposé : « lecture » le reprend où il s'était arrêté,
+    // « suivant » et « précédent » lancent son voisin.
+    val offered = resume?.takeIf { player == null && state.optBoolean("restored") && fromTrustedController() }
+    if (offered != null && action in listOf("play", "next", "previous")) {
+      val (tracks, index, position) = offered
+      val step = if (action == "next") 1 else if (action == "previous") -1 else 0
+      val start = AutoResume.index(index + step, tracks.size)
+      DiagLog.log("Android Auto : reprise du dernier morceau")
+      return playNative(if (start == index && step == 0) position else 0) { tracks to start }
+    }
     val p = player ?: return dispatch(action)
     when {
       action == "play" -> p.play()
@@ -230,12 +245,33 @@ class MediaService : MediaBrowserServiceCompat() {
       }
       DiagLog.log(AutoTrace.list(parentId, items.size, SystemClock.elapsedRealtime() - started))
       result.sendResult(items.toMutableList())
+      // Le serveur répond : le dernier morceau écouté en voiture peut être proposé (pochette comprise).
+      if (parentId == "root" && items.isNotEmpty()) offerResume()
     }
   }
 
   // ---------- Android Auto : lecture ----------
 
-  private fun playNative(load: () -> Pair<List<MusicTrack>, Int>) {
+  /** Depuis un fil à part : propose en pause le dernier morceau de la voiture, si rien d'autre n'est à l'affiche. */
+  private fun offerResume() {
+    if (player != null || state.has("title")) return
+    val tracks = AutoResume.decode(runCatching { resumeFile.readText() }.getOrNull(), library.serverKey().orEmpty()) ?: return
+    val index = AutoResume.index(resumePrefs.getInt("index", 0), tracks.size)
+    val position = resumePrefs.getLong("position", 0)
+    val track = tracks[index]
+    val art = track.thumb?.let { runCatching { library.artUrl(it) }.getOrNull() }.orEmpty()
+    handler.post {
+      if (player != null || state.has("title")) return@post
+      resume = Triple(tracks, index, position)
+      applyState(
+        JSONObject().put("title", track.title).put("artist", track.artist).put("album", track.album).put("art", art)
+          .put("playing", false).put("position", position).put("duration", track.durationMs).put("restored", true),
+      )
+      DiagLog.log("Android Auto : dernier morceau proposé à la reprise (file de ${tracks.size})")
+    }
+  }
+
+  private fun playNative(startMs: Long = 0, load: () -> Pair<List<MusicTrack>, Int>) {
     thread {
       val started = SystemClock.elapsedRealtime()
       val result = runCatching {
@@ -247,13 +283,13 @@ class MediaService : MediaBrowserServiceCompat() {
         .onFailure { DiagLog.log(AutoTrace.failed("file de lecture", it, ms)) }
       handler.post {
         result.onSuccess { (tracks, start, urls) ->
-          if (tracks.isEmpty()) showError(null) else startNative(tracks, start, urls.map { it.first }, urls.map { it.second })
+          if (tracks.isEmpty()) showError(null) else startNative(tracks, start, urls.map { it.first }, urls.map { it.second }, startMs)
         }.onFailure(::showError)
       }
     }
   }
 
-  private fun startNative(tracks: List<MusicTrack>, start: Int, urls: List<String>, arts: List<String>) {
+  private fun startNative(tracks: List<MusicTrack>, start: Int, urls: List<String>, arts: List<String>, startMs: Long = 0) {
     dispatch("stop")
     val p = player ?: ExoPlayer.Builder(this)
       .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
@@ -274,14 +310,21 @@ class MediaService : MediaBrowserServiceCompat() {
             ServiceCompat.stopForeground(this@MediaService, ServiceCompat.STOP_FOREGROUND_REMOVE)
           }
           override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_ENDED) stopPlayback()
+            if (playbackState != Player.STATE_ENDED) return
+            // File écoutée jusqu'au bout : plus rien à reprendre à la prochaine connexion.
+            resumeFile.delete()
+            stopPlayback()
           }
         })
         player = it
       }
     queue = tracks
     queueArt = arts
-    p.setMediaItems(urls.map { androidx.media3.common.MediaItem.fromUri(it) }, start, 0)
+    p.setMediaItems(urls.map { androidx.media3.common.MediaItem.fromUri(it) }, start, startMs)
+    // La file est gardée pour la prochaine connexion de la voiture (son rang et sa position suivent dans nativeChanged).
+    resume = null
+    val server = library.serverKey().orEmpty()
+    thread { runCatching { resumeFile.writeText(AutoResume.encode(server, tracks)) } }
     p.prepare()
     p.play()
     // Lancée depuis la voiture, la lecture doit survivre à la fin de sa connexion au service.
@@ -309,6 +352,7 @@ class MediaService : MediaBrowserServiceCompat() {
     val track = queue.getOrNull(p.currentMediaItemIndex) ?: return
     val playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED
     activeItem = p.currentMediaItemIndex.toLong()
+    resumePrefs.edit().putInt("index", p.currentMediaItemIndex).putLong("position", p.currentPosition).apply()
     applyState(
       JSONObject()
         .put("title", track.title)
@@ -402,6 +446,8 @@ class MediaService : MediaBrowserServiceCompat() {
   private fun publish() {
     if (!state.has("title")) return
     val playing = state.optBoolean("playing")
+    // Morceau seulement proposé à la reprise : la voiture l'affiche, mais le téléphone ne reçoit pas de notification.
+    val offered = state.optBoolean("restored")
     session.setMetadata(
       MediaMetadataCompat.Builder()
         .putString(MediaMetadataCompat.METADATA_KEY_TITLE, state.optString("title"))
@@ -422,6 +468,8 @@ class MediaService : MediaBrowserServiceCompat() {
         )
         .build(),
     )
+
+    if (offered) return
 
     fun action(icon: Int, title: String, command: String) = NotificationCompat.Action(
       icon, title,

@@ -3,6 +3,7 @@
 <resources>
     <string name="auto_shuffle">"Lecture aléatoire"</string>
     <string name="auto_recent">"Accueil"</string>
+    <string name="auto_recent_albums">"Ajouts récents"</string>
     <string name="auto_artists">"Artistes"</string>
     <string name="auto_albums">"Albums"</string>
     <string name="auto_playlists">"Playlists"</string>

@@ -571,3 +571,44 @@ class ListCache<T>(private val ttlMs: Long = 5 * 60_000L) {
 
   @Synchronized fun clear() = entries.clear()
 }
+
+/** Accueil de la voiture : une rangée de playlists, puis les albums ajoutés récemment. */
+const val AUTO_HOME_PLAYLISTS = 3
+
+/**
+ * Les playlists de l'accueil de la voiture : les dernières écoutées d'abord (`lastPlayed`, plus grand = plus
+ * récent), celles jamais écoutées ensuite, dans l'ordre du serveur.
+ */
+fun <T, K : Comparable<K>> homePlaylists(all: List<T>, count: Int, lastPlayed: (T) -> K): List<T> =
+  all.sortedByDescending(lastPlayed).take(count)
+
+/**
+ * Dernière file de lecture de la voiture, gardée sur le téléphone : à la connexion suivante, le dernier morceau est
+ * proposé en pause (la mini-barre de lecture d'Android Auto s'affiche) et « lecture » reprend là où il s'était
+ * arrêté. Elle ne vaut que pour le serveur et le compte qui l'ont produite.
+ */
+object AutoResume {
+  fun encode(server: String, tracks: List<MusicTrack>): String = org.json.JSONObject()
+    .put("server", server)
+    .put("tracks", org.json.JSONArray(tracks.map {
+      org.json.JSONObject().put("id", it.id).put("title", it.title).put("artist", it.artist).put("album", it.album)
+        .put("durationMs", it.durationMs).put("thumb", it.thumb ?: org.json.JSONObject.NULL).put("source", it.source)
+    }))
+    .toString()
+
+  /** La file gardée, ou rien : fichier absent ou illisible, autre serveur, file vide. */
+  fun decode(json: String?, server: String): List<MusicTrack>? = runCatching {
+    val o = org.json.JSONObject(json ?: return null)
+    if (server.isEmpty() || o.getString("server") != server) return null
+    val list = o.getJSONArray("tracks")
+    (0 until list.length()).map { list.getJSONObject(it) }.map {
+      MusicTrack(
+        it.getString("id"), it.getString("title"), it.getString("artist"), it.getString("album"), it.getLong("durationMs"),
+        if (it.isNull("thumb")) null else it.getString("thumb"), it.getString("source"),
+      )
+    }.takeIf { it.isNotEmpty() }
+  }.getOrNull()
+
+  /** Morceau par lequel reprendre : le rang gardé, ramené dans la file si elle a raccourci. */
+  fun index(saved: Int, size: Int): Int = saved.coerceIn(0, size - 1)
+}

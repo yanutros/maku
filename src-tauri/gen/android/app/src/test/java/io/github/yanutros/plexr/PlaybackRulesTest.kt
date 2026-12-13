@@ -797,3 +797,43 @@ class AutoListsTest {
     assertNull(cache.get("albums", 500_000))
   }
 }
+
+/** Accueil de la voiture et reprise du dernier morceau. */
+class AutoHomeTest {
+  @Test fun `les playlists de l'accueil sont les dernières écoutées, puis les autres dans l'ordre du serveur`() {
+    val all = listOf("a" to 0L, "b" to 50L, "c" to 0L, "d" to 90L, "e" to 0L)
+    assertEquals(listOf("d", "b", "a"), homePlaylists(all, 3) { it.second }.map { it.first })
+    assertEquals(listOf("d", "b", "a", "c", "e"), homePlaylists(all, 9) { it.second }.map { it.first })
+    // Avec des dates écrites (Jellyfin) : une playlist jamais écoutée n'en a pas.
+    val dated = listOf("a" to "", "b" to "2026-03-01T10:00:00Z", "c" to "2026-11-02T08:00:00Z")
+    assertEquals(listOf("c", "b"), homePlaylists(dated, 2) { it.second }.map { it.first })
+    assertEquals(3, AUTO_HOME_PLAYLISTS)
+  }
+
+  private val tracks = listOf(
+    MusicTrack("t1", "Écume", "Les Vagues", "Large", 200_000, "/pochette/1", "/son/1"),
+    MusicTrack("t2", "Ressac", "Lou", "Large", 150_000, null, "/son/2"),
+  )
+
+  @Test fun `la file gardée se relit telle quelle, pochette absente comprise`() {
+    assertEquals(tracks, AutoResume.decode(AutoResume.encode("plex|m1|u1", tracks), "plex|m1|u1"))
+  }
+
+  @Test fun `la file gardée ne vaut pas pour un autre serveur, ni vide, ni illisible`() {
+    val saved = AutoResume.encode("plex|m1|u1", tracks)
+    assertNull(AutoResume.decode(saved, "plex|m2|u1"))
+    assertNull(AutoResume.decode(saved, ""))
+    assertNull(AutoResume.decode(AutoResume.encode("", tracks), ""))
+    assertNull(AutoResume.decode(AutoResume.encode("plex|m1|u1", emptyList()), "plex|m1|u1"))
+    assertNull(AutoResume.decode(null, "plex|m1|u1"))
+    assertNull(AutoResume.decode("{\"server\":\"plex|m1|u1\",\"tracks\":[{\"id\":\"t1\"}]}", "plex|m1|u1"))
+    assertNull(AutoResume.decode("pas du JSON", "plex|m1|u1"))
+  }
+
+  @Test fun `le morceau de reprise reste dans la file`() {
+    assertEquals(4, AutoResume.index(4, 10))
+    assertEquals(9, AutoResume.index(12, 10))
+    assertEquals(0, AutoResume.index(-1, 10))
+    assertEquals(0, AutoResume.index(3, 1))
+  }
+}
