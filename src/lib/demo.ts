@@ -1264,16 +1264,28 @@ function handle(cmd: string, a: Args): unknown {
       r.rootFolder = a.changes.rootFolder;
       return null;
     }
+    // `&avance` : le compte a droit aux « Options avancées » d'une demande (l'administrateur aussi).
+    case "seerr_can_advanced":
+      return ["avance", "admin"].some((p) => new URLSearchParams(location.search).has(p));
+    // Les demandes envoyées, relues par les tests.
+    case "seerr_request":
+      ((window as unknown as { __seerrRequests?: unknown[] }).__seerrRequests ??= []).push(a);
+      return null;
+    // `&simple` : un seul serveur, un seul profil, un seul dossier (rien à choisir) ; `&animes` : un second Radarr,
+    // déclaré avant celui par défaut.
     case "seerr_arr_servers":
       return a.mediaType === "tv"
         ? [{ id: 0, name: "Sonarr", is4k: false, isDefault: true }]
         : [
+            ...(new URLSearchParams(location.search).has("animes") ? [{ id: 2, name: "Radarr animés", is4k: false, isDefault: false }] : []),
             { id: 0, name: "Radarr", is4k: false, isDefault: true },
             { id: 1, name: "Radarr 4K", is4k: true, isDefault: true },
           ];
     case "seerr_arr_options": {
       const folders = ARR_FOLDERS[a.mediaType as "movie" | "tv"];
-      return { profiles: ARR_PROFILES, rootFolders: folders, activeProfileId: 1, activeDirectory: folders[0].path };
+      if (new URLSearchParams(location.search).has("simple")) return { profiles: ARR_PROFILES.slice(0, 1), rootFolders: folders.slice(0, 1), activeProfileId: 1, activeDirectory: folders[0].path };
+      // Le serveur des animés a son propre profil par défaut.
+      return { profiles: ARR_PROFILES, rootFolders: folders, activeProfileId: a.serverId === 2 ? 3 : 1, activeDirectory: folders[0].path };
     }
     // `&fusion` : compte fusionné dans Tracearr (ses lectures de tous ses serveurs).
     case "tracearr_dashboard":

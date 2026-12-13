@@ -865,6 +865,7 @@
     "added": "Subtitles added"
   },
   "request": {
+    "advanced": "Advanced options",
     "sent": "Request sent: {{title}}",
     "title": "Request “{{title}}”",
     "loadingSeasons": "Loading seasons…",

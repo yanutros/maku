@@ -367,15 +367,42 @@ impl Seerr {
             .collect())
     }
 
-    pub async fn create_request(&self, media_type: &str, tmdb_id: u64, seasons: Option<Vec<u32>>) -> Result<()> {
-        let mut body = json!({ "mediaType": media_type, "mediaId": tmdb_id });
-        if media_type == "tv" {
-            let seasons = seasons.filter(|s| !s.is_empty()).ok_or_else(|| anyhow!(crate::i18n::tr("seerr.chooseSeason")))?;
-            body["seasons"] = json!(seasons);
-        }
+    pub async fn create_request(&self, media_type: &str, tmdb_id: u64, seasons: Option<Vec<u32>>, options: RequestOptions) -> Result<()> {
+        let body = request_body(media_type, tmdb_id, seasons, options)?;
         self.request(Method::POST, "/request", Some(&body)).await?;
         Ok(())
     }
+}
+
+/// « Options avancées » d'une nouvelle demande : ce que la personne a changé, et rien d'autre. Ce qui reste nul est
+/// laissé au choix de Seerr (serveur et profil par défaut, règles de l'administrateur, profil des animés).
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestOptions {
+    pub server_id: Option<u64>,
+    pub profile_id: Option<u64>,
+    pub root_folder: Option<String>,
+}
+
+/// Corps d'une nouvelle demande. Seerr ne retient un serveur que si la demande dit aussi sa qualité (`is4k`), et
+/// écarte alors le profil et le dossier avec lui : Maku ne demande pas en 4K, d'où `is4k: false`.
+fn request_body(media_type: &str, tmdb_id: u64, seasons: Option<Vec<u32>>, options: RequestOptions) -> Result<Value> {
+    let mut body = json!({ "mediaType": media_type, "mediaId": tmdb_id });
+    if media_type == "tv" {
+        let seasons = seasons.filter(|s| !s.is_empty()).ok_or_else(|| anyhow!(crate::i18n::tr("seerr.chooseSeason")))?;
+        body["seasons"] = json!(seasons);
+    }
+    if let Some(id) = options.server_id {
+        body["serverId"] = json!(id);
+        body["is4k"] = json!(false);
+    }
+    if let Some(id) = options.profile_id {
+        body["profileId"] = json!(id);
+    }
+    if let Some(folder) = options.root_folder {
+        body["rootFolder"] = json!(folder);
+    }
+    Ok(body)
 }
 
 // ---------- Fiche détaillée et rangées de découverte ----------
@@ -722,6 +749,14 @@ impl Seerr {
 
 /// Droits de Seerr qui ouvrent la gestion des demandes : ADMIN (2) ou MANAGE_REQUESTS (16).
 const MANAGE_REQUESTS: u64 = 2 | 16;
+/// Droits qui ouvrent les « Options avancées » d'une demande : ceux-là, ou REQUEST_ADVANCED (8192). Seerr ignore le
+/// serveur, le profil et le dossier envoyés par un compte qui n'en a aucun.
+const REQUEST_ADVANCED: u64 = MANAGE_REQUESTS | 8192;
+
+/// Le compte décrit par `/auth/me` a droit aux « Options avancées ».
+fn advanced(me: &Value) -> bool {
+    me["permissions"].as_u64().unwrap_or(0) & REQUEST_ADVANCED != 0
+}
 
 #[derive(Serialize)]
 pub struct SeerrUser {
@@ -851,6 +886,11 @@ impl Seerr {
     pub async fn can_manage(&self) -> Result<bool> {
         let me = self.json("/auth/me").await?;
         Ok(me["permissions"].as_u64().unwrap_or(0) & MANAGE_REQUESTS != 0)
+    }
+
+    /// Le compte connecté choisit le serveur, le profil de qualité et le dossier de ses demandes.
+    pub async fn can_advanced(&self) -> Result<bool> {
+        Ok(advanced(&self.json("/auth/me").await?))
     }
 
     /// Demandes de tous les utilisateurs, les plus récentes d'abord. `filter` : pending, processing, available,
@@ -1061,6 +1101,32 @@ mod tests {
             }
         });
         base
+    }
+
+    #[test]
+    fn corps_d_une_demande() {
+        let body = |kind: &str, seasons: Option<Vec<u32>>, o: RequestOptions| request_body(kind, 42, seasons, o).map_err(|e| e.to_string());
+        // Rien de choisi : la demande d'avant, que Seerr range seul.
+        assert_eq!(body("movie", None, RequestOptions::default()), Ok(json!({ "mediaType": "movie", "mediaId": 42 })));
+        // Un profil ou un dossier seuls partent seuls ; un serveur part avec sa qualité, sans quoi Seerr l'écarte.
+        let profile = RequestOptions { profile_id: Some(7), ..Default::default() };
+        assert_eq!(body("movie", None, profile), Ok(json!({ "mediaType": "movie", "mediaId": 42, "profileId": 7 })));
+        let all = RequestOptions { server_id: Some(0), profile_id: Some(7), root_folder: Some("/data/films".into()) };
+        assert_eq!(
+            body("tv", Some(vec![1, 2]), all),
+            Ok(json!({ "mediaType": "tv", "mediaId": 42, "seasons": [1, 2], "serverId": 0, "is4k": false, "profileId": 7, "rootFolder": "/data/films" }))
+        );
+        assert!(body("tv", Some(vec![]), RequestOptions::default()).is_err());
+    }
+
+    #[test]
+    fn options_avancees_selon_les_droits() {
+        // Demander (32) ne suffit pas ; gérer les demandes (16), administrateur (2) ou demande avancée (8192), oui.
+        let rights = [(32, false), (32 | 16, true), (2, true), (32 | 8192, true), (32 | 4096, false)];
+        for (permissions, expected) in rights {
+            assert_eq!(advanced(&json!({ "id": 1, "permissions": permissions })), expected, "droits {permissions}");
+        }
+        assert!(!advanced(&json!({ "id": 1 })));
     }
 
     #[test]

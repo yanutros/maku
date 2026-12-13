@@ -865,6 +865,7 @@
     "added": "Ondertitels toegevoegd"
   },
   "request": {
+    "advanced": "Geavanceerde opties",
     "sent": "Verzoek verstuurd: {{title}}",
     "title": "‘{{title}}’ aanvragen",
     "loadingSeasons": "Seizoenen laden…",

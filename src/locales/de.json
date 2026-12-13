@@ -865,6 +865,7 @@
     "added": "Untertitel hinzugefügt"
   },
   "request": {
+    "advanced": "Erweiterte Optionen",
     "sent": "Anfrage gesendet: {{title}}",
     "title": "„{{title}}“ anfragen",
     "loadingSeasons": "Staffeln werden geladen…",

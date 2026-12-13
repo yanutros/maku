@@ -99,8 +99,15 @@ pub async fn seerr_request(
     media_type: String,
     tmdb_id: u64,
     seasons: Option<Vec<u32>>,
+    options: Option<RequestOptions>,
 ) -> CmdResult<()> {
-    Ok(state.seerr().await?.create_request(&media_type, tmdb_id, seasons).await?)
+    Ok(state.seerr().await?.create_request(&media_type, tmdb_id, seasons, options.unwrap_or_default()).await?)
+}
+
+/// Le compte Seerr connecté choisit le serveur, le profil de qualité et le dossier de ses demandes.
+#[tauri::command]
+pub async fn seerr_can_advanced(state: State<'_, AppState>) -> CmdResult<bool> {
+    Ok(state.seerr().await?.can_advanced().await?)
 }
 
 // ---------- Gestion des demandes (administrateur de Seerr) ----------

@@ -499,6 +499,13 @@ export interface RequestCounts {
 }
 
 /** Serveur Radarr (films) ou Sonarr (séries) déclaré dans Seerr. */
+/** « Options avancées » d'une nouvelle demande : seulement ce qui s'écarte du choix par défaut de Seerr. */
+export interface RequestOptions {
+  serverId: number | null;
+  profileId: number | null;
+  rootFolder: string | null;
+}
+
 export interface ArrServer {
   id: number;
   name: string;
@@ -870,8 +877,9 @@ export const api = {
   seerrRecentRequests: () => invoke<SeerrMedia[]>("seerr_recent_requests"),
   seerrWatchlist: () => invoke<SeerrMedia[]>("seerr_watchlist"),
   seerrTvSeasons: (tmdbId: number) => invoke<SeerrSeason[]>("seerr_tv_seasons", { tmdbId }),
-  seerrRequest: (mediaType: string, tmdbId: number, seasons: number[] | null) =>
-    invoke<void>("seerr_request", { mediaType, tmdbId, seasons }),
+  seerrRequest: (mediaType: string, tmdbId: number, seasons: number[] | null, options: RequestOptions | null = null) =>
+    invoke<void>("seerr_request", { mediaType, tmdbId, seasons, options }),
+  seerrCanAdvanced: () => invoke<boolean>("seerr_can_advanced"),
   seerrCanManage: () => invoke<boolean>("seerr_can_manage"),
   seerrRequests: (filter: RequestFilter, skip = 0, take = 20) => invoke<{ results: SeerrRequest[]; total: number }>("seerr_requests", { filter, skip, take }),
   seerrRequestCounts: () => invoke<RequestCounts>("seerr_request_counts"),

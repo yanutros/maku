@@ -43,7 +43,7 @@ use player::{Entry, PlayerControl, Source};
 use plex::{Adjacent, Genre, Hub, Item, WebStream, ItemDetail, LoginPin, Page, PlexServer, QueueTrack, Section};
 use plex_admin::{Account, EditInfo, FieldChange, ImageChoice, MatchResult, Pref, ServerSession};
 use std::collections::HashMap;
-use seerr::{ArrOptions, ArrServer, RequestChanges, RequestCounts, RequestPage, Seerr, SeerrDetail, SeerrMedia, SeerrSeason, Slider};
+use seerr::{ArrOptions, ArrServer, RequestChanges, RequestCounts, RequestOptions, RequestPage, Seerr, SeerrDetail, SeerrMedia, SeerrSeason, Slider};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -502,6 +502,7 @@ pub fn run() {
             seerr_trending,
             seerr_tv_seasons,
             seerr_request,
+            seerr_can_advanced,
             seerr_details,
             seerr_related,
             seerr_slider,

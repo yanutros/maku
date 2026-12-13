@@ -1,9 +1,10 @@
 <script lang="ts">
   import ErrorCard from "./ErrorCard.svelte";
   import { onMount, tick } from "svelte";
-  import { api, errorText, seerrStatusLabel, type SeerrMedia, type SeerrSeason } from "../lib/api";
+  import { api, errorText, seerrStatusLabel, type ArrOptions, type ArrServer, type SeerrMedia, type SeerrSeason } from "../lib/api";
+  import { bytes } from "../lib/seerrAdmin.svelte";
   import { nav, toast } from "../lib/nav.svelte";
-  import { t } from "../lib/i18n";
+  import { t, locale } from "../lib/i18n";
   import { device } from "../lib/device";
   import { reveal } from "../lib/spatial";
 
@@ -18,6 +19,63 @@
   // Saisons déjà demandées, en cours ou disponibles : non sélectionnables.
   const isLocked = (s: SeerrSeason) => s.status >= 2 && s.status !== 4;
   const available = $derived(seasons.filter((s) => s.seasonNumber > 0 && !isLocked(s)));
+
+  // « Options avancées » de Seerr : le serveur Radarr / Sonarr, le profil de qualité et le dossier, pour les comptes
+  // qui en ont le droit (Seerr ignore ceux des autres). Chaque liste part du choix par défaut de Seerr et n'est
+  // montrée que s'il y a de quoi choisir ; seul ce qui a été changé est envoyé, le reste est laissé à Seerr (ses
+  // règles, le profil des animés). Pas au téléviseur : une liste déroulante ne s'y parcourt pas à la télécommande.
+  let servers = $state<ArrServer[]>([]);
+  let options = $state<ArrOptions | null>(null);
+  let defaultServer = $state<number | null>(null);
+  let serverId = $state<number | null>(null);
+  let profileId = $state<number | null>(null);
+  let rootFolder = $state<string | null>(null);
+
+  async function loadOptions(id: number) {
+    options = null;
+    const o = await api.seerrArrOptions(media.mediaType, id);
+    profileId = o.activeProfileId;
+    rootFolder = o.activeDirectory;
+    options = o;
+  }
+
+  // Un échec ici ne bloque pas la demande : elle part sans ces options, comme avant.
+  const quietly = (work: Promise<void>) => work.catch(() => {});
+
+  onMount(() => {
+    if (device.tv) return;
+    quietly(
+      (async () => {
+        if (!(await api.seerrCanAdvanced())) return;
+        // Maku ne demande pas en 4K : les serveurs 4K ne sont pas proposés.
+        const list = (await api.seerrArrServers(media.mediaType)).filter((s) => !s.is4k);
+        defaultServer = serverId = list.find((s) => s.isDefault)?.id ?? null;
+        servers = list;
+        if (serverId !== null) await loadOptions(serverId);
+      })(),
+    );
+  });
+
+  function changeServer(id: number) {
+    serverId = id;
+    quietly(loadOptions(id));
+  }
+
+  const choices = $derived({
+    server: servers.length > 1,
+    profile: (options?.profiles.length ?? 0) > 1,
+    folder: (options?.rootFolders.length ?? 0) > 1,
+  });
+
+  /** Ce qui s'écarte du choix par défaut de Seerr ; rien si tout y est resté. */
+  function chosen() {
+    const o = {
+      serverId: serverId !== defaultServer ? serverId : null,
+      profileId: options && profileId !== options.activeProfileId ? profileId : null,
+      rootFolder: options && rootFolder !== options.activeDirectory ? rootFolder : null,
+    };
+    return o.serverId === null && o.profileId === null && o.rootFolder === null ? null : o;
+  }
 
   onMount(async () => {
     if (media.mediaType !== "tv") return;
@@ -57,7 +115,7 @@
     sending = true;
     error = null;
     try {
-      await api.seerrRequest(media.mediaType, media.tmdbId, media.mediaType === "tv" ? selected : null);
+      await api.seerrRequest(media.mediaType, media.tmdbId, media.mediaType === "tv" ? selected : null, chosen());
       media.status = 2;
       toast(t("request.sent", { title: media.title }));
       close();
@@ -110,6 +168,42 @@
             {/each}
           </div>
         {/if}
+      {/if}
+
+      {#if choices.server || choices.profile || choices.folder}
+        <strong class="advanced">{t("request.advanced")}</strong>
+        <div class="fields">
+          {#if choices.server}
+            <label class="field">
+              <span>{t("requests.edit.server")}</span>
+              <select value={serverId} onchange={(e) => changeServer(Number(e.currentTarget.value))}>
+                {#each servers as s (s.id)}
+                  <option value={s.id}>{s.id === defaultServer ? t("requests.edit.default", { name: s.name }) : s.name}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+          {#if choices.profile && options}
+            <label class="field">
+              <span>{t("requests.edit.profile")}</span>
+              <select bind:value={profileId}>
+                {#each options.profiles as p (p.id)}
+                  <option value={p.id}>{p.id === options.activeProfileId ? t("requests.edit.default", { name: p.name }) : p.name}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+          {#if choices.folder && options}
+            <label class="field wide">
+              <span>{t("requests.edit.folder")}</span>
+              <select bind:value={rootFolder}>
+                {#each options.rootFolders as f (f.path)}
+                  <option value={f.path}>{f.freeSpace !== null ? t("requests.edit.freeSpace", { path: f.path, size: bytes(f.freeSpace, locale) }) : f.path}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
+        </div>
       {/if}
 
       {#if error}<ErrorCard message={error} />{/if}
@@ -190,7 +284,42 @@
     gap: 4px;
   }
 
-  label {
+  .advanced {
+    display: block;
+    margin: 18px 0 10px;
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .field.wide {
+    grid-column: 1 / -1;
+  }
+
+  .field span {
+    color: var(--text-dim);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .field select {
+    width: 100%;
+  }
+
+  :global(html.phone) .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .seasons label {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -198,15 +327,15 @@
     border-radius: 6px;
   }
 
-  label:hover:not(.locked) {
+  .seasons label:hover:not(.locked) {
     background: var(--bg-hover);
   }
 
-  label.locked {
+  .seasons label.locked {
     opacity: 0.6;
   }
 
-  label span:nth-of-type(1) {
+  .seasons label span:nth-of-type(1) {
     flex: 1;
   }
 

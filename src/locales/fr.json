@@ -865,6 +865,7 @@
     "added": "Sous-titres ajoutés"
   },
   "request": {
+    "advanced": "Options avancées",
     "sent": "Demande envoyée : {{title}}",
     "title": "Demander « {{title}} »",
     "loadingSeasons": "Chargement des saisons…",
