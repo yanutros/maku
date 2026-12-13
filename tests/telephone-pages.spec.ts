@@ -145,8 +145,8 @@ test("téléphone : Télécharger est rond, sur la ligne des autres boutons, et 
   await ouvrir(page, info, "serie&android");
   const telecharger = page.getByRole("button", { name: "Télécharger la série" });
   await expect(telecharger).toBeVisible();
-  // Sous « Lire », une seule ligne : la bande-annonce, « vu », « ⋮ » et Télécharger.
-  const hauts = await page.locator(".actions > .btn:not(.primary), .actions .download > .btn").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  // Une seule ligne pour les petits boutons : la bande-annonce, « vu », « ⋮ » et Télécharger.
+  const hauts = await page.locator(".actions .side > .btn, .actions .download > .btn").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(hauts.length).toBeGreaterThanOrEqual(4);
   expect(Math.max(...hauts) - Math.min(...hauts)).toBeLessThanOrEqual(1);
   // La bande-annonce y est ronde, sans son texte, comme ses voisins.

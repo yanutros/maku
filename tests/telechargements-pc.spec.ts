@@ -124,7 +124,7 @@ test("ordinateur : Télécharger est un bouton rond, le dernier de la rangée, �
   await expect(telecharger).toHaveClass(/round/);
   await expect(telecharger).toHaveText("");
   // Dernier de la rangée, à droite des autres boutons ronds, et de leur taille.
-  await expect(page.locator(".actions > :last-child")).toHaveClass(/download/);
+  await expect(page.locator(".actions .side > :last-child")).toHaveClass(/download/);
   const plus = (await page.locator(".actions").getByRole("button", { name: "Plus d'actions" }).boundingBox())!;
   const rond = (await telecharger.boundingBox())!;
   expect(rond.x).toBeGreaterThan(plus.x + plus.width - 1);

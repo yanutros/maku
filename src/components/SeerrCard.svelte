@@ -6,6 +6,7 @@
   let { media }: { media: SeerrMedia } = $props();
 
   const label = $derived(seerrStatusLabel(media.status));
+  const type = $derived(media.mediaType === "movie" ? t("common.c1.movie") : t("common.c1.show"));
   // À demander seulement si rien n'est encore demandé : en cours, partiellement disponible (série) ou
   // disponible, la demande est déjà faite.
   const requestable = $derived(media.status === 0 || media.status === 1);
@@ -18,7 +19,7 @@
 <div class="card">
   <div class="img">
     {#if media.poster}<img src={media.poster} alt="" loading="lazy" />{/if}
-    <span class="type">{media.mediaType === "movie" ? t("common.c1.movie") : t("common.c1.show")}</span>
+    <span class="type">{type}</span>
     {#if label}
       <span class="badge status" class:ok={media.status === 5} class:info={media.status !== 5}>{label}</span>
     {/if}
@@ -36,7 +37,8 @@
   </div>
   <button class="meta" onclick={open} tabindex="-1">
     <span class="title">{media.title}</span>
-    <span class="sub muted">{media.year ?? ""}</span>
+    <!-- Téléphone : l'affiche est trop étroite pour deux pastilles ; le genre de titre passe ici, après l'année. -->
+    <span class="sub muted">{media.year ?? ""}<span class="sub-type">{media.year ? " · " : ""}{type}</span></span>
   </button>
 </div>
 
@@ -87,6 +89,24 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     backdrop-filter: blur(6px);
+  }
+
+  .sub-type {
+    display: none;
+  }
+
+  /* Téléphone : une seule pastille par affiche. Avec un statut, il prend toute la largeur (il était coupé à côté
+     du genre de titre), et le genre s'écrit sous le titre. */
+  :global(html.phone) .img:has(.status) .type {
+    display: none;
+  }
+
+  :global(html.phone) .status {
+    max-width: calc(100% - 12px);
+  }
+
+  :global(html.phone) .img:has(.status) + .meta .sub-type {
+    display: inline;
   }
 
   /* Toute la jaquette ouvre la fiche ; au survol, le synopsis apparaît en bas. */

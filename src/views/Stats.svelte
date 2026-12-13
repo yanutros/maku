@@ -919,6 +919,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Téléphone : le temps d'écran sur toute la largeur, les deux autres chiffres côte à côte dessous. */
+  :global(html.phone) .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  :global(html.phone) .kpi {
+    padding: 14px 16px;
+  }
+
+  :global(html.phone) .kpi:first-child {
+    grid-column: 1 / -1;
+  }
+
+  :global(html.phone) .kpi-value {
+    margin-top: 10px;
+    font-size: 32px;
+  }
+
   :global(html.phone) .bento {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;

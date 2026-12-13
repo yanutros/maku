@@ -1,0 +1,275 @@
+// Téléphone : ce qui tient sur une ligne y reste. Sur une fiche, « Lire » et les petits boutons ; dans les demandes,
+// l'état en pastille et les quatre gestes ; sur une affiche à demander, une seule pastille entière ; dans les
+// réglages, l'interrupteur à droite de son libellé ; au tableau de bord, l'appareil et le bouton d'arrêt ; dans les
+// stats, les trois chiffres du haut.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { appareil, ouvrir } from "./outils";
+
+type Boite = { x: number; y: number; w: number; h: number; r: number; b: number; cy: number };
+
+/** Les boîtes des éléments visibles, arrondies au pixel. */
+const boites = (loc: Locator): Promise<Boite[]> =>
+  loc.evaluateAll((els) =>
+    els
+      .map((el) => el.getBoundingClientRect())
+      .filter((b) => b.width > 0 && b.height > 0)
+      .map((b) => ({ x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right), b: Math.round(b.bottom), cy: Math.round(b.top + b.height / 2) })),
+  );
+
+const nav = (page: Page, code: string) =>
+  page.evaluate(async (code) => {
+    const nav = await import("/src/lib/nav.svelte.ts");
+    return new Function("nav", code)(nav);
+  }, code);
+
+const largeur = (page: Page) => page.evaluate(() => innerWidth);
+
+test("téléphone : sur une fiche, « Lire » et les petits boutons sont sur une ligne", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "fiche");
+  const [lire] = await boites(page.locator(".actions .btn.primary"));
+  const petits = await boites(page.locator(".actions .side .btn"));
+  expect(petits.length).toBeGreaterThanOrEqual(3);
+  // Une seule ligne : tous les boutons au même niveau, « Lire » à gauche et plus large que les autres réunis.
+  expect(new Set([lire, ...petits].map((b) => b.cy)).size).toBe(1);
+  expect(lire.r).toBeLessThan(petits[0].x);
+  expect(lire.w).toBeGreaterThan(150);
+  // La rangée va d'un bord à l'autre de la fiche, sans dépasser de l'écran.
+  const [rangee] = await boites(page.locator(".actions"));
+  expect(lire.x).toBe(rangee.x);
+  expect(petits.at(-1)!.r).toBe(rangee.r);
+  expect(rangee.r).toBeLessThanOrEqual(await largeur(page));
+  // Les petits boutons gardent leur taille de bouton rond, à 10 px l'un de l'autre.
+  expect(petits.slice(1).map((b, i) => b.x - petits[i].r)).toEqual(petits.slice(1).map(() => 10));
+  expect(new Set(petits.map((b) => `${b.w}x${b.h}`))).toEqual(new Set(["44x44"]));
+});
+
+test("téléphone : quand ils ne tiennent pas à côté de « Lire », les petits boutons passent tous dessous", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  // Un téléphone étroit, un libellé long (« Reprendre S1 · E4 ») et un bouton de plus (Télécharger).
+  await page.setViewportSize({ width: 320, height: 800 });
+  await ouvrir(page, info, "serie&android");
+  const [lire] = await boites(page.locator(".actions .btn.primary"));
+  const petits = await boites(page.locator(".actions .side").locator(".btn.round, .trailer"));
+  expect(petits.length).toBeGreaterThanOrEqual(4);
+  const [rangee] = await boites(page.locator(".actions"));
+  // « Lire » prend toute la largeur ; dessous, les petits boutons restent ensemble sur une ligne, jamais un seul.
+  expect([lire.x, lire.r]).toEqual([rangee.x, rangee.r]);
+  expect(new Set(petits.map((b) => b.cy)).size).toBe(1);
+  expect(petits[0].y).toBeGreaterThanOrEqual(lire.b);
+  expect(petits.at(-1)!.r).toBeLessThanOrEqual(await largeur(page));
+  // Le libellé de « Lire » n'est pas coupé.
+  expect(await page.locator(".actions .btn.primary").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("téléphone : « Reprendre S1 · E4 » tient à côté de trois petits boutons", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  // Largeur d'un téléphone courant (412 px) : le libellé long tient encore sur la ligne des boutons.
+  await ouvrir(page, info, "serie");
+  const [lire] = await boites(page.locator(".actions .btn.primary"));
+  const petits = await boites(page.locator(".actions .side .btn"));
+  expect(petits.length).toBe(3);
+  expect(new Set([lire, ...petits].map((b) => b.cy)).size).toBe(1);
+  expect(await page.locator(".actions .btn.primary").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("téléphone : une collection, sans petits boutons, garde « Lire » sur toute la largeur", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "films");
+  await page.getByRole("tab", { name: "Collections" }).or(page.getByRole("button", { name: "Collections" })).first().click();
+  await page.getByText("Soirées d'été").first().click();
+  await expect(page.locator(".actions")).toBeVisible();
+  // Le groupe vide ne prend aucune place dans la rangée.
+  expect(await boites(page.locator(".actions .side"))).toEqual([]);
+  expect(await page.locator(".actions .side").evaluate((el) => getComputedStyle(el).display)).toBe("none");
+  const [rangee] = await boites(page.locator(".actions"));
+  const lire = await boites(page.locator(".actions .btn.primary"));
+  expect(lire.length).toBe(1);
+  expect([lire[0].x, lire[0].r]).toEqual([rangee.x, rangee.r]);
+});
+
+test("ordinateur et télé : les boutons d'une fiche gardent leur rangée", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "ordinateur et télé");
+  await ouvrir(page, info, "fiche");
+  // Le groupe des petits boutons n'a pas de boîte : chaque bouton reste un élément de la rangée, à 12 px du voisin.
+  expect(await page.locator(".actions .side").evaluate((el) => getComputedStyle(el).display)).toBe("contents");
+  const tous = await boites(page.locator(".actions > .btn, .actions .side > .btn"));
+  expect(tous.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(tous.map((b) => b.cy)).size).toBe(1);
+  expect(tous.slice(1).map((b, i) => b.x - tous[i].r)).toEqual(tous.slice(1).map(() => 12));
+});
+
+for (const width of [375, 340]) {
+  test(`téléphone (${width} px) : une demande a son état en pastille et ses quatre gestes sur une ligne`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "telephone", "téléphone");
+    await page.setViewportSize({ width, height: 800 });
+    await ouvrir(page, info, "demandes-admin&admin");
+    const carte = page.locator(".req", { hasText: "Ondes Courtes" }).first();
+    await expect(carte).toBeVisible();
+    const [boite] = await boites(carte);
+    const gestes = await boites(carte.locator(".actions .btn"));
+    // Approuver, Refuser, Modifier, Supprimer : une seule ligne, dans la carte.
+    expect(gestes.length).toBe(4);
+    expect(new Set(gestes.map((b) => b.y)).size).toBe(1);
+    expect(gestes.at(-1)!.r).toBeLessThanOrEqual(boite.r);
+    // Modifier et Supprimer : l'icône seule, mais toujours nommés pour un lecteur d'écran.
+    expect(gestes.slice(2).map((b) => b.w)).toEqual([40, 40]);
+    await expect(carte.getByRole("button", { name: "Modifier" })).toBeVisible();
+    await expect(carte.getByRole("button", { name: "Supprimer" })).toBeVisible();
+    expect(await carte.locator(".opt-label, .del-label").evaluateAll((els) => els.map((el) => getComputedStyle(el).display))).toEqual(["none", "none"]);
+    // Approuver et Refuser gardent leur texte en entier.
+    expect(await carte.locator(".actions .btn").evaluateAll((els) => els.slice(0, 2).map((el) => el.scrollWidth <= el.clientWidth))).toEqual([true, true]);
+    // L'état : une pastille dans le coin de la carte, au niveau de la première ligne, sans recouvrir le texte.
+    const [etat] = await boites(carte.locator(".state"));
+    const [titre] = await boites(carte.locator(".title"));
+    const mots = await boites(carte.locator(".kicker > *"));
+    expect(etat.h).toBe(22);
+    expect(etat.w).toBeLessThan(110);
+    expect(etat.b).toBeLessThanOrEqual(titre.y);
+    expect(etat.r).toBeGreaterThan(boite.r - 20);
+    expect(Math.max(...mots.map((b) => b.r))).toBeLessThanOrEqual(etat.x);
+    expect(etat.b).toBeLessThan(gestes[0].y);
+    // L'état et les gestes restent au-dessus de l'image de fond de la carte, comme le texte.
+    expect(await carte.locator(".state, .actions, .info").evaluateAll((els) => els.map((el) => getComputedStyle(el).zIndex))).toEqual(["1", "1", "1"]);
+  });
+}
+
+test("ordinateur : une demande garde son état et ses boutons en colonne à droite", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await ouvrir(page, info, "demandes-admin&admin");
+  const carte = page.locator(".req", { hasText: "Ondes Courtes" }).first();
+  const [etat] = await boites(carte.locator(".state"));
+  const gestes = await boites(carte.locator(".actions .btn"));
+  expect(etat.h).toBe(36);
+  expect(gestes[0].y).toBeGreaterThanOrEqual(etat.b);
+  // « Modifier » garde son texte.
+  expect(await carte.locator(".opt-label").evaluate((el) => getComputedStyle(el).display)).not.toBe("none");
+});
+
+test("téléphone : une affiche à demander n'a qu'une pastille, entière", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "decouvrir");
+  const avec = page.locator(".card:has(.status)");
+  const sans = page.locator(".card:has(.type):not(:has(.status))");
+  await expect(avec.first()).toBeVisible();
+  await expect(sans.first()).toBeVisible();
+  // Avec un statut : il s'affiche en entier, et le genre de titre s'écrit après l'année, sous le titre.
+  const etats = await avec.locator(".status").evaluateAll((els) => els.slice(0, 6).map((el) => ({ texte: el.textContent, coupe: el.scrollWidth > el.clientWidth })));
+  expect(etats.filter((e) => e.coupe)).toEqual([]);
+  expect(etats.map((e) => e.texte)).toContain("Disponible");
+  expect(await avec.locator(".type").evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== "none").length)).toBe(0);
+  expect(await avec.first().locator(".sub").evaluate((el) => (el as HTMLElement).innerText)).toMatch(/^\d{4} · (Film|Série)$/);
+  // Sans statut : la pastille du genre reste sur l'affiche, et la ligne du dessous ne le répète pas.
+  await expect(sans.first().locator(".type")).toBeVisible();
+  expect(await sans.first().locator(".sub").evaluate((el) => (el as HTMLElement).innerText)).toMatch(/^\d{4}$/);
+});
+
+test("ordinateur : une affiche à demander garde ses deux pastilles", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await ouvrir(page, info, "decouvrir");
+  const avec = page.locator(".card:has(.status)").first();
+  await expect(avec.locator(".type")).toBeVisible();
+  expect(await avec.locator(".sub").evaluate((el) => (el as HTMLElement).innerText)).toMatch(/^\d{4}$/);
+});
+
+test("téléphone : dans les réglages, l'interrupteur d'une note est à droite de son libellé", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  // 375 px : à côté de la pastille du site, il ne restait pas la place de l'interrupteur.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await ouvrir(page, info, "reglages-interface");
+  const lignes = page.locator(".settings label.line:has(.rating-logo)");
+  await lignes.first().scrollIntoViewIfNeeded();
+  const n = await lignes.count();
+  expect(n).toBeGreaterThanOrEqual(4);
+  for (let i = 0; i < n; i++) {
+    const [ligne] = await boites(lignes.nth(i));
+    const [texte] = await boites(lignes.nth(i).locator(".line-text"));
+    const [bouton] = await boites(lignes.nth(i).locator(".switch"));
+    // Sur la même ligne que le texte, à sa droite, dans la carte.
+    expect(bouton.x, `ligne ${i}`).toBeGreaterThanOrEqual(texte.r);
+    expect(Math.abs(bouton.cy - ligne.cy), `ligne ${i}`).toBeLessThanOrEqual(1);
+    expect(bouton.r, `ligne ${i}`).toBeLessThanOrEqual(ligne.r);
+    // Le libellé garde de la place : il se replie au lieu d'être écrasé.
+    expect(texte.w, `ligne ${i}`).toBeGreaterThan(150);
+  }
+});
+
+for (const [width, vue, boutons] of [
+  [375, "vide&admin", 1],
+  [340, "vide&admin", 1],
+  // Assez large pour que les puces tiennent sur une ligne : le bouton reste à leur hauteur.
+  [520, "vide&admin", 1],
+  // Jellyfin : un bouton « Message » en plus de l'arrêt.
+  [375, "vide&plugin&admin", 2],
+] as const) {
+  test(`téléphone (${width} px, ${vue}) : au tableau de bord, l'appareil d'une lecture et ses boutons sont sur la même ligne`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "telephone", "téléphone");
+    await page.setViewportSize({ width, height: 800 });
+    await ouvrir(page, info, vue);
+    await nav(page, `nav.go({ name: "admin", page: "dashboard" });`);
+    await expect(page.locator(".session").first()).toBeVisible();
+    const cartes = await page.locator(".session").count();
+    expect(cartes).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < cartes; i++) await lecture(page, page.locator(".session").nth(i), boutons);
+  });
+}
+
+async function lecture(page: Page, carte: Locator, boutons: number) {
+  {
+  const [boite] = await boites(carte);
+  const [affiche] = await boites(carte.locator(".poster"));
+  const [qui] = await boites(carte.locator(".who"));
+  const [ligne] = await boites(carte.locator(".chips"));
+  const puces = await boites(carte.locator(".chip"));
+  const pied = await boites(carte.locator(".foot .btn"));
+  expect(pied.length).toBe(boutons);
+  const arret = pied.at(-1)!;
+  // La jaquette à gauche du texte ; dessous, les puces partent du bord de la carte, sous la jaquette.
+  expect(affiche.r).toBeLessThan(qui.x);
+  // Jaquette étroite (affiche ou pochette carrée), le titre et la progression à côté d'elle, pas dessous.
+  expect(affiche.w).toBe(64);
+  const [titre] = await boites(carte.locator(".title"));
+  expect(titre.y).toBeLessThan(affiche.b);
+  expect(titre.x).toBe(qui.x);
+  expect(ligne.x).toBe(affiche.x);
+  expect(ligne.y).toBeGreaterThanOrEqual(affiche.b);
+  // Le bouton d'arrêt : l'icône seule, nommée, à droite des puces et à leur hauteur.
+  expect([arret.w, arret.h]).toEqual([36, 36]);
+  await expect(carte.getByRole("button", { name: "Arrêter la lecture" })).toBeVisible();
+  expect(arret.y).toBeGreaterThanOrEqual(ligne.y);
+  expect(arret.b).toBeLessThanOrEqual(ligne.b);
+  expect(Math.max(...puces.map((b) => b.r))).toBeLessThanOrEqual(pied[0].x);
+  expect(arret.r).toBeLessThanOrEqual(boite.r - 10);
+  expect(new Set(pied.map((b) => `${b.w}x${b.h}x${b.y}`)).size).toBe(1);
+  expect(await carte.locator(".foot .label").evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== "none").length)).toBe(0);
+  // Puces sur une seule ligne : elles sont centrées sur le bouton.
+  if (new Set(puces.map((b) => b.y)).size === 1) expect(Math.abs(puces[0].cy - arret.cy)).toBeLessThanOrEqual(1);
+  // Rien sous cette ligne : la carte s'arrête là.
+  expect(boite.b - ligne.b).toBeLessThanOrEqual(14);
+  }
+}
+
+test("téléphone : dans les stats, le temps d'écran sur toute la largeur et les deux autres chiffres côte à côte", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "stats");
+  const [grille] = await boites(page.locator(".kpis"));
+  const cartes = await boites(page.locator(".kpi"));
+  expect(cartes.length).toBe(3);
+  expect([cartes[0].x, cartes[0].r]).toEqual([grille.x, grille.r]);
+  expect(cartes[1].y).toBe(cartes[2].y);
+  expect(cartes[1].y).toBeGreaterThanOrEqual(cartes[0].b);
+  expect(cartes[1].r).toBeLessThan(cartes[2].x);
+  expect(cartes[2].r).toBe(grille.r);
+  // Cartes resserrées : 10 px entre elles, 20 px sous la phrase d'accueil, chiffres de 32 px à 16 px du bord.
+  expect(cartes[2].x - cartes[1].r).toBe(10);
+  expect(cartes[1].y - cartes[0].b).toBe(10);
+  const [phrase] = await boites(page.locator(".hero-body .lead"));
+  expect(grille.y - phrase.b).toBe(20);
+  const [chiffre] = await boites(page.locator(".kpi-value").first());
+  const [haut] = await boites(page.locator(".kpi-top").first());
+  expect([chiffre.h, chiffre.x - cartes[0].x, chiffre.y - haut.b, haut.y - cartes[0].y]).toEqual([32, 17, 10, 15]);
+  // Aucun chiffre ni libellé ne déborde de sa carte.
+  expect(await page.locator(".kpi-value, .kpi-top").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length)).toBe(0);
+  // Les trois chiffres tiennent en deux rangées : moins de 280 px de haut (trois cartes empilées en prenaient 420).
+  expect(grille.h).toBeLessThan(280);
+});

@@ -648,6 +648,9 @@
               {t("item.playTitle", { title: nextUp.title })}
             </button>
           {/if}
+          <!-- Les petits boutons, groupés : sur téléphone ils restent ensemble, à droite de « Lire » s'ils y tiennent
+               tous, sinon tous sur la ligne du dessous (jamais un bouton seul à la ligne). -->
+          <div class="side">
           {#if !collection && (view.kind === "movie" || view.kind === "show")}
             <button class="btn big trailer" disabled={trailerBusy} onclick={openTrailer} title={t("item.trailer")} aria-label={t("item.trailer")}>
               <Icon name="film" size={18} />
@@ -728,6 +731,7 @@
           {:else if canDownload() && item.kind === "show" && children.length}
             <DownloadButton {item} loadEpisodes={showEpisodes} round />
           {/if}
+          </div>
         </div>
         {#if trailerMissing}<p class="muted small no-trailer">{t("item.noTrailer")}</p>{/if}
 
@@ -1004,6 +1008,11 @@
     height: 50px;
   }
 
+  /* Hors téléphone, le groupe des petits boutons ne change rien à la rangée. */
+  .side {
+    display: contents;
+  }
+
   /* Le bouton « Télécharger » (un autre composant) prend la même hauteur. */
   .actions {
     --action-height: 50px;
@@ -1242,13 +1251,24 @@
 
   :global(html.phone) .actions {
     flex-wrap: wrap;
+    align-self: stretch;
     gap: 10px;
     margin-top: 18px;
     --action-height: 44px;
   }
 
-  /* Téléphone : sous « Lire », une seule rangée de boutons ronds (la bande-annonce aussi, sans son texte), pour que
-     « Télécharger » y tienne avec les autres. */
+  /* Téléphone : les boutons ronds (la bande-annonce aussi, sans son texte) restent groupés. Ils se placent à droite
+     de « Lire », qui prend la place restante ; s'ils n'y tiennent pas tous, le groupe entier passe dessous. */
+  :global(html.phone) .actions .side {
+    display: flex;
+    flex: none;
+    gap: 10px;
+  }
+
+  :global(html.phone) .actions .side:not(:has(*)) {
+    display: none;
+  }
+
   :global(html.phone) .actions .btn.round.big,
   :global(html.phone) .actions :global(.download > .btn.round),
   :global(html.phone) .actions .trailer {
@@ -1270,7 +1290,7 @@
   }
 
   :global(html.phone) .actions .btn.primary {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
   }
 
   :global(html.phone) .summary {

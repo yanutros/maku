@@ -141,7 +141,7 @@
               {#if r.status === 1}
                 <button class="btn primary" disabled={busy === r.id} onclick={() => approve(r)}><Icon name="check" size={16} /> {t("requests.approve")}</button>
                 <button class="btn" disabled={busy === r.id} onclick={() => decline(r)}><Icon name="x" size={16} /> {t("requests.decline")}</button>
-                <button class="btn" disabled={busy === r.id} onclick={() => (editing = r)}><Icon name="edit" size={16} /> {t("requests.edit.open")}</button>
+                <button class="btn" disabled={busy === r.id} onclick={() => (editing = r)} aria-label={t("requests.edit.open")} title={t("requests.edit.open")}><Icon name="edit" size={16} /> <span class="opt-label">{t("requests.edit.open")}</span></button>
               {:else if r.status === 4}
                 <button class="btn primary" disabled={busy === r.id} onclick={() => retry(r)}><Icon name="restart" size={16} /> {t("requests.retry")}</button>
               {/if}
@@ -424,7 +424,8 @@
     margin: 18px 0 8px;
   }
 
-  /* Téléphone (et fenêtre étroite) : l'affiche et le texte, puis l'état et les gestes dessous, sur toute la largeur. */
+  /* Téléphone (et fenêtre étroite) : l'affiche et le texte, l'état en pastille dans le coin de la carte, puis les
+     gestes sur une seule ligne dessous (Modifier et Supprimer réduits à leur icône). */
   @media (max-width: 760px) {
     .req {
       grid-template-columns: auto 1fr;
@@ -436,17 +437,61 @@
       width: 64px;
     }
 
+    /* L'état et les gestes se placent chacun dans la grille de la carte. */
     .side {
-      grid-column: 1 / -1;
-      grid-template-columns: 1fr;
+      display: contents;
+    }
+
+    .poster,
+    .info,
+    .state {
+      grid-row: 1;
+    }
+
+    .info {
+      grid-column: 2;
+    }
+
+    .state {
+      position: relative;
+      z-index: 1;
+      grid-column: 2;
+      align-self: start;
+      justify-self: end;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 11px;
     }
 
     .actions {
+      position: relative;
+      z-index: 1;
+      grid-column: 1 / -1;
       justify-content: stretch;
     }
 
+    /* Une seule ligne (sauf la confirmation de suppression, qui a une phrase devant ses boutons). */
+    .actions:not(:has(.confirm)) {
+      flex-wrap: nowrap;
+    }
+
+    /* Marges resserrées : Approuver et Refuser gardent leur texte entier à côté des deux icônes, même sur 340 px. */
     .actions .btn {
       flex: 1 1 auto;
+      padding: 0 8px;
+    }
+
+    .actions .btn:has(.opt-label),
+    .actions .btn.ghost-danger {
+      flex: none;
+      width: 40px;
+      padding: 0;
+    }
+
+    .opt-label,
+    .del-label {
+      display: none;
     }
 
     .title {

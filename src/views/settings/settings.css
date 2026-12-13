@@ -801,3 +801,8 @@ html.phone .settings .qr-open {
 html.phone .settings .invite-fields {
   grid-template-columns: minmax(0, 1fr);
 }
+/* Téléphone : l'interrupteur reste à droite de son libellé, qui se replie s'il est long, au lieu de passer dessous
+   (la largeur minimale du texte ne laissait pas de place à l'interrupteur à côté d'une pastille de site). */
+html.phone .settings .line:has(> .switch) .line-text {
+  min-width: 0;
+}

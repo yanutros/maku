@@ -162,9 +162,9 @@
           {#if s.sessionId}
             <div class="foot">
               {#if jellyfin}
-                <button class="btn message" onclick={() => ((stopping = s), (messaging = true), (reason = ""))}><Icon name="message" size={15} /> {t("dashboard.message")}</button>
+                <button class="btn message" onclick={() => ((stopping = s), (messaging = true), (reason = ""))} aria-label={t("dashboard.message")} title={t("dashboard.message")}><Icon name="message" size={15} /> <span class="label">{t("dashboard.message")}</span></button>
               {/if}
-              <button class="btn stop" onclick={() => ((stopping = s), (messaging = false), (reason = ""))}><Icon name="x" size={15} /> {t("dashboard.stop")}</button>
+              <button class="btn stop" onclick={() => ((stopping = s), (messaging = false), (reason = ""))} aria-label={t("dashboard.stop")} title={t("dashboard.stop")}><Icon name="x" size={15} /> <span class="label">{t("dashboard.stop")}</span></button>
             </div>
           {/if}
         </div>
@@ -425,6 +425,60 @@
     background: #ffffff0f;
     color: var(--text-dim);
     font-size: 12px;
+  }
+
+  /* Téléphone : la jaquette à gauche de l'utilisateur, du titre et de la progression ; dessous, sur toute la largeur
+     de la carte, l'appareil et le mode de lecture, avec les boutons réduits à leur icône sur la même ligne. */
+  :global(html.phone) .session {
+    position: relative;
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 0 12px;
+    padding: 12px;
+  }
+
+  :global(html.phone) .poster {
+    grid-row: 1 / span 6;
+    width: 64px;
+  }
+
+  :global(html.phone) .body {
+    display: contents;
+  }
+
+  :global(html.phone) .body > .chips {
+    grid-column: 1 / -1;
+    min-height: 36px;
+    align-content: center;
+    margin-top: 12px;
+  }
+
+  :global(html.phone) .session:has(.foot) .chips {
+    padding-right: 46px;
+  }
+
+  :global(html.phone) .session:has(.message) .chips {
+    padding-right: 92px;
+  }
+
+  :global(html.phone) .body > .foot {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+  }
+
+  :global(html.phone) .foot .btn {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  :global(html.phone) .foot .label {
+    display: none;
   }
 
   .who {
