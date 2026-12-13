@@ -50,7 +50,10 @@
     margin: -10px -10px 0;
   }
 
+  /* align-self : un bouton centre son contenu dans la hauteur de la rangée ; sans lui, le portrait d'un acteur au nom
+     court descendait par rapport à celui d'un voisin dont le nom ou le rôle prend deux lignes. */
   .person {
+    align-self: start;
     padding: 0;
     border: none;
     background: none;

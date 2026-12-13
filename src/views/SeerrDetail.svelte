@@ -540,6 +540,13 @@
     }
   }
 
+  /* Téléphone : les portraits à la taille de ceux d'une fiche de la bibliothèque. À 120 px, ils étaient plus larges
+     que leur colonne et se touchaient. */
+  :global(html.phone) .avatar {
+    width: 88px;
+    height: 88px;
+  }
+
   /* ---------- Téléphone : tout s'empile, en pleine largeur ---------- */
 
   :global(html.phone) .head {
