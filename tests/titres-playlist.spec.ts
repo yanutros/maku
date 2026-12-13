@@ -25,7 +25,15 @@ test("téléphone : les titres d'une playlist sont aérés, le titre puis l'arti
   const [l, img, t, a, dots] = [(await ligne.boundingBox())!, await b("img"), await b(".t"), await b(".a"), await b(".dots")];
   expect(img.width).toBe(52);
   expect(img.height).toBe(52);
-  expect(Math.abs(img.x - l.x)).toBeLessThan(1);
+  const liste = (await page.locator(".tracks").boundingBox())!;
+  expect(Math.abs(img.x - liste.x)).toBeLessThan(1);
+  // Le cadre de la ligne (touchée, ou en cours de lecture) déborde de 8 px de chaque côté : il ne s'arrête pas pile
+  // sur la pochette, ni sur le bouton « ⋮ », et reste dans l'écran.
+  expect(Math.round(img.x - l.x)).toBe(8);
+  expect(Math.round(l.x + l.width - (dots.x + dots.width))).toBe(8);
+  expect(l.x).toBeGreaterThanOrEqual(0);
+  expect(l.x + l.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(t.x).toBeGreaterThanOrEqual(img.x + img.width + 12);
   expect(a.y).toBeGreaterThanOrEqual(t.y + t.height);
   expect(Math.abs(a.x - t.x)).toBeLessThan(1);

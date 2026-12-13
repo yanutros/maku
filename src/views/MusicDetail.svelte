@@ -603,6 +603,13 @@
     display: none;
   }
 
+  /* Le cadre de la ligne touchée ou en cours déborde de 8 px de chaque côté : la pochette reste au bord de la page,
+     sans que le cadre s'arrête pile sur elle. */
+  :global(html.phone) .covers .row:not(.header) {
+    margin: 0 -8px;
+    padding: 0 8px;
+  }
+
   :global(html.phone) .covers .track,
   :global(html.phone) .covers .track.artists {
     grid-template-columns: minmax(0, 1fr);
