@@ -1276,7 +1276,12 @@ function handle(cmd: string, a: Args): unknown {
     }
     // `&fusion` : compte fusionné dans Tracearr (ses lectures de tous ses serveurs).
     case "tracearr_dashboard":
-      return { ...dashboard, merged: new URLSearchParams(location.search).has("fusion") };
+      // `&sansfond` : aucune image pour le fond d'ambiance de la page.
+      return {
+        ...dashboard,
+        merged: new URLSearchParams(location.search).has("fusion"),
+        ...(new URLSearchParams(location.search).has("sansfond") ? { topTitles: dashboard.topTitles.map((x) => ({ ...x, poster: null })), bingeArt: null } : {}),
+      };
     case "kavita_configure":
       kavitaUrl = String(a.url ?? "").trim() ? String(a.url).trim().replace(/\/home$/, "") : null;
       return kavitaUrl;

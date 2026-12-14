@@ -254,6 +254,12 @@
     display: none;
   }
 
+  /* Mes statistiques ont un fond d'ambiance sur toute la fenêtre : la page s'y fond elle-même (voir Stats), un
+     dégradé vers la couleur unie du fond y ferait une bande sombre. */
+  :global(main:has(.backdrop-fade)) .dock::before {
+    display: none;
+  }
+
   .bar {
     position: relative;
     display: grid;

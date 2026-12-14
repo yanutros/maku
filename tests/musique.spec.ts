@@ -1,6 +1,6 @@
 // Musique : boutons Aléatoire et Répéter du lecteur, « Écouter tout » et « Mix of Three » dans l'onglet Playlists.
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir, retour, touche } from "./outils";
+import { appareil, pixel, ouvrir, retour, touche } from "./outils";
 
 test("lecteur : Aléatoire mélange la suite, Répéter passe de la file au titre puis à rien", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "lecteur intégré (la démo n'a pas mpv)");
@@ -167,4 +167,74 @@ test("barre de musique : la page se fond au-dessus d'elle au lieu d'être coupé
   expect(dernier[1]).not.toMatch(/rgba|\/|color-mix/);
   expect(b.haut + Number(dernier[2])).toBeLessThanOrEqual(b.page + 0.5);
   expect(b.flou).toBe("none");
+});
+
+test("barre de musique : sur Mes statistiques, la page se fond dans le fond d'ambiance, sans bande sombre", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "la barre de l'ordinateur ; au téléphone elle flotte sur la page");
+  await ouvrir(page, info, "ecoute");
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = false;
+    (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "stats" });
+  });
+  await expect(page.locator(".top img").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // Le dégradé de la barre vers la couleur unie du fond n'est pas posé : il ferait une bande sombre sur le fond coloré.
+  expect(await page.locator(".dock").evaluate((d) => getComputedStyle(d, "::before").display)).toBe("none");
+  // À sa place, une copie du fond d'ambiance collée au bas de la page, de plus en plus opaque.
+  const fondu = page.locator(".backdrop-fade");
+  const mesures = () =>
+    page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const [f, zone, copie, fond] = [r(".backdrop-fade"), r("main .content"), r(".backdrop-fade .ambient"), r(".backdrop .ambient")];
+      const st = getComputedStyle(document.querySelector(".backdrop-fade")!);
+      return { clics: st.pointerEvents, hauteurPage: document.querySelector("main .content")!.scrollHeight, haut: f.top, bas: f.bottom, largeur: f.width, coupe: zone.bottom, zone: zone.width, masque: st.maskImage || st.webkitMaskImage, memeFond: [copie.x, copie.y, copie.width, copie.height].join() === [fond.x, fond.y, fond.width, fond.height].join(), barre: r(".dock .bar").top };
+    });
+  await expect(fondu).toBeVisible();
+  // Une affiche du Top 10 à cheval sur le bas de la page, rendue toute blanche pour trancher sur le fond.
+  await page.evaluate(() => {
+    const zone = document.querySelector("main .content")!;
+    const image = document.querySelector<HTMLElement>(".top img")!;
+    image.style.filter = "brightness(0) invert(1)";
+    const img = image.getBoundingClientRect();
+    zone.scrollTop += img.top + img.height / 2 - zone.getBoundingClientRect().bottom;
+  });
+  const m = await mesures();
+  expect([m.bas, m.bas - m.haut]).toEqual([m.coupe, 18]);
+  expect(m.masque).toContain("linear-gradient(rgba(0, 0, 0, 0)");
+  expect(m.memeFond).toBe(true);
+  // Elle ne prend ni place dans la page, ni les clics.
+  expect(m.clics).toBe("none");
+  await fondu.evaluate((e) => (e.style.display = "none"));
+  expect(await page.evaluate(() => document.querySelector("main .content")!.scrollHeight)).toBe(m.hauteurPage);
+  await fondu.evaluate((e) => (e.style.display = ""));
+  expect(m.barre - m.coupe).toBe(8);
+  const affiche = (await page.locator(".top img").first().boundingBox())!;
+  expect(affiche.y).toBeLessThan(m.coupe - 40);
+  expect(affiche.y + affiche.height).toBeGreaterThan(m.coupe + 20);
+  const proche = (a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+  const x = Math.round(affiche.x + affiche.width / 2);
+  // Sous l'affiche : au ras de la coupe, la page a la couleur du fond qu'on voit juste dessous, entre elle et la barre.
+  const [dessus, dessous, plusHaut] = [await pixel(page, x, m.coupe - 1), await pixel(page, x, m.coupe + 3), await pixel(page, x, m.coupe - 30)];
+  expect(proche(dessus, dessous)).toBeLessThanOrEqual(20);
+  // L'affiche, elle, est bien là un peu plus haut : c'est elle qui s'éteint.
+  expect(proche(plusHaut, dessous)).toBeGreaterThan(120);
+  // Dans la marge de la page, sans rien devant le fond : aucune bande, la couleur ne change pas à la coupe.
+  const marge = Math.round(affiche.x - 60);
+  expect(proche(await pixel(page, marge, m.coupe - 3), await pixel(page, marge, m.coupe + 3))).toBeLessThanOrEqual(6);
+  // « En cours de lecture » ouverte : elle passe derrière la barre, sans fondu.
+  await page.evaluate(async () => ((await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = true));
+  await expect(fondu).toBeHidden();
+});
+
+test("barre de musique : sur Mes statistiques sans fond d'ambiance, le dégradé ordinaire de la barre reste", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "la barre de l'ordinateur");
+  await ouvrir(page, info, "ecoute&sansfond");
+  await page.evaluate(async () => {
+    (await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = false;
+    (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "stats" });
+  });
+  await expect(page.locator(".top")).toBeVisible();
+  await expect(page.locator(".backdrop .ambient")).toHaveCount(0);
+  await expect(page.locator(".backdrop-fade")).toHaveCount(0);
+  expect(await page.locator(".dock").evaluate((d) => getComputedStyle(d, "::before").display)).not.toBe("none");
 });
