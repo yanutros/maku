@@ -1320,3 +1320,43 @@ test("livre EPUB en cours : la reprise nomme une section, celle d'une BD une pag
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 11 }));
   await expect(page.locator(".page.detail").getByText(/^Reprise : .*, page \d+$/)).toBeVisible();
 });
+
+test("ordinateur : le résumé d'une série tient en quatre lignes, un bouton l'affiche en entier", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "ordinateur ; le téléphone déplie au toucher");
+  await ouvrir(page, info, "accueil&kavita");
+  await ouvrirMangas(page);
+  await page.getByRole("button", { name: "La Lune de Papier" }).first().click();
+  const haut = page.locator(".page.detail .info");
+  const resume = haut.locator("p.summary");
+  const bouton = haut.getByRole("button", { name: "Tout afficher" });
+  await expect(bouton).toBeVisible();
+  await expect(bouton).toHaveAttribute("aria-expanded", "false");
+  const ligne = await resume.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+  const replie = (await resume.boundingBox())!;
+  // Quatre lignes, pas une de plus : le résumé ne descend pas sous la jaquette.
+  expect(replie.height).toBeCloseTo(ligne * 4, 0);
+  const jaquette = (await page.locator(".page.detail .poster, .page.detail .cover").first().boundingBox())!;
+  const b = (await bouton.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(jaquette.y + jaquette.height);
+  // Toute la colonne (de « Manga » au bouton) tient dans la hauteur de la jaquette, bouton collé au texte.
+  const colonne = (await haut.boundingBox())!;
+  expect(colonne.y).toBeGreaterThanOrEqual(jaquette.y);
+  expect(b.y - (replie.y + replie.height)).toBeLessThanOrEqual(2);
+  // Le bouton, sous le texte et à son bord gauche.
+  expect(b.y).toBeGreaterThanOrEqual(replie.y + replie.height);
+  expect(Math.abs(b.x - replie.x)).toBeLessThan(1);
+  expect(await bouton.evaluate((e) => getComputedStyle(e).paddingLeft)).toBe("0px");
+  await bouton.click();
+  const reduire = haut.getByRole("button", { name: "Réduire" });
+  await expect(reduire).toHaveAttribute("aria-expanded", "true");
+  expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(ligne * 9 - 1);
+  await reduire.click();
+  await expect(bouton).toBeVisible();
+  expect((await resume.boundingBox())!.height).toBe(replie.height);
+
+  // Un résumé court : en entier, sans bouton.
+  await page.goBack();
+  await page.getByRole("button", { name: "Le Gardien des Marées" }).first().click();
+  await expect(haut.locator("p.summary")).toHaveText("Une série de démonstration, pour essayer la lecture.");
+  await expect(haut.locator(".summary-more")).toHaveCount(0);
+});

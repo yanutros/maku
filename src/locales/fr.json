@@ -1511,6 +1511,8 @@
     "zoomIn": "Agrandir la page",
     "zoomReset": "Revenir à la page entière",
     "prevShort": "Préc.",
-    "nextShort": "Suiv."
+    "nextShort": "Suiv.",
+    "summaryMore": "Tout afficher",
+    "summaryLess": "Réduire"
   }
 }

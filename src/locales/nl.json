@@ -1511,6 +1511,8 @@
     "zoomIn": "Pagina vergroten",
     "zoomReset": "Terug naar hele pagina",
     "prevShort": "Vorige",
-    "nextShort": "Volgende"
+    "nextShort": "Volgende",
+    "summaryMore": "Alles tonen",
+    "summaryLess": "Minder tonen"
   }
 }

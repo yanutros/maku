@@ -1366,7 +1366,11 @@ function handle(cmd: string, a: Args): unknown {
       const base = series.id * 100;
       return {
         series,
-        summary: "Une série de démonstration, pour essayer la lecture.",
+        // Un résumé long, en plusieurs paragraphes, pour la première série ; court pour les autres.
+        summary:
+          series.id === 11
+            ? Array.from({ length: 9 }, (_, i) => `Chapitre ${i + 1} : une nuit, une lanterne de papier s'envole au-dessus des toits et entraîne avec elle toute une ville endormie.`).join("\n")
+            : "Une série de démonstration, pour essayer la lecture.",
         libraryKind: kavitaLibraries.find((l) => l.id === series.libraryId)?.kind ?? "comic",
         volumes: [
           kavitaVolume(base + 1, "Volume 1", poster(`${series.name} 1`, ""), [kavitaChapter(base + 11, base + 1, "1", 20, 20), kavitaChapter(base + 12, base + 1, "2", 20, 20)]),

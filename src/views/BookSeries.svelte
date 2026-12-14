@@ -57,8 +57,17 @@
 
   const readable = $derived(detail ? detail.series.format !== "unknown" : false);
   const progress = $derived(detail && detail.series.pages > 0 ? Math.min(1, detail.series.pagesRead / detail.series.pages) : 0);
-  /** Téléphone : le résumé tient en quatre lignes, le reste au toucher. */
+  /** Le résumé tient en quatre lignes : le reste au toucher sur téléphone, par un bouton ailleurs. */
   let summaryOpen = $state(false);
+  /** Le résumé replié est coupé : il y a quelque chose à déplier. Mesuré replié seulement, pour garder « Réduire ». */
+  let summaryCut = $state(false);
+  function clamped(node: HTMLElement) {
+    const watcher = new ResizeObserver(() => {
+      if (!summaryOpen) summaryCut = node.scrollHeight > node.clientHeight + 1;
+    });
+    watcher.observe(node);
+    return { destroy: () => watcher.disconnect() };
+  }
   const kindLabel = $derived(detail ? t(`books.kind.${detail.libraryKind}`) : "");
 
   /** Premier chapitre de la série, pour « Lire » quand Kavita ne propose pas de point de reprise. */
@@ -192,7 +201,12 @@
         {#if detail.summary && device.phone}
           <button class="summary" class:open={summaryOpen} aria-expanded={summaryOpen} onclick={() => (summaryOpen = !summaryOpen)}>{detail.summary}</button>
         {:else if detail.summary}
-          <p class="summary">{detail.summary}</p>
+          <p class="summary" class:open={summaryOpen} use:clamped>{detail.summary}</p>
+          {#if summaryCut}
+            <button class="summary-more" aria-expanded={summaryOpen} onclick={() => (summaryOpen = !summaryOpen)}>
+              {summaryOpen ? t("books.summaryLess") : t("books.summaryMore")}
+            </button>
+          {/if}
         {/if}
       </div>
     </div>
@@ -553,28 +567,46 @@
     margin: 0 auto;
   }
 
-  /* Téléphone : le résumé aligné à gauche, quatre lignes, déplié au toucher (comme la fiche d'un film). */
-  button.summary {
+  /* Le résumé : quatre lignes au plus, pour ne pas dépasser la jaquette. Sur téléphone il se déplie au toucher (comme
+     la fiche d'un film) ; ailleurs, un bouton dessous l'affiche en entier. */
+  .summary {
     display: -webkit-box;
-    width: 100%;
-    padding: 0;
     overflow: hidden;
-    border: none;
-    background: none;
-    text-align: left;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 4;
     line-clamp: 4;
   }
 
-  button.summary.open {
+  .summary.open {
     -webkit-line-clamp: unset;
     line-clamp: unset;
   }
 
+  button.summary {
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+  }
+
+  /* Collé au texte, sans marge sous le résumé : sinon la colonne dépasse la jaquette. */
+  .summary-more {
+    margin-top: 2px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .summary-more:hover {
+    text-decoration: underline;
+  }
+
   .summary {
     max-width: 760px;
-    margin-top: 18px;
+    margin: 18px 0 0;
     color: var(--text-dim);
     line-height: 1.55;
     white-space: pre-line;
