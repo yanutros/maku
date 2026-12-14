@@ -129,7 +129,7 @@ test.describe("tableau de bord", () => {
   test("Jellyfin : envoyer un message sans arrêter, puis arrêter une lecture avec un message", async ({ page }, info) => {
     await dashboard(page, info, "&plugin&admin");
     const hugo = page.locator(".session", { hasText: "Hugo" });
-    await expect(hugo.locator(".chip", { hasText: "Lecture directe" })).toBeVisible();
+    await expect(hugo.locator(".meta span").last()).toContainText("Direct");
     await hugo.getByRole("button", { name: "Envoyer un message" }).click();
     const fenetre = page.getByRole("dialog", { name: "Message pour Hugo" });
     await expect(fenetre).toContainText("sans arrêter la lecture");
@@ -183,4 +183,72 @@ test.describe("tableau de bord", () => {
     await page.getByRole("tab", { name: "Utilisateurs" }).click();
     await expect(page.getByText("3 comptes")).toBeVisible();
   });
+});
+
+test.describe("carte d'une lecture en cours", () => {
+  test.beforeEach(({}, info) => test.skip(appareil(info) === "tv", "pas d'administration au téléviseur"));
+
+  for (const [nom, options, boutons] of [["Plex", "&admin", 1], ["Jellyfin", "&plugin&admin", 2]] as const) {
+    test(`${nom} : la jaquette floutée en fond, les boutons en icône dans le coin en haut à droite`, async ({ page }, info) => {
+      await dashboard(page, info, options);
+      const carte = page.locator(".session", { hasText: "Hugo" });
+      const boite = (await carte.boundingBox())!;
+      // Le fond : la jaquette de ce qui est lu, floutée, sous le contenu et coupée par la carte.
+      const fond = carte.locator(".session-bg");
+      const jaquette = await carte.locator(".poster img").getAttribute("src");
+      expect(await fond.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain(jaquette!.slice(-40));
+      expect(await fond.evaluate((e) => [getComputedStyle(e).filter.includes("blur(40px)"), getComputedStyle(e).zIndex + " " + getComputedStyle(e).opacity, getComputedStyle(e.parentElement!).overflow, getComputedStyle(e.parentElement!).isolation])).toEqual([true, "-1 0.35", "hidden", "isolate"]);
+      // L'icône au milieu de son bouton.
+      const [b, icone] = [(await carte.locator(".btn.stop").boundingBox())!, (await carte.locator(".btn.stop svg").boundingBox())!];
+      expect(Math.abs(b.x + b.width / 2 - (icone.x + icone.width / 2))).toBeLessThan(1);
+      // Rien n'est caché par le fond : le titre répond au pointeur.
+      const titre = (await carte.locator(".title").boundingBox())!;
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)!.className, [titre.x + 4, titre.y + titre.height / 2])).toContain("title");
+      // Les boutons : des icônes carrées, sans texte, retrouvées par leur nom.
+      const pied = carte.locator(".foot .btn");
+      await expect(pied).toHaveCount(boutons);
+      const arret = carte.getByRole("button", { name: "Arrêter la lecture" });
+      await expect(arret).toHaveText("");
+      await expect(arret).toHaveAttribute("title", "Arrêter la lecture");
+      // Comme « En ce moment » dans les statistiques : ni pastille ni puces, une ligne d'informations sous la barre,
+      // l'état et le temps à gauche, l'appareil, le réseau et le mode de lecture à droite (le débit au survol).
+      await expect(carte.locator(".state, .chip, .chips")).toHaveCount(0);
+      await expect(carte.locator(".meta span")).toHaveText([/^En lecture · 41:0\d \/ 1:52:00$/, /^TV du salon · .+ · À distance · Direct$/]);
+      await expect(carte.locator(".meta span").last()).toHaveAttribute("title", "8.2 Mb/s");
+      // La jaquette : sur ordinateur, exactement la hauteur du texte (du nom de l'utilisateur à la ligne d'informations),
+      // sa largeur suivant ses proportions (affiche 2:3, pochette carrée) ; sur téléphone, 64 px de large.
+      for (const [qui, ratio] of [["Hugo", 1.5], ["Camille", 1]] as const) {
+        const c = page.locator(".session", { hasText: qui });
+        const [affiche, texte, haut, bas] = [(await c.locator(".poster").boundingBox())!, (await c.locator(".body").boundingBox())!, (await c.locator(".who").boundingBox())!, (await c.locator(".meta").boundingBox())!];
+        expect(affiche.height / affiche.width).toBeCloseTo(ratio, 1);
+        if (appareil(info) === "telephone") { expect(affiche.width).toBe(64); continue; }
+        expect([affiche.y, affiche.height]).toEqual([texte.y, texte.height]);
+        expect([haut.y, bas.y + bas.height]).toEqual([affiche.y, affiche.y + affiche.height]);
+        expect(affiche.height).toBeGreaterThan(100);
+      }
+      await expect(page.locator(".session", { hasText: "Camille" }).locator(".meta span").first()).toHaveText(/^En pause · /);
+      expect(await carte.evaluate((e) => ["title", "bar", "meta"].map((c) => { const st = getComputedStyle(e.querySelector("." + c)!); return c === "bar" ? st.height : c === "title" ? st.fontSize : st.color; }))).toEqual(["17px", "5px", "rgba(255, 255, 255, 0.6)"]);
+      if (appareil(info) !== "telephone") expect(Math.round(boite.width)).toBeGreaterThanOrEqual(480);
+      const cotes = await pied.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, w: r.width, h: r.height }; }));
+      if (appareil(info) === "telephone") return;
+      // Ordinateur : dans le coin en haut à droite, à la marge de la carte ; seul le nom de l'utilisateur est à leur
+      // hauteur, et il s'arrête avant eux.
+      expect(cotes.map((c) => [c.w, c.h])).toEqual(cotes.map(() => [34, 34]));
+      expect(Math.round(boite.x + boite.width - cotes.at(-1)!.r)).toBe(17);
+      expect(cotes.map((c) => Math.round(c.y - boite.y))).toEqual(cotes.map(() => 17));
+      if (boutons === 2) expect(Math.round(cotes[1].x - cotes[0].r)).toBe(8);
+      const qui = (await carte.locator(".who").boundingBox())!;
+      const nom = (await carte.locator(".who span").boundingBox())!;
+      expect(Math.abs(nom.y + nom.height / 2 - (cotes[0].y + 17))).toBeLessThan(1);
+      expect(await carte.locator(".who").evaluate((e) => parseFloat(getComputedStyle(e).paddingRight))).toBe(boutons * 42);
+      // Les deux bouts de la ligne d'informations : au bord gauche du texte, et au bord droit de la carte.
+      const infos = await carte.locator(".meta span").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, r: r.right, y: r.y }; }));
+      expect(infos[0].x).toBe(qui.x);
+      expect(Math.round(boite.x + boite.width - infos[1].r)).toBe(17);
+      expect(infos[0].y).toBe(infos[1].y);
+      // Arrêter ouvre toujours la fenêtre de confirmation.
+      await arret.click();
+      await expect(page.getByRole("dialog")).toContainText("Arrêter la lecture de Hugo ?");
+    });
+  }
 });

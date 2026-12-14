@@ -210,12 +210,12 @@ test("téléphone : dans les réglages, l'interrupteur d'une note est à droite 
 for (const [width, vue, boutons] of [
   [375, "vide&admin", 1],
   [340, "vide&admin", 1],
-  // Assez large pour que les puces tiennent sur une ligne : le bouton reste à leur hauteur.
   [520, "vide&admin", 1],
   // Jellyfin : un bouton « Message » en plus de l'arrêt.
   [375, "vide&plugin&admin", 2],
+  [340, "vide&plugin&admin", 2],
 ] as const) {
-  test(`téléphone (${width} px, ${vue}) : au tableau de bord, l'appareil d'une lecture et ses boutons sont sur la même ligne`, async ({ page }, info) => {
+  test(`téléphone (${width} px, ${vue}) : au tableau de bord, une lecture tient à côté de sa jaquette, boutons dans le coin`, async ({ page }, info) => {
     test.skip(appareil(info) !== "telephone", "téléphone");
     await page.setViewportSize({ width, height: 800 });
     await ouvrir(page, info, vue);
@@ -228,38 +228,34 @@ for (const [width, vue, boutons] of [
 }
 
 async function lecture(page: Page, carte: Locator, boutons: number) {
-  {
   const [boite] = await boites(carte);
   const [affiche] = await boites(carte.locator(".poster"));
   const [qui] = await boites(carte.locator(".who"));
-  const [ligne] = await boites(carte.locator(".chips"));
-  const puces = await boites(carte.locator(".chip"));
+  const [nom] = await boites(carte.locator(".who span"));
+  const [titre] = await boites(carte.locator(".title"));
+  const [infos] = await boites(carte.locator(".meta"));
   const pied = await boites(carte.locator(".foot .btn"));
   expect(pied.length).toBe(boutons);
   const arret = pied.at(-1)!;
-  // La jaquette à gauche du texte ; dessous, les puces partent du bord de la carte, sous la jaquette.
-  expect(affiche.r).toBeLessThan(qui.x);
-  // Jaquette étroite (affiche ou pochette carrée), le titre et la progression à côté d'elle, pas dessous.
+  // Jaquette étroite (affiche ou pochette carrée) à 12 px du bord ; tout le texte à côté d'elle.
   expect(affiche.w).toBe(64);
-  const [titre] = await boites(carte.locator(".title"));
-  expect(titre.y).toBeLessThan(affiche.b);
-  expect(titre.x).toBe(qui.x);
-  expect(ligne.x).toBe(affiche.x);
-  expect(ligne.y).toBeGreaterThanOrEqual(affiche.b);
-  // Le bouton d'arrêt : l'icône seule, nommée, à droite des puces et à leur hauteur.
-  expect([arret.w, arret.h]).toEqual([36, 36]);
+  expect(Math.round(affiche.x - boite.x)).toBe(13);
+  expect(Math.round(qui.x - affiche.r)).toBe(12);
+  expect([titre.x, infos.x]).toEqual([qui.x, qui.x]);
+  // Les boutons : des icônes de 36 px, nommées, dans le coin en haut à droite ; le nom s'arrête avant eux.
+  expect(pied.map((b) => [b.w, b.h])).toEqual(pied.map(() => [36, 36]));
   await expect(carte.getByRole("button", { name: "Arrêter la lecture" })).toBeVisible();
-  expect(arret.y).toBeGreaterThanOrEqual(ligne.y);
-  expect(arret.b).toBeLessThanOrEqual(ligne.b);
-  expect(Math.max(...puces.map((b) => b.r))).toBeLessThanOrEqual(pied[0].x);
-  expect(arret.r).toBeLessThanOrEqual(boite.r - 10);
-  expect(new Set(pied.map((b) => `${b.w}x${b.h}x${b.y}`)).size).toBe(1);
-  expect(await carte.locator(".foot .label").evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== "none").length)).toBe(0);
-  // Puces sur une seule ligne : elles sont centrées sur le bouton.
-  if (new Set(puces.map((b) => b.y)).size === 1) expect(Math.abs(puces[0].cy - arret.cy)).toBeLessThanOrEqual(1);
-  // Rien sous cette ligne : la carte s'arrête là.
-  expect(boite.b - ligne.b).toBeLessThanOrEqual(14);
-  }
+  await expect(carte.locator(".foot .btn").first()).toHaveText("");
+  expect(Math.round(boite.r - arret.r)).toBe(13);
+  expect(pied.map((b) => Math.round(b.y - boite.y))).toEqual(pied.map(() => 13));
+  if (boutons === 2) expect(Math.round(pied[1].x - pied[0].r)).toBe(8);
+  expect(nom.r).toBeLessThanOrEqual(pied[0].x - 8);
+  expect(Math.abs(nom.cy - arret.cy)).toBeLessThanOrEqual(1);
+  // Le titre passe sous les boutons, sur toute la largeur ; les informations restent dans la carte.
+  expect(titre.y).toBeGreaterThanOrEqual(arret.b);
+  expect(infos.r).toBeLessThanOrEqual(boite.r - 12);
+  expect(infos.b).toBeLessThanOrEqual(boite.b - 12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
 test("téléphone : dans les stats, le temps d'écran sur toute la largeur et les deux autres chiffres côte à côte", async ({ page }, info) => {

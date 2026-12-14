@@ -82,14 +82,14 @@ test("admin : la position d'une lecture en cours avance en direct, sans attendre
   await ouvrir(page, info, "vide&admin");
   await page.locator("button.item", { hasText: "Dashboard" }).click();
   const temps = page.locator(".session .meta span").first();
-  await expect(temps).toHaveText(/^41:00 /);
+  await expect(temps).toHaveText(/ · 41:00 /);
   // L'heure des tests est figée : on l'avance de 5 s, la position suit sans nouveau relevé du serveur.
   await page.clock.setFixedTime(new Date("2026-11-08T20:00:05+01:00"));
-  await expect(temps).toHaveText(/^41:0[4-6] /, { timeout: 4000 });
+  await expect(temps).toHaveText(/ · 41:0[4-6] /, { timeout: 4000 });
   // Le serveur (la démo) renvoie toujours 41:00, comme un lecteur qui n'a pas encore donné sa nouvelle
   // position : après le relevé suivant (toutes les 3 s), le temps affiché ne recule pas.
   await page.clock.setFixedTime(new Date("2026-11-08T20:00:08+01:00"));
-  await expect(temps).toHaveText(/^41:0[7-9] /, { timeout: 4000 });
+  await expect(temps).toHaveText(/ · 41:0[7-9] /, { timeout: 4000 });
   await page.waitForTimeout(4000);
-  await expect(temps).toHaveText(/^41:0[7-9] /);
+  await expect(temps).toHaveText(/ · 41:0[7-9] /);
 });

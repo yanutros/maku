@@ -81,6 +81,8 @@
   // « Arrêter la lecture », comme dans Plex : un message s'affiche chez celui qui regarde (Plex Pass). Jellyfin et
   // Emby savent aussi envoyer un message seul, sans arrêter la lecture (`messaging`).
   let stopping = $state<ServerSession | null>(null);
+  /** Hauteur du texte de chaque carte : sa jaquette prend exactement cette hauteur. */
+  let textHeights = $state<number[]>([]);
   let messaging = $state(false);
   // Retour et Échap ferment la confirmation d'arrêt d'une lecture.
   $effect(() => (stopping ? closeOnBack(() => (stopping = null)) : undefined));
@@ -131,8 +133,11 @@
 {:else}
   <div class="sessions">
     {#each sessions as s, i (i)}
-      <div class="session">
-        <!-- Jaquette à ses vraies proportions : affiche (2:3) pour un film ou une série, carrée pour la musique. -->
+      <div class="session" style:--text-height={textHeights[i] ? `${textHeights[i]}px` : null}>
+        <!-- Le fond de la carte : la jaquette de ce qui est lu, floutée (comme « En ce moment » dans les statistiques). -->
+        {#if s.poster}<div class="session-bg" style:background-image={`url("${s.poster}")`}></div>{/if}
+        <!-- Jaquette à ses vraies proportions : affiche (2:3) pour un film ou une série, carrée pour la musique ; de la
+             hauteur du texte, du nom de l'utilisateur à la ligne d'informations. -->
         <div class="poster" class:square={s.music}>
           {#if s.poster && !broken[s.poster]}
             <img src={s.poster} alt="" onerror={() => (broken[s.poster ?? ""] = true)} />
@@ -140,31 +145,28 @@
             <Icon name={s.music ? "music" : "film"} size={28} />
           {/if}
         </div>
-        <div class="body">
+        <div class="body" bind:clientHeight={textHeights[i]}>
           <div class="who">
             {#if s.userThumb}<img class="avatar" src={s.userThumb} alt="" />{/if}
             <span>{s.user}</span>
-            <span class="state" class:paused={s.state === "paused"}>{s.state === "paused" ? t("dashboard.paused") : s.state === "buffering" ? t("dashboard.buffering") : t("dashboard.playing")}</span>
           </div>
           <div class="title">{s.title}</div>
           {#if s.subtitle}<div class="muted small">{s.subtitle}</div>{/if}
           <div class="bar"><div style:width="{s.durationMs ? (progressOf(s, i) / s.durationMs) * 100 : 0}%"></div></div>
+          <!-- Comme « En ce moment » dans les statistiques : l'état et le temps à gauche ; à droite l'appareil, le
+               réseau et le mode de lecture (le débit au survol). Les boutons, réduits à leur icône, dans le coin de la carte. -->
           <div class="meta">
-            <span>{formatClock(progressOf(s, i) / 1000)} / {formatClock(s.durationMs / 1000)}</span>
-            {#if s.bandwidthKbps}<span>{t("dashboard.bandwidth", { rate: (s.bandwidthKbps / 1000).toFixed(1) })}</span>{/if}
-          </div>
-          <!-- L'appareil et le mode de lecture, en entier ; le bouton d'arrêt en pied de carte, toujours en bas. -->
-          <div class="chips">
-            <span class="chip">{s.player}</span>
-            <span class="chip">{s.local ? t("dashboard.local") : t("dashboard.remote")}</span>
-            <span class="chip">{s.transcode ? t("dashboard.transcode") : t("dashboard.directPlay")}</span>
+            <span>{s.state === "paused" ? t("dashboard.paused") : s.state === "buffering" ? t("dashboard.buffering") : t("dashboard.playing")} · {formatClock(progressOf(s, i) / 1000)} / {formatClock(s.durationMs / 1000)}</span>
+            <span title={s.bandwidthKbps ? t("dashboard.bandwidth", { rate: (s.bandwidthKbps / 1000).toFixed(1) }) : undefined}>
+              {[s.player, s.local ? t("dashboard.local") : t("dashboard.remote"), s.transcode ? t("dashboard.transcode") : t("stats.now.direct")].join(" · ")}
+            </span>
           </div>
           {#if s.sessionId}
             <div class="foot">
               {#if jellyfin}
-                <button class="btn message" onclick={() => ((stopping = s), (messaging = true), (reason = ""))} aria-label={t("dashboard.message")} title={t("dashboard.message")}><Icon name="message" size={15} /> <span class="label">{t("dashboard.message")}</span></button>
+                <button class="btn message" onclick={() => ((stopping = s), (messaging = true), (reason = ""))} aria-label={t("dashboard.message")} title={t("dashboard.message")}><Icon name="message" size={15} /></button>
               {/if}
-              <button class="btn stop" onclick={() => ((stopping = s), (messaging = false), (reason = ""))} aria-label={t("dashboard.stop")} title={t("dashboard.stop")}><Icon name="x" size={15} /> <span class="label">{t("dashboard.stop")}</span></button>
+              <button class="btn stop" onclick={() => ((stopping = s), (messaging = false), (reason = ""))} aria-label={t("dashboard.stop")} title={t("dashboard.stop")}><Icon name="x" size={15} /></button>
             </div>
           {/if}
         </div>
@@ -250,11 +252,13 @@
     margin: 0 0 14px;
   }
 
-  .btn.stop {
-    flex: none;
+  .foot .btn {
+    width: 34px;
     height: 34px;
-    padding: 0 12px;
-    font-size: 13px;
+    padding: 0;
+  }
+
+  .btn.stop {
     background: #c0392b33;
     color: #ff8a80;
   }
@@ -262,14 +266,6 @@
   .btn.stop:hover {
     background: #c0392b;
     color: #fff;
-  }
-
-  .btn.message {
-    flex: none;
-    height: 34px;
-    margin-right: 8px;
-    padding: 0 12px;
-    font-size: 13px;
   }
 
   .stop-backdrop {
@@ -351,26 +347,44 @@
   .sessions {
     display: grid;
     /* min() : sur un écran plus étroit que 420 px (téléphone), une carte prend toute la largeur. */
-    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr));
     gap: 14px;
   }
 
+  /* isolation : le fond flouté passe sous le contenu de la carte, sans sortir d'elle. */
   .session {
+    position: relative;
     display: flex;
     gap: 16px;
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: #ffffff06;
+    padding: 16px;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid #ffffff17;
+    border-radius: 20px;
+    background: var(--bg-elev);
   }
 
-  /* align-self : sans lui, la jaquette s'étire sur toute la hauteur de la carte et paraît tassée. */
+  .session-bg {
+    position: absolute;
+    z-index: -1;
+    inset: -40px;
+    /* Safari (iPad, Mac) ne coupe pas un calque flouté selon les coins arrondis de son cadre : il le découpe
+       lui-même, au contour exact du cadre (son débord, plus le bord de 1 px). */
+    clip-path: inset(40px round 19px);
+    background-size: cover;
+    background-position: center;
+    filter: blur(40px) saturate(1.5);
+    opacity: 0.35;
+  }
+
+  /* La jaquette a la hauteur du texte (mesurée), sa largeur suit ses proportions : la barre de progression prend
+     ce qui reste. */
   .poster {
     display: grid;
     flex: none;
     place-items: center;
     align-self: flex-start;
-    width: 96px;
+    height: var(--text-height);
     aspect-ratio: 2 / 3;
     color: var(--text-faint);
     overflow: hidden;
@@ -379,7 +393,6 @@
   }
 
   .poster.square {
-    width: 96px;
     aspect-ratio: 1;
   }
 
@@ -391,10 +404,13 @@
 
   /* Le texte en colonne, le pied de carte poussé en bas : toutes les cartes d'une rangée ont la même hauteur,
      leurs boutons tombent donc sur la même ligne. */
+  /* align-self : sans lui, le texte s'étire sur la hauteur de la jaquette, qui se règle sur la sienne — et la carte
+     garde la hauteur de l'image d'origine. */
   .body {
     display: flex;
     flex: 1;
     flex-direction: column;
+    align-self: flex-start;
     min-width: 0;
   }
 
@@ -405,80 +421,43 @@
     white-space: nowrap;
   }
 
+  /* Les boutons dans le coin en haut à droite de la carte ; le nom de l'utilisateur s'arrête avant eux. */
   .foot {
+    position: absolute;
+    top: 16px;
+    right: 16px;
     display: flex;
-    justify-content: flex-end;
-    margin-top: auto;
-    padding-top: 14px;
+    gap: 8px;
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
+  .session:has(.foot) .who {
+    min-height: 34px;
+    padding-right: 42px;
   }
 
-  .chip {
-    padding: 3px 9px;
-    border-radius: 10px;
-    background: #ffffff0f;
-    color: var(--text-dim);
-    font-size: 12px;
+  .session:has(.message) .who {
+    padding-right: 84px;
   }
 
-  /* Téléphone : la jaquette à gauche de l'utilisateur, du titre et de la progression ; dessous, sur toute la largeur
-     de la carte, l'appareil et le mode de lecture, avec les boutons réduits à leur icône sur la même ligne. */
+  /* Téléphone : la même carte, plus serrée, avec des boutons un peu plus grands sous le doigt. */
   :global(html.phone) .session {
-    position: relative;
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 0 12px;
+    gap: 12px;
     padding: 12px;
   }
 
   :global(html.phone) .poster {
-    grid-row: 1 / span 6;
     width: 64px;
+    height: auto;
   }
 
-  :global(html.phone) .body {
-    display: contents;
-  }
-
-  :global(html.phone) .body > .chips {
-    grid-column: 1 / -1;
-    min-height: 36px;
-    align-content: center;
-    margin-top: 12px;
-  }
-
-  :global(html.phone) .session:has(.foot) .chips {
-    padding-right: 46px;
-  }
-
-  :global(html.phone) .session:has(.message) .chips {
-    padding-right: 92px;
-  }
-
-  :global(html.phone) .body > .foot {
-    position: absolute;
+  :global(html.phone) .foot {
+    top: 12px;
     right: 12px;
-    bottom: 12px;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
   }
 
   :global(html.phone) .foot .btn {
-    justify-content: center;
     width: 36px;
     height: 36px;
-    padding: 0;
-  }
-
-  :global(html.phone) .foot .label {
-    display: none;
   }
 
   .who {
@@ -495,29 +474,15 @@
     border-radius: 50%;
   }
 
-  .state {
-    margin-left: auto;
-    padding: 2px 8px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--ok) 18%, transparent);
-    color: var(--ok);
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .state.paused {
-    background: #ffffff14;
-    color: var(--text-dim);
-  }
-
   .title {
     margin-top: 4px;
+    font-size: 17px;
     font-weight: 700;
   }
 
   .bar {
-    height: 4px;
-    margin: 10px 0 6px;
+    height: 5px;
+    margin: 12px 0 8px;
     overflow: hidden;
     border-radius: 2px;
     background: #ffffff1a;
@@ -535,7 +500,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 4px 10px;
-    color: var(--text-faint);
+    color: #ffffff99;
     font-size: 12px;
   }
 
