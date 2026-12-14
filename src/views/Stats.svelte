@@ -2,7 +2,7 @@
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
   import { onDestroy, untrack } from "svelte";
-  import { api, errorText, formatClock, formatLongDuration, tracearrLogin, type Session, type TracearrDashboard } from "../lib/api";
+  import { api, errorText, formatLongDuration, tracearrLogin, type Session, type TracearrDashboard } from "../lib/api";
   import { genreLabel } from "../lib/genres";
   import { go, nav } from "../lib/nav.svelte";
   import { player } from "../lib/player.svelte";
@@ -23,7 +23,7 @@
   let connecting = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  /** La lecture en cours se rafraîchit toutes les 15 s, tant que la session Tracearr est ouverte. */
+  /** Les chiffres se rafraîchissent toutes les 15 s, tant que la session Tracearr est ouverte. */
   function watch() {
     clearInterval(timer);
     timer = setInterval(tick, 15000);
@@ -214,27 +214,6 @@
   </section>
 
   <div class="page content">
-    {#if data.nowPlaying.length}
-      <h2 class="section"><span class="live"></span>{t("stats.now.title")}</h2>
-      <div class="now">
-        {#each data.nowPlaying as s, i (i)}
-          <div class="session">
-            {#if s.poster}<div class="session-bg" style:background-image={`url("${s.poster}")`}></div>{/if}
-            <div class="session-poster">{#if s.poster}<img src={s.poster} alt="" />{:else}<Icon name="music" size={28} />{/if}</div>
-            <div class="session-body">
-              <div class="s-title">{s.title}</div>
-              {#if s.subtitle}<div class="s-sub">{s.subtitle}</div>{/if}
-              <div class="bar"><div style:width="{s.durationMs ? (s.progressMs / s.durationMs) * 100 : 0}%"></div></div>
-              <div class="s-meta">
-                <span>{s.paused ? t("stats.now.paused") : t("stats.now.playing")} · {formatClock(s.progressMs / 1000)} / {formatClock(s.durationMs / 1000)}</span>
-                <span>{[s.player, s.local ? t("stats.now.local") : t("stats.now.remote"), s.decision === "transcode" ? t("stats.now.transcode") : t("stats.now.direct")].filter(Boolean).join(" · ")}</span>
-              </div>
-            </div>
-          </div>
-        {/each}
-      </div>
-    {/if}
-
     {#if data.topTitles.length}
       <h2 class="section">{t("stats.top.title")} <span class="muted">{t("stats.top.period")}</span><ScrollArrows target={topRow} /></h2>
       <div class="top" bind:this={topRow}>
@@ -499,110 +478,6 @@
   .section .muted {
     font-size: 14px;
     font-weight: 500;
-  }
-
-  .live {
-    align-self: center;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #ff453a;
-    box-shadow: 0 0 0 0 #ff453a88;
-    animation: pulse 1.6s infinite;
-  }
-
-  @keyframes pulse {
-    70% {
-      box-shadow: 0 0 0 10px #ff453a00;
-    }
-  }
-
-  .now {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
-    gap: 16px;
-  }
-
-  .session {
-    position: relative;
-    display: flex;
-    gap: 18px;
-    padding: 16px;
-    overflow: hidden;
-    border: 1px solid #ffffff17;
-    border-radius: 20px;
-    background: var(--bg-elev);
-  }
-
-  .session-bg {
-    position: absolute;
-    inset: -40px;
-    /* Safari (iPad, Mac) ne coupe pas un calque flouté selon les coins arrondis de son cadre : il le découpe
-       lui-même, au contour exact du cadre (son débord, plus le bord de 1 px s'il y en a un). */
-    clip-path: inset(40px round 19px);
-    background-size: cover;
-    background-position: center;
-    filter: blur(40px) saturate(1.5);
-    opacity: 0.35;
-  }
-
-  .session-poster {
-    position: relative;
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 72px;
-    aspect-ratio: 2 / 3;
-    overflow: hidden;
-    border-radius: 10px;
-    background: #ffffff12;
-    color: var(--text-faint);
-  }
-
-  .session-poster img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .session-body {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    align-self: center;
-  }
-
-  .s-title {
-    font-size: 17px;
-    font-weight: 700;
-  }
-
-  .s-sub {
-    color: #ffffffb0;
-    font-size: 13px;
-  }
-
-  .bar {
-    height: 5px;
-    margin: 14px 0 8px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: #ffffff1f;
-  }
-
-  .bar div {
-    height: 100%;
-    border-radius: 3px;
-    background: var(--accent);
-  }
-
-  .s-meta {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 4px 12px;
-    color: #ffffff99;
-    font-size: 12px;
   }
 
   /* Top 10 : grand numéro en relief derrière chaque affiche. */
@@ -913,10 +788,6 @@
   :global(html.phone) .hero {
     margin-top: 0;
     padding: 16px 16px 24px;
-  }
-
-  :global(html.phone) .now {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Téléphone : le temps d'écran sur toute la largeur, les deux autres chiffres côte à côte dessous. */

@@ -110,7 +110,6 @@
     "error": "Tracearr: {{message}}",
     "notSetUp": "This Tracearr isn't set up yet: its admin must sign in to it first",
     "replied": "Tracearr responded {{status}} for {{path}}",
-    "episodeLine": "S{{season}} · E{{episode}} — {{title}}",
     "memberLoginOff": "Tracearr doesn't accept member sign-in through Jellyfin yet. The administrator needs to turn it on in Tracearr: Settings → Sign in (and on the Jellyfin server under Connections).",
     "memberLoginServer": "Tracearr doesn't offer sign-in through the server “{{server}}”.",
     "quickConnectOff": "Quick Connect is off on the Jellyfin server: the administrator needs to turn it on (Dashboard → General) to sign in to Tracearr.",

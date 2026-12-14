@@ -626,15 +626,6 @@
       "lead_one": "{{time}} of screen time, {{count}} title discovered or rewatched.",
       "lead_other": "{{time}} of screen time, {{count}} titles discovered or rewatched."
     },
-    "now": {
-      "title": "Now playing",
-      "paused": "Paused",
-      "playing": "Playing",
-      "local": "Local network",
-      "remote": "Remote",
-      "transcode": "Transcoding",
-      "direct": "Direct"
-    },
     "top": {
       "title": "Your top 10",
       "period": "Last 30 days",
@@ -887,7 +878,6 @@
     "local": "Local network",
     "remote": "Remote",
     "transcode": "Transcoding",
-    "directPlay": "Direct play",
     "bandwidth": "{{rate}} Mbps",
     "libraries": "Libraries",
     "scanStarted": "Scan of “{{title}}” started",
@@ -932,7 +922,8 @@
     "messageTitle": "Message for {{user}}",
     "messageQuestion": "The message shows for a few seconds over “{{title}}”, without stopping playback.",
     "messageConfirm": "Send",
-    "messageSent": "Message sent to {{user}}"
+    "messageSent": "Message sent to {{user}}",
+    "direct": "Direct"
   },
   "serverPrefs": {
     "saved": "Server settings saved",

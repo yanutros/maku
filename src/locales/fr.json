@@ -626,15 +626,6 @@
       "lead_one": "{{time}} devant l'écran, {{count}} titre découvert ou revu.",
       "lead_other": "{{time}} devant l'écran, {{count}} titres découverts ou revus."
     },
-    "now": {
-      "title": "En ce moment",
-      "paused": "En pause",
-      "playing": "En lecture",
-      "local": "Réseau local",
-      "remote": "À distance",
-      "transcode": "Transcodage",
-      "direct": "Direct"
-    },
     "top": {
       "title": "Ton top 10",
       "period": "30 derniers jours",
@@ -887,7 +878,6 @@
     "local": "Réseau local",
     "remote": "À distance",
     "transcode": "Transcodage",
-    "directPlay": "Lecture directe",
     "bandwidth": "{{rate}} Mb/s",
     "libraries": "Bibliothèques",
     "scanStarted": "Analyse de « {{title}} » lancée",
@@ -932,7 +922,8 @@
     "messageTitle": "Message pour {{user}}",
     "messageQuestion": "Le message s'affichera quelques secondes par-dessus « {{title}} », sans arrêter la lecture.",
     "messageConfirm": "Envoyer",
-    "messageSent": "Message envoyé à {{user}}"
+    "messageSent": "Message envoyé à {{user}}",
+    "direct": "Direct"
   },
   "serverPrefs": {
     "saved": "Réglages du serveur enregistrés",

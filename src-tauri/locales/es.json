@@ -110,7 +110,6 @@
     "error": "Tracearr: {{message}}",
     "notSetUp": "Este Tracearr aún no está configurado: su administrador tiene que iniciar sesión en él primero",
     "replied": "Tracearr ha respondido {{status}} para {{path}}",
-    "episodeLine": "S{{season}} · E{{episode}} — {{title}}",
     "memberLoginOff": "Tracearr aún no acepta la conexión de miembros por Jellyfin. El administrador debe activarla en Tracearr: Ajustes → Iniciar sesión (y en el servidor Jellyfin, en Conexiones).",
     "memberLoginServer": "Tracearr no ofrece la conexión por el servidor «{{server}}».",
     "quickConnectOff": "Quick Connect está desactivado en el servidor Jellyfin: el administrador debe activarlo (Panel → General) para conectarse a Tracearr.",

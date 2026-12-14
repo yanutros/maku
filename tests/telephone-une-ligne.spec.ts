@@ -251,6 +251,16 @@ async function lecture(page: Page, carte: Locator, boutons: number) {
   if (boutons === 2) expect(Math.round(pied[1].x - pied[0].r)).toBe(8);
   expect(nom.r).toBeLessThanOrEqual(pied[0].x - 8);
   expect(Math.abs(nom.cy - arret.cy)).toBeLessThanOrEqual(1);
+  // Un nom long : coupé à 8 px des boutons, sur une ligne, l'avatar entier.
+  const span = carte.locator(".who span");
+  const court = await span.textContent();
+  await span.evaluate((e) => (e.textContent = "Un nom d'utilisateur vraiment beaucoup trop long pour la carte"));
+  const [long] = await boites(span);
+  expect(Math.round(pied[0].x - long.r)).toBe(8);
+  expect(long.h).toBe(nom.h);
+  expect(await span.evaluate((e) => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth])).toEqual(["ellipsis", true]);
+  if (await carte.locator(".avatar").count()) expect((await boites(carte.locator(".avatar")))[0].w).toBe(20);
+  await span.evaluate((e, t) => (e.textContent = t), court);
   // Le titre passe sous les boutons, sur toute la largeur ; les informations restent dans la carte.
   expect(titre.y).toBeGreaterThanOrEqual(arret.b);
   expect(infos.r).toBeLessThanOrEqual(boite.r - 12);

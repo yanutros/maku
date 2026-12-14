@@ -134,7 +134,7 @@
   <div class="sessions">
     {#each sessions as s, i (i)}
       <div class="session" style:--text-height={textHeights[i] ? `${textHeights[i]}px` : null}>
-        <!-- Le fond de la carte : la jaquette de ce qui est lu, floutée (comme « En ce moment » dans les statistiques). -->
+        <!-- Le fond de la carte : la jaquette de ce qui est lu, floutée. -->
         {#if s.poster}<div class="session-bg" style:background-image={`url("${s.poster}")`}></div>{/if}
         <!-- Jaquette à ses vraies proportions : affiche (2:3) pour un film ou une série, carrée pour la musique ; de la
              hauteur du texte, du nom de l'utilisateur à la ligne d'informations. -->
@@ -153,12 +153,12 @@
           <div class="title">{s.title}</div>
           {#if s.subtitle}<div class="muted small">{s.subtitle}</div>{/if}
           <div class="bar"><div style:width="{s.durationMs ? (progressOf(s, i) / s.durationMs) * 100 : 0}%"></div></div>
-          <!-- Comme « En ce moment » dans les statistiques : l'état et le temps à gauche ; à droite l'appareil, le
+          <!-- Une seule ligne d'informations : l'état et le temps à gauche ; à droite l'appareil, le
                réseau et le mode de lecture (le débit au survol). Les boutons, réduits à leur icône, dans le coin de la carte. -->
           <div class="meta">
             <span>{s.state === "paused" ? t("dashboard.paused") : s.state === "buffering" ? t("dashboard.buffering") : t("dashboard.playing")} · {formatClock(progressOf(s, i) / 1000)} / {formatClock(s.durationMs / 1000)}</span>
             <span title={s.bandwidthKbps ? t("dashboard.bandwidth", { rate: (s.bandwidthKbps / 1000).toFixed(1) }) : undefined}>
-              {[s.player, s.local ? t("dashboard.local") : t("dashboard.remote"), s.transcode ? t("dashboard.transcode") : t("stats.now.direct")].join(" · ")}
+              {[s.player, s.local ? t("dashboard.local") : t("dashboard.remote"), s.transcode ? t("dashboard.transcode") : t("dashboard.direct")].join(" · ")}
             </span>
           </div>
           {#if s.sessionId}
@@ -460,6 +460,14 @@
     height: 36px;
   }
 
+  :global(html.phone) .session:has(.foot) .who {
+    padding-right: 44px;
+  }
+
+  :global(html.phone) .session:has(.message) .who {
+    padding-right: 88px;
+  }
+
   .who {
     display: flex;
     align-items: center;
@@ -472,6 +480,13 @@
     width: 20px;
     height: 20px;
     border-radius: 50%;
+  }
+
+  /* Un nom long se coupe avant les boutons, au lieu de passer dessous. */
+  .who span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .title {

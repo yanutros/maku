@@ -539,17 +539,6 @@ export interface TracearrTotals {
 
 export interface TracearrDashboard {
   username: string | null;
-  nowPlaying: {
-    title: string;
-    subtitle: string | null;
-    poster: string | null;
-    progressMs: number;
-    durationMs: number;
-    paused: boolean;
-    player: string | null;
-    local: boolean;
-    decision: string | null;
-  }[];
   month: TracearrTotals;
   previous: TracearrTotals;
   topTitles: {

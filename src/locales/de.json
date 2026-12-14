@@ -626,15 +626,6 @@
       "lead_one": "{{time}} Bildschirmzeit, {{count}} Titel entdeckt oder wieder angesehen.",
       "lead_other": "{{time}} Bildschirmzeit, {{count}} Titel entdeckt oder wieder angesehen."
     },
-    "now": {
-      "title": "Gerade läuft",
-      "paused": "Pausiert",
-      "playing": "Läuft",
-      "local": "Lokales Netzwerk",
-      "remote": "Remote",
-      "transcode": "Transkodierung",
-      "direct": "Direkt"
-    },
     "top": {
       "title": "Deine Top 10",
       "period": "Letzte 30 Tage",
@@ -887,7 +878,6 @@
     "local": "Lokales Netzwerk",
     "remote": "Remote",
     "transcode": "Transkodierung",
-    "directPlay": "Direkte Wiedergabe",
     "bandwidth": "{{rate}} Mbit/s",
     "libraries": "Mediatheken",
     "scanStarted": "Scan von „{{title}}“ gestartet",
@@ -932,7 +922,8 @@
     "messageTitle": "Nachricht an {{user}}",
     "messageQuestion": "Die Nachricht erscheint einige Sekunden über „{{title}}“, ohne die Wiedergabe zu beenden.",
     "messageConfirm": "Senden",
-    "messageSent": "Nachricht an {{user}} gesendet"
+    "messageSent": "Nachricht an {{user}} gesendet",
+    "direct": "Direkt"
   },
   "serverPrefs": {
     "saved": "Servereinstellungen gespeichert",

@@ -59,20 +59,6 @@ pub struct Totals {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NowPlaying {
-    pub title: String,
-    pub subtitle: Option<String>,
-    pub poster: Option<String>,
-    pub progress_ms: u64,
-    pub duration_ms: u64,
-    pub paused: bool,
-    pub player: Option<String>,
-    pub local: bool,
-    pub decision: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct TopTitle {
     pub rank: u64,
     pub title: String,
@@ -90,7 +76,6 @@ pub struct TopTitle {
 #[serde(rename_all = "camelCase")]
 pub struct Dashboard {
     pub username: Option<String>,
-    pub now_playing: Vec<NowPlaying>,
     /// 30 derniers jours, et les 30 précédents pour comparer.
     pub month: Totals,
     pub previous: Totals,
@@ -408,9 +393,7 @@ impl Tracearr {
         let previous_path = window(now - 60 * DAY_MS, now - 30 * DAY_MS);
         let titles_path = format!("/stats/me/titles?period=month&timezone={tz}{only}");
         let stats_path = format!("/stats/me?timezone={tz}");
-        let active_path = format!("/sessions/active?self=true{only}");
-        let (active, month, previous, titles, stats) = tokio::join!(
-            self.get(&active_path),
+        let (month, previous, titles, stats) = tokio::join!(
             self.get(&month_path),
             self.get(&previous_path),
             self.get(&titles_path),
@@ -443,59 +426,6 @@ impl Tracearr {
                 titles: v["uniqueContent"].as_u64().unwrap_or(0),
             }
         };
-
-        let now_playing = active
-            .unwrap_or_default()
-            .get("data")
-            .and_then(Value::as_array)
-            .map(|list| {
-                list.iter()
-                    .map(|s| {
-                        let show = s["grandparentTitle"].as_str();
-                        let artist = s["artistName"].as_str();
-                        let title = s["mediaTitle"].as_str().unwrap_or_default().to_owned();
-                        let (title, subtitle) = match (show, artist) {
-                            (Some(show), _) => (
-                                show.to_owned(),
-                                Some(crate::i18n::tr_with(
-                                    "tracearr.episodeLine",
-                                    &[
-                                        ("season", &s["seasonNumber"].as_u64().unwrap_or(0).to_string()),
-                                        ("episode", &s["episodeNumber"].as_u64().unwrap_or(0).to_string()),
-                                        ("title", &title),
-                                    ],
-                                )),
-                            ),
-                            (None, Some(artist)) => (
-                                title,
-                                Some(match s["albumName"].as_str() {
-                                    Some(album) => format!("{artist} — {album}"),
-                                    None => artist.to_owned(),
-                                }),
-                            ),
-                            _ => (title, s["year"].as_u64().map(|y| y.to_string())),
-                        };
-                        NowPlaying {
-                            title,
-                            subtitle,
-                            poster: if foreign(s["serverId"].as_str()) { None } else { image(s["thumbPath"].as_str()) },
-                            progress_ms: s["progressMs"].as_u64().unwrap_or(0),
-                            duration_ms: s["totalDurationMs"].as_u64().unwrap_or(0),
-                            paused: s["state"] == "paused",
-                            player: s["playerName"].as_str().or(s["product"].as_str()).map(|name| {
-                                if name.starts_with("Maku (") {
-                                    crate::device::label(name, "Maku", s["platform"].as_str().unwrap_or_default(), "")
-                                } else {
-                                    name.to_owned()
-                                }
-                            }),
-                            local: s["isLocal"].as_bool().unwrap_or(false),
-                            decision: s["videoDecision"].as_str().or(s["audioDecision"].as_str()).map(str::to_owned),
-                        }
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
 
         let mut top_titles: Vec<TopTitle> = titles
             .unwrap_or_default()
@@ -539,7 +469,6 @@ impl Tracearr {
 
         Ok(Dashboard {
             username: me["user"]["username"].as_str().or(me["username"].as_str()).map(str::to_owned),
-            now_playing,
             month: totals(month),
             previous: totals(previous),
             top_titles,
@@ -755,13 +684,6 @@ mod tests {
                 ok(json!({ "data": titles }))
             } else if path.starts_with("/api/v1/stats/me") {
                 ok(json!({ "totalWatchTimeMs": 900_000 }))
-            } else if path.starts_with("/api/v1/sessions/active") {
-                let session = |server: &str, title: &str, item: &str| json!({ "serverId": server, "mediaTitle": title, "thumbPath": format!("/Items/{item}/Images/Primary") });
-                let mut active = vec![session("j", "En cours A", "a")];
-                if on_e {
-                    active.push(session("e", "En cours B", "vieux"));
-                }
-                ok(json!({ "data": active }))
             } else if path.starts_with("/Users/u/Items?searchTerm=Titre%20B") {
                 ok(json!({ "Items": [{ "Id": "b1", "Name": "Titre B", "Type": "Movie", "ImageTags": { "Primary": "t" } }] }))
             } else {
@@ -809,9 +731,8 @@ mod tests {
         assert!(b.poster.as_deref().is_some_and(|p| p.contains("/Items/b1/Images/Primary")), "{:?}", b.poster);
         // Celle d'un titre du serveur ouvert reste la sienne.
         assert!(d.top_titles[0].poster.as_deref().is_some_and(|p| p.contains("/Items/a/Images/Primary")), "{:?}", d.top_titles[0].poster);
-        // En cours sur un autre serveur : affiché, sans l'image (introuvable sur le serveur ouvert).
-        let now: Vec<_> = d.now_playing.iter().map(|s| (s.title.as_str(), s.poster.is_some())).collect();
-        assert_eq!(now, [("En cours A", true), ("En cours B", false)]);
+        // Les lectures en cours ne sont plus demandées : elles sont au tableau de bord de l'administrateur.
+        assert!(!paths.iter().any(|p| p.contains("/sessions/active")), "{paths:?}");
         assert_eq!(d.username.as_deref(), Some("Camille"));
     }
 
@@ -822,8 +743,8 @@ mod tests {
         assert!(!d.merged);
         assert_eq!((d.month.plays, d.previous.plays), (10, 10));
         assert_eq!(d.top_titles.len(), 1);
-        // 30 derniers jours (deux fenêtres), top 10 et lectures en cours : filtrés sur le serveur ouvert.
-        assert_eq!(filtered(&paths).len(), 4, "{paths:?}");
+        // 30 derniers jours (deux fenêtres) et top 10 : filtrés sur le serveur ouvert.
+        assert_eq!(filtered(&paths).len(), 3, "{paths:?}");
         assert!(filtered(&paths).iter().all(|p| p.contains("serverId=j")));
     }
 
@@ -853,7 +774,7 @@ mod tests {
         let (d, paths) = stats_dashboard(me, roster, "mj").await;
         assert!(!d.merged);
         assert_eq!(d.month.plays, 10);
-        assert_eq!(filtered(&paths).len(), 4, "{paths:?}");
+        assert_eq!(filtered(&paths).len(), 3, "{paths:?}");
     }
 
     #[tokio::test]
@@ -865,7 +786,6 @@ mod tests {
         assert!(filtered(&paths).is_empty(), "{paths:?}");
         assert_eq!(d.month.plays, 15);
         assert!(d.top_titles.iter().all(|t| t.poster.is_some()));
-        assert!(d.now_playing.iter().all(|s| s.poster.is_some()));
     }
 
     #[test]

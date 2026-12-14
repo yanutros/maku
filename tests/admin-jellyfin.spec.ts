@@ -210,7 +210,7 @@ test.describe("carte d'une lecture en cours", () => {
       const arret = carte.getByRole("button", { name: "Arrêter la lecture" });
       await expect(arret).toHaveText("");
       await expect(arret).toHaveAttribute("title", "Arrêter la lecture");
-      // Comme « En ce moment » dans les statistiques : ni pastille ni puces, une ligne d'informations sous la barre,
+      // Ni pastille ni puces : une seule ligne d'informations sous la barre,
       // l'état et le temps à gauche, l'appareil, le réseau et le mode de lecture à droite (le débit au survol).
       await expect(carte.locator(".state, .chip, .chips")).toHaveCount(0);
       await expect(carte.locator(".meta span")).toHaveText([/^En lecture · 41:0\d \/ 1:52:00$/, /^TV du salon · .+ · À distance · Direct$/]);
@@ -246,6 +246,11 @@ test.describe("carte d'une lecture en cours", () => {
       expect(infos[0].x).toBe(qui.x);
       expect(Math.round(boite.x + boite.width - infos[1].r)).toBe(17);
       expect(infos[0].y).toBe(infos[1].y);
+      // Un nom long se coupe à 8 px des boutons.
+      await carte.locator(".who span").evaluate((e) => (e.textContent = "Hugo, avec un nom d'utilisateur vraiment beaucoup trop long pour tenir dans la largeur de cette carte. ".repeat(4)));
+      const long = (await carte.locator(".who span").boundingBox())!;
+      expect(Math.round(cotes[0].x - (long.x + long.width))).toBe(8);
+      expect(long.height).toBe(nom.height);
       // Arrêter ouvre toujours la fenêtre de confirmation.
       await arret.click();
       await expect(page.getByRole("dialog")).toContainText("Arrêter la lecture de Hugo ?");

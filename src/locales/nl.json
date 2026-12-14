@@ -626,15 +626,6 @@
       "lead_one": "{{time}} schermtijd, {{count}} titel ontdekt of opnieuw bekeken.",
       "lead_other": "{{time}} schermtijd, {{count}} titels ontdekt of opnieuw bekeken."
     },
-    "now": {
-      "title": "Nu bezig",
-      "paused": "Gepauzeerd",
-      "playing": "Speelt af",
-      "local": "Lokaal netwerk",
-      "remote": "Op afstand",
-      "transcode": "Transcoderen",
-      "direct": "Direct"
-    },
     "top": {
       "title": "Je top 10",
       "period": "Afgelopen 30 dagen",
@@ -887,7 +878,6 @@
     "local": "Lokaal netwerk",
     "remote": "Op afstand",
     "transcode": "Transcoderen",
-    "directPlay": "Direct afspelen",
     "bandwidth": "{{rate}} Mbit/s",
     "libraries": "Bibliotheken",
     "scanStarted": "Scan van ‘{{title}}’ gestart",
@@ -932,7 +922,8 @@
     "messageTitle": "Bericht voor {{user}}",
     "messageQuestion": "Het bericht verschijnt enkele seconden over “{{title}}”, zonder het afspelen te stoppen.",
     "messageConfirm": "Versturen",
-    "messageSent": "Bericht verstuurd naar {{user}}"
+    "messageSent": "Bericht verstuurd naar {{user}}",
+    "direct": "Direct"
   },
   "serverPrefs": {
     "saved": "Serverinstellingen opgeslagen",

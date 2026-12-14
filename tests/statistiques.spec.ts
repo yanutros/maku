@@ -52,3 +52,15 @@ test("statistiques : un compte fusionné dans Tracearr le dit, discrètement ; s
   await expect(page.locator(".top")).toBeVisible();
   await expect(page.locator(".hero .merged")).toHaveCount(0);
 });
+
+test("statistiques : pas de lectures en cours ici (elles sont au tableau de bord de l'administrateur)", async ({ page }, info) => {
+  for (const vue of ["stats", "stats&admin"]) {
+    await ouvrir(page, info, vue);
+    await expect(page.locator(".top")).toBeVisible();
+    await expect(page.getByText("En ce moment")).toHaveCount(0);
+    await expect(page.locator(".now, .session")).toHaveCount(0);
+    // Le Top 10 suit directement les trois chiffres.
+    const titres = await page.locator(".page.content h2.section").allTextContents();
+    expect(titres[0]).toContain("top 10");
+  }
+});

@@ -497,19 +497,6 @@ function seerrDetail(tmdbId: number): SeerrDetail {
 
 const dashboard: TracearrDashboard = {
   username: "Camille",
-  nowPlaying: [
-    {
-      title: shows[0].title,
-      subtitle: "S2 · E4 — Aurore",
-      poster: shows[0].poster,
-      progressMs: 23 * MIN,
-      durationMs: 52 * MIN,
-      paused: false,
-      player: "Maku (PC)",
-      local: true,
-      decision: "directplay",
-    },
-  ],
   month: { watchMs: 59 * 60 * MIN, listenMs: 26 * 60 * MIN, plays: 312, titles: 148 },
   previous: { watchMs: 48 * 60 * MIN, listenMs: 20 * 60 * MIN, plays: 280, titles: 151 },
   topTitles: [...shows.slice(0, 4), ...movies.slice(0, 6)].map((t, i) => ({

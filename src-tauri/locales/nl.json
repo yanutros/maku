@@ -110,7 +110,6 @@
     "error": "Tracearr: {{message}}",
     "notSetUp": "Deze Tracearr is nog niet ingesteld: de beheerder moet eerst inloggen",
     "replied": "Tracearr antwoordde {{status}} voor {{path}}",
-    "episodeLine": "S{{season}} · E{{episode}} — {{title}}",
     "memberLoginOff": "Tracearr staat aanmelden van leden via Jellyfin nog niet toe. De beheerder moet het in Tracearr inschakelen: Instellingen → Aanmelden (en bij de Jellyfin-server onder Verbindingen).",
     "memberLoginServer": "Tracearr biedt geen aanmelding via de server ‘{{server}}’.",
     "quickConnectOff": "Quick Connect staat uit op de Jellyfin-server: de beheerder moet het inschakelen (Dashboard → Algemeen) om bij Tracearr aan te melden.",
