@@ -1914,6 +1914,22 @@ impl PlexServer {
         Ok(())
     }
 
+    /// Change un titre de place dans une playlist. `after` : l'entrée qui le précédera (aucune : il passe en tête).
+    /// `index`, sa nouvelle place, ne sert qu'à Jellyfin et Emby.
+    pub async fn move_in_playlist(&self, playlist: &str, entry: &str, after: Option<&str>, _index: usize) -> Result<()> {
+        for id in [playlist, entry].into_iter().chain(after) {
+            if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+                bail!(crate::i18n::tr_with("plex.notFound", &[("id", id)]));
+            }
+        }
+        let after = after.map(|a| format!("?after={a}")).unwrap_or_default();
+        self.request(reqwest::Method::PUT, &format!("/playlists/{playlist}/items/{entry}/move{after}"))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
     pub async fn create_playlist(&self, rating_key: &str, title: &str) -> Result<()> {
         let uri = self.library_uri(rating_key).await?;
         self.request(
@@ -2610,6 +2626,15 @@ mod tests {
             assert!(server.remove_from_playlist(playlist, entry).await.is_err());
         }
         assert_eq!(seen.lock().unwrap().len(), 1);
+
+        // Changer l'ordre : après l'entrée indiquée, ou en tête.
+        seen.lock().unwrap().clear();
+        server.move_in_playlist("9", "71", Some("72"), 1).await.unwrap();
+        server.move_in_playlist("9", "72", None, 0).await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["PUT /playlists/9/items/71/move?after=72", "PUT /playlists/9/items/72/move"]);
+        assert!(server.move_in_playlist("9", "71", Some("72&x=1"), 1).await.is_err());
+        assert!(server.move_in_playlist("9", "", None, 0).await.is_err());
+        assert_eq!(seen.lock().unwrap().len(), 2);
     }
 
     #[test]

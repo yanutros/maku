@@ -8,6 +8,8 @@ const SLOP = 8;
 const EDGE = 48;
 
 export interface ReorderOptions {
+  /** Poignée d'une ligne (sélecteur) : saisie là, la ligne part tout de suite, sans maintenir. */
+  handle?: string;
   onmove: (from: number, to: number) => void;
 }
 
@@ -121,7 +123,10 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
     if (!row || !list.contains(row)) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
     clearTimeout(timer);
-    timer = setTimeout(() => begin(row), HOLD_MS);
+    if (opts.handle && (e.target as HTMLElement).closest(opts.handle)) {
+      timer = undefined;
+      begin(row);
+    } else timer = setTimeout(() => begin(row), HOLD_MS);
   }
 
   function move(e: PointerEvent) {
@@ -138,9 +143,11 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
     if (drag) e.preventDefault();
   }
 
-  // Appui long sur Android : pas de menu du système ni de sélection de texte.
+  // Appui long sur Android : pas de menu du système ni de sélection de texte, ni le menu de la ligne elle-même.
   function contextmenu(e: Event) {
-    if (drag || timer) e.preventDefault();
+    if (!drag && !timer) return;
+    e.preventDefault();
+    e.stopPropagation();
   }
 
   const up = () => finish(true);
@@ -150,7 +157,7 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
   list.addEventListener("pointerup", up);
   list.addEventListener("pointercancel", cancel);
   list.addEventListener("touchmove", touchmove, { passive: false });
-  list.addEventListener("contextmenu", contextmenu);
+  list.addEventListener("contextmenu", contextmenu, true);
   return {
     update(o: ReorderOptions) {
       opts = o;
@@ -162,7 +169,7 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
       list.removeEventListener("pointerup", up);
       list.removeEventListener("pointercancel", cancel);
       list.removeEventListener("touchmove", touchmove);
-      list.removeEventListener("contextmenu", contextmenu);
+      list.removeEventListener("contextmenu", contextmenu, true);
     },
   };
 }

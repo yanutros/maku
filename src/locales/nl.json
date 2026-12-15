@@ -1166,7 +1166,10 @@
     "removed": "‘{{title}}’ uit de afspeellijst verwijderd",
     "removeTitle": "Dit nummer verwijderen?",
     "removeText": "‘{{title}}’ wordt uit de afspeellijst verwijderd. Het blijft in je bibliotheek.",
-    "removeConfirm": "Verwijderen"
+    "removeConfirm": "Verwijderen",
+    "move": "Verplaatsen",
+    "moveTitle": "‘{{title}}’ verplaatsen",
+    "moveHint": "Pijlen: verplaatsen · OK: neerzetten · Terug: annuleren"
   },
   "stars": {
     "rate": "Beoordelen",

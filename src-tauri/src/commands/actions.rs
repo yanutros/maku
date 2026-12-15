@@ -77,6 +77,12 @@ pub async fn remove_from_playlist(state: State<'_, AppState>, playlist: String, 
     Ok(state.server()?.remove_from_playlist(&playlist, &entry).await?)
 }
 
+/// `after` : l'entrée qui précédera le titre (Plex ; aucune : en tête) ; `index` : sa nouvelle place (Jellyfin, Emby).
+#[tauri::command]
+pub async fn move_in_playlist(state: State<'_, AppState>, playlist: String, entry: String, after: Option<String>, index: usize) -> CmdResult<()> {
+    Ok(state.server()?.move_in_playlist(&playlist, &entry, after.as_deref(), index).await?)
+}
+
 #[tauri::command]
 pub async fn create_playlist(state: State<'_, AppState>, rating_key: String, title: String) -> CmdResult<()> {
     let title = title.trim();

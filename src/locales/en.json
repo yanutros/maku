@@ -1166,7 +1166,10 @@
     "removed": "“{{title}}” removed from the playlist",
     "removeTitle": "Remove this track?",
     "removeText": "“{{title}}” will be removed from the playlist. It stays in your library.",
-    "removeConfirm": "Remove"
+    "removeConfirm": "Remove",
+    "move": "Move",
+    "moveTitle": "Move “{{title}}”",
+    "moveHint": "Arrows: move · OK: drop · Back: cancel"
   },
   "stars": {
     "rate": "Rate",

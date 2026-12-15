@@ -337,6 +337,8 @@ function children(key: string): Item[] {
 
 /** Titres retirés de leur playlist pendant la démo (leur entrée). */
 const removedEntries = new Set<string>();
+/** Ordre des playlists changé pendant la démo : leurs entrées, dans l'ordre. */
+const movedEntries: Record<string, string[]> = {};
 
 function tracks(key: string): Item[] {
   const album = albums.find((a) => a.ratingKey === key) ?? albums[0];
@@ -1157,7 +1159,14 @@ function handle(cmd: string, a: Args): unknown {
       if (!playlist || playlist.title === "Concentration") return tracks(a.ratingKey);
       return tracks(a.ratingKey)
         .map((tr, i) => ({ ...tr, playlistItemId: `${a.ratingKey}${i}` }))
-        .filter((tr) => !removedEntries.has(tr.playlistItemId));
+        .filter((tr) => !removedEntries.has(tr.playlistItemId))
+        .sort((x, y) => (movedEntries[a.ratingKey] ?? []).indexOf(x.playlistItemId) - (movedEntries[a.ratingKey] ?? []).indexOf(y.playlistItemId));
+    }
+    case "move_in_playlist": {
+      const order = ((handle("plex_tracks", { ratingKey: a.playlist })) as Item[]).map((tr) => tr.playlistItemId!).filter((e) => e !== a.entry);
+      order.splice(a.after ? order.indexOf(a.after) + 1 : 0, 0, a.entry);
+      movedEntries[a.playlist] = order;
+      return null;
     }
     case "remove_from_playlist":
       removedEntries.add(a.entry);

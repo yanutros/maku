@@ -1166,7 +1166,10 @@
     "removed": "«{{title}}» quitado de la lista",
     "removeTitle": "¿Quitar este tema?",
     "removeText": "«{{title}}» se quitará de la lista. Seguirá en tu biblioteca.",
-    "removeConfirm": "Quitar"
+    "removeConfirm": "Quitar",
+    "move": "Mover",
+    "moveTitle": "Mover «{{title}}»",
+    "moveHint": "Flechas: mover · OK: soltar · Atrás: cancelar"
   },
   "stars": {
     "rate": "Valorar",

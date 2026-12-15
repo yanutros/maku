@@ -792,6 +792,9 @@ export const api = {
   playlistChoices: () => invoke<Item[]>("playlist_choices"),
   addToPlaylist: (ratingKey: string, playlist: string) => invoke<void>("add_to_playlist", { ratingKey, playlist }),
   removeFromPlaylist: (playlist: string, entry: string) => invoke<void>("remove_from_playlist", { playlist, entry }),
+  /** `after` : l'entrée qui précédera le titre (null : en tête) ; `index` : sa nouvelle place. */
+  moveInPlaylist: (playlist: string, entry: string, after: string | null, index: number) =>
+    invoke<void>("move_in_playlist", { playlist, entry, after, index }),
   createPlaylist: (ratingKey: string, title: string) => invoke<void>("create_playlist", { ratingKey, title }),
   allocineRatings: (imdbId: string, show: boolean) => invoke<SiteRating[]>("allocine_ratings", { imdbId, show }),
   mediaInfo: (ratingKey: string) => invoke<MediaInfo>("media_info", { ratingKey }),

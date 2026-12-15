@@ -942,6 +942,19 @@ impl JellyfinServer {
         Ok(())
     }
 
+    /// Change un titre de place dans une playlist : `index`, sa nouvelle place à partir de 0 (`after` ne sert qu'à Plex).
+    pub async fn move_in_playlist(&self, playlist: &str, entry: &str, _after: Option<&str>, index: usize) -> Result<()> {
+        let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !ok(playlist) || !ok(entry) {
+            bail!("élément inconnu");
+        }
+        self.send(reqwest::Method::POST, &format!("/Playlists/{playlist}/Items/{entry}/Move/{index}"))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
     pub async fn create_playlist(&self, id: &str, title: &str) -> Result<()> {
         // Paramètres dans l'adresse : Emby ne lit qu'eux, Jellyfin les accepte toujours.
         let path = format!("/Playlists?name={}&ids={id}&userId={}&mediaType=Audio", urlencoding::encode(title), self.uid());
@@ -1844,6 +1857,11 @@ Connection: close
         assert!(server.remove_from_playlist("p1", "e7,e8").await.is_err());
         assert!(server.remove_from_playlist("p1", "").await.is_err());
         assert_eq!(seen.lock().unwrap().len(), 1);
+        // Changer l'ordre : la nouvelle place du titre.
+        server.move_in_playlist("p1", "e7", Some("e2"), 3).await.unwrap();
+        assert_eq!(seen.lock().unwrap()[1], "POST /Playlists/p1/Items/e7/Move/3");
+        assert!(server.move_in_playlist("p1", "e7/../e8", None, 0).await.is_err());
+        assert_eq!(seen.lock().unwrap().len(), 2);
     }
 
     #[tokio::test]

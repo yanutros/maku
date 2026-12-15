@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api, errorText, formatClock, formatDuration, type Item, type ItemDetail } from "../lib/api";
-  import { go, nav, toast } from "../lib/nav.svelte";
+  import { closeOnBack, go, nav, toast } from "../lib/nav.svelte";
   import { current, player, playMusic } from "../lib/player.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import Icon from "../components/Icon.svelte";
@@ -14,7 +14,9 @@
   import Stars from "../components/Stars.svelte";
   import { removeMix, touchMix, type Mix } from "../lib/mixes.svelte";
   import { back } from "../lib/nav.svelte";
-  import { inPlaylist, onPlaylistRemoval } from "../lib/playlistEdit";
+  import { inPlaylist, onPlaylistMove, onPlaylistRemoval } from "../lib/playlistEdit";
+  import { reorder } from "../lib/reorder";
+  import { reveal } from "../lib/spatial";
 
   // `mix` : la fiche d'un « Mix of Three » (MixDetail), dont les titres sont ceux de ses trois playlists.
   let { item, mix = null }: { item: ItemDetail; mix?: Mix | null } = $props();
@@ -61,6 +63,80 @@
   const removable = $derived(!!tracks?.some(inPlaylist));
   let list = $state<HTMLElement>();
 
+  // Ordre de la playlist : la poignée d'une ligne (ou un titre maintenu) se glisse ; au clavier et à la télécommande,
+  // le titre saisi suit les flèches. La page change tout de suite, le serveur suit.
+  let moving = $state<{ entry: string; before: Item[] } | null>(null);
+  let sending = Promise.resolve();
+
+  function arrange(from: number, to: number) {
+    const next = [...tracks!];
+    next.splice(to, 0, ...next.splice(from, 1));
+    tracks = next;
+  }
+
+  /** Envoie la place du titre au serveur. Un déplacement après l'autre : chacun part de l'ordre laissé par le précédent. */
+  function saveMove(entry: string) {
+    const index = tracks!.findIndex((tr) => tr.playlistItemId === entry);
+    const after = index > 0 ? tracks![index - 1].playlistItemId! : null;
+    sending = sending
+      .then(() => api.moveInPlaylist(item.ratingKey, entry, after, index))
+      .catch(async (e) => {
+        toast(errorText(e), true);
+        // Refusé : la page reprend l'ordre du serveur.
+        await load().catch(() => {});
+      });
+  }
+
+  function dragged(from: number, to: number) {
+    const entry = tracks![from].playlistItemId!;
+    arrange(from, to);
+    saveMove(entry);
+  }
+
+  function pick(tr: Item) {
+    if (tracks?.some((x) => x.playlistItemId === tr.playlistItemId)) moving = { entry: tr.playlistItemId!, before: tracks };
+  }
+
+  function drop() {
+    const { entry, before } = moving!;
+    moving = null;
+    if (before.findIndex((tr) => tr.playlistItemId === entry) !== tracks!.findIndex((tr) => tr.playlistItemId === entry)) saveMove(entry);
+  }
+
+  /** Garde la sélection sur le titre saisi : la ligne déplacée la perd. */
+  async function follow(entry: string) {
+    const on = device.tv ? "button.track" : "button.grip";
+    await tick();
+    const el = list?.querySelectorAll("[data-index]")[tracks!.findIndex((tr) => tr.playlistItemId === entry)]?.querySelector<HTMLElement>(on);
+    el?.focus({ preventScroll: true });
+    if (el) reveal(el, { center: device.tv });
+  }
+
+  function cancelMove() {
+    if (!moving) return;
+    const { entry, before } = moving;
+    moving = null;
+    tracks = before;
+    void follow(entry);
+  }
+
+  function moveKey(e: KeyboardEvent) {
+    if (!moving || !e.key.startsWith("Arrow")) {
+      if (moving && e.key === "Tab") cancelMove();
+      return;
+    }
+    e.preventDefault();
+    const { entry } = moving;
+    const from = tracks!.findIndex((tr) => tr.playlistItemId === entry);
+    const to = from + (e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0);
+    if (to === from || to < 0 || to >= tracks!.length) return;
+    arrange(from, to);
+    void follow(entry);
+  }
+
+  $effect(() => (moving ? closeOnBack(cancelMove) : undefined));
+  onMount(() => onPlaylistMove(pick));
+
   onMount(() =>
     onPlaylistRemoval(async (playlist, entry) => {
       if (playlist !== item.ratingKey || mix || !tracks) return;
@@ -79,6 +155,13 @@
     }),
   );
 
+  async function load() {
+    const playlistKey = item.kind === "playlist" ? item.ratingKey : undefined;
+    const list = await api.tracks(item.ratingKey);
+    moving = null;
+    tracks = playlistKey ? list.map((tr) => ({ ...tr, playlistKey })) : list;
+  }
+
   onMount(() => {
     if (item.kind === "artist") {
       api.children(item.ratingKey).then((a) => (albums = a), (e) => toast(errorText(e), true));
@@ -89,14 +172,12 @@
         tracks = lists.flat().filter((tr) => !seen.has(tr.ratingKey) && !!seen.add(tr.ratingKey));
       });
     } else {
-      const playlistKey = item.kind === "playlist" ? item.ratingKey : undefined;
-      api.tracks(item.ratingKey).then(
-        (list) => (tracks = playlistKey ? list.map((tr) => ({ ...tr, playlistKey })) : list),
-        (e) => toast(errorText(e), true),
-      );
+      load().catch((e) => toast(errorText(e), true));
     }
   });
 </script>
+
+<svelte:window onkeydowncapture={moveKey} onpointerdown={cancelMove} />
 
 <div class="backdrop" style:background-image={item.poster ? `url("${item.poster}")` : undefined}></div>
 
@@ -188,7 +269,7 @@
   {:else}
     <!-- `covers` : une playlist, dont chaque titre a sa pochette. Au téléphone, ses lignes s'aèrent : la pochette, le
          titre, et dessous l'artiste et l'album ; plus de numéro, de colonnes ni de durée. -->
-    <div class="tracks" class:covers={item.kind === "playlist"} class:removable bind:this={list}>
+    <div class="tracks" class:covers={item.kind === "playlist"} class:removable bind:this={list} use:reorder={{ onmove: dragged, handle: ".grip" }} data-nav-grid={moving ? "" : undefined}>
       <div class="row header">
         <div class="track" class:artists={showArtists}>
           <span class="num">#</span>
@@ -202,13 +283,19 @@
       </div>
       <!-- La ligne elle-même pour clé : un même titre peut être deux fois dans une playlist. -->
       {#each tracks as tr, i (tr)}
-        <div class="row" class:playing={playingKey === tr.ratingKey} oncontextmenu={(e) => openMenu(e, tr)} role="group">
+        <div class="row" class:playing={playingKey === tr.ratingKey} class:moving={!!moving && moving.entry === tr.playlistItemId} data-index={removable ? i : undefined} oncontextmenu={(e) => openMenu(e, tr)} role="group">
+        {#if removable}
+          <!-- À la souris, elle se glisse (lib/reorder.ts) ; au clavier, Entrée saisit le titre puis le pose. -->
+          <button class="grip" onclick={(e) => e.detail === 0 && (moving ? drop() : pick(tr))} aria-label={t("playlist.moveTitle", { title: tr.title })} aria-pressed={moving?.entry === tr.playlistItemId} title={t("playlist.move")}>
+            <Icon name="grip" size={16} />
+          </button>
+        {/if}
         <button
           class="track"
           class:artists={showArtists}
           class:playing={playingKey === tr.ratingKey}
-          onclick={() => start({ start: tr.ratingKey })}
-          use:menuable={tr}
+          onclick={() => (moving ? drop() : start({ start: tr.ratingKey }))}
+          use:menuable={moving ? undefined : tr}
         >
           <span class="num">
             {#if playingKey === tr.ratingKey && !player.paused}
@@ -219,7 +306,7 @@
             {/if}
           </span>
           <span class="name">
-            {#if item.kind === "playlist" && tr.poster}<img src={tr.poster} alt="" loading="lazy" />{/if}
+            {#if item.kind === "playlist" && tr.poster}<img src={tr.poster} alt="" loading="lazy" draggable="false" />{/if}
             <span class="text">
               <span class="t">{tr.title}</span>
               {#if showArtists && tr.subtitle}
@@ -246,6 +333,8 @@
     </div>
   {/if}
 </div>
+
+{#if moving}<div class="move-hint" role="status">{t("playlist.moveHint")}</div>{/if}
 
 <style>
   /* Jusqu'au bord de la fenêtre, derrière le menu translucide (comme « En cours de lecture »). */
@@ -470,7 +559,63 @@
   }
 
   .removable .row {
+    position: relative;
     grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+
+  /* Poignée : à gauche du numéro, au survol de la ligne, comme dans Plex. */
+  .grip {
+    position: absolute;
+    left: 4px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-dim);
+    cursor: grab;
+    opacity: 0;
+    touch-action: none;
+    transition: opacity 0.15s;
+  }
+
+  .grip:hover {
+    color: var(--text);
+  }
+
+  .row:hover .grip,
+  .grip:focus-visible,
+  .moving .grip,
+  .row:global(.reorder-lifted) .grip {
+    opacity: 1;
+  }
+
+  .removable .track {
+    padding-left: 28px;
+  }
+
+  /* Le titre saisi au clavier ou à la télécommande. */
+  .row.moving {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .move-hint {
+    position: fixed;
+    bottom: 120px;
+    left: 50%;
+    z-index: 40;
+    padding: 10px 18px;
+    border: 1px solid #ffffff1a;
+    border-radius: 999px;
+    background: var(--bg-elev);
+    box-shadow: 0 12px 28px #000b;
+    font-weight: 600;
+    transform: translateX(-50%);
   }
 
   .dots,
@@ -508,14 +653,21 @@
 
   /* Écran tactile : sans survol, la croix serait invisible et pourtant sous le doigt. Le menu du titre la remplace. */
   @media (hover: none) {
-    .remove {
+    .remove,
+    .grip {
       display: none;
+    }
+
+    .removable .track {
+      padding-left: 12px;
     }
   }
 
   /* Téléviseur : l'appui long sur OK ouvre le menu du titre ; téléphone : les points restent visibles,
      la note se donne depuis le menu. */
   :global(html.phone) .remove,
+  :global(html.phone) .grip,
+  :global(html.tv) .grip,
   :global(html.tv) .remove,
   :global(html.tv) .rate,
   :global(html.tv) .dots {
@@ -670,6 +822,10 @@
     grid-template-columns: minmax(0, 1fr);
     min-height: 68px;
     padding: 6px 8px 6px 0;
+  }
+
+  :global(html.tv) .removable .track {
+    padding-left: 12px;
   }
 
   :global(html.phone) .covers .name {

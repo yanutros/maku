@@ -554,6 +554,7 @@ pub fn run() {
             playlist_choices,
             add_to_playlist,
             remove_from_playlist,
+            move_in_playlist,
             create_playlist,
             media_info,
             plex_server_libraries,
