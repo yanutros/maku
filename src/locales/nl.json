@@ -1161,7 +1161,12 @@
     "newName": "Naam van de nieuwe afspeellijst",
     "create": "Maken",
     "added": "‘{{title}}’ toegevoegd aan ‘{{playlist}}’",
-    "created": "Afspeellijst ‘{{playlist}}’ gemaakt"
+    "created": "Afspeellijst ‘{{playlist}}’ gemaakt",
+    "remove": "Uit afspeellijst verwijderen",
+    "removed": "‘{{title}}’ uit de afspeellijst verwijderd",
+    "removeTitle": "Dit nummer verwijderen?",
+    "removeText": "‘{{title}}’ wordt uit de afspeellijst verwijderd. Het blijft in je bibliotheek.",
+    "removeConfirm": "Verwijderen"
   },
   "stars": {
     "rate": "Beoordelen",

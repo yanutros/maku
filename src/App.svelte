@@ -47,6 +47,7 @@
   import TrailerOverlay from "./components/TrailerOverlay.svelte";
   import AddToCollection from "./components/AddToCollection.svelte";
   import AddToPlaylist from "./components/AddToPlaylist.svelte";
+  import RemoveFromPlaylist from "./components/RemoveFromPlaylist.svelte";
   import TrackInfo from "./components/TrackInfo.svelte";
   import QrCode from "./components/QrCode.svelte";
   import { sidebar } from "./lib/sidebar.svelte";
@@ -248,6 +249,7 @@
     else if (nav.profiles) nav.profiles = false;
     else if (nav.collectionFor || nav.collectionBatch) nav.collectionFor = nav.collectionBatch = null;
     else if (nav.playlistFor) nav.playlistFor = null;
+    else if (nav.removingFor) nav.removingFor = null;
     else if (nav.infoFor) nav.infoFor = null;
     else if (nav.trailer) nav.trailer = null;
     else if (nav.tvMenu) nav.tvMenu = null;
@@ -515,6 +517,10 @@
 
 {#if nav.playlistFor}
   <AddToPlaylist />
+{/if}
+
+{#if nav.removingFor}
+  <RemoveFromPlaylist />
 {/if}
 
 {#if nav.infoFor}

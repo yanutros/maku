@@ -1161,7 +1161,12 @@
     "newName": "Nombre de la nueva lista",
     "create": "Crear",
     "added": "«{{title}}» añadido a «{{playlist}}»",
-    "created": "Lista «{{playlist}}» creada"
+    "created": "Lista «{{playlist}}» creada",
+    "remove": "Quitar de la lista",
+    "removed": "«{{title}}» quitado de la lista",
+    "removeTitle": "¿Quitar este tema?",
+    "removeText": "«{{title}}» se quitará de la lista. Seguirá en tu biblioteca.",
+    "removeConfirm": "Quitar"
   },
   "stars": {
     "rate": "Valorar",

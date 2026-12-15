@@ -5,6 +5,7 @@
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
+  import { inPlaylist } from "../lib/playlistEdit";
 
   /**
    * Menu d'un titre sur téléviseur, comme dans Plex : appui long sur OK (ou touche Menu) sur une
@@ -71,6 +72,7 @@
       a.push({ icon: "playNext", label: t("queue.playNext"), run: () => run(() => addToQueue(item.ratingKey, true)) });
       a.push({ icon: "queue", label: t("queue.add"), run: () => run(() => addToQueue(item.ratingKey, false)) });
       if (item.kind !== "playlist") a.push({ icon: "playlistAdd", label: t("playlist.addTo"), run: () => ((nav.tvMenu = null), (nav.playlistFor = item)) });
+      if (inPlaylist(item)) a.push({ icon: "x", label: t("playlist.remove"), run: () => (close(), (nav.removingFor = item)) });
       if (item.kind === "artist") a.push({ icon: "radio", label: t("music.detail.radio"), run: () => run(() => playMusic(item.ratingKey, { radio: true })) });
       if (item.kind === "track" && item.albumKey) a.push({ icon: "music", label: t("tvMenu.goToAlbum"), run: () => run(() => go({ name: "item", ratingKey: item.albumKey! })) });
       if (item.kind === "track" && item.showKey) a.push({ icon: "user", label: t("tvMenu.goTo", { name: artist ?? "" }), run: () => run(() => go({ name: "item", ratingKey: item.showKey! })) });

@@ -335,6 +335,9 @@ function children(key: string): Item[] {
   return [];
 }
 
+/** Titres retirés de leur playlist pendant la démo (leur entrée). */
+const removedEntries = new Set<string>();
+
 function tracks(key: string): Item[] {
   const album = albums.find((a) => a.ratingKey === key) ?? albums[0];
   return tracksOf(album);
@@ -1148,8 +1151,17 @@ function handle(cmd: string, a: Args): unknown {
     }
     case "plex_children":
       return children(a.ratingKey);
-    case "plex_tracks":
-      return tracks(a.ratingKey);
+    // Playlist : chaque titre a son entrée, pour l'en retirer (« Concentration » est intelligente : aucun ne se retire).
+    case "plex_tracks": {
+      const playlist = playlists.find((p) => p.ratingKey === a.ratingKey);
+      if (!playlist || playlist.title === "Concentration") return tracks(a.ratingKey);
+      return tracks(a.ratingKey)
+        .map((tr, i) => ({ ...tr, playlistItemId: `${a.ratingKey}${i}` }))
+        .filter((tr) => !removedEntries.has(tr.playlistItemId));
+    }
+    case "remove_from_playlist":
+      removedEntries.add(a.entry);
+      return null;
     case "plex_search":
       return [...movies, ...shows].filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
     case "play":

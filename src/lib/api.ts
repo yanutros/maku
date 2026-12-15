@@ -236,6 +236,10 @@ export interface Item {
   playable: boolean;
   /** Dernière lecture sur le serveur (ms depuis 1970). */
   lastPlayed?: number | null;
+  /** Titre d'une playlist qu'on peut modifier : son entrée dans celle-ci (un même titre peut y être deux fois). */
+  playlistItemId?: string | null;
+  /** La playlist dont la page montre ce titre : ses menus proposent de l'en retirer (lib/playlistEdit.ts). */
+  playlistKey?: string;
 }
 
 /** Filtres et tris d'une bibliothèque, comme dans Plex Web. */
@@ -787,6 +791,7 @@ export const api = {
     invoke<string>("plex_create_collection_with", { key, kind, title, keys }),
   playlistChoices: () => invoke<Item[]>("playlist_choices"),
   addToPlaylist: (ratingKey: string, playlist: string) => invoke<void>("add_to_playlist", { ratingKey, playlist }),
+  removeFromPlaylist: (playlist: string, entry: string) => invoke<void>("remove_from_playlist", { playlist, entry }),
   createPlaylist: (ratingKey: string, title: string) => invoke<void>("create_playlist", { ratingKey, title }),
   allocineRatings: (imdbId: string, show: boolean) => invoke<SiteRating[]>("allocine_ratings", { imdbId, show }),
   mediaInfo: (ratingKey: string) => invoke<MediaInfo>("media_info", { ratingKey }),

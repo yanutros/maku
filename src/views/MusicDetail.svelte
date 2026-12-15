@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api, errorText, formatClock, formatDuration, type Item, type ItemDetail } from "../lib/api";
   import { go, nav, toast } from "../lib/nav.svelte";
   import { current, player, playMusic } from "../lib/player.svelte";
@@ -14,6 +14,7 @@
   import Stars from "../components/Stars.svelte";
   import { removeMix, touchMix, type Mix } from "../lib/mixes.svelte";
   import { back } from "../lib/nav.svelte";
+  import { inPlaylist, onPlaylistRemoval } from "../lib/playlistEdit";
 
   // `mix` : la fiche d'un « Mix of Three » (MixDetail), dont les titres sont ceux de ses trois playlists.
   let { item, mix = null }: { item: ItemDetail; mix?: Mix | null } = $props();
@@ -56,6 +57,28 @@
     playMusic(item.ratingKey, { ...opts, keys }).catch((e) => toast(errorText(e), true));
   }
 
+  // Playlist du compte : chaque ligne a sa croix, comme dans Plex (son menu a la même action, au téléphone et à la télé).
+  const removable = $derived(!!tracks?.some(inPlaylist));
+  let list = $state<HTMLElement>();
+
+  onMount(() =>
+    onPlaylistRemoval(async (playlist, entry) => {
+      if (playlist !== item.ratingKey || mix || !tracks) return;
+      const at = tracks.findIndex((tr) => tr.playlistItemId === entry);
+      if (at < 0) return;
+      const row = list?.querySelectorAll(".row:not(.header)")[at];
+      const focused = row?.contains(document.activeElement) ? (document.activeElement as HTMLElement).classList : null;
+      tracks = tracks.filter((tr) => tr.playlistItemId !== entry);
+      if (!focused) return;
+      // La sélection était sur la ligne partie (télécommande, clavier) : elle passe à celle qui prend sa place.
+      const on = focused.contains("remove") ? ".remove" : focused.contains("dots") ? ".dots" : "button.track";
+      await tick();
+      const rows = list?.querySelectorAll(".row:not(.header)");
+      const next = rows?.[Math.min(at, rows.length - 1)]?.querySelector<HTMLElement>(on);
+      (next ?? document.querySelector<HTMLElement>(".detail .actions .btn"))?.focus();
+    }),
+  );
+
   onMount(() => {
     if (item.kind === "artist") {
       api.children(item.ratingKey).then((a) => (albums = a), (e) => toast(errorText(e), true));
@@ -66,7 +89,11 @@
         tracks = lists.flat().filter((tr) => !seen.has(tr.ratingKey) && !!seen.add(tr.ratingKey));
       });
     } else {
-      api.tracks(item.ratingKey).then((list) => (tracks = list), (e) => toast(errorText(e), true));
+      const playlistKey = item.kind === "playlist" ? item.ratingKey : undefined;
+      api.tracks(item.ratingKey).then(
+        (list) => (tracks = playlistKey ? list.map((tr) => ({ ...tr, playlistKey })) : list),
+        (e) => toast(errorText(e), true),
+      );
     }
   });
 </script>
@@ -161,7 +188,7 @@
   {:else}
     <!-- `covers` : une playlist, dont chaque titre a sa pochette. Au téléphone, ses lignes s'aèrent : la pochette, le
          titre, et dessous l'artiste et l'album ; plus de numéro, de colonnes ni de durée. -->
-    <div class="tracks" class:covers={item.kind === "playlist"}>
+    <div class="tracks" class:covers={item.kind === "playlist"} class:removable bind:this={list}>
       <div class="row header">
         <div class="track" class:artists={showArtists}>
           <span class="num">#</span>
@@ -171,8 +198,10 @@
         </div>
         {#if stars}<span class="rate"></span>{/if}
         <span class="dots"></span>
+        {#if removable}<span class="remove"></span>{/if}
       </div>
-      {#each tracks as tr, i (tr.ratingKey)}
+      <!-- La ligne elle-même pour clé : un même titre peut être deux fois dans une playlist. -->
+      {#each tracks as tr, i (tr)}
         <div class="row" class:playing={playingKey === tr.ratingKey} oncontextmenu={(e) => openMenu(e, tr)} role="group">
         <button
           class="track"
@@ -207,6 +236,11 @@
         <button class="dots" onclick={(e) => openMenu(e, tr)} aria-label={t("trackGrid.moreActions")} title={t("trackGrid.moreActions")}>
           <Icon name="more" size={18} />
         </button>
+        {#if removable}
+          <button class="remove" onclick={() => (nav.removingFor = tr)} aria-label={t("playlist.remove")} title={t("playlist.remove")}>
+            <Icon name="x" size={18} />
+          </button>
+        {/if}
         </div>
       {/each}
     </div>
@@ -435,7 +469,12 @@
     opacity: 1;
   }
 
-  .dots {
+  .removable .row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+
+  .dots,
+  .remove {
     display: grid;
     place-items: center;
     width: 36px;
@@ -455,13 +494,29 @@
     color: var(--text);
   }
 
+  button.remove:hover {
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+    color: var(--danger);
+  }
+
   .row:hover .dots,
-  .dots:focus-visible {
+  .row:hover .remove,
+  .dots:focus-visible,
+  .remove:focus-visible {
     opacity: 1;
+  }
+
+  /* Écran tactile : sans survol, la croix serait invisible et pourtant sous le doigt. Le menu du titre la remplace. */
+  @media (hover: none) {
+    .remove {
+      display: none;
+    }
   }
 
   /* Téléviseur : l'appui long sur OK ouvre le menu du titre ; téléphone : les points restent visibles,
      la note se donne depuis le menu. */
+  :global(html.phone) .remove,
+  :global(html.tv) .remove,
   :global(html.tv) .rate,
   :global(html.tv) .dots {
     display: none;

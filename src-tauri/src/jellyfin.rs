@@ -644,6 +644,7 @@ impl JellyfinServer {
         };
         Item {
             last_played: v["UserData"]["LastPlayedDate"].as_str().and_then(iso_ms),
+            playlist_item_id: str_of(&v["PlaylistItemId"]),
             rating_key: id,
             kind: kind.into(),
             title: v["Name"].as_str().unwrap_or_default().into(),
@@ -922,6 +923,19 @@ impl JellyfinServer {
             bail!("élément inconnu");
         }
         self.send(reqwest::Method::POST, &format!("/Playlists/{playlist}/Items?ids={id}&userId={}", self.uid()))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
+    /// Retire un titre d'une playlist. `entry` : son entrée dans la playlist (`Item::playlist_item_id`).
+    pub async fn remove_from_playlist(&self, playlist: &str, entry: &str) -> Result<()> {
+        let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !ok(playlist) || !ok(entry) {
+            bail!("élément inconnu");
+        }
+        self.send(reqwest::Method::DELETE, &format!("/Playlists/{playlist}/Items?EntryIds={entry}"))
             .send()
             .await?
             .error_for_status()?;
@@ -1816,6 +1830,20 @@ Connection: close
         });
         let server = JellyfinServer { http: Client::new(), base, token: "t".into(), user_id: "u1".into(), client_id: "c".into(), tracks: Default::default() };
         (server, seen)
+    }
+
+    #[tokio::test]
+    async fn titre_retire_d_une_playlist() {
+        let (server, seen) = fake_library(Vec::new()).await;
+        // L'entrée de la playlist, et non le titre ; un titre lu ailleurs n'en a pas.
+        let track = |v: Value| server.to_item(&v).playlist_item_id;
+        assert_eq!(track(serde_json::json!({ "Id": "t1", "Type": "Audio", "PlaylistItemId": "e7" })), Some("e7".into()));
+        assert_eq!(track(serde_json::json!({ "Id": "t1", "Type": "Audio" })), None);
+        server.remove_from_playlist("p1", "e7").await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["DELETE /Playlists/p1/Items?EntryIds=e7"]);
+        assert!(server.remove_from_playlist("p1", "e7,e8").await.is_err());
+        assert!(server.remove_from_playlist("p1", "").await.is_err());
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]

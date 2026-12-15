@@ -597,6 +597,9 @@ struct RawMetadata {
     /// Playlist intelligente (générée par Plex selon des règles).
     #[serde(deserialize_with = "flag")]
     smart: bool,
+    /// Titre d'une playlist : sa place dans celle-ci (un même titre peut y être deux fois), pour l'en retirer.
+    #[serde(rename = "playlistItemID")]
+    playlist_item_id: Option<u64>,
     /// Collection intelligente : sa recherche (« /library/sections/1/all?type=1&genre=… »).
     content: Option<String>,
     /// Ordre d'une collection : 0 date de sortie, 1 alphabétique, 2 personnalisé (texte ou nombre selon Plex).
@@ -798,6 +801,8 @@ pub struct Item {
     pub smart: bool,
     /// Dernière lecture sur le serveur (millisecondes depuis 1970), pour trier les playlists.
     pub last_played: Option<u64>,
+    /// Titre lu dans une playlist qu'on peut modifier : son entrée dans celle-ci, pour l'en retirer.
+    pub playlist_item_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1426,6 +1431,7 @@ impl PlexServer {
         let media = m.media.first();
         Item {
             last_played: m.last_viewed_at.map(|t| t * 1000),
+            playlist_item_id: m.playlist_item_id.map(|id| id.to_string()),
             show_title,
             show_key,
             season_key: m.parent_rating_key.clone().filter(|_| m.kind == "episode"),
@@ -1893,6 +1899,21 @@ impl PlexServer {
         Ok(())
     }
 
+    /// Retire un titre d'une playlist. `entry` : son entrée dans la playlist (`Item::playlist_item_id`), et non le
+    /// titre lui-même, qui peut y être deux fois.
+    pub async fn remove_from_playlist(&self, playlist: &str, entry: &str) -> Result<()> {
+        for id in [playlist, entry] {
+            if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+                bail!(crate::i18n::tr_with("plex.notFound", &[("id", id)]));
+            }
+        }
+        self.request(reqwest::Method::DELETE, &format!("/playlists/{playlist}/items/{entry}"))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
+    }
+
     pub async fn create_playlist(&self, rating_key: &str, title: &str) -> Result<()> {
         let uri = self.library_uri(rating_key).await?;
         self.request(
@@ -2038,13 +2059,12 @@ impl PlexServer {
             "playlist" => format!("/playlists/{rating_key}/items"),
             _ => return Err(anyhow!(crate::i18n::tr_with("plex.noMusic", &[("title", &m.title)]))),
         };
-        Ok(self
-            .container(&path)
-            .await?
-            .metadata
-            .into_iter()
-            .filter(|t| t.kind == "track")
-            .collect())
+        let mut tracks: Vec<RawMetadata> = self.container(&path).await?.metadata.into_iter().filter(|t| t.kind == "track").collect();
+        // Une playlist intelligente se remplit seule, d'après ses règles : aucun titre ne s'en retire.
+        if m.smart {
+            tracks.iter_mut().for_each(|t| t.playlist_item_id = None);
+        }
+        Ok(tracks)
     }
 
     pub async fn tracks(&self, rating_key: &str) -> Result<Vec<Item>> {
@@ -2549,6 +2569,47 @@ mod tests {
             }
         });
         (port, seen)
+    }
+
+    /// Retirer un titre d'une playlist : par son entrée (le même titre y est deux fois), jamais d'une playlist
+    /// intelligente, et sans rien envoyer pour un identifiant qui n'en est pas un (il finirait dans l'adresse).
+    #[tokio::test]
+    async fn titre_retire_d_une_playlist() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                let list = r#"{"ratingKey":"5","type":"track","title":"A","playlistItemID":71},{"ratingKey":"5","type":"track","title":"A","playlistItemID":72}"#;
+                let items = match line.split('?').next().unwrap_or_default() {
+                    "GET /library/metadata/9" => r#"{"ratingKey":"9","type":"playlist","title":"La mienne","smart":false}"#,
+                    "GET /library/metadata/10" => r#"{"ratingKey":"10","type":"playlist","title":"Toute seule","smart":true}"#,
+                    "GET /playlists/9/items" | "GET /playlists/10/items" => list,
+                    _ => "",
+                };
+                log.lock().unwrap().push(line);
+                let body = format!(r#"{{"MediaContainer":{{"Metadata":[{items}]}}}}"#);
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let entries = |list: Vec<Item>| list.into_iter().map(|t| t.playlist_item_id).collect::<Vec<_>>();
+        assert_eq!(entries(server.tracks("9").await.unwrap()), [Some("71".to_string()), Some("72".to_string())]);
+        assert_eq!(entries(server.tracks("10").await.unwrap()), [None, None]);
+
+        seen.lock().unwrap().clear();
+        server.remove_from_playlist("9", "72").await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["DELETE /playlists/9/items/72"]);
+        for (playlist, entry) in [("9", ""), ("9", "72/../71"), ("", "72"), ("9?x", "72")] {
+            assert!(server.remove_from_playlist(playlist, entry).await.is_err());
+        }
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
     #[test]

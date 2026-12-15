@@ -553,6 +553,7 @@ pub fn run() {
             player_queue_move,
             playlist_choices,
             add_to_playlist,
+            remove_from_playlist,
             create_playlist,
             media_info,
             plex_server_libraries,

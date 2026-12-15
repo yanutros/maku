@@ -7,6 +7,7 @@
   import Stars from "./Stars.svelte";
   import QualityChoice from "./QualityChoice.svelte";
   import { t } from "../lib/i18n";
+  import { inPlaylist } from "../lib/playlistEdit";
 
   // Menu « ⋮ » d'une jaquette ou d'un titre : actions de lecture, file d'attente et playlists (musique),
   // puis gestion (administrateur seulement : modifier, actualiser, analyser).
@@ -178,6 +179,9 @@
     <button role="menuitem" onclick={() => queue(false)}><Icon name="queue" size={16} /> {t("queue.add")}</button>
     {#if item.kind !== "playlist"}
       <button role="menuitem" onclick={() => ((nav.playlistFor = item), close())}><Icon name="playlistAdd" size={16} /> {t("playlist.addTo")}</button>
+    {/if}
+    {#if inPlaylist(item)}
+      <button role="menuitem" onclick={() => ((nav.removingFor = item), close())}><Icon name="x" size={16} /> {t("playlist.remove")}</button>
     {/if}
     {#if downloadable}
       <button role="menuitem" onclick={() => run(() => downloadMusic(item), t("cardMenu.downloadStarted"))}><Icon name="download" size={16} /> {t("cardMenu.download")}</button>

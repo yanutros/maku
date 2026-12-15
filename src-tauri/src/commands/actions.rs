@@ -71,6 +71,12 @@ pub async fn add_to_playlist(state: State<'_, AppState>, rating_key: String, pla
     Ok(state.server()?.add_to_playlist(&rating_key, &playlist).await?)
 }
 
+/// `entry` : l'entrée du titre dans la playlist (`Item::playlist_item_id`).
+#[tauri::command]
+pub async fn remove_from_playlist(state: State<'_, AppState>, playlist: String, entry: String) -> CmdResult<()> {
+    Ok(state.server()?.remove_from_playlist(&playlist, &entry).await?)
+}
+
 #[tauri::command]
 pub async fn create_playlist(state: State<'_, AppState>, rating_key: String, title: String) -> CmdResult<()> {
     let title = title.trim();

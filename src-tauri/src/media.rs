@@ -79,6 +79,7 @@ common! {
         fn create_collection(&self, rating_key: &str, title: &str) -> ();
         fn playlist_choices(&self) -> Vec<Item>;
         fn add_to_playlist(&self, rating_key: &str, playlist: &str) -> ();
+        fn remove_from_playlist(&self, playlist: &str, entry: &str) -> ();
         fn create_playlist(&self, rating_key: &str, title: &str) -> ();
         fn media_info(&self, rating_key: &str) -> MediaInfo;
         fn previews(&self, rating_key: &str, media: Option<usize>) -> Option<Previews>;

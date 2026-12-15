@@ -1161,7 +1161,12 @@
     "newName": "Name der neuen Playlist",
     "create": "Erstellen",
     "added": "„{{title}}“ zu „{{playlist}}“ hinzugefügt",
-    "created": "Playlist „{{playlist}}“ erstellt"
+    "created": "Playlist „{{playlist}}“ erstellt",
+    "remove": "Aus der Playlist entfernen",
+    "removed": "„{{title}}“ aus der Playlist entfernt",
+    "removeTitle": "Diesen Titel entfernen?",
+    "removeText": "„{{title}}“ wird aus der Playlist entfernt. In deiner Bibliothek bleibt er.",
+    "removeConfirm": "Entfernen"
   },
   "stars": {
     "rate": "Bewerten",

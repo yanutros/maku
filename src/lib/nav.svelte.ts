@@ -95,6 +95,8 @@ export const nav = $state({
   collectionBatch: null as { sectionKey: string; kind: string; count: number; keys: () => Promise<string[]> } | null,
   /** Musique à ranger dans une playlist (fenêtre « Ajouter à une playlist » ouverte). */
   playlistFor: null as Item | null,
+  /** Titre à retirer de la playlist affichée (fenêtre de confirmation ouverte). */
+  removingFor: null as Item | null,
   /** Titre dont la fenêtre « Informations » est ouverte. */
   infoFor: null as Item | null,
   /** Serveur connecté : Plex note de 1 à 5 étoiles, Jellyfin et Emby seulement « J'aime ». */

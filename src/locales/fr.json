@@ -1161,7 +1161,12 @@
     "newName": "Nom d’une nouvelle playlist",
     "create": "Créer",
     "added": "« {{title}} » ajouté à « {{playlist}} »",
-    "created": "Playlist « {{playlist}} » créée"
+    "created": "Playlist « {{playlist}} » créée",
+    "remove": "Retirer de la playlist",
+    "removed": "« {{title}} » retiré de la playlist",
+    "removeTitle": "Retirer ce titre ?",
+    "removeText": "« {{title}} » sera retiré de la playlist. Il reste dans ta bibliothèque.",
+    "removeConfirm": "Retirer"
   },
   "stars": {
     "rate": "Noter",
