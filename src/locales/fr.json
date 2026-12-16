@@ -537,6 +537,7 @@
     "library": {
       "tabs": {
         "recommended": "Recommandé",
+        "tracks": "Morceaux",
         "artists": "Artistes",
         "albums": "Albums",
         "playlists": "Playlists"

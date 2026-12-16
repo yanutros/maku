@@ -11,6 +11,7 @@
   import Row from "../components/Row.svelte";
   import FeaturePanels, { type Panel } from "../components/FeaturePanels.svelte";
   import TrackGrid from "../components/TrackGrid.svelte";
+  import TrackList from "../components/TrackList.svelte";
   import { go, nav, toast } from "../lib/nav.svelte";
   import { playMusic } from "../lib/player.svelte";
   import TvRows from "../components/TvRows.svelte";
@@ -25,21 +26,28 @@
 
   let { sectionKey, title }: { sectionKey: string; title: string } = $props();
 
-  type Tab = "recommended" | "artists" | "albums" | "playlists";
+  type Tab = "recommended" | "library" | "playlists";
+  type Shelf = "tracks" | "artists" | "albums";
   const TABS: { id: Tab; label: string; icon: IconName }[] = [
     { id: "recommended", label: t("music.library.tabs.recommended"), icon: "star" },
-    { id: "artists", label: t("music.library.tabs.artists"), icon: "mic" },
-    { id: "albums", label: t("music.library.tabs.albums"), icon: "disc" },
+    { id: "library", label: t("library.tabs.library"), icon: "library" },
     { id: "playlists", label: t("music.library.tabs.playlists"), icon: "playlist" },
   ];
-  // Types Plex : 8 = artiste, 9 = album.
-  const KIND: Record<"artists" | "albums", number> = { artists: 8, albums: 9 };
+  // L'onglet Bibliothèque se précise : tous les morceaux, les artistes ou les albums.
+  const SHELVES: { id: Shelf; label: string }[] = [
+    { id: "tracks", label: t("music.library.tabs.tracks") },
+    { id: "artists", label: t("music.library.tabs.artists") },
+    { id: "albums", label: t("music.library.tabs.albums") },
+  ];
+  // Types Plex : 8 = artiste, 9 = album, 10 = titre.
+  const KIND: Record<Shelf, number> = { tracks: 10, artists: 8, albums: 9 };
   const PAGE_SIZE = 120;
 
   // L'onglet ouvert est noté dans la vue : au retour d'une fiche (playlist, album, artiste), on le retrouve.
   // svelte-ignore state_referenced_locally
   const memo = nav.view.name === "section" && nav.view.key === sectionKey ? nav.view : null;
   let tab = $state<Tab>(memo?.musicTab ?? "recommended");
+  let shelf = $state<Shelf>(memo?.musicShelf ?? "tracks");
   let hubs = $state<Hub[] | null>(null);
   let items = $state<Item[]>([]);
   let total = $state(0);
@@ -159,7 +167,7 @@
             action("new-mix", t("mix.title"), "playlistAdd", covers.length >= 7 ? covers.slice(4, 7) : covers.slice(0, 3).length === 3 ? covers.slice(0, 3) : covers.slice(0, 1), startPicking),
             ...items.map((i) => fromItem(i, title)),
           ]
-      : items.map((i) => fromItem(i, title)),
+      : items.map((i) => (i.kind === "track" ? { ...fromItem(i, title), open: () => playFrom(i) } : fromItem(i, title))),
   );
 
   /**
@@ -167,27 +175,51 @@
    * ignorée. Sans cela, deux réponses « artistes » s'ajoutaient l'une à l'autre : liste en double.
    */
   let generation = 0;
+  /** Titres reçus du serveur : la place de la page suivante. */
+  let received = 0;
+  let done = false;
+  let pending: Promise<void> | null = null;
 
-  async function loadMore() {
-    if (tab === "recommended" || loading || (total && items.length >= total)) return;
+  /** Page suivante de l'onglet ; la demande déjà en cours, s'il y en a une. */
+  function loadMore(): Promise<void> {
+    if (tab === "recommended" || done) return Promise.resolve();
+    if (loading && pending) return pending;
+    return (pending = nextPage());
+  }
+
+  async function nextPage() {
     loading = true;
     const forTab = tab;
     const asked = generation;
     try {
-      // Les playlists arrivent d'un bloc ; artistes et albums page par page.
+      // Les playlists arrivent d'un bloc ; morceaux, artistes et albums page par page.
       const page =
         forTab === "playlists"
           ? await api.playlists(sectionKey).then((list) => ({ items: list, total: list.length }))
-          : await api.sectionItems(sectionKey, items.length, PAGE_SIZE, KIND[forTab]);
+          : await api.sectionItems(sectionKey, received, PAGE_SIZE, KIND[shelf]);
       if (asked !== generation) return;
-      items.push(...page.items);
+      // Mode unifié : les morceaux de plusieurs serveurs sont mêlés page par page, un titre peut revenir.
+      const known = new Set(items.map((i) => i.ratingKey));
+      items.push(...page.items.filter((i) => !known.has(i.ratingKey) && !!known.add(i.ratingKey)));
+      received += page.items.length;
       total = page.total;
+      done = !page.items.length || received >= total;
     } catch (e) {
       if (asked === generation) error = errorText(e);
     } finally {
       // Une réponse périmée ne dit pas « plus rien en cours » à la place de la demande qui l'a remplacée.
       if (asked === generation) loading = false;
     }
+  }
+
+  /** Un morceau de la liste : il démarre, et les suivants de la liste prennent la suite. */
+  const QUEUE = 50;
+  async function playFrom(track: Item) {
+    const rest = () => items.slice(Math.max(0, items.findIndex((i) => i.ratingKey === track.ratingKey))).slice(0, QUEUE);
+    if (rest().length < QUEUE) await loadMore();
+    // (L'onglet a pu changer pendant l'attente : le morceau part alors seul.)
+    const keys = rest().map((i) => i.ratingKey);
+    playMusic(track.ratingKey, keys[0] === track.ratingKey ? { keys, start: track.ratingKey } : {}).catch(fail);
   }
 
   // Téléviseur : l'onglet s'ouvre dès qu'on y arrive avec les flèches, sans appuyer sur OK. Un court
@@ -201,11 +233,24 @@
   function select(next: Tab) {
     if (next === tab) return;
     keepTabFocus();
-    generation++;
     tab = next;
     if (memo) memo.musicTab = next;
+    reload();
+  }
+
+  function openShelf(next: Shelf) {
+    if (next === shelf) return;
+    shelf = next;
+    if (memo) memo.musicShelf = next;
+    reload();
+  }
+
+  /** La liste repart de zéro, pour l'onglet ouvert. */
+  function reload() {
+    generation++;
     items = [];
-    total = 0;
+    total = received = 0;
+    done = false;
     error = null;
     loading = false;
     picking = false;
@@ -261,12 +306,21 @@
   </div>
 {/snippet}
 
+<!-- Morceaux, Artistes, Albums : une seconde barre, de la même allure que les onglets. -->
+{#snippet shelves()}
+  {#each SHELVES as s (s.id)}
+    <button role="tab" aria-selected={shelf === s.id} class:active={shelf === s.id} onclick={() => openShelf(s.id)}>{s.label}</button>
+  {/each}
+{/snippet}
+
 {#if device.tv}
   {#if tab === "recommended" && hubs && tvRows.length}
     <TvRows rows={tvRows} header={tvHead} blur />
   {:else}
     <div class="page tv-page">
       {@render tvHead()}
+      <!-- Sur sa propre ligne, et ouverte par OK : au passage des flèches, descendre vers la grille la changerait. -->
+      {#if tab === "library"}<div class="tabs shelves" role="tablist" aria-label={t("library.tabs.library")} data-grid-bar>{@render shelves()}</div>{/if}
       {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
       {#if tab !== "recommended"}<TvGrid cards={tvItems} onEnd={loadMore} />{/if}
     </div>
@@ -281,6 +335,9 @@
       </button>
     {/each}
   </div>
+  {/if}
+  {#if tab === "library"}
+    <div class="tabs shelves" role="tablist" aria-label={t("library.tabs.library")} use:inTopbar={"tools"}>{@render shelves()}</div>
   {/if}
   {#if tab === "playlists" && items.length}
     <!-- Toutes les playlists d'un coup, ou trois au choix (Mix of Three). -->
@@ -338,6 +395,8 @@
           </button>
         {/each}
       </div>
+    {:else if tab === "library" && shelf === "tracks"}
+      <TrackList tracks={items} onplay={playFrom} />
     {:else}
       <div class="grid">
         {#each items as item (item.ratingKey)}<PosterCard {item} />{/each}
@@ -376,6 +435,18 @@
   /* Téléphone : les onglets sont dans la barre du bas (voir pageTabs) ; la page commence sous l'en-tête. */
   :global(html.phone) .page > :global(:first-child) {
     margin-top: 8px;
+  }
+
+  /* Téléphone : la seconde barre reste en haut de la page, sur toute la largeur. */
+  :global(html.phone) .shelves {
+    width: auto;
+    margin-bottom: 14px;
+  }
+
+  :global(html.phone) .shelves button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 6px;
   }
 
   .tabs button {

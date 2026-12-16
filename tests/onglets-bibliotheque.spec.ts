@@ -6,13 +6,14 @@ import { appareil, ouvrir } from "./outils";
 for (const [vue, nom, onglet] of [
   ["films", "Films", "Bibliothèque"],
   ["series", "Séries TV", "Bibliothèque"],
-  ["musique", "Musique", "Albums"],
+  ["musique", "Musique", "Bibliothèque"],
 ] as const) {
   test(`${vue} : pas de titre de bibliothèque dans la page, les onglets sur la ligne de la recherche`, async ({ page }, info) => {
     const a = appareil(info);
     await ouvrir(page, info, vue);
     // Téléphone : les onglets de la musique sont dans la barre du bas (voir onglets-musique-telephone.spec.ts).
-    const onglets = page.locator(a === "telephone" && vue === "musique" ? "nav.tabs" : ".tabs[role=tablist]");
+    // (« .shelves » : la seconde barre de la musique, voir bibliotheque-musique.spec.ts.)
+    const onglets = page.locator(a === "telephone" && vue === "musique" ? "nav.tabs" : ".tabs[role=tablist]:not(.shelves)");
     await expect(onglets).toHaveCount(1);
     await expect(onglets).toBeVisible();
     // Le nom de la bibliothèque n'est plus un titre de la page.
@@ -80,7 +81,7 @@ for (const [vue, nom, onglet] of [
     }
 
     // Ordinateur : dans la barre du haut, à droite de la recherche, même hauteur et même ligne qu'elle.
-    await expect(page.locator("main > header .tabs")).toHaveCount(1);
+    await expect(page.locator("main > header .tabs:not(.shelves)")).toHaveCount(1);
     const recherche = page.locator("main > header .search");
     const mesures = async () => ({ r: (await recherche.boundingBox())!, o: (await onglets.boundingBox())!, p: (await page.locator("main .content .page").boundingBox())! });
     let { r, o, p } = await mesures();

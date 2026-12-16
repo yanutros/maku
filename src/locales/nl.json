@@ -537,6 +537,7 @@
     "library": {
       "tabs": {
         "recommended": "Aanbevolen",
+        "tracks": "Nummers",
         "artists": "Artiesten",
         "albums": "Albums",
         "playlists": "Afspeellijsten"

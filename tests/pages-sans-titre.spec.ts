@@ -33,6 +33,9 @@ test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont sur 
   test.skip(a !== "pc" && a !== "safari", "barre du haut : ordinateur");
   // Sept pages à la suite : plus de 30 s dans Safari quand la machine est chargée.
   test.slow();
+  // Assez large pour les cinq onglets des Demandes avec la police, plus large, des machines de test Linux : sur une
+  // fenêtre étroite, les onglets passent sous la recherche (c'est voulu, voir App.svelte).
+  await page.setViewportSize({ width: 1400, height: 800 });
   // L'allure de référence : les onglets d'une bibliothèque de films.
   await ouvrir(page, info, "films");
   await expect(page.locator("main > header .tabs")).toHaveCount(1);

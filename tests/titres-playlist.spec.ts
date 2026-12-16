@@ -86,6 +86,7 @@ for (const [onglet, options, noms] of [
   test(`téléphone : les boutons de la fiche (${onglet}) sur une seule ligne, en icônes à côté de « Lire »`, async ({ page }, info) => {
     test.skip(appareil(info) !== "telephone", "téléphone");
     await ouvrir(page, info, options);
+    if (onglet !== "Playlists") await page.getByRole("tab", { name: "Bibliothèque" }).click();
     await page.getByRole("tab", { name: onglet }).click();
     await page.locator("[data-key] .meta").first().click();
     const boutons = page.locator(".actions button:not(.scrim)");
@@ -131,6 +132,7 @@ for (const [onglet, options, noms] of [
 test("ordinateur : les boutons d'une fiche de musique gardent leur nom, et la colonne Album son en-tête", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "ordinateur");
   await ouvrir(page, info, "musique&admin");
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
   await page.getByRole("tab", { name: "Albums" }).click();
   await page.locator("[data-key] .meta").first().click();
   await expect(page.locator(".actions .btn", { hasText: "Aléatoire" })).toBeVisible();

@@ -537,6 +537,7 @@
     "library": {
       "tabs": {
         "recommended": "Recomendado",
+        "tracks": "Canciones",
         "artists": "Artistas",
         "albums": "Álbumes",
         "playlists": "Listas de reproducción"

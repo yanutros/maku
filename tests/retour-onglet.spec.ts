@@ -12,6 +12,7 @@ for (const onglet of ["Playlists", "Albums", "Artistes"]) {
   test(`musique : au retour d'une fiche, l'onglet ${onglet} est toujours ouvert`, async ({ page }, info) => {
     test.skip(appareil(info) === "tv", "au téléviseur, les onglets s'ouvrent au passage des flèches");
     await ouvrir(page, info, "musique");
+    if (onglet !== "Playlists") await page.getByRole("tab", { name: "Bibliothèque" }).click();
     await page.getByRole("tab", { name: onglet }).click();
     const premiere = page.locator("main .content [data-key] .meta").first();
     const nom = (await premiere.innerText()).trim().split(/\n/)[0];

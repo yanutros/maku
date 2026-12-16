@@ -63,18 +63,19 @@ test("musique : changer d'onglet très vite ne double pas la liste", async ({ pa
   const erreurs: string[] = [];
   page.on("pageerror", (e) => erreurs.push(e.message));
   await ouvrir(page, info, "musique");
-  const tabs = page.locator(".tabs [role=tab]");
+  const onglet = (nom: string) => page.getByRole("tab", { name: nom });
   const cartes = page.locator(".grid > *");
   // La liste des artistes, chargée tranquillement : la référence.
-  await tabs.nth(1).click();
+  await onglet("Bibliothèque").click();
+  await onglet("Artistes").click();
   await expect(cartes.first()).toBeVisible();
   const attendu = await cartes.count();
-  await tabs.nth(0).click();
-  // Serveur lent : Artistes, Albums, Artistes, avant la première réponse.
+  await onglet("Recommandé").click();
+  // Serveur lent : Bibliothèque (Artistes), Albums, Artistes, avant la première réponse.
   await lent(page, "plex_section_items", 500);
-  await tabs.nth(1).click();
-  await tabs.nth(2).click();
-  await tabs.nth(1).click();
+  await onglet("Bibliothèque").click();
+  await onglet("Albums").click();
+  await onglet("Artistes").click();
   await expect(cartes.first()).toBeVisible();
   await page.waitForTimeout(1500);
   expect(await cartes.count()).toBe(attendu);
