@@ -4,7 +4,7 @@
   import Icon from "../../components/Icon.svelte";
   import Stars from "../../components/Stars.svelte";
   import { formatDuration, type Item } from "../../lib/api";
-  import { nav } from "../../lib/nav.svelte";
+  import { onPlex } from "../../lib/unified";
   import { device } from "../../lib/device";
   import { menuable } from "../../lib/longpress";
   import { t } from "../../lib/i18n";
@@ -13,12 +13,15 @@
   let {
     episodes,
     target,
+    server,
     onplay,
     onmenu,
     list = $bindable(),
   }: {
     episodes: Item[];
     target: string | null;
+    /** Mode unifié : le serveur de la saison ; un épisode pris sur un autre le dit. */
+    server?: string;
     onplay: (key: string) => void;
     onmenu: (e: MouseEvent, ep: Item) => void;
     list?: HTMLElement;
@@ -55,7 +58,8 @@
           {#if left(ep)}<span class="left">{t("item.remaining", { time: formatDuration(left(ep)) })}</span>{/if}
           {#if ep.contentRating}<span class="badge outline">{ep.contentRating}</span>{/if}
           {#if ep.rating}<span class="rating"><Icon name="star" size={13} filled /> {ep.rating.toFixed(1)}</span>{/if}
-          {#if nav.serverKind === "plex" && !device.tv}<Stars item={ep} size={14} />{/if}
+          {#if ep.origin && ep.origin.id !== server}<span class="from" title={t("item.facts.server")}><Icon name="server" size={13} /> {ep.origin.name}</span>{/if}
+          {#if onPlex(ep) && !device.tv}<Stars item={ep} size={14} />{/if}
         </div>
         {#if ep.summary}<p class="ep-summary">{ep.summary}</p>{/if}
       </div>
@@ -75,6 +79,12 @@
     gap: 4px;
     color: var(--accent);
     font-weight: 700;
+  }
+
+  .from {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 
   .episodes {

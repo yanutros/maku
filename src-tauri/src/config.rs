@@ -49,6 +49,8 @@ pub struct Config {
     /// Son et sous-titres choisis sur un titre (clé : serveur, puis titre ou série), repris à la lecture suivante
     /// (voir `tracks`).
     pub track_memory: HashMap<String, crate::tracks::Memory>,
+    /// Mode unifié : tous les serveurs vus comme un seul (voir `unified`).
+    pub unified: UnifiedConfig,
     /// Préférences de l'interface (couleur, fond, notes, accueil, menu…), copie de celles du navigateur intégré :
     /// elles y sont relues au démarrage, et ne se perdent ni quand ce stockage est vidé ou n'a pas été écrit à
     /// temps, ni entre deux versions de Maku (installée et de développement) qui ne le partagent pas.
@@ -68,7 +70,34 @@ pub struct Services {
     pub kavita_relay: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Réglages du mode unifié.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UnifiedConfig {
+    pub enabled: bool,
+    /// Du serveur préféré au dernier (clé : voir `SavedServer::key`).
+    pub order: Vec<String>,
+    /// Serveurs que l'utilisateur laisse de côté.
+    pub off: Vec<String>,
+    /// Serveurs du compte Plex, d'après la dernière réponse de plex.tv.
+    pub plex: Vec<Member>,
+    /// Serveurs Jellyfin et Emby ajoutés depuis ce mode, en plus de ceux que Maku garde déjà.
+    pub others: Vec<SavedServer>,
+}
+
+/// Un serveur réuni par le mode unifié.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Member {
+    pub server: SavedServer,
+    /// Serveur Plex de l'utilisateur lui-même.
+    #[serde(default)]
+    pub owned: bool,
+    /// Sinon, le nom de celui qui le partage.
+    #[serde(default)]
+    pub owner: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedServer {
     pub name: String,
     pub machine_id: String,
@@ -92,6 +121,15 @@ impl SavedServer {
         self.kind == "emby"
     }
 
+    /// « plex », « jellyfin » ou « emby ».
+    pub fn brand(&self) -> &'static str {
+        match self.kind.as_str() {
+            "jellyfin" => "jellyfin",
+            "emby" => "emby",
+            _ => "plex",
+        }
+    }
+
     /// Identité du serveur, pour lui garder ses propres Seerr et Tracearr.
     pub fn key(&self) -> String {
         let kind = if self.kind.is_empty() { "plex" } else { &self.kind };
@@ -103,6 +141,43 @@ impl Config {
     /// Serveur en cours, au sens de ses Seerr et Tracearr.
     pub fn services_key(&self) -> Option<String> {
         self.server.as_ref().map(SavedServer::key)
+    }
+
+    /// Tous les serveurs de l'utilisateur, du préféré au dernier : ceux du compte Plex, le serveur en cours, et les
+    /// connexions Jellyfin et Emby gardées. Sans ordre choisi : ses serveurs Plex, Jellyfin et Emby, puis ceux des autres.
+    pub fn unified_members(&self) -> Vec<Member> {
+        let mut out: Vec<Member> = Vec::new();
+        // Le serveur en cours d'abord : son adresse et son jeton sont les plus à jour.
+        let current = self.server.iter().map(|s| {
+            let shared = self.unified.plex.iter().find(|m| m.server.key() == s.key());
+            Member { server: s.clone(), owned: shared.is_some_and(|m| m.owned), owner: shared.and_then(|m| m.owner.clone()) }
+        });
+        let kept = self.jellyfin_saved.iter().chain(&self.emby_saved).chain(&self.unified.others);
+        let kept = kept.map(|s| Member { server: s.clone(), owned: false, owner: None });
+        for m in current.chain(self.unified.plex.iter().cloned()).chain(kept) {
+            if !out.iter().any(|x| x.server.key() == m.server.key()) {
+                out.push(m);
+            }
+        }
+        let chosen = |m: &Member| self.unified.order.iter().position(|k| *k == m.server.key()).unwrap_or(usize::MAX);
+        let own = |m: &Member| if m.owned { 0 } else if m.server.is_jellyfin() { 1 } else { 2 };
+        out.sort_by_key(|m| (chosen(m), own(m)));
+        out
+    }
+
+    /// Serveur Jellyfin ou Emby ajouté depuis le mode unifié : le serveur en cours ne change pas.
+    pub fn add_unified(&mut self, server: SavedServer) {
+        self.unified.off.retain(|k| *k != server.key());
+        // Nouvelle connexion à un serveur déjà connu : son jeton remplace l'ancien partout où il est gardé.
+        let mut known = false;
+        let places = [self.server.as_mut(), self.jellyfin_saved.as_mut(), self.emby_saved.as_mut()].into_iter().flatten();
+        for s in places.chain(self.unified.others.iter_mut()).filter(|s| s.key() == server.key()) {
+            *s = server.clone();
+            known = true;
+        }
+        if !known {
+            self.unified.others.push(server);
+        }
     }
 
     fn take_services(&mut self) -> Services {
@@ -325,5 +400,32 @@ mod tests {
         let mut c = Config { seerr_url: Some("https://seerr".into()), ..Default::default() };
         switch(&mut c, Some(server("", "plex1")));
         assert_eq!(c.seerr_url.as_deref(), Some("https://seerr"));
+    }
+
+    /// Mode unifié : chaque serveur une fois, les siens avant ceux des autres, sauf ordre choisi.
+    #[test]
+    fn unified_servers_come_in_order() {
+        let member = |id: &str, owned: bool| Member { server: server("", id), owned, owner: (!owned).then(|| "Camille".to_owned()) };
+        let mut c = Config { server: Some(SavedServer { token: "neuf".into(), ..server("", "ami") }), jellyfin_saved: Some(server("jellyfin", "salon")), ..Default::default() };
+        c.unified.plex = vec![member("ami", false), member("maison", true)];
+        c.add_unified(server("emby", "chalet"));
+        let keys = |c: &Config| c.unified_members().iter().map(|m| m.server.machine_id.clone()).collect::<Vec<_>>();
+        assert_eq!(keys(&c), ["maison", "salon", "chalet", "ami"]);
+        // Le serveur en cours garde son jeton du moment, et le nom de celui qui le partage.
+        let ami = c.unified_members().pop().unwrap();
+        assert_eq!((ami.server.token.as_str(), ami.owner.as_deref()), ("neuf", Some("Camille")));
+        // Un serveur jamais rangé vient après ceux que l'utilisateur a ordonnés.
+        c.unified.order = vec![server("emby", "chalet").key(), server("", "ami").key()];
+        assert_eq!(keys(&c), ["chalet", "ami", "maison", "salon"]);
+    }
+
+    /// Reconnexion à un serveur déjà connu : son jeton est remplacé, il n'apparaît pas deux fois et n'est plus de côté.
+    #[test]
+    fn adding_a_known_server_renews_it() {
+        let mut c = Config { jellyfin_saved: Some(server("jellyfin", "salon")), ..Default::default() };
+        c.unified.off = vec![server("jellyfin", "salon").key()];
+        c.add_unified(SavedServer { token: "neuf".into(), ..server("jellyfin", "salon") });
+        assert_eq!(c.jellyfin_saved.as_ref().unwrap().token, "neuf");
+        assert!(c.unified.others.is_empty() && c.unified.off.is_empty());
     }
 }

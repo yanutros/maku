@@ -22,6 +22,8 @@ pub(crate) struct Session {
     /// Identité du serveur en cours (« plex:… », « jellyfin:… ») : l'interface y range ce qu'elle garde par
     /// bibliothèque, dont les numéros se répètent d'un serveur à l'autre.
     server_id: Option<String>,
+    /// Mode unifié : tous les serveurs vus comme un seul.
+    unified: bool,
     seerr_url: Option<String>,
     mpv_path: Option<String>,
     tracearr_url: Option<String>,
@@ -68,6 +70,12 @@ pub(crate) fn remembered_emby(c: &Config) -> Option<SavedServer> {
 
 /// Garde la connexion Jellyfin ou Emby, chacune à sa place, pour y revenir sans se reconnecter.
 pub(crate) fn remember_saved(c: &mut Config, s: SavedServer) {
+    // Mode unifié : un autre serveur du même type, qui avait cette place, reste parmi ceux qu'il réunit.
+    let place = if s.is_emby() { &c.emby_saved } else { &c.jellyfin_saved };
+    if let Some(other) = place.clone().filter(|o| c.unified.enabled && o.key() != s.key()) {
+        c.unified.others.retain(|o| o.key() != other.key());
+        c.unified.others.push(other);
+    }
     if s.is_emby() {
         c.emby_saved = Some(s);
         c.emby_saved_at = Some(now_secs());
@@ -123,7 +131,9 @@ pub fn get_session(state: State<'_, AppState>) -> Session {
             Some(s) if s.is_jellyfin() => "Jellyfin",
             _ => "Plex",
         },
-        server_id: c.server.as_ref().map(config::SavedServer::key),
+        // Les bibliothèques communes ne sont celles d'aucun serveur.
+        server_id: if c.unified.enabled { Some("unified".into()) } else { c.services_key() },
+        unified: c.unified.enabled,
         server_route: c.server.as_ref().map(|s| net::describe_route(&s.uri)),
         server_name: c.server.map(|s| s.name),
         seerr_url: c.seerr_url,

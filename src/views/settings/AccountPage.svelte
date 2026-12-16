@@ -7,6 +7,7 @@
   import KofiLogo from "../../components/KofiLogo.svelte";
   import Icon from "../../components/Icon.svelte";
   import QrButton from "./QrButton.svelte";
+  import UnifiedSettings from "./UnifiedSettings.svelte";
   import { revealQr } from "./qr";
   import { api, errorText, type Account, type HomeUser, type ServerKinds, type Session } from "../../lib/api";
   import { describeError, nav, notify, toast } from "../../lib/nav.svelte";
@@ -118,7 +119,7 @@
     </div>
   </div>
   <div class="hero-actions">
-    <span class="chip"><Icon name="server" size={16} /> {t("settings.account.server")} <strong>{session.serverName}</strong></span>
+    <span class="chip"><Icon name="server" size={16} /> {t(session.unified ? "settings.unified.mainServer" : "settings.account.server")} <strong>{session.serverName}</strong></span>
     {#if device.phone && homeUsers.length > 1}
       <button class="btn" onclick={() => (nav.profiles = true)}><Icon name="user" size={16} /> {t("sidebar.switchUser")}</button>
     {/if}
@@ -137,24 +138,27 @@
       <input type="checkbox" class="switch" bind:checked={autoSignIn} onchange={toggleAutoSignIn} />
     </label>
   {/if}
-  <div class="line">
-    <div class="line-text">
-      <strong>{t("settings.account.serverKinds")}</strong>
-      <span class="muted small">{t("settings.account.serverKindsHint")}</span>
+  {#if !session.unified}
+    <div class="line">
+      <div class="line-text">
+        <strong>{t("settings.account.serverKinds")}</strong>
+        <span class="muted small">{t("settings.account.serverKindsHint")}</span>
+      </div>
+      <div class="seg" role="radiogroup" aria-label={t("settings.account.serverKinds")}>
+        {#each [{ id: "plex", label: "Plex" }, { id: "jellyfin", label: "Jellyfin / Emby" }, { id: "both", label: t("settings.account.bothKinds") }] as k (k.id)}
+          <button
+            class:on={serverKinds === k.id}
+            role="radio"
+            aria-checked={serverKinds === k.id}
+            onclick={() => serverKinds !== k.id && chooseKinds(k.id as ServerKinds)}
+          >
+            {k.label}
+          </button>
+        {/each}
+      </div>
     </div>
-    <div class="seg" role="radiogroup" aria-label={t("settings.account.serverKinds")}>
-      {#each [{ id: "plex", label: "Plex" }, { id: "jellyfin", label: "Jellyfin / Emby" }, { id: "both", label: t("settings.account.bothKinds") }] as k (k.id)}
-        <button
-          class:on={serverKinds === k.id}
-          role="radio"
-          aria-checked={serverKinds === k.id}
-          onclick={() => serverKinds !== k.id && chooseKinds(k.id as ServerKinds)}
-        >
-          {k.label}
-        </button>
-      {/each}
-    </div>
-  </div>
+  {/if}
+  <UnifiedSettings {session} {onChange} />
   <div class="line">
     <div class="line-text"><strong>{t("settings.account.version", { version })}</strong></div>
     <div class="row">

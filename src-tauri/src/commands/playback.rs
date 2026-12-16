@@ -272,8 +272,9 @@ pub async fn video_stream(
 #[tauri::command]
 pub async fn remember_track(state: State<'_, AppState>, rating_key: String, kind: String, stream: Option<u64>, lang: Option<String>) -> CmdResult<()> {
     let off = kind == "subtitle" && (stream == Some(0) || lang.as_deref() == Some(tracks::OFF));
-    let server = state.server()?;
+    let (server, rating_key, server_key) = state.title_server(&rating_key)?;
     let (key, found) = match &server {
+        media::MediaServer::Unified(_) => return Ok(()),
         media::MediaServer::Plex(p) => p.track_ref(&rating_key, stream.filter(|&s| s > 0)).await?,
         media::MediaServer::Jellyfin(j) => j.track_ref(&rating_key, stream.filter(|&s| s > 0)).await?,
     };
@@ -281,7 +282,6 @@ pub async fn remember_track(state: State<'_, AppState>, rating_key: String, kind
     // Piste sans langue connue : rien à retenir.
     let Some(lang) = lang else { return Ok(()) };
     let picked = if kind == "audio" { tracks::Picked::Audio(lang) } else { tracks::Picked::Subtitle(lang) };
-    let Some(server_key) = state.cfg().server.as_ref().map(config::SavedServer::key) else { return Ok(()) };
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     state.update_cfg(|c| tracks::remember(&mut c.track_memory, format!("{server_key}/{key}"), picked, now))?;
     Ok(())

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
   import { api, type Section, type Session } from "./lib/api";
   import { diag } from "./lib/player/bridge";
   import { serverChecker, setServerLost } from "./lib/serverCheck";
@@ -126,6 +127,7 @@
     session = await api.session();
     setServerRoute(session.serverRoute);
     nav.serverKind = session.serverKind;
+    nav.unified = !!session.unified;
     // Autre serveur que celui d'avant : ce qui était gardé en mémoire pour l'ancien est oublié.
     const serverId = session.serverId ?? "";
     if (serverId !== nav.serverId) {
@@ -201,7 +203,7 @@
   // Les essais, leurs reprises après un échec et le journal sont dans serverCheck.ts.
   const checker = serverChecker({
     // Plex : son adresse a pu changer (Jellyfin et Emby n'en ont qu'une).
-    reconnect: () => (session?.serverKind === "jellyfin" ? Promise.resolve(false) : api.reconnect()),
+    reconnect: () => (session?.serverKind === "jellyfin" && !session.unified ? Promise.resolve(false) : api.reconnect()),
     changed: async () => {
       sections = await api.sections().catch(() => sections);
       reload();
@@ -216,7 +218,21 @@
     void checker.check(reason, confirmed);
   }
 
+  /**
+   * Mode unifié : un serveur est revenu, a changé d'adresse, ou sa bibliothèque est arrivée après les autres. Les listes
+   * sont relues, là où l'on en est ; une fiche ouverte ou une lecture ne sont pas dérangées.
+   */
+  async function unifiedChanged() {
+    if (!session?.unified) return;
+    if (!sections.length) return refresh();
+    const books = sections.filter((s) => s.kind === "book");
+    const next = await api.sections().catch(() => null);
+    if (next) sections = [...next, ...books];
+    if (["home", "section"].includes(nav.view.name) && !bookLibrary && !watching && !nav.menu && !nav.tvMenu) reload();
+  }
+
   onMount(() => {
+    const unified = listen("unified-changed", unifiedChanged);
     // Téléchargements de l'appareil : lisibles même sans réseau, avant toute réponse du serveur.
     if (offlineAvailable()) loadOffline().catch(() => {});
     api.reconnect().catch(() => false).finally(refresh);
@@ -240,6 +256,7 @@
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
+      unified.then((f) => f());
     };
   });
 

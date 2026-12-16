@@ -238,5 +238,14 @@
   "subtitles": {
     "notAdded": "De server heeft deze ondertitels niet toegevoegd. Probeer het opnieuw of kies andere.",
     "unknownLanguage": "Onbekende ondertiteltaal"
+  },
+  "unified": {
+    "movies": "Films",
+    "shows": "Series",
+    "music": "Muziek",
+    "noReply": "Geen van je servers reageert op dit moment.",
+    "serverGone": "De server van deze titel hoort niet meer bij de verenigde modus.",
+    "notOnServer": "Deze titel staat niet op {{server}}: een afspeellijst of collectie bevat alleen titels van haar eigen server.",
+    "oneServerOnly": "Slimme collecties stel je in buiten de verenigde modus."
   }
 }

@@ -257,6 +257,36 @@
       "relay": "Von Maku Server bereitgestellt: Der Server-Administrator wählt Ihre Bibliotheken, und Sie lesen mit Ihrem eigenen Kavita-Konto. Hier ist nichts einzustellen.",
       "artwork": "Online-Bilder",
       "artworkHint": "Hintergrund und Logo der Serien: von AniList und TMDB für Mangas und Light Novels, von TMDB für verfilmte Comics (mit einem TMDB-Schlüssel). Nur der Serienname wird gesendet."
+    },
+    "unified": {
+      "title": "Vereinter Modus",
+      "hint": "Fasst alle deine Plex-Server (deine eigenen und die mit dir geteilten), Jellyfin und Emby zusammen: eine einzige Filmbibliothek, eine für Serien, eine für Musik, ohne Duplikate. Ein ausgeschalteter Server stört die anderen nicht.",
+      "orderHint": "Ein Titel, der auf mehreren Servern liegt, wird vom ersten Server der Liste abgespielt, der antwortet. Auf seiner Seite kannst du einen anderen wählen.",
+      "check": "Prüfen",
+      "checking": "Wird geprüft…",
+      "preferred": "Bevorzugt",
+      "sharedBy": "geteilt von {{name}}",
+      "yours": "deiner",
+      "state": {
+        "up": "verfügbar",
+        "down": "antwortet nicht",
+        "refused": "Anmeldung abgelaufen",
+        "off": "ausgelassen"
+      },
+      "up": "Nach oben",
+      "down": "Nach unten",
+      "upOf": "{{name}} nach oben",
+      "downOf": "{{name}} nach unten",
+      "include": "{{name}} einbeziehen",
+      "mainServer": "Hauptserver:",
+      "mainHint": "{{name}} bleibt der Hauptserver: der für Seerr, Tracearr und die Verwaltung. „Server wechseln“ wählt einen anderen.",
+      "add": "Jellyfin- oder Emby-Server hinzufügen",
+      "added": "{{name}} gehört jetzt zum vereinten Modus",
+      "address": "Serveradresse",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "connect": "Anmelden",
+      "cancel": "Abbrechen"
     }
   },
   "login": {
@@ -429,7 +459,8 @@
       "label": "Labels",
       "editionTitle": "Edition",
       "audioLanguage": "Audiosprache",
-      "subtitleLanguage": "Untertitelsprache"
+      "subtitleLanguage": "Untertitelsprache",
+      "server": "Server"
     },
     "sorts": {
       "titleSort": "Titel",
@@ -565,7 +596,8 @@
       "version": "Version",
       "subtitles": "Untertitel",
       "none": "Keine",
-      "genres": "Genres"
+      "genres": "Genres",
+      "server": "Server"
     },
     "seasons": "Staffeln",
     "playTitle": "{{title}} abspielen",

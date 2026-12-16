@@ -434,30 +434,29 @@ impl Offline {
     }
 
     /// Lance la file si elle ne tourne pas déjà : un téléchargement à la fois, jusqu'à ce qu'il n'en reste plus.
-    pub fn kick(self: &std::sync::Arc<Self>, app: AppHandle, http: reqwest::Client, server: MediaServer, server_key: String) {
+    pub fn kick(self: &std::sync::Arc<Self>, app: AppHandle, http: reqwest::Client, servers: Vec<(MediaServer, String)>) {
         if self.running.swap(true, Ordering::SeqCst) {
             return;
         }
         let me = self.clone();
         tauri::async_runtime::spawn(async move {
+            let server_of = |d: &Download| servers.iter().find(|(_, key)| *key == d.server).map(|(server, _)| server);
             // Images des téléchargements terminés à compléter : épisodes d'avant la jaquette de leur série.
             let mut changed = false;
-            for d in me.list().into_iter().filter(|d| d.server == server_key && d.status == Status::Done && needs_art(d)) {
-                me.fetch_art(&http, &server, &d).await;
+            for d in me.list().into_iter().filter(|d| d.status == Status::Done && needs_art(d)) {
+                let Some(server) = server_of(&d) else { continue };
+                me.fetch_art(&http, server, &d).await;
                 changed = true;
             }
             if changed {
                 let _ = app.emit("offline-changed", ());
             }
             loop {
-                let next = me
-                    .list()
-                    .into_iter()
-                    .find(|d| d.status == Status::Queued && d.server == server_key);
-                let Some(d) = next else {
+                let next = me.list().into_iter().filter(|d| d.status == Status::Queued).find_map(|d| Some((server_of(&d)?, d)));
+                let Some((server, d)) = next else {
                     me.running.store(false, Ordering::SeqCst);
                     // Un téléchargement ajouté à l'instant où la file se vidait n'a pas pu la relancer : on le prend.
-                    let waiting = me.list().iter().any(|d| d.status == Status::Queued && d.server == server_key);
+                    let waiting = me.list().iter().any(|d| d.status == Status::Queued && server_of(d).is_some());
                     if waiting && !me.running.swap(true, Ordering::SeqCst) {
                         continue;
                     }
@@ -466,7 +465,7 @@ impl Offline {
                 me.stop.lock().unwrap().remove(&d.id);
                 me.update(&d.id, |x| x.status = Status::Downloading);
                 me.emit(&app, &d.id);
-                let result = me.fetch(&app, &http, &server, &d).await;
+                let result = me.fetch(&app, &http, server, &d).await;
                 let stopped = me.stop.lock().unwrap().remove(&d.id);
                 if me.list().iter().all(|x| x.id != d.id) {
                     // Supprimé pendant le téléchargement : le fichier créé entre-temps ne reste pas sur l'appareil.

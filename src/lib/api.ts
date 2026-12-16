@@ -26,6 +26,8 @@ export interface Session {
   serverRoute?: string | null;
   /** Identité du serveur en cours (type et identifiant) : ce que l'interface garde par bibliothèque y est rangé. */
   serverId?: string | null;
+  /** Mode unifié : tous les serveurs vus comme un seul (Réglages › Compte). */
+  unified?: boolean;
   seerrUrl: string | null;
   mpvPath: string | null;
   tracearrUrl: string | null;
@@ -238,8 +240,45 @@ export interface Item {
   lastPlayed?: number | null;
   /** Titre d'une playlist qu'on peut modifier : son entrée dans celle-ci (un même titre peut y être deux fois). */
   playlistItemId?: string | null;
+  /** Mode unifié : le serveur d'où vient ce titre (`manage` : un serveur Plex de l'utilisateur). */
+  origin?: { id: string; name: string; kind: "plex" | "jellyfin"; manage: boolean } | null;
   /** La playlist dont la page montre ce titre : ses menus proposent de l'en retirer (lib/playlistEdit.ts). */
   playlistKey?: string;
+}
+
+/** Un serveur du mode unifié. */
+export interface UnifiedServer {
+  key: string;
+  name: string;
+  brand: "plex" | "jellyfin" | "emby";
+  /** Serveur Plex de l'utilisateur ; sinon `owner`, celui qui le partage. */
+  owned: boolean;
+  owner: string | null;
+  /** Serveur principal : celui de Seerr, de Tracearr et de l'administration. */
+  main: boolean;
+  /** Compris dans le mode unifié. */
+  on: boolean;
+  up: boolean;
+  /** Il n'accepte plus la connexion gardée. */
+  refused: boolean;
+}
+
+/** Les serveurs, du préféré au dernier. */
+export interface UnifiedStatus {
+  enabled: boolean;
+  servers: UnifiedServer[];
+}
+
+/** Mode unifié : une copie d'un titre, sur un serveur. */
+export interface TitleSource {
+  serverId: string;
+  name: string;
+  brand: UnifiedServer["brand"];
+  ratingKey: string;
+  resolution: string | null;
+  /** Série ou saison : son nombre d'épisodes sur ce serveur. */
+  episodes: number | null;
+  available: boolean;
 }
 
 /** Filtres et tris d'une bibliothèque, comme dans Plex Web. */
@@ -744,6 +783,14 @@ export const api = {
   resumeJellyfin: (emby?: boolean) => invoke<void>("resume_jellyfin", { emby }),
   setServerKinds: (kinds: ServerKinds) => invoke<void>("set_server_kinds", { kinds }),
   servers: () => invoke<ServerSummary[]>("plex_servers"),
+  /** Mode unifié. `check` : chaque serveur est appelé d'abord. */
+  unifiedStatus: (check: boolean) => invoke<UnifiedStatus>("unified_status", { check }),
+  unifiedSet: (enabled: boolean) => invoke<UnifiedStatus>("unified_set", { enabled }),
+  unifiedOrder: (keys: string[]) => invoke<UnifiedStatus>("unified_order", { keys }),
+  unifiedInclude: (key: string, on: boolean) => invoke<UnifiedStatus>("unified_include", { key, on }),
+  titleSources: (ratingKey: string) => invoke<TitleSource[]>("title_sources", { ratingKey }),
+  /** Les bibliothèques du serveur principal, telles qu'il les a (administration). */
+  serverSections: () => invoke<Section[]>("server_sections"),
   selectServer: (machineId: string) => invoke<string>("plex_select_server", { machineId }),
 
   sections: () => invoke<Section[]>("plex_sections"),

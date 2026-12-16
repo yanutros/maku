@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errorText, isMusic, type Item } from "../lib/api";
   import { go, nav, reload, toast } from "../lib/nav.svelte";
+  import { manages, onPlex } from "../lib/unified";
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
   import { canDownload, downloadItem, downloadMusic, offline, removeDownload, type Quality } from "../lib/offline.svelte";
   import Icon from "./Icon.svelte";
@@ -90,12 +91,13 @@
   }
 
   // Plex : la note de l'utilisateur, pour ce qui se note (pas les collections ni les playlists).
-  const rateable = $derived(nav.serverKind === "plex" && ["movie", "show", "season", "episode", "artist", "album", "track"].includes(item.kind));
+  const rateable = $derived(onPlex(item) && ["movie", "show", "season", "episode", "artist", "album", "track"].includes(item.kind));
   // Un fichier à décrire dans « Voir les informations ».
   const hasFile = $derived(item.kind === "track" || item.kind === "movie" || item.kind === "episode");
 
   // Liste de visionnage du compte Plex : films et séries (identifiant plex:// du titre), comme dans le menu du téléviseur.
-  const watchGuid = nav.serverKind === "plex" && (item.kind === "movie" || item.kind === "show") ? item.logoGuid : null;
+  // svelte-ignore state_referenced_locally
+  const watchGuid = onPlex(item) && (item.kind === "movie" || item.kind === "show") ? item.logoGuid : null;
   let watchlisted = $state<boolean | null>(null);
   if (watchGuid) api.watchlisted(watchGuid).then((w) => (watchlisted = w), () => {});
 
@@ -113,7 +115,7 @@
 
   // « Corriger l'association » et « Dissocier » : Plex, film, série, artiste ou album (saisons, épisodes et morceaux
   // suivent leur série ou leur album, comme dans Plex).
-  const matchable = $derived(nav.serverKind !== "jellyfin" && ["movie", "show", "artist", "album"].includes(item.kind));
+  const matchable = $derived((item.origin?.kind ?? nav.serverKind) !== "jellyfin" && ["movie", "show", "artist", "album"].includes(item.kind));
 
   function unmatch() {
     const title = item.title;
@@ -205,7 +207,7 @@
       <Icon name="chevronRight" size={16} /> {t("cardMenu.openDetails")}
     </button>
   {/if}
-  {#if nav.admin && editable}
+  {#if manages(item) && editable}
     <div class="sep"></div>
     <button role="menuitem" onclick={edit}><Icon name="edit" size={16} /> {t("cardMenu.edit")}</button>
     {#if item.kind === "movie" || item.kind === "show"}

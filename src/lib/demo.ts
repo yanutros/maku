@@ -1,6 +1,7 @@
 // Mode démo : Maku tourne dans un navigateur, sans serveur Plex, avec une bibliothèque fictive.
 // Sert à produire les captures d'écran du README. Ouvrir http://localhost:1420/?demo=accueil
 // (vues : accueil, films, categories, fiche, seerr, decouvrir, stats, musique, lecteur).
+import { unifiedDemo } from "./demoUnified";
 import { mockConvertFileSrc, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type {
   Genre,
@@ -949,6 +950,7 @@ function handle(cmd: string, a: Args): unknown {
     // `?demo=…&admin` : la démo en administrateur (collections intelligentes…).
     case "plex_is_admin":
       return new URLSearchParams(location.search).has("admin");
+    case "server_sections":
     case "plex_sections":
       return SECTIONS.map(({ key, title, kind }) => ({ key, title, kind }));
     case "plex_home":
@@ -1472,14 +1474,16 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
   // `error` peuvent être des fonctions des arguments de la commande).
   type Hook = { delay?: number | ((a: Args) => number); error?: string | ((a: Args) => string | null) };
   const hooks = () => (window as unknown as { __demoHooks?: Record<string, Hook> }).__demoHooks ?? {};
+  // `&unifie` : le mode unifié, avec quatre serveurs inventés (Réglages › Compte l'active aussi sans cela).
+  const answer = unifiedDemo(handle, movies);
   mockIPC(
     (cmd, args) => {
       const a = (args ?? {}) as Args;
       const hook = hooks()[cmd];
-      if (!hook) return handle(cmd, a);
+      if (!hook) return answer(cmd, a);
       const delay = typeof hook.delay === "function" ? hook.delay(a) : (hook.delay ?? 0);
       const error = typeof hook.error === "function" ? hook.error(a) : (hook.error ?? null);
-      return new Promise((resolve, reject) => setTimeout(() => (error ? reject(error) : resolve(handle(cmd, a))), delay));
+      return new Promise((resolve, reject) => setTimeout(() => (error ? reject(error) : resolve(answer(cmd, a))), delay));
     },
     { shouldMockEvents: true },
   );

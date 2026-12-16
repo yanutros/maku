@@ -11,9 +11,11 @@ const WAIT_ATTEMPTS: usize = 30;
 /// et la recherche se fait d'après la fiche, sans texte.
 #[tauri::command]
 pub async fn subtitle_search_info(state: State<'_, AppState>, rating_key: String, media_index: Option<usize>) -> CmdResult<SearchInfo> {
-    Ok(match state.server()? {
+    let (server, rating_key, _) = state.title_server(&rating_key)?;
+    Ok(match server {
         media::MediaServer::Plex(p) => SearchInfo { allowed: true, query: p.subtitle_query(&rating_key, media_index).await.ok().flatten() },
         media::MediaServer::Jellyfin(j) => SearchInfo { allowed: j.can_add_subtitles().await?, query: None },
+        media::MediaServer::Unified(_) => SearchInfo { allowed: false, query: None },
     })
 }
 
@@ -26,9 +28,11 @@ pub async fn subtitle_search(
     query: Option<String>,
 ) -> CmdResult<Vec<RemoteSubtitle>> {
     let language = subtitles::known(&language).ok_or_else(|| anyhow!(crate::i18n::tr("subtitles.unknownLanguage")))?;
-    Ok(match state.server()? {
+    let (server, rating_key, _) = state.title_server(&rating_key)?;
+    Ok(match server {
         media::MediaServer::Plex(p) => p.search_subtitles(&rating_key, language, query.as_deref()).await?,
         media::MediaServer::Jellyfin(j) => j.search_subtitles(&rating_key, media_index, language).await?,
+        media::MediaServer::Unified(_) => Vec::new(),
     })
 }
 
@@ -36,7 +40,7 @@ pub async fn subtitle_search(
 /// aussitôt (la vidéo repart avec elle).
 #[tauri::command]
 pub async fn subtitle_add(state: State<'_, AppState>, rating_key: String, media_index: Option<usize>, id: String) -> CmdResult<u64> {
-    let server = state.server()?;
+    let (server, rating_key, _) = state.title_server(&rating_key)?;
     Ok(add(&server, &rating_key, media_index, &id, std::time::Duration::from_millis(500)).await?)
 }
 
@@ -58,6 +62,7 @@ pub(crate) async fn add(server: &media::MediaServer, rating_key: &str, media: Op
             None
         }
         media::MediaServer::Jellyfin(j) => j.add_subtitle(rating_key, media, id).await?,
+        media::MediaServer::Unified(_) => None,
     };
     subtitles::wait_for_added(&before, hint, WAIT_ATTEMPTS, delay, || subtitle_tracks(server, rating_key, media)).await
 }

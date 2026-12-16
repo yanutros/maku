@@ -410,6 +410,7 @@ impl Tracearr {
                 return None;
             }
             match media? {
+                MediaServer::Unified(_) => None,
                 MediaServer::Plex(p) => Some(p.image_url(&server_path, 300, 450)),
                 MediaServer::Jellyfin(j) => {
                     let sep = if server_path.contains('?') { '&' } else { '?' };

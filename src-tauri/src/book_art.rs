@@ -28,19 +28,24 @@ pub fn simplify(title: &str) -> String {
     title
         .chars()
         .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'à' | 'â' | 'ä' | 'á' | 'ã' | 'ā' => 'a',
-            'é' | 'è' | 'ê' | 'ë' | 'ē' => 'e',
-            'î' | 'ï' | 'í' | 'ī' => 'i',
-            'ô' | 'ö' | 'ó' | 'õ' | 'ō' => 'o',
-            'ù' | 'û' | 'ü' | 'ú' | 'ū' => 'u',
-            'ç' => 'c',
-            'ñ' => 'n',
-            '×' => 'x',
-            c => c,
-        })
+        .map(fold)
         .filter(|c| c.is_alphanumeric())
         .collect()
+}
+
+/// Une lettre minuscule sans son accent.
+pub fn fold(c: char) -> char {
+    match c {
+        'à' | 'â' | 'ä' | 'á' | 'ã' | 'ā' => 'a',
+        'é' | 'è' | 'ê' | 'ë' | 'ē' => 'e',
+        'î' | 'ï' | 'í' | 'ī' => 'i',
+        'ô' | 'ö' | 'ó' | 'õ' | 'ō' => 'o',
+        'ù' | 'û' | 'ü' | 'ú' | 'ū' => 'u',
+        'ç' => 'c',
+        'ñ' => 'n',
+        '×' => 'x',
+        c => c,
+    }
 }
 
 /// Fiche AniList retenue : sa bannière et ses titres (pour chercher l'anime sur TMDB).

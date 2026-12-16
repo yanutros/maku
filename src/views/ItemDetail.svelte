@@ -26,10 +26,11 @@
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { gradual } from "../lib/gradual.svelte";
   import { listen } from "@tauri-apps/api/event";
-  import { api, errorText, formatDuration, isMusic, type Item, type ItemDetail } from "../lib/api";
+  import { api, errorText, formatDuration, isMusic, type Item, type ItemDetail, type TitleSource } from "../lib/api";
+  import { manages as managesTitle, onPlex } from "../lib/unified";
   import { heroBackdrop } from "../lib/heroArt";
   import MusicDetail from "./MusicDetail.svelte";
   import { go, nav, replace, toast } from "../lib/nav.svelte";
@@ -175,6 +176,34 @@
     }
   }
 
+  /** Mode unifié : les serveurs qui ont ce titre, et la copie choisie pour cette page (sinon celle du serveur préféré). */
+  let sources = $state<TitleSource[]>([]);
+  let chosen: string | null = null;
+  let sourcesOf = "";
+  $effect(() => {
+    const key = nav.unified && item && ["movie", "show", "season", "episode"].includes(item.kind) ? item.ratingKey : "";
+    if (key === sourcesOf) return;
+    sourcesOf = key;
+    // Une autre copie du même titre : la liste ne change pas.
+    if (untrack(() => sources).some((s) => s.ratingKey === key)) return;
+    sources = [];
+    if (!key) return;
+    api.titleSources(key).then(
+      (list) => {
+        if (sourcesOf === key) sources = list;
+      },
+      () => {},
+    );
+  });
+
+  /** La même fiche, lue sur un autre serveur : ses versions, ses pistes, ses épisodes d'abord. */
+  async function chooseSource(key: string) {
+    if (item?.kind === "season") return openSeason(key);
+    chosen = key;
+    version = 0;
+    await load();
+  }
+
   /** Fiche d'une série : l'épisode à reprendre, dans la première saison qui reste à voir (les spéciaux en dernier). */
   async function findShowNext(list: Item[]) {
     const regular = list.filter((s) => s.index !== 0);
@@ -211,7 +240,7 @@
         remember();
         return;
       }
-      let detail = await api.metadata(ratingKey);
+      let detail = await api.metadata(chosen ?? ratingKey);
       // Un épisode s'ouvre dans sa saison ; sans saison joignable, il garde sa propre fiche.
       if (detail.kind === "episode" && detail.seasonKey) {
         const episode = detail;
@@ -353,7 +382,7 @@
 
   // --- Collection, pour l'administrateur sur ordinateur : son ordre (date de sortie, alphabétique ou personnalisé,
   // les jaquettes se glissant alors pour les ranger), ou la conversion d'une collection intelligente ---
-  const manages = $derived(nav.admin && nav.serverKind !== "jellyfin" && !device.tv && !device.mobile && !device.phone);
+  const manages = $derived(nav.admin && !nav.unified && nav.serverKind !== "jellyfin" && !device.tv && !device.mobile && !device.phone);
   let order = $state<number | null>(null);
   /** Collection intelligente (elle se convertit, mais ne se range pas à la main). */
   let colSmart = $state(false);
@@ -620,7 +649,7 @@
         {#if !collection}
           <div class="scores">
             {#if view.siteRatings}<SiteRatings item={view} />{/if}
-            {#if nav.serverKind === "plex" && !device.tv}<Stars item={view} size={17} />{/if}
+            {#if onPlex(view) && !device.tv}<Stars item={view} size={17} />{/if}
           </div>
         {/if}
 
@@ -712,7 +741,7 @@
             <button class="btn round big" class:on={view.watched} onclick={toggleWatched} title={view.watched ? t("item.markUnwatched") : t("item.markWatched")}>
               <Icon name="checkCircle" size={20} />
             </button>
-            {#if nav.admin}
+            {#if managesTitle(view)}
               <button class="btn round big" onclick={() => (nav.editing = view)} title={t("item.editInfo")}>
                 <Icon name="edit" size={18} />
               </button>
@@ -757,7 +786,7 @@
       </section>
     {/if}
 
-    <DetailPanels {view} {media} {version} {chooseVersion} bind:audioStream bind:subtitleStream />
+    <DetailPanels {view} {media} {version} {chooseVersion} {sources} {chooseSource} bind:audioStream bind:subtitleStream />
 
     {#if collection && children.length}
       <h2 class="row-title">{t("item.collectionMovies")}</h2>
@@ -783,7 +812,7 @@
         </div>
       </div>
     {:else if item.kind === "season"}
-      <SeasonEpisodes episodes={children} {target} onplay={startEpisode} onmenu={(e, ep) => openMenu(e, ep, false)} bind:list={listEl} />
+      <SeasonEpisodes episodes={children} {target} server={item.origin?.id} onplay={startEpisode} onmenu={(e, ep) => openMenu(e, ep, false)} bind:list={listEl} />
     {/if}
 
     <CastRow cast={item.cast} whole={!!cached} />

@@ -215,6 +215,13 @@ pub async fn logout(http: &Client, base: &str, client_id: &str, token: &str) {
         .await;
 }
 
+/// Le serveur d'identifiant `server_id` répond-il à cette adresse ? Demandé sans jeton, comme pour Plex.
+pub async fn answers_as(http: &Client, base: &str, server_id: &str, timeout: std::time::Duration) -> bool {
+    let answer = http.get(format!("{base}/System/Info/Public")).timeout(timeout).send().await;
+    let Ok(resp) = answer.and_then(|r| r.error_for_status()) else { return false };
+    resp.json::<serde_json::Value>().await.is_ok_and(|v| v["Id"].as_str().is_some_and(|id| id == server_id))
+}
+
 /// Nom et nature du serveur, et vérification que l'adresse est bien celle d'un serveur Jellyfin ou Emby.
 async fn public_info(http: &Client, base: &str) -> Result<PublicInfo> {
     let info: PublicInfo = http
@@ -381,7 +388,7 @@ use serde_json::Value;
 use crate::plex::{Adjacent, CastMember, Genre, Hub, Item, ItemDetail, Page, PlayInfo, QueueTrack, SubFile, Track, WebStream};
 
 /// Champs demandés avec chaque liste : résumé, genres, et ce qu'il faut pour les images.
-const FIELDS: &str = "Fields=Overview,Genres,ParentId,ChildCount,RecursiveItemCount&EnableImageTypes=Primary,Backdrop,Thumb,Logo";
+const FIELDS: &str = "Fields=Overview,Genres,ParentId,ChildCount,RecursiveItemCount,ProviderIds,DateCreated&EnableImageTypes=Primary,Backdrop,Thumb,Logo";
 
 /// Durées Jellyfin (« ticks » de 100 ns) en millisecondes.
 fn ms(ticks: &Value) -> Option<u64> {
@@ -642,7 +649,18 @@ impl JellyfinServer {
             "album" | "track" => (artist.clone(), str_of(&v["AlbumArtists"][0]["Id"]).or_else(|| str_of(&v["ArtistItems"][0]["Id"]))),
             _ => (None, None),
         };
+        let link = crate::plex::Link {
+            ids: external_ids(&v["ProviderIds"], kind),
+            show_ids: Vec::new(),
+            sort_title: None,
+            added_at: v["DateCreated"].as_str().and_then(iso_ms),
+            released: str_of(&v["PremiereDate"]).map(|d| d.chars().take(10).collect()),
+            view_count: user["PlayCount"].as_u64().unwrap_or(0) as u32,
+            leaves: v["RecursiveItemCount"].as_u64().map(|n| n as u32),
+        };
         Item {
+            origin: None,
+            link,
             last_played: v["UserData"]["LastPlayedDate"].as_str().and_then(iso_ms),
             playlist_item_id: str_of(&v["PlaylistItemId"]),
             rating_key: id,
@@ -1009,6 +1027,16 @@ impl JellyfinServer {
         self.items(&format!(
             "/Users/{}/Items?PersonIds={id}&Recursive=true&IncludeItemTypes=Movie,Series&SortBy=PremiereDate,ProductionYear&SortOrder=Descending&{FIELDS}",
             self.uid()
+        ))
+        .await
+    }
+
+    /// Films et séries d'une personne connue seulement par son nom (mode unifié).
+    pub async fn person_named(&self, name: &str) -> Result<Vec<Item>> {
+        self.items(&format!(
+            "/Users/{}/Items?Person={}&Recursive=true&IncludeItemTypes=Movie,Series&{FIELDS}",
+            self.uid(),
+            urlencoding::encode(name)
         ))
         .await
     }
@@ -1511,6 +1539,24 @@ impl JellyfinServer {
     }
 }
 
+/// Identifiants externes d'un titre (`ProviderIds`), écrits comme ceux de Plex (« imdb://tt… ») pour les rapprocher.
+fn external_ids(v: &Value, kind: &str) -> Vec<String> {
+    let names: &[(&str, &str)] = match kind {
+        "artist" => &[("musicbrainzartist", "mbid")],
+        "album" => &[("musicbrainzalbum", "mbid")],
+        _ => &[("imdb", "imdb"), ("tmdb", "tmdb"), ("tvdb", "tvdb")],
+    };
+    let Some(map) = v.as_object() else { return Vec::new() };
+    names
+        .iter()
+        .filter_map(|(name, scheme)| {
+            // La casse des noms diffère entre Jellyfin et Emby (« Imdb », « IMDB »).
+            let value = map.iter().find(|(k, _)| k.eq_ignore_ascii_case(name))?.1.as_str()?.trim();
+            (!value.is_empty()).then(|| format!("{scheme}://{}", value.to_ascii_lowercase()))
+        })
+        .collect()
+}
+
 /// Date ISO de Jellyfin et Emby (« 2026-11-05T20:12:34.0000000Z », en UTC) en millisecondes depuis 1970.
 fn iso_ms(s: &str) -> Option<u64> {
     let num = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
@@ -1566,7 +1612,7 @@ fn initial(name: &str) -> String {
 
 /// Suites de titres de même initiale, dans l'ordre donné : la place d'une lettre dans la liste est la somme des
 /// suites qui précèdent sa première suite (voir `letterOffsets` dans Library.svelte).
-fn letter_runs<'a>(names: impl Iterator<Item = &'a str>) -> Vec<LetterCount> {
+pub(crate) fn letter_runs<'a>(names: impl Iterator<Item = &'a str>) -> Vec<LetterCount> {
     let mut runs: Vec<LetterCount> = Vec::new();
     for name in names {
         let letter = initial(name);

@@ -273,7 +273,7 @@
       title: genreLabel(g.title),
       logo: null,
       logoGuid: null,
-      line: t("library.titleCount", { count: g.count }),
+      line: g.count ? t("library.titleCount", { count: g.count }) : "",
       summary: null,
       backdrop: g.backdrop,
       open: () => openGenre(g),

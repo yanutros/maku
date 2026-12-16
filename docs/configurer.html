@@ -78,6 +78,18 @@
       <p>Maku retient les services que vous utilisez (<strong>Réglages → Compte → Serveurs de médias</strong>). Avec Plex seul, il ne repose plus la question. Sinon, <strong>Changer de serveur</strong> ramène au choix sans rien perdre : le compte Plex reste connecté, et les connexions Jellyfin et Emby sont gardées 30 jours sans utilisation. <strong>Se déconnecter</strong>, lui, efface tout.</p>
       <p>Seerr et Tracearr sont propres à chaque serveur : en passant de l'un à l'autre, Maku retrouve les adresses et les sessions de chacun, sans rien ressaisir.</p>
 
+      <h2 id="mode-unifie">Réunir tous ses serveurs : le mode unifié</h2>
+      <p>Il est désactivé tant que vous ne le demandez pas : <strong>Réglages → Compte → Mode unifié</strong>. Maku réunit alors tous les serveurs de votre compte Plex, les vôtres et ceux qu'on partage avec vous, et les serveurs Jellyfin et Emby auxquels vous vous êtes connecté. Vous n'avez plus qu'une bibliothèque par type, sans doublon.</p>
+      <ul>
+        <li><strong>L'ordre de la liste</strong> décide du serveur de lecture : un titre présent sur plusieurs serveurs se lit sur le premier qui répond. Les flèches changent l'ordre.</li>
+        <li><strong>L'interrupteur d'un serveur</strong> le laisse de côté sans l'oublier.</li>
+        <li><strong>Ajouter un serveur Jellyfin ou Emby</strong> : son adresse, votre identifiant et votre mot de passe. Votre mot de passe n'est pas enregistré.</li>
+        <li><strong>Vérifier</strong> appelle chaque serveur et dit s'il répond.</li>
+        <li><strong>Le serveur principal</strong> reste celui de Seerr, de Tracearr, de la catégorie Admin et de la musique dans la voiture. <strong>Changer de serveur</strong> en choisit un autre.</li>
+      </ul>
+      <p>L'accueil de ce mode a son propre rangement (<strong>Réglages → Interface → Accueil</strong>) : le modifier ne change rien à celui que vous aviez avec un seul serveur.</p>
+      <p>Une playlist ou une collection intelligente appartient à son serveur : un titre ne s'ajoute à une playlist que s'il se trouve sur le même.</p>
+
       <h2 id="seerr">Seerr : les demandes</h2>
       <ol class="steps">
         <li>Ouvrez <strong>Réglages → Services</strong>.</li>

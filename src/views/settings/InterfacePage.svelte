@@ -181,7 +181,7 @@
 <div class="tile">
 <h2 class="group-title">{t("settings.ratings.title")}</h2>
 <section class="card list">
-  {#each (nav.serverKind === "plex" ? ["imdb", "rtCritic", "rtAudience", "tmdb", "allocinePress", "allocineUsers"] : ["community", "rtCritic", "allocinePress", "allocineUsers"]) as RatingSite[] as site (site)}
+  {#each (nav.unified ? ["imdb", "rtCritic", "rtAudience", "tmdb", "community", "allocinePress", "allocineUsers"] : nav.serverKind === "plex" ? ["imdb", "rtCritic", "rtAudience", "tmdb", "allocinePress", "allocineUsers"] : ["community", "rtCritic", "allocinePress", "allocineUsers"]) as RatingSite[] as site (site)}
     <label class="line">
       <span class="rating-logo"><RatingLogo source={site} /></span>
       <span class="line-text">

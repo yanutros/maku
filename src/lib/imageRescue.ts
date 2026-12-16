@@ -31,8 +31,8 @@ function load(): string[] {
 
 function save() {
   try {
-    // Les derniers serveurs seulement (un changement de serveur en laisse un de côté).
-    localStorage.setItem(KEY, JSON.stringify([...rescued].slice(-5)));
+    // Les derniers serveurs seulement (un changement de serveur en laisse un de côté ; le mode unifié en a plusieurs).
+    localStorage.setItem(KEY, JSON.stringify([...rescued].slice(-12)));
   } catch {
     // Stockage indisponible : le choix ne vaut que pour cette session.
   }

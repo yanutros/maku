@@ -238,5 +238,14 @@
   "subtitles": {
     "notAdded": "Der Server hat diese Untertitel nicht hinzugefügt. Versuche es erneut oder wähle andere.",
     "unknownLanguage": "Unbekannte Untertitelsprache"
+  },
+  "unified": {
+    "movies": "Filme",
+    "shows": "Serien",
+    "music": "Musik",
+    "noReply": "Keiner deiner Server antwortet im Moment.",
+    "serverGone": "Der Server dieses Titels gehört nicht mehr zum vereinten Modus.",
+    "notOnServer": "Dieser Titel ist nicht auf {{server}}: Eine Playlist oder Sammlung enthält nur Titel ihres eigenen Servers.",
+    "oneServerOnly": "Intelligente Sammlungen werden außerhalb des vereinten Modus eingestellt."
   }
 }

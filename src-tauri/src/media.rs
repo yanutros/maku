@@ -5,12 +5,15 @@
 use anyhow::{anyhow, Result};
 
 use crate::jellyfin::JellyfinServer;
+use crate::unified::Unified;
 use crate::plex::{Adjacent, FilterValue, Genre, LetterCount, SectionFilters, SmartCollection, Hub, Item, ItemDetail, Marker, MediaInfo, Page, PlayInfo, PlexServer, Previews, QueueTrack, Section, TrailerSource, WebStream};
 
 #[derive(Clone)]
 pub enum MediaServer {
     Plex(PlexServer),
     Jellyfin(JellyfinServer),
+    /// Tous les serveurs de l'utilisateur à la fois (mode unifié).
+    Unified(Unified),
 }
 
 /// Fonction pas encore disponible avec Jellyfin (étape 2 du support de Jellyfin).
@@ -29,6 +32,8 @@ macro_rules! common {
                     match self {
                         Self::Plex(p) => p.$name($($arg),*).await,
                         Self::Jellyfin(j) => j.$name($($arg),*).await,
+                        // Le mode unifié appelle à son tour chaque serveur par ces mêmes méthodes.
+                        Self::Unified(u) => Box::pin(u.$name($($arg),*)).await,
                     }
                 }
             )*
@@ -37,6 +42,7 @@ macro_rules! common {
                     match self {
                         Self::Plex(p) => p.$pname($($parg),*).await,
                         Self::Jellyfin(_) => not_yet(),
+                        Self::Unified(u) => Box::pin(u.$pname($($parg),*)).await,
                     }
                 }
             )*
@@ -97,6 +103,7 @@ impl MediaServer {
         match self {
             Self::Plex(p) => p.sections().await,
             Self::Jellyfin(j) => j.sections().await,
+            Self::Unified(u) => Box::pin(u.sections()).await,
         }
     }
 
@@ -104,7 +111,7 @@ impl MediaServer {
     pub fn plex(self) -> Result<PlexServer> {
         match self {
             Self::Plex(p) => Ok(p),
-            Self::Jellyfin(_) => not_yet(),
+            Self::Jellyfin(_) | Self::Unified(_) => not_yet(),
         }
     }
 }

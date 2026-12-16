@@ -107,8 +107,10 @@ impl Prefs {
     /// Un réglage jamais touché (ou illisible) vaut : le son dans la langue de l'interface, aucun sous-titre. C'est ce
     /// que veut presque tout le monde, et ce que le serveur ne donne pas de lui-même (version originale, sous-titres
     /// affichés). « Choix du serveur » est donc une valeur à part entière, et non l'absence de réglage.
-    pub fn from_config(c: &Config, language: &str) -> Self {
-        let prefix = c.server.as_ref().map(|s| format!("{}/", s.key()));
+    ///
+    /// `server` : celui dont on reprend les choix (clé : voir `SavedServer::key`).
+    pub fn from_config(c: &Config, server: Option<&str>, language: &str) -> Self {
+        let prefix = server.map(|s| format!("{s}/"));
         let memory = match &prefix {
             Some(prefix) => c.track_memory.iter().filter_map(|(k, m)| Some((k.strip_prefix(prefix.as_str())?.to_owned(), m.clone()))).collect(),
             None => HashMap::new(),
@@ -308,16 +310,16 @@ mod tests {
     fn preferences_lues_dans_la_configuration() {
         let mut c = Config::default();
         // Réglages jamais touchés : le son dans la langue de l'interface, aucun sous-titre.
-        let p = Prefs::from_config(&c, "fr");
+        let p = Prefs::from_config(&c, c.services_key().as_deref(), "fr");
         assert_eq!((p.audio.as_deref(), p.subtitle.as_deref()), (Some("fr"), Some("off")));
-        assert_eq!(Prefs::from_config(&c, "nl").audio.as_deref(), Some("nl"));
+        assert_eq!(Prefs::from_config(&c, c.services_key().as_deref(), "nl").audio.as_deref(), Some("nl"));
         // « Choix du serveur », choisi dans les Réglages : rien n'est appliqué.
         c.ui.insert("maku.audioLang".into(), "server".into());
         c.ui.insert("maku.subtitles".into(), "server".into());
-        assert!(Prefs::from_config(&c, "fr").is_empty());
+        assert!(Prefs::from_config(&c, c.services_key().as_deref(), "fr").is_empty());
         // L'un sans l'autre.
         c.ui.remove("maku.subtitles");
-        let p = Prefs::from_config(&c, "fr");
+        let p = Prefs::from_config(&c, c.services_key().as_deref(), "fr");
         assert_eq!((p.audio.as_deref(), p.subtitle.as_deref()), (None, Some("off")));
         c.ui.insert("maku.audioLang".into(), "en".into());
         c.ui.insert("maku.subtitles".into(), "auto".into());
@@ -325,14 +327,14 @@ mod tests {
         // Les choix retenus sont ceux du serveur en cours : le même numéro de titre, sur un autre, n'en hérite pas.
         c.track_memory.insert("plex:abc/42".into(), Memory { audio: Some("en".into()), subtitle: None, at: 1 });
         c.track_memory.insert("plex:autre/42".into(), Memory { audio: Some("de".into()), subtitle: None, at: 1 });
-        let p = Prefs::from_config(&c, "fr");
+        let p = Prefs::from_config(&c, c.services_key().as_deref(), "fr");
         assert_eq!((p.audio.as_deref(), p.subtitle.as_deref()), (Some("en"), Some("auto")));
         assert_eq!(p.memory.len(), 1);
         assert_eq!(p.memory["42"].audio.as_deref(), Some("en"));
         // Valeurs illisibles : comme un réglage jamais touché.
         c.ui.insert("maku.audioLang".into(), "n'importe quoi".into());
         c.ui.insert("maku.subtitles".into(), "".into());
-        let p = Prefs::from_config(&c, "fr");
+        let p = Prefs::from_config(&c, c.services_key().as_deref(), "fr");
         assert_eq!((p.audio.as_deref(), p.subtitle.as_deref()), (Some("fr"), Some("off")));
     }
 }

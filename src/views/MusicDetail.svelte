@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import { api, errorText, formatClock, formatDuration, type Item, type ItemDetail } from "../lib/api";
   import { closeOnBack, go, nav, toast } from "../lib/nav.svelte";
+  import { manages, onPlex } from "../lib/unified";
   import { current, player, playMusic } from "../lib/player.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import Icon from "../components/Icon.svelte";
@@ -42,7 +43,7 @@
   const playingKey = $derived(current()?.ratingKey);
 
   // Plex note de 1 à 5 étoiles ; Jellyfin et Emby n'ont que « J'aime » (menu du téléviseur).
-  const stars = $derived(nav.serverKind === "plex");
+  const stars = $derived(onPlex(item));
 
   /** Menu « ⋮ » d'un titre ou de la fiche : sous le bouton, ou à l'endroit du clic droit. */
   function openMenu(e: MouseEvent, it: Item) {
@@ -236,7 +237,7 @@
         {#if canDownload() && !mix && (item.kind === "album" || item.kind === "playlist")}
           <DownloadButton {item} music round={device.phone} />
         {/if}
-        {#if nav.admin && item.kind !== "playlist"}
+        {#if manages(item) && item.kind !== "playlist"}
           <button class="btn big icon" onclick={() => (nav.editing = item)} title={t("music.detail.editInfo")} aria-label={t("music.detail.editInfo")}>
             <Icon name="edit" size={18} /> <span class="lbl">{t("music.detail.edit")}</span>
           </button>

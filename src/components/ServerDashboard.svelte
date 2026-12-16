@@ -113,7 +113,7 @@
 
   onMount(() => {
     load();
-    if (!jellyfin) api.sections().then((s) => (sections = s), () => {});
+    if (!jellyfin) api.serverSections().then((s) => (sections = s), () => {});
     timer = setInterval(load, 3000);
     clock = setInterval(() => (now = Date.now()), 1000);
   });

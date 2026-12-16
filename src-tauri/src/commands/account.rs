@@ -78,10 +78,16 @@ pub async fn plex_switch_user(state: State<'_, AppState>, uuid: String, pin: Opt
         None => c.server.clone(),
     };
     stop_player(&state);
+    // Les bibliothèques partagées et l'état « vu » sont ceux du profil.
+    state.unified.forget();
     state.update_cfg(|c| {
         c.plex_token = Some(user_token);
         c.server = saved;
+        c.unified.plex.clear();
     })?;
+    if state.cfg().unified.enabled {
+        let _ = refresh_sources(&state, None).await;
+    }
     // Seerr s'ouvre avec le compte Plex : il faut s'y reconnecter avec le nouveau profil.
     *state.seerr.lock().await = None;
     Ok(())
@@ -106,6 +112,11 @@ pub(crate) fn save_jellyfin(state: &AppState, base: String, login: jellyfin::Log
         user_id: Some(login.user_id),
     };
     state.update_cfg(|c| {
+        if c.unified.enabled && c.server.is_some() {
+            // Un serveur de plus pour le mode unifié : celui en cours reste le principal.
+            c.add_unified(saved);
+            return;
+        }
         remember_saved(c, saved.clone());
         c.server = Some(saved);
         remember_server_kinds(c);
@@ -204,13 +215,15 @@ pub async fn jellyfin_quick_poll(state: State<'_, AppState>, url: String, secret
 pub async fn plex_logout(state: State<'_, AppState>) -> CmdResult<()> {
     // Les sessions Jellyfin (serveur en cours et connexion gardée) sont fermées côté serveur.
     let c = state.cfg();
-    for s in c.server.iter().chain(c.jellyfin_saved.iter()).chain(c.emby_saved.iter()).filter(|s| s.is_jellyfin()) {
+    for s in c.server.iter().chain(&c.jellyfin_saved).chain(&c.emby_saved).chain(&c.unified.others).filter(|s| s.is_jellyfin()) {
         jellyfin::logout(&state.http, &s.uri, &c.client_id, &s.token).await;
     }
     state.choosing.store(false, std::sync::atomic::Ordering::Relaxed);
+    state.unified.forget();
     state.update_cfg(|c| {
         c.plex_token = None;
         c.server = None;
+        c.unified = Default::default();
         c.jellyfin_saved = None;
         c.jellyfin_saved_at = None;
         c.emby_saved = None;
@@ -230,8 +243,10 @@ pub async fn plex_logout(state: State<'_, AppState>) -> CmdResult<()> {
 #[tauri::command]
 pub async fn plex_switch_account(state: State<'_, AppState>) -> CmdResult<()> {
     *state.seerr.lock().await = None;
+    state.unified.forget();
     state.update_cfg(|c| {
         c.plex_token = None;
+        c.unified.plex.clear();
         match c.server.take() {
             Some(s) if s.is_jellyfin() => remember_saved(c, s),
             _ => {}
@@ -323,6 +338,9 @@ pub async fn plex_select_server(state: State<'_, AppState>, machine_id: String) 
 /// comme au lancement. Renvoie vrai quand l'adresse a changé.
 pub(crate) async fn refresh_connection(state: &AppState, quick: bool) -> anyhow::Result<bool> {
     let c = state.cfg();
+    if c.unified.enabled {
+        return refresh_sources(state, None).await;
+    }
     let (Some(token), Some(saved)) = (c.plex_token, c.server) else { return Ok(false) };
     if saved.is_jellyfin() {
         return Ok(false);
@@ -354,6 +372,13 @@ pub(crate) async fn refresh_connection(state: &AppState, quick: bool) -> anyhow:
 /// Retour dans l'application, réseau revenu : l'adresse du serveur répond-elle toujours ? Sinon, Maku
 /// en cherche une autre (vrai si elle a changé : la page se recharge).
 #[tauri::command]
-pub async fn reconnect_server(state: State<'_, AppState>) -> CmdResult<bool> {
+pub async fn reconnect_server(app: AppHandle, state: State<'_, AppState>) -> CmdResult<bool> {
+    if state.cfg().unified.enabled {
+        // Un serveur éteint ne doit pas retarder la page : elle sera prévenue si une adresse change.
+        tauri::async_runtime::spawn(async move {
+            let _ = refresh_unified(&app.state::<AppState>()).await;
+        });
+        return Ok(false);
+    }
     Ok(refresh_connection(&state, true).await?)
 }

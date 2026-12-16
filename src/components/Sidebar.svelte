@@ -278,7 +278,7 @@
       {#if account?.thumb}<img class="avatar" src={account.thumb} alt="" />{:else}<span class="avatar"><Icon name="user" size={16} /></span>{/if}
       <span class="label">
         {account?.username ?? t("sidebar.settings")}
-        <small>{serverBrand} · {serverName}</small>
+        <small>{nav.unified ? t("settings.unified.title") : `${serverBrand} · ${serverName}`}</small>
       </span>
       <span class="gear"><Icon name="settings" size={17} /></span>
     </button>
@@ -288,7 +288,7 @@
       <Icon name="settings" />
       <span class="label">
         {t("sidebar.settings")}
-        <small>{serverName}</small>
+        <small>{nav.unified ? t("settings.unified.title") : serverName}</small>
       </span>
     </button>
   {/if}

@@ -3,7 +3,8 @@
 <script lang="ts">
   import Icon from "../../components/Icon.svelte";
   import TrackSelect from "../../components/TrackSelect.svelte";
-  import type { ItemDetail, Version } from "../../lib/api";
+  import type { ItemDetail, TitleSource, Version } from "../../lib/api";
+  import { resolutionName } from "../../lib/unified";
   import { t } from "../../lib/i18n";
   import { rememberTrack } from "../../lib/trackPrefs";
 
@@ -13,6 +14,8 @@
     media,
     version,
     chooseVersion,
+    sources,
+    chooseSource,
     audioStream = $bindable(),
     subtitleStream = $bindable(),
   }: {
@@ -20,12 +23,21 @@
     media: Version | ItemDetail | null;
     version: number;
     chooseVersion: (v: number) => void;
+    /** Mode unifié : les serveurs qui ont ce titre, du préféré au dernier. */
+    sources: TitleSource[];
+    chooseSource: (ratingKey: string) => void;
     audioStream: number | null;
     subtitleStream: number;
   } = $props();
 
   const hasCredits = $derived(!!view && (view.directors.length + view.writers.length + view.genres.length > 0 || !!view.studio));
-  const hasMedia = $derived(!!view && (!!view.video || view.audioTracks.length > 0 || view.playable));
+  const hasMedia = $derived(!!view && (!!view.video || view.audioTracks.length > 0 || view.playable || !!view.origin));
+
+  /** « Maison · 4K », « Salon · 12 épisodes », « Chalet · ne répond pas ». */
+  function sourceLabel(s: TitleSource) {
+    const what = s.episodes ? t("item.episodeCount", { count: s.episodes }) : s.resolution ? resolutionName(s.resolution) : null;
+    return [s.name, what, s.available ? null : t("settings.unified.state.down").toLocaleLowerCase()].filter(Boolean).join(" · ");
+  }
 </script>
 
 <!-- Deux panneaux, comme Jellyfin : l'équipe à gauche, les pistes à lire à droite. -->
@@ -43,6 +55,20 @@
     {/if}
     {#if hasMedia}
       <div class="panel media">
+        <!-- Mode unifié : d'où vient le titre ; présent sur plusieurs serveurs, on choisit où le lire. -->
+        {#if sources.length > 1}
+          <label class="track" data-nav-row>
+            <span class="ico" title={t("item.facts.server")}><Icon name="server" size={18} /></span>
+            <TrackSelect
+              value={view.ratingKey}
+              options={sources.map((s) => ({ value: s.ratingKey, label: sourceLabel(s) }))}
+              label={t("item.facts.server")}
+              onchange={(key) => chooseSource(String(key))}
+            />
+          </label>
+        {:else if view.origin}
+          <div class="track"><span class="ico" title={t("item.facts.server")}><Icon name="server" size={18} /></span><span class="video">{view.origin.name}</span></div>
+        {/if}
         <!-- Plusieurs versions (4K, 1080p…) : la ligne vidéo devient un choix, comme dans Plex. -->
         {#if view.versions?.length > 1}
           <label class="track" data-nav-row>

@@ -238,5 +238,14 @@
   "subtitles": {
     "notAdded": "Le serveur n'a pas ajouté ce sous-titre. Réessaie, ou choisis-en un autre.",
     "unknownLanguage": "Langue de sous-titres inconnue"
+  },
+  "unified": {
+    "movies": "Films",
+    "shows": "Séries",
+    "music": "Musique",
+    "noReply": "Aucun de tes serveurs ne répond pour le moment.",
+    "serverGone": "Le serveur de ce titre ne fait plus partie du mode unifié.",
+    "notOnServer": "Ce titre n'est pas sur {{server}} : une playlist ou une collection ne contient que des titres de son serveur.",
+    "oneServerOnly": "Les collections intelligentes se règlent en dehors du mode unifié."
   }
 }

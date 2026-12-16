@@ -45,7 +45,7 @@ pub async fn tracearr_jellyfin_login(state: State<'_, AppState>) -> CmdResult<()
         return Err(anyhow::anyhow!(crate::i18n::tr("tracearr.embyNeedsPassword")).into());
     }
     let name = state.cfg().server.map(|s| s.name).unwrap_or_default();
-    let crate::media::MediaServer::Jellyfin(jellyfin) = state.server()? else {
+    let crate::media::MediaServer::Jellyfin(jellyfin) = state.main_server()? else {
         return Err(anyhow::anyhow!(crate::i18n::tr("tracearr.jellyfinOnly")).into());
     };
     t.jellyfin_login(&name, &jellyfin).await?;
@@ -83,7 +83,7 @@ pub async fn tracearr_poll_login(state: State<'_, AppState>, handle: String) -> 
 #[tauri::command]
 pub async fn tracearr_dashboard(state: State<'_, AppState>, timezone: String) -> CmdResult<Dashboard> {
     let t = state.tracearr().await?;
-    let media = state.server().ok();
+    let media = state.main_server().ok();
     let saved = state.cfg().server;
     match t.dashboard(media.as_ref(), saved.as_ref(), &timezone).await {
         Ok(d) => {

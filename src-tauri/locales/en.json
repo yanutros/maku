@@ -238,5 +238,14 @@
   "subtitles": {
     "notAdded": "The server didn't add these subtitles. Try again, or pick other ones.",
     "unknownLanguage": "Unknown subtitle language"
+  },
+  "unified": {
+    "movies": "Movies",
+    "shows": "TV Shows",
+    "music": "Music",
+    "noReply": "None of your servers is responding right now.",
+    "serverGone": "The server this title comes from is no longer part of unified mode.",
+    "notOnServer": "This title is not on {{server}}: a playlist or collection only holds titles from its own server.",
+    "oneServerOnly": "Smart collections are set up outside unified mode."
   }
 }

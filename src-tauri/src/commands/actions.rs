@@ -40,11 +40,8 @@ pub async fn collection_choices(state: State<'_, AppState>, rating_key: String) 
 
 #[tauri::command]
 pub async fn add_to_collection(state: State<'_, AppState>, rating_key: String, collection: String) -> CmdResult<()> {
-    let server = state.server()?;
-    if matches!(server, media::MediaServer::Plex(_)) {
-        state.admin_plex().await?;
-    }
-    Ok(server.add_to_collection(&rating_key, &collection).await?)
+    owner_only(&state, &collection).await?;
+    Ok(state.server()?.add_to_collection(&rating_key, &collection).await?)
 }
 
 #[tauri::command]
@@ -53,11 +50,16 @@ pub async fn create_collection(state: State<'_, AppState>, rating_key: String, t
     if title.is_empty() {
         return Err(anyhow!(crate::i18n::tr("collection.noTitle")).into());
     }
-    let server = state.server()?;
-    if matches!(server, media::MediaServer::Plex(_)) {
-        state.admin_plex().await?;
+    owner_only(&state, &rating_key).await?;
+    Ok(state.server()?.create_collection(&rating_key, title).await?)
+}
+
+/// Les collections d'un serveur Plex ne se changent que par son propriétaire ; Jellyfin et Emby en jugent eux-mêmes.
+async fn owner_only(state: &AppState, id: &str) -> anyhow::Result<()> {
+    if let (media::MediaServer::Plex(_), ..) = state.title_server(id)? {
+        state.admin_title(id).await?;
     }
-    Ok(server.create_collection(&rating_key, title).await?)
+    Ok(())
 }
 
 /// Playlists de musique du compte, pour « Ajouter à une playlist » (chacun range dans les siennes).

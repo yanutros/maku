@@ -2,11 +2,22 @@
 
 use crate::*;
 
+/// Les adresses des serveurs dont Maku charge les images à la place de la page : le serveur en cours, ou tous en mode
+/// unifié. Celle qui vaut pour cette image, s'il y en a une.
+fn image_base(state: &AppState, url: &str) -> Option<String> {
+    let bases = state.real_servers().into_iter().map(|(server, _)| match server {
+        media::MediaServer::Plex(p) => p.base,
+        media::MediaServer::Jellyfin(j) => j.base,
+        media::MediaServer::Unified(_) => String::new(),
+    });
+    bases.filter(|b| net::on_server(b, url)).last()
+}
+
 /// Image du serveur en cours que la page n'a pas pu charger elle-même (certificat refusé ou adresse introuvable pour la
 /// WebView d'un vieux téléviseur, par exemple) : Maku la charge et la renvoie telle quelle.
 #[tauri::command]
 pub async fn server_image(state: State<'_, AppState>, url: String) -> CmdResult<tauri::ipc::Response> {
-    let base = state.cfg().server.map(|s| s.uri).ok_or_else(|| anyhow!(crate::i18n::tr("app.noServer")))?;
+    let base = image_base(&state, &url).ok_or_else(|| anyhow!(crate::i18n::tr("app.imageNotServer")))?;
     Ok(tauri::ipc::Response::new(net::fetch_server_image(&state.http, &base, &url).await?.1))
 }
 
@@ -14,9 +25,9 @@ pub async fn server_image(state: State<'_, AppState>, url: String) -> CmdResult<
 /// un serveur dont la page n'arrive pas à charger les images elle-même. Seulement sur le serveur en cours.
 pub async fn serve_rescued_image(app: &AppHandle, path: &str) -> tauri::http::Response<Vec<u8>> {
     let state = app.state::<AppState>();
-    let base = state.cfg().server.map(|s| s.uri);
-    let fetched = match (base, net::rescued_target(path)) {
-        (Some(base), Some(url)) => net::fetch_server_image(&state.http, &base, &url).await.map_err(|e| net::redact(&e.to_string())),
+    let target = net::rescued_target(path).and_then(|url| Some((image_base(&state, &url)?, url)));
+    let fetched = match target {
+        Some((base, url)) => net::fetch_server_image(&state.http, &base, &url).await.map_err(|e| net::redact(&e.to_string())),
         _ => Err(crate::i18n::tr("app.imageNotServer")),
     };
     rescued_response(fetched)
@@ -137,7 +148,11 @@ pub async fn plex_remote_logo(state: State<'_, AppState>, guid: String, fallback
     if let Some(known) = state.remote_logos.lock().unwrap().get(&cache_key) {
         return Ok(known.clone());
     }
-    if let (Some(url), Ok(media::MediaServer::Plex(server))) = (&logo, state.server()) {
+    let owner = logo.as_ref().and_then(|url| {
+        let of_plex = |s| if let media::MediaServer::Plex(p) = s { Some(p) } else { None };
+        state.real_servers().into_iter().filter_map(|(s, _)| of_plex(s)).find(|p| net::on_server(&p.base, url))
+    });
+    if let (Some(url), Some(server)) = (&logo, owner) {
         match server.keeps_logo(url, i18n::language()).await {
             Ok(false) => {}
             Ok(true) => {

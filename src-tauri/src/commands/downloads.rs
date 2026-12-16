@@ -2,6 +2,18 @@
 
 use crate::*;
 
+/// Identifiants d'un téléchargement tels que l'interface les connaît : en mode unifié, avec la marque de leur serveur.
+fn marked(state: &AppState, mut items: Vec<offline::Download>) -> Vec<offline::Download> {
+    if state.cfg().unified.enabled {
+        for d in &mut items {
+            let tag = unified::tag_of(&d.server);
+            d.rating_key = format!("{tag}~{}", d.rating_key);
+            d.group_key = d.group_key.take().map(|k| format!("{tag}~{k}"));
+        }
+    }
+    items
+}
+
 /// Téléchargements de l'appareil, avec le dossier où sont leurs fichiers.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,25 +30,39 @@ pub async fn offline_allowed(state: State<'_, AppState>) -> CmdResult<bool> {
 
 #[tauri::command]
 pub fn offline_list(state: State<'_, AppState>) -> OfflineList {
-    OfflineList { dir: state.offline.dir().to_string_lossy().into_owned(), items: state.offline.list() }
+    OfflineList { dir: state.offline.dir().to_string_lossy().into_owned(), items: marked(&state, state.offline.list()) }
 }
 
-/// Relance la file des téléchargements du serveur en cours.
+/// Relance la file des téléchargements du serveur en cours (de tous, en mode unifié).
 pub(crate) fn offline_kick(app: &AppHandle, state: &AppState) {
-    let (Ok(server), Some(key)) = (state.server(), state.cfg().server.map(|s| s.key())) else { return };
-    state.offline.kick(app.clone(), state.download_http.clone(), server, key);
+    let servers = state.real_servers();
+    if !servers.is_empty() {
+        state.offline.kick(app.clone(), state.download_http.clone(), servers);
+    }
 }
 
 #[tauri::command]
 pub async fn offline_add(app: AppHandle, state: State<'_, AppState>, requests: Vec<offline::Request>) -> CmdResult<Vec<offline::Download>> {
     // Pas de téléchargement sans le droit donné par l'administrateur du serveur.
-    if !state.server()?.can_download().await? {
-        return Err(anyhow!(crate::i18n::tr("offline.notAllowed")).into());
+    let mut allowed: Vec<String> = Vec::new();
+    let mut wanted = Vec::new();
+    for mut r in requests {
+        let (server, raw, key) = state.title_server(&r.rating_key)?;
+        if !allowed.contains(&key) {
+            if !server.can_download().await? {
+                return Err(anyhow!(crate::i18n::tr("offline.notAllowed")).into());
+            }
+            allowed.push(key.clone());
+        }
+        r.rating_key = raw;
+        for id in [&mut r.group_key, &mut r.art_key].into_iter().flatten() {
+            *id = state.title_server(id)?.1;
+        }
+        wanted.push((key, r));
     }
-    let key = state.cfg().server.map(|s| s.key()).ok_or_else(|| anyhow!(crate::i18n::tr("app.noServer")))?;
-    let added = requests.into_iter().map(|r| state.offline.add(&key, r)).collect();
+    let added = wanted.into_iter().map(|(key, r)| state.offline.add(&key, r)).collect();
     offline_kick(&app, &state);
-    Ok(added)
+    Ok(marked(&state, added))
 }
 
 #[tauri::command]
@@ -65,8 +91,10 @@ pub fn offline_progress(state: State<'_, AppState>, id: String, position_ms: u64
 /// reprennent. Renvoie le nombre de progressions envoyées.
 #[tauri::command]
 pub async fn offline_sync(app: AppHandle, state: State<'_, AppState>) -> CmdResult<usize> {
-    let (Ok(server), Some(key)) = (state.server(), state.cfg().server.map(|s| s.key())) else { return Ok(0) };
-    let sent = state.offline.sync(&server, &key).await;
+    let mut sent = 0;
+    for (server, key) in state.real_servers() {
+        sent += state.offline.sync(&server, &key).await;
+    }
     offline_kick(&app, &state);
     Ok(sent)
 }

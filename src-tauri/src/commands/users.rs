@@ -45,9 +45,9 @@ pub async fn plex_user_remove(state: State<'_, AppState>, share_id: u64) -> CmdR
 
 /// Serveur Jellyfin ou Emby en cours (Admin › Utilisateurs de ces serveurs).
 fn jellyfin(state: &AppState) -> anyhow::Result<jellyfin::JellyfinServer> {
-    match state.server()? {
+    match state.main_server()? {
         media::MediaServer::Jellyfin(j) => Ok(j),
-        media::MediaServer::Plex(_) => Err(anyhow!(crate::i18n::tr("users.jellyfinOnly"))),
+        _ => Err(anyhow!(crate::i18n::tr("users.jellyfinOnly"))),
     }
 }
 

@@ -2,6 +2,7 @@
   import { onMount, type ComponentProps } from "svelte";
   import { api, errorText, formatDuration, isMusic } from "../lib/api";
   import { go, nav, reload, toast } from "../lib/nav.svelte";
+  import { manages, onPlex } from "../lib/unified";
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
@@ -19,10 +20,10 @@
   const started = !!item.viewOffsetMs && !item.watched;
   const remaining = item.viewOffsetMs && item.durationMs ? formatDuration(item.durationMs - item.viewOffsetMs) : null;
   // Liste de visionnage du compte Plex : films et séries seulement (identifiant plex:// du titre).
-  const watchGuid = nav.serverKind === "plex" && (item.kind === "movie" || item.kind === "show") ? item.logoGuid : null;
+  const watchGuid = onPlex(item) && (item.kind === "movie" || item.kind === "show") ? item.logoGuid : null;
   // Plex : la note de l'utilisateur, pour ce qui se note (pas les collections ni les playlists). Jellyfin et Emby n'ont
   // qu'un « J'aime » : y proposer des étoiles enregistrait « je n'aime pas » pour deux étoiles.
-  const rateable = nav.serverKind === "plex" && ["movie", "show", "season", "episode", "artist", "album", "track"].includes(item.kind);
+  const rateable = onPlex(item) && ["movie", "show", "season", "episode", "artist", "album", "track"].includes(item.kind);
   // Un fichier à décrire dans « Voir les informations ».
   const hasFile = item.kind === "track" || item.kind === "movie" || item.kind === "episode";
 
@@ -96,7 +97,7 @@
         });
       }
     }
-    if (nav.admin && (item.kind === "movie" || item.kind === "show")) {
+    if (manages(item) && (item.kind === "movie" || item.kind === "show")) {
       a.push({ icon: "library", label: t("collection.addTo"), run: () => ((nav.tvMenu = null), (nav.collectionFor = item)) });
     }
     if (rateable) a.push({ icon: "star", label: item.userRating ? t("tvMenu.rated", { stars: Math.round(item.userRating / 2) }) : t("tvMenu.rate"), run: () => (rating = true) });

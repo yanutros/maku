@@ -18,6 +18,7 @@ mod app;
 mod invite;
 mod books;
 mod subtitles;
+mod unified;
 
 pub(crate) use session::*;
 pub(crate) use account::*;
@@ -36,3 +37,4 @@ pub(crate) use app::*;
 pub(crate) use invite::*;
 pub(crate) use books::*;
 pub(crate) use subtitles::*;
+pub(crate) use unified::*;

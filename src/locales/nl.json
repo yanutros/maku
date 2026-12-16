@@ -257,6 +257,36 @@
       "relay": "Geleverd door Maku Server: de serverbeheerder kiest je bibliotheken en je leest met je eigen Kavita-account. Hier valt niets in te stellen.",
       "artwork": "Online afbeeldingen",
       "artworkHint": "Achtergrond en logo van series: van AniList en TMDB voor manga en light novels, en van TMDB voor verfilmde strips (met een TMDB-sleutel). Alleen de naam van de serie wordt verstuurd."
+    },
+    "unified": {
+      "title": "Verenigde modus",
+      "hint": "Brengt al je Plex-servers (de jouwe en die met je gedeeld worden), Jellyfin en Emby samen: één filmbibliotheek, één voor series, één voor muziek, zonder dubbels. Een server die uitstaat, zit de andere niet in de weg.",
+      "orderHint": "Een titel die op meerdere servers staat, speelt af vanaf de eerste in de lijst die reageert. Op de pagina ervan kun je een andere kiezen.",
+      "check": "Controleren",
+      "checking": "Controleren…",
+      "preferred": "Voorkeur",
+      "sharedBy": "gedeeld door {{name}}",
+      "yours": "van jou",
+      "state": {
+        "up": "beschikbaar",
+        "down": "reageert niet",
+        "refused": "sessie verlopen",
+        "off": "weggelaten"
+      },
+      "up": "Omhoog",
+      "down": "Omlaag",
+      "upOf": "{{name}} omhoog",
+      "downOf": "{{name}} omlaag",
+      "include": "{{name}} opnemen",
+      "mainServer": "Hoofdserver:",
+      "mainHint": "{{name}} blijft de hoofdserver: die van Seerr, Tracearr en het beheer. ‘Andere server’ kiest een andere.",
+      "add": "Jellyfin- of Emby-server toevoegen",
+      "added": "{{name}} hoort nu bij de verenigde modus",
+      "address": "Serveradres",
+      "username": "Gebruikersnaam",
+      "password": "Wachtwoord",
+      "connect": "Inloggen",
+      "cancel": "Annuleren"
     }
   },
   "login": {
@@ -429,7 +459,8 @@
       "label": "Labels",
       "editionTitle": "Editie",
       "audioLanguage": "Audiotaal",
-      "subtitleLanguage": "Ondertiteltaal"
+      "subtitleLanguage": "Ondertiteltaal",
+      "server": "Server"
     },
     "sorts": {
       "titleSort": "Titel",
@@ -565,7 +596,8 @@
       "version": "Versie",
       "subtitles": "Ondertitels",
       "none": "Geen",
-      "genres": "Genres"
+      "genres": "Genres",
+      "server": "Server"
     },
     "seasons": "Seizoenen",
     "playTitle": "{{title}} afspelen",

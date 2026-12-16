@@ -564,6 +564,8 @@ struct RawMetadata {
     #[serde(rename = "type")]
     kind: String,
     title: String,
+    /// Titre de tri (« Rose, La »), seulement quand il diffère du titre.
+    title_sort: Option<String>,
     year: Option<i32>,
     summary: Option<String>,
     thumb: Option<String>,
@@ -589,6 +591,8 @@ struct RawMetadata {
     view_count: Option<u32>,
     /// Dernière lecture (secondes depuis 1970).
     last_viewed_at: Option<u64>,
+    /// Ajout à la bibliothèque (secondes depuis 1970).
+    added_at: Option<u64>,
     leaf_count: Option<u32>,
     viewed_leaf_count: Option<u32>,
     /// Nombre d'éléments d'une collection.
@@ -750,14 +754,67 @@ struct RawRole {
 
 // ---------- Modèles envoyés à l'interface ----------
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Section {
     pub key: String,
     pub title: String,
     pub kind: String,
 }
 
-#[derive(Serialize)]
+/// De quoi reconnaître le même titre sur plusieurs serveurs et ranger ensemble leurs listes (mode unifié, voir
+/// `unified`). L'interface n'en a pas besoin.
+#[derive(Clone, Default, Debug)]
+pub struct Link {
+    /// Identifiants externes du titre (« imdb://tt… », « tmdb://… », « tvdb://… », « plex://movie/… »).
+    pub ids: Vec<String>,
+    /// Ceux de sa série, pour une saison ou un épisode.
+    pub show_ids: Vec<String>,
+    /// Titre de tri du serveur, s'il diffère du titre.
+    pub sort_title: Option<String>,
+    /// Ajout à la bibliothèque (millisecondes depuis 1970).
+    pub added_at: Option<u64>,
+    /// Date de sortie (« 2024-05-17 »).
+    pub released: Option<String>,
+    pub view_count: u32,
+    /// Nombre d'épisodes d'une série ou d'une saison.
+    pub leaves: Option<u32>,
+}
+
+/// Mode unifié : le serveur d'où vient un titre.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Origin {
+    /// Marque du serveur dans les identifiants (voir `unified::tag_of`).
+    pub id: String,
+    pub name: String,
+    /// « plex » ou « jellyfin » (Emby compris), comme `Session::server_kind`.
+    pub kind: &'static str,
+    /// L'utilisateur possède ce serveur Plex : il peut en modifier les fiches.
+    pub manage: bool,
+}
+
+/// Identifiant externe ramené à une forme commune, celles des anciens agents de Plex comprises
+/// (« com.plexapp.agents.imdb://tt0000001?lang=fr » → « imdb://tt0000001 »). Rien pour un titre que Plex n'a pas
+/// identifié (« local://… ») : deux serveurs donneraient le même à des titres différents.
+pub(crate) fn external_id(raw: &str) -> Option<String> {
+    let (scheme, rest) = raw.split_once("://")?;
+    let scheme = match scheme.strip_prefix("com.plexapp.agents.").unwrap_or(scheme) {
+        "imdb" => "imdb",
+        "tmdb" | "themoviedb" => "tmdb",
+        "tvdb" | "thetvdb" => "tvdb",
+        "mbid" => "mbid",
+        "plex" => "plex",
+        _ => return None,
+    };
+    let id = rest.split('?').next().unwrap_or_default().to_ascii_lowercase();
+    // « thetvdb://81189/1/2 » : un épisode désigné par sa série, sans identifiant à lui.
+    if id.is_empty() || (scheme != "plex" && id.contains('/')) {
+        return None;
+    }
+    Some(format!("{scheme}://{id}"))
+}
+
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
     pub rating_key: String,
@@ -803,6 +860,11 @@ pub struct Item {
     pub last_played: Option<u64>,
     /// Titre lu dans une playlist qu'on peut modifier : son entrée dans celle-ci, pour l'en retirer.
     pub playlist_item_id: Option<String>,
+    /// Mode unifié : le serveur d'où vient le titre (absent sinon).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+    #[serde(skip)]
+    pub link: Link,
 }
 
 #[derive(Serialize)]
@@ -1057,6 +1119,23 @@ fn default_operators() -> Vec<OperatorSet> {
         set("date", &[("<<=", "is before"), (">>=", "is after")]),
         set("boolean", &[("=", "is true"), ("!=", "is false")]),
     ]
+}
+
+/// Adresses des titres de l'acteur `name`, dans la réponse à une recherche (`/hubs/search`) : une par bibliothèque.
+/// Seulement celles d'une bibliothèque du serveur, filtrée sur un acteur.
+fn actor_paths(v: &serde_json::Value, name: &str) -> Vec<String> {
+    let wanted = crate::book_art::simplify(name);
+    v["MediaContainer"]["Hub"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|h| h["type"] == "actor")
+        .flat_map(|h| h["Directory"].as_array().into_iter().flatten())
+        .filter(|d| d["tag"].as_str().is_some_and(|t| crate::book_art::simplify(t) == wanted))
+        .filter_map(|d| d["key"].as_str())
+        .filter(|k| k.starts_with("/library/sections/") && k.contains("actor="))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Opérateur d'un filtre avancé connu (voir `OperatorSet`).
@@ -1360,20 +1439,21 @@ impl PlexServer {
 
     /// Langue (« fr ») de chaque bibliothèque de films ou de séries, par numéro ; demandée une fois par serveur.
     async fn library_languages(&self) -> Result<std::collections::HashMap<u64, String>> {
-        static KNOWN: std::sync::Mutex<Option<(String, std::collections::HashMap<u64, String>)>> = std::sync::Mutex::new(None);
+        type Languages = std::collections::HashMap<u64, String>;
+        static KNOWN: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Languages>>> = std::sync::LazyLock::new(Default::default);
         let server = format!("{}|{}", self.base, self.token);
-        if let Some((_, known)) = KNOWN.lock().unwrap().as_ref().filter(|(s, _)| *s == server) {
+        if let Some(known) = KNOWN.lock().unwrap().get(&server) {
             return Ok(known.clone());
         }
         let v: serde_json::Value = self.get("/library/sections").send().await?.error_for_status()?.json().await?;
-        let languages: std::collections::HashMap<u64, String> = v["MediaContainer"]["Directory"]
+        let languages: Languages = v["MediaContainer"]["Directory"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(|d| d["type"] == "movie" || d["type"] == "show")
             .filter_map(|d| Some((d["key"].as_str()?.parse().ok()?, d["language"].as_str()?.split('-').next()?.to_owned())))
             .collect();
-        *KNOWN.lock().unwrap() = Some((server, languages.clone()));
+        KNOWN.lock().unwrap().insert(server, languages.clone());
         Ok(languages)
     }
 
@@ -1429,7 +1509,23 @@ impl PlexServer {
             _ => (None, None),
         };
         let media = m.media.first();
+        let show_guid = match m.kind.as_str() {
+            "episode" => m.grandparent_guid.as_deref(),
+            "season" => m.parent_guid.as_deref(),
+            _ => None,
+        };
+        let link = Link {
+            ids: m.guid.as_deref().into_iter().chain(m.guids.iter().map(|g| g.id.as_str())).filter_map(external_id).collect(),
+            show_ids: show_guid.and_then(external_id).into_iter().collect(),
+            sort_title: m.title_sort.clone().filter(|s| !s.trim().is_empty()),
+            added_at: m.added_at.map(|t| t * 1000),
+            released: m.originally_available_at.clone(),
+            view_count: m.view_count.unwrap_or(0),
+            leaves: m.leaf_count,
+        };
         Item {
+            origin: None,
+            link,
             last_played: m.last_viewed_at.map(|t| t * 1000),
             playlist_item_id: m.playlist_item_id.map(|id| id.to_string()),
             show_title,
@@ -1522,6 +1618,28 @@ impl PlexServer {
         sort: Option<&str>,
         filters: &[(String, String)],
     ) -> Result<Page> {
+        let mut page = self.list_page(key, start, size, kind, genre, sort, filters, "").await?;
+        self.fill_album_posters(&mut page.items).await;
+        Ok(page)
+    }
+
+    /// Une page d'une bibliothèque avec les identifiants externes de chaque titre, pour rapprocher les bibliothèques
+    /// de plusieurs serveurs (mode unifié).
+    pub async fn catalog_page(&self, key: &str, start: u32, size: u32, kind: Option<u32>) -> Result<Page> {
+        self.list_page(key, start, size, kind, None, None, &[], "&includeGuids=1").await
+    }
+
+    async fn list_page(
+        &self,
+        key: &str,
+        start: u32,
+        size: u32,
+        kind: Option<u32>,
+        genre: Option<&str>,
+        sort: Option<&str>,
+        filters: &[(String, String)],
+        extra: &str,
+    ) -> Result<Page> {
         let sort = sort.filter(|s| s.chars().all(|c| c.is_ascii_alphanumeric() || c == ':')).unwrap_or("titleSort");
         let mut filter = kind.map(|k| format!("&type={k}")).unwrap_or_default();
         if let Some(g) = genre {
@@ -1530,13 +1648,11 @@ impl PlexServer {
         filter.push_str(&filter_query(filters));
         let c = self
             .container(&format!(
-                "/library/sections/{key}/all?sort={sort}{filter}&X-Plex-Container-Start={start}&X-Plex-Container-Size={size}"
+                "/library/sections/{key}/all?sort={sort}{filter}{extra}&X-Plex-Container-Start={start}&X-Plex-Container-Size={size}"
             ))
             .await?;
         let total = c.total_size.unwrap_or(c.metadata.len() as u32);
-        let mut items = self.to_items(c.metadata);
-        self.fill_album_posters(&mut items).await;
-        Ok(Page { items, total })
+        Ok(Page { items: self.to_items(c.metadata), total })
     }
 
     /// Titres d'une bibliothèque par première lettre de leur titre de tri, dans l'ordre alphabétique, avec le même
@@ -1702,6 +1818,14 @@ impl PlexServer {
         let mut items: Vec<Item> = lists.into_iter().filter_map(Result::ok).flat_map(|c| self.to_items(c.metadata)).collect();
         items.sort_by_key(|i| std::cmp::Reverse(i.year));
         Ok(items)
+    }
+
+    /// Films et séries d'une personne connue seulement par son nom (mode unifié : son identifiant change d'un serveur
+    /// à l'autre). La recherche du serveur donne, pour un acteur, une adresse par bibliothèque où il apparaît.
+    pub async fn person_named(&self, name: &str) -> Result<Vec<Item>> {
+        let v: serde_json::Value = self.get(&format!("/hubs/search?query={}&limit=20", urlencoding::encode(name))).send().await?.error_for_status()?.json().await?;
+        let lists = join_all(actor_paths(&v, name).into_iter().map(|path| self.container_owned(path))).await;
+        Ok(lists.into_iter().filter_map(Result::ok).flat_map(|c| self.to_items(c.metadata)).filter(|i| i.kind == "movie" || i.kind == "show").collect())
     }
 
     async fn container_owned(&self, path: String) -> Result<MediaContainer> {

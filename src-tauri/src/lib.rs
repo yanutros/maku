@@ -34,6 +34,7 @@ mod seerr;
 mod tracearr;
 mod subtitles;
 mod tracks;
+mod unified;
 mod update;
 
 use anyhow::anyhow;
@@ -84,6 +85,8 @@ struct AppState {
     cast: std::sync::Mutex<Option<cast::Session>>,
     /// Relais Maku Server déjà interrogés (maku_server.rs).
     relays: maku_server::Known,
+    /// Mode unifié : listes communes et serveurs injoignables, gardés d'un appel à l'autre.
+    unified: Arc<unified::Shared>,
 }
 
 impl AppState {
@@ -104,29 +107,70 @@ impl AppState {
         config.save(&self.config_path)
     }
 
-    /// Serveur de médias choisi : Plex ou Jellyfin (voir media.rs).
+    /// Serveur de médias auquel l'interface parle : celui choisi, ou tous à la fois (mode unifié, voir unified).
     fn server(&self) -> anyhow::Result<media::MediaServer> {
         let c = self.cfg();
+        if c.unified.enabled {
+            let on: Vec<_> = c.unified_members().into_iter().filter(|m| !c.unified.off.contains(&m.server.key())).collect();
+            if !on.is_empty() {
+                let source = |m: config::Member| unified::Source {
+                    tag: unified::tag_of(&m.server.key()),
+                    key: m.server.key(),
+                    name: m.server.name.clone(),
+                    brand: m.server.brand(),
+                    machine_id: m.server.machine_id.clone(),
+                    manage: m.owned,
+                    server: self.client(&c, m.server),
+                };
+                let sources = on.into_iter().map(source).collect();
+                return Ok(media::MediaServer::Unified(unified::Unified::new(sources, c.services_key().as_deref(), self.unified.clone())));
+            }
+        }
+        self.main_server()
+    }
+
+    /// Le serveur choisi, même en mode unifié : celui de Seerr, de Tracearr et de l'administration.
+    fn main_server(&self) -> anyhow::Result<media::MediaServer> {
+        let c = self.cfg();
+        let s = c.server.clone().ok_or_else(|| anyhow!(crate::i18n::tr("app.noServer")))?;
+        Ok(self.client(&c, s))
+    }
+
+    /// Client d'un serveur : Plex ou Jellyfin (voir media.rs).
+    fn client(&self, c: &Config, s: SavedServer) -> media::MediaServer {
         // Son et sous-titres préférés : appliqués par le client du serveur, là où il lit une fiche.
-        let tracks = std::sync::Arc::new(tracks::Prefs::from_config(&c, crate::i18n::language()));
-        let s = c.server.ok_or_else(|| anyhow!(crate::i18n::tr("app.noServer")))?;
-        Ok(if s.is_jellyfin() {
-            media::MediaServer::Jellyfin(jellyfin::JellyfinServer {
-                http: self.http.clone(),
-                base: s.uri,
-                token: s.token,
-                user_id: s.user_id.unwrap_or_default(),
-                client_id: c.client_id,
-                tracks,
-            })
+        let tracks = std::sync::Arc::new(tracks::Prefs::from_config(c, Some(&s.key()), crate::i18n::language()));
+        let (http, client_id) = (self.http.clone(), c.client_id.clone());
+        if s.is_jellyfin() {
+            media::MediaServer::Jellyfin(jellyfin::JellyfinServer { http, base: s.uri, token: s.token, user_id: s.user_id.unwrap_or_default(), client_id, tracks })
         } else {
-            media::MediaServer::Plex(PlexServer { http: self.http.clone(), base: s.uri, token: s.token, client_id: c.client_id, tracks })
-        })
+            media::MediaServer::Plex(PlexServer { http, base: s.uri, token: s.token, client_id, tracks })
+        }
+    }
+
+    /// Les vrais serveurs derrière `server`, chacun avec sa clé (`SavedServer::key`).
+    fn real_servers(&self) -> Vec<(media::MediaServer, String)> {
+        match self.server() {
+            Ok(media::MediaServer::Unified(u)) => u.sources.iter().map(|s| (s.server.clone(), s.key.clone())).collect(),
+            Ok(server) => self.cfg().services_key().map(|k| (server, k)).into_iter().collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    /// Le vrai serveur d'un titre, l'identifiant du titre chez lui, et la clé du serveur.
+    fn title_server(&self, id: &str) -> anyhow::Result<(media::MediaServer, String, String)> {
+        match self.server()? {
+            media::MediaServer::Unified(u) => {
+                let (s, raw) = u.source_of(id)?;
+                Ok((s.server.clone(), raw, s.key.clone()))
+            }
+            server => Ok((server, id.to_owned(), self.cfg().services_key().unwrap_or_default())),
+        }
     }
 
     /// Serveur Plex, pour ce qui n'existe que chez lui (lecteur mpv, réglages du serveur, édition).
     fn plex(&self) -> anyhow::Result<PlexServer> {
-        self.server()?.plex()
+        self.main_server()?.plex()
     }
 
     /// Le compte Plex connecté possède-t-il le serveur en cours ? D'après plex.tv (« owned ») : les
@@ -171,7 +215,7 @@ impl AppState {
         if let Some(admin) = self.owner.lock().unwrap().fresh(&key, std::time::Instant::now()) {
             return Some(admin);
         }
-        let media::MediaServer::Jellyfin(j) = self.server().ok()? else { return Some(false) };
+        let media::MediaServer::Jellyfin(j) = self.main_server().ok()? else { return Some(false) };
         match j.is_admin().await {
             Ok(admin) => {
                 self.owner.lock().unwrap().put(key, admin, std::time::Instant::now());
@@ -186,9 +230,9 @@ impl AppState {
         if self.jellyfin_ownership().await != Some(true) {
             return Err(anyhow!(crate::i18n::tr("admin.forbidden")));
         }
-        match self.server()? {
+        match self.main_server()? {
             media::MediaServer::Jellyfin(j) => Ok(j),
-            media::MediaServer::Plex(_) => Err(anyhow!(crate::i18n::tr("admin.forbidden"))),
+            _ => Err(anyhow!(crate::i18n::tr("admin.forbidden"))),
         }
     }
 
@@ -198,6 +242,19 @@ impl AppState {
             return Err(anyhow!(crate::i18n::tr("admin.forbidden")));
         }
         self.plex()
+    }
+
+    /// Le serveur Plex d'un titre, pour une action réservée à son propriétaire, et l'identifiant du titre chez lui. En
+    /// mode unifié, ce n'est pas forcément le serveur principal : le droit se juge serveur par serveur.
+    async fn admin_title(&self, id: &str) -> anyhow::Result<(PlexServer, String)> {
+        if let media::MediaServer::Unified(u) = self.server()? {
+            let (s, raw) = u.source_of(id)?;
+            return match &s.server {
+                media::MediaServer::Plex(p) if s.manage => Ok((p.clone(), raw)),
+                _ => Err(anyhow!(crate::i18n::tr("admin.forbidden"))),
+            };
+        }
+        Ok((self.admin_plex().await?, id.to_owned()))
     }
 
     /// Ce qu'il faut joindre aux appels vers `url`, quand elle passe par le relais du serveur (Maku Server ou le
@@ -356,8 +413,16 @@ pub fn run() {
                 download_http: net::download_client()?,
                 cast: std::sync::Mutex::new(None),
                 relays: maku_server::Known::default(),
+                unified: Default::default(),
                 overlay,
             });
+            // Mode unifié : un serveur est revenu, ou sa bibliothèque est arrivée après les autres.
+            let page = app.handle().clone();
+            let _ = app.state::<AppState>().unified.changed.set(Box::new(move || {
+                use tauri::Emitter;
+                let _ = page.emit("unified-changed", ());
+            }));
+            tauri::async_runtime::spawn(commands::watch_unified(app.handle().clone()));
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let _ = refresh_connection(&handle.state::<AppState>(), false).await;
@@ -392,6 +457,12 @@ pub fn run() {
             set_server_kinds,
             plex_servers,
             plex_select_server,
+            unified_status,
+            unified_set,
+            unified_order,
+            unified_include,
+            title_sources,
+            server_sections,
             plex_sections,
             plex_section_items,
             plex_first_characters,

@@ -101,6 +101,8 @@ export const nav = $state({
   infoFor: null as Item | null,
   /** Serveur connecté : Plex note de 1 à 5 étoiles, Jellyfin et Emby seulement « J'aime ». */
   serverKind: "plex" as "plex" | "jellyfin",
+  /** Mode unifié : les titres viennent de tous les serveurs de l'utilisateur (lib/unified.ts). */
+  unified: false,
   /** Identité du serveur en cours (vide tant qu'elle n'est pas connue). */
   serverId: "",
   /** Écran « Qui regarde ? » ouvert depuis la carte du profil (Plex Home). */

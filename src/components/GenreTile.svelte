@@ -10,7 +10,7 @@
   const fan = $derived(genre.posters.slice(0, 3));
 </script>
 
-<button class="tile" style:--hue={hue} {onclick} aria-label={t("genreTile.ariaLabel", { genre: genreLabel(genre.title), titles: t("genreTile.titles", { count: genre.count }) })}>
+<button class="tile" style:--hue={hue} {onclick} aria-label={t("genreTile.ariaLabel", { genre: genreLabel(genre.title), titles: genre.count ? t("genreTile.titles", { count: genre.count }) : "" })}>
   {#if genre.backdrop}<span class="bg" style:background-image={`url("${genre.backdrop}")`}></span>{/if}
   <span class="tint"></span>
   <span class="fan">
@@ -20,7 +20,8 @@
   </span>
   <span class="label">
     <span class="name">{genreLabel(genre.title)}</span>
-    <span class="count">{t("genreTile.titles", { count: genre.count })}</span>
+    <!-- Mode unifié : le nombre de titres d'un genre, tous serveurs réunis, n'est pas connu. -->
+    {#if genre.count}<span class="count">{t("genreTile.titles", { count: genre.count })}</span>{/if}
   </span>
 </button>
 

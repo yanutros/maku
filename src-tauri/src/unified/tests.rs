@@ -1,0 +1,450 @@
+use super::*;
+use crate::jellyfin::JellyfinServer;
+use crate::plex::PlexServer;
+use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+/// Faux serveur : chaque demande reçoit la réponse du plus long début de chemin connu (un nombre : ce refus-là ; 404
+/// sinon). `stop` le fait
+/// disparaître du réseau.
+struct Fake {
+    base: String,
+    seen: Arc<Mutex<Vec<String>>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Fake {
+    async fn start(routes: Vec<(&str, Value)>) -> Fake {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let routes: Vec<(String, Value)> = routes.into_iter().map(|(p, v)| (p.to_owned(), v)).collect();
+        let log = seen.clone();
+        let task = tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 16384];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let text = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let line = text.lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                let path = line.split(' ').nth(1).unwrap_or_default().to_owned();
+                log.lock().unwrap().push(line);
+                let found = routes.iter().filter(|(p, _)| path.starts_with(p.as_str())).max_by_key(|(p, _)| p.len());
+                let (status, body) = match found {
+                    Some((_, v)) if v.is_u64() => (format!("{v} Refus"), "{}".into()),
+                    Some((_, v)) => ("200 OK".to_owned(), v.to_string()),
+                    None => ("404 Not Found".to_owned(), "{}".into()),
+                };
+                let answer = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(answer.as_bytes()).await;
+            }
+        });
+        Fake { base, seen, task }
+    }
+
+    async fn stop(&mut self) {
+        self.task.abort();
+        let _ = (&mut self.task).await;
+    }
+
+    fn asked(&self, what: &str) -> bool {
+        self.seen.lock().unwrap().iter().any(|l| l.contains(what))
+    }
+
+    fn plex(&self, name: &str) -> Source {
+        let http = reqwest::Client::new();
+        source(name, "plex", MediaServer::Plex(PlexServer { http, base: self.base.clone(), token: "t".into(), client_id: "c".into(), tracks: Default::default() }))
+    }
+
+    fn jellyfin(&self, name: &str) -> Source {
+        let http = reqwest::Client::new();
+        let server = JellyfinServer { http, base: self.base.clone(), token: "t".into(), user_id: "u".into(), client_id: "c".into(), tracks: Default::default() };
+        source(name, "jellyfin", MediaServer::Jellyfin(server))
+    }
+}
+
+fn source(name: &str, brand: &'static str, server: MediaServer) -> Source {
+    Source { tag: tag_of(name), key: name.into(), name: name.into(), brand, machine_id: name.into(), manage: false, server }
+}
+
+fn list(items: Vec<Value>) -> Value {
+    json!({ "MediaContainer": { "totalSize": items.len(), "Metadata": items } })
+}
+
+fn sections(list: &[(&str, &str)]) -> Value {
+    let of = |(key, kind): &(&str, &str)| json!({ "key": key, "type": kind, "title": format!("{kind} {key}") });
+    json!({ "MediaContainer": { "Directory": list.iter().map(of).collect::<Vec<_>>() } })
+}
+
+fn film(key: &str, title: &str, year: u32, id: &str) -> Value {
+    json!({ "ratingKey": key, "type": "movie", "title": title, "year": year, "Guid": [{ "id": id }],
+            "Media": [{ "videoResolution": "1080", "Part": [{ "id": 1, "key": format!("/library/parts/{key}/file.mkv") }] }] })
+}
+
+/// `film` avec des champs en plus.
+fn with(mut item: Value, more: Value) -> Value {
+    item.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    item
+}
+
+fn episode(key: &str, show: &str, season: &str, s: u32, e: u32) -> Value {
+    with(film(key, &format!("Épisode {e}"), 2024, &format!("tvdb://{s}{e}")), json!({
+        "type": "episode", "parentIndex": s, "index": e, "grandparentTitle": "Brume", "parentRatingKey": season, "grandparentRatingKey": show,
+    }))
+}
+
+fn season(key: &str, show: &str, n: u32) -> Value {
+    json!({ "ratingKey": key, "type": "season", "title": format!("Saison {n}"), "index": n, "parentTitle": "Brume", "parentRatingKey": show, "leafCount": 2 })
+}
+
+fn unified(sources: Vec<Source>) -> Unified {
+    Unified::new(sources, None, Default::default())
+}
+
+fn id(server: &str, key: &str) -> String {
+    format!("{}~{key}", tag_of(server))
+}
+
+fn keys(items: &[Item]) -> Vec<&str> {
+    items.iter().map(|i| i.rating_key.as_str()).collect()
+}
+
+async fn until(what: impl Fn() -> bool) {
+    for _ in 0..200 {
+        if what() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("jamais arrivé");
+}
+
+/// Deux serveurs Plex et un Jellyfin : « Sable Rouge » est sur les trois, « Les Marées » chez Ami seulement.
+async fn three() -> (Fake, Fake, Fake) {
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("1", "movie"), ("2", "show")])),
+        ("/library/sections/1/all", list(vec![film("10", "Sable Rouge", 2026, "imdb://tt1"), film("11", "Cendres", 2020, "imdb://tt2")])),
+        ("/library/sections/2/all", list(vec![])),
+        ("/library/metadata/10", list(vec![film("10", "Sable Rouge", 2026, "imdb://tt1")])),
+    ])
+    .await;
+    let friend = Fake::start(vec![
+        ("/library/sections", sections(&[("5", "movie"), ("6", "artist")])),
+        ("/library/sections/5/all", list(vec![with(film("50", "Red Sand", 2026, "imdb://tt1"), json!({ "viewCount": 1, "lastViewedAt": 1700000000 })), film("51", "Les Marées", 2022, "imdb://tt3")])),
+        ("/library/metadata/50", list(vec![film("50", "Red Sand", 2026, "imdb://tt1")])),
+        ("/library/metadata/51", list(vec![film("51", "Les Marées", 2022, "imdb://tt3")])),
+        ("/:/scrobble", json!({})),
+        ("/identity", json!({ "MediaContainer": { "machineIdentifier": "ami" } })),
+    ])
+    .await;
+    let jelly = Fake::start(vec![
+        ("/Users/u/Views", json!({ "Items": [{ "Id": "f", "Name": "Films", "CollectionType": "movies", "Type": "CollectionFolder" }] })),
+        ("/Users/u/Items?", json!({ "TotalRecordCount": 1, "Items": [{ "Id": "90", "Type": "Movie", "Name": "Sable rouge", "ProductionYear": 2026, "ProviderIds": { "Imdb": "tt1" }, "UserData": { "Played": false } }] })),
+        ("/Users/u/PlayedItems/90", json!({})),
+    ])
+    .await;
+    (home, friend, jelly)
+}
+
+#[tokio::test]
+async fn une_seule_bibliotheque_de_films_sans_doublon() {
+    let (home, friend, jelly) = three().await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami"), jelly.jellyfin("salon")]);
+    // Une bibliothèque par genre, d'où qu'elle vienne ; pas deux « Films ».
+    let kinds: Vec<(String, String)> = u.sections().await.unwrap().into_iter().map(|s| (s.key, s.kind)).collect();
+    assert_eq!(kinds, [("u:movie", "movie"), ("u:show", "show"), ("u:artist", "artist")].map(|(a, b)| (a.to_owned(), b.to_owned())));
+
+    let page = u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    assert_eq!(page.total, 3);
+    assert_eq!(keys(&page.items), [id("maison", "11"), id("ami", "51"), id("maison", "10")]);
+    // Vu chez Ami : vu partout.
+    assert!(page.items[2].watched);
+    assert_eq!(page.items[2].origin.as_ref().unwrap().name, "maison");
+    assert_eq!(page.items[1].origin.as_ref().unwrap().name, "ami");
+
+    // La suite de la liste, puis un filtre par serveur.
+    let rest = u.section_items(MOVIES, 2, 50, None, None, None, &[]).await.unwrap();
+    assert_eq!((keys(&rest.items), rest.total), (vec![id("maison", "10").as_str()], 3));
+    let only = |tag: String| vec![("server".to_owned(), tag)];
+    let salon = u.section_items(MOVIES, 0, 50, None, None, None, &only(tag_of("salon"))).await.unwrap();
+    assert_eq!(keys(&salon.items), [id("maison", "10")]);
+    let letters: u32 = u.first_characters(MOVIES, None, &[]).await.unwrap().iter().map(|l| l.size).sum();
+    assert_eq!(letters, 3);
+
+    // Les serveurs où lire le titre, du préféré au dernier.
+    let sources = u.title_sources(&id("maison", "10")).await.unwrap();
+    assert_eq!(sources.iter().map(|s| (s.name.as_str(), s.rating_key.clone())).collect::<Vec<_>>(), [("maison", id("maison", "10")), ("ami", id("ami", "50")), ("salon", id("salon", "90"))]);
+}
+
+#[tokio::test]
+async fn l_ordre_choisi_decide_du_serveur() {
+    let (home, friend, jelly) = three().await;
+    let u = unified(vec![jelly.jellyfin("salon"), friend.plex("ami"), home.plex("maison")]);
+    let page = u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    assert_eq!(keys(&page.items), [id("maison", "11"), id("ami", "51"), id("salon", "90")]);
+}
+
+#[tokio::test]
+async fn un_serveur_injoignable_ne_gene_pas_les_autres() {
+    let (mut home, friend, jelly) = three().await;
+    home.stop().await;
+    let shared = Arc::new(Shared::default());
+    let u = Unified::new(vec![home.plex("maison"), friend.plex("ami"), jelly.jellyfin("salon")], None, shared.clone());
+    let started = Instant::now();
+    let page = u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    assert_eq!(keys(&page.items), [id("ami", "51"), id("ami", "50")]);
+    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
+    assert!(shared.is_down(&tag_of("maison")) && !shared.is_down(&tag_of("ami")));
+    assert!(u.on_deck().await.is_err(), "les autres n'ont pas cette route dans ce test");
+
+    // Personne ne répond : une erreur, et pas une liste vide.
+    let alone = unified(vec![home.plex("maison")]);
+    assert!(alone.section_items(MOVIES, 0, 50, None, None, None, &[]).await.is_err());
+}
+
+#[tokio::test]
+async fn le_serveur_tombe_apres_coup_et_revient() {
+    let (mut home, friend, jelly) = three().await;
+    let shared = Arc::new(Shared::default());
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = calls.clone();
+    let _ = shared.changed.set(Box::new(move || void(count.fetch_add(1, std::sync::atomic::Ordering::Relaxed))));
+    let u = Unified::new(vec![friend.plex("ami"), home.plex("maison"), jelly.jellyfin("salon")], None, shared.clone());
+    u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    home.stop().await;
+
+    // La lecture demandée chez un serveur tombé part sur une autre copie.
+    let info = u.play_info(&id("maison", "10"), None, None, None).await.unwrap();
+    assert!(info.url.starts_with(&friend.base), "{}", info.url);
+    // Et la progression suit : elle va au serveur qui lit vraiment.
+    let (source, raw) = u.playing(&id("maison", "10")).unwrap();
+    assert_eq!((source.name.as_str(), raw.as_str()), ("ami", "50"));
+    assert!(shared.is_down(&tag_of("maison")));
+    // Un titre qui n'est que là n'a pas d'autre copie.
+    assert!(u.play_info(&id("maison", "11"), None, None, None).await.is_err());
+
+    // « ami » répond à l'appel, « maison » toujours pas.
+    u.set_aside(&u.sources[0]);
+    assert_eq!(u.revive(false).await, ["maison"]);
+    assert!(!shared.is_down(&tag_of("ami")));
+    assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 1);
+}
+
+fn void<T>(_: T) {}
+
+#[tokio::test]
+async fn vu_est_envoye_a_tous_les_serveurs_du_titre() {
+    let (home, friend, jelly) = three().await;
+    let u = unified(vec![friend.plex("ami"), home.plex("maison"), jelly.jellyfin("salon")]);
+    u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    u.set_watched(&id("ami", "50"), true).await.unwrap();
+    assert!(friend.asked("/:/scrobble?identifier=com.plexapp.plugins.library&key=50"));
+    until(|| home.asked("/:/scrobble?identifier=com.plexapp.plugins.library&key=10") && jelly.asked("POST /Users/u/PlayedItems/90")).await;
+    // Le film qui n'est pas celui-là n'est pas touché.
+    assert!(!friend.asked("key=51"));
+}
+
+/// « Brume » : la maison a la saison 1 (épisodes 1 et 2), l'ami les épisodes 1 à 3 et la saison 2.
+async fn series() -> (Fake, Fake) {
+    let show = |key: &str, leaves: u32| json!({ "ratingKey": key, "type": "show", "title": "Brume", "year": 2024, "leafCount": leaves, "viewedLeafCount": 0, "Guid": [{ "id": "tvdb://9" }] });
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("2", "show")])),
+        ("/library/sections/2/all", list(vec![show("20", 2)])),
+        ("/library/metadata/20", list(vec![show("20", 2)])),
+        ("/library/metadata/20/children", list(vec![season("21", "20", 1)])),
+        ("/library/metadata/20/allLeaves", list(vec![episode("211", "20", "21", 1, 1), episode("212", "20", "21", 1, 2)])),
+        ("/library/metadata/21/children", list(vec![episode("211", "20", "21", 1, 1), episode("212", "20", "21", 1, 2)])),
+        ("/library/metadata/212", list(vec![episode("212", "20", "21", 1, 2)])),
+    ])
+    .await;
+    let friend = Fake::start(vec![
+        ("/library/sections", sections(&[("7", "show")])),
+        ("/library/sections/7/all", list(vec![show("70", 4)])),
+        ("/library/metadata/70", list(vec![show("70", 4)])),
+        ("/library/metadata/70/children", list(vec![season("71", "70", 1), season("72", "70", 2)])),
+        ("/library/metadata/70/allLeaves", list(vec![episode("711", "70", "71", 1, 1), episode("712", "70", "71", 1, 2), episode("713", "70", "71", 1, 3), episode("721", "70", "72", 2, 1)])),
+        ("/library/metadata/71/children", list(vec![with(episode("711", "70", "71", 1, 1), json!({ "viewCount": 1 })), episode("712", "70", "71", 1, 2), episode("713", "70", "71", 1, 3)])),
+        ("/library/metadata/72/children", list(vec![episode("721", "70", "72", 2, 1)])),
+        ("/library/metadata/713", list(vec![episode("713", "70", "71", 1, 3)])),
+    ])
+    .await;
+    (home, friend)
+}
+
+#[tokio::test]
+async fn les_episodes_manquants_viennent_de_l_autre_serveur() {
+    let (home, friend) = series().await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    let shows = u.section_items(SHOWS, 0, 50, None, None, None, &[]).await.unwrap();
+    assert_eq!(keys(&shows.items), [id("maison", "20")]);
+
+    let seasons = u.children(&id("maison", "20")).await.unwrap();
+    assert_eq!(keys(&seasons), [id("maison", "21"), id("ami", "72")]);
+    // La saison prise ailleurs reste dans la série ouverte.
+    assert_eq!(seasons[1].show_key, Some(id("maison", "20")));
+
+    let episodes = u.children(&id("maison", "21")).await.unwrap();
+    assert_eq!(keys(&episodes), [id("maison", "211"), id("maison", "212"), id("ami", "713")]);
+    assert!(episodes[0].watched, "vu chez Ami");
+    assert_eq!((episodes[2].season_key.clone(), episodes[2].show_key.clone()), (Some(id("maison", "21")), Some(id("maison", "20"))));
+
+    // La fiche de l'épisode pris ailleurs mène à la même série, et l'épisode suivant passe d'un serveur à l'autre.
+    let detail = u.metadata(&id("ami", "713")).await.unwrap();
+    assert_eq!(detail.item.show_key, Some(id("maison", "20")));
+    let beside = u.adjacent(&id("maison", "212")).await.unwrap();
+    assert_eq!((beside.prev, beside.next), (Some(id("maison", "211")), Some(id("ami", "713"))));
+    let beside = u.adjacent(&id("ami", "713")).await.unwrap();
+    assert_eq!((beside.prev, beside.next), (Some(id("maison", "212")), Some(id("ami", "721"))));
+
+    let there: Vec<String> = u.title_sources(&id("maison", "212")).await.unwrap().into_iter().map(|s| s.name).collect();
+    assert_eq!(there, ["maison", "ami"]);
+}
+
+/// Ouverte chez le deuxième serveur, la liste des serveurs commence quand même par le préféré.
+#[tokio::test]
+async fn les_serveurs_d_un_episode_vont_du_prefere_au_dernier() {
+    let (home, friend) = series().await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    u.section_items(SHOWS, 0, 50, None, None, None, &[]).await.unwrap();
+    u.children(&id("ami", "70")).await.unwrap();
+    u.children(&id("ami", "71")).await.unwrap();
+    let there: Vec<String> = u.title_sources(&id("ami", "711")).await.unwrap().into_iter().map(|s| s.name).collect();
+    assert_eq!(there, ["maison", "ami"]);
+}
+
+#[tokio::test]
+async fn une_serie_reste_ouverte_quand_son_serveur_tombe() {
+    let (mut home, friend) = series().await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    u.section_items(SHOWS, 0, 50, None, None, None, &[]).await.unwrap();
+    home.stop().await;
+    let seasons = u.children(&id("maison", "20")).await.unwrap();
+    assert_eq!(keys(&seasons), [id("ami", "71"), id("ami", "72")]);
+    assert_eq!(u.metadata(&id("maison", "20")).await.unwrap().item.title, "Brume");
+}
+
+#[tokio::test]
+async fn la_lecture_reprend_ou_l_autre_serveur_s_est_arrete() {
+    let seen = |key: &str, offset: u64, at: u64| with(film(key, "Sable Rouge", 2026, "imdb://tt1"), json!({ "viewOffset": offset, "lastViewedAt": at }));
+    let one = |section: &'static str, item: Value| {
+        let key = item["ratingKey"].as_str().unwrap().to_owned();
+        (section, key, item)
+    };
+    let mut servers = Vec::new();
+    for (section, key, item) in [one("1", seen("10", 60_000, 1_700_000_000)), one("5", seen("50", 900_000, 1_700_009_000))] {
+        let (all, page) = (format!("/library/sections/{section}/all"), format!("/library/metadata/{key}"));
+        servers.push(Fake::start(vec![("/library/sections", sections(&[(section, "movie")])), (&all, list(vec![item.clone()])), (&page, list(vec![item]))]).await);
+    }
+    let u = unified(vec![servers[0].plex("maison"), servers[1].plex("ami")]);
+    u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    // Arrêté en dernier chez Ami : la copie de la maison reprend là, et celle d'Ami aussi.
+    assert_eq!(u.play_info(&id("maison", "10"), None, None, None).await.unwrap().offset_ms, 900_000);
+    assert_eq!(u.play_info(&id("ami", "50"), None, None, None).await.unwrap().offset_ms, 900_000);
+}
+
+/// La deuxième version et la piste choisies sur un serveur ne disent rien de celles d'un autre.
+#[tokio::test]
+async fn une_autre_copie_se_lit_avec_ses_propres_versions() {
+    let two = |key: &str| with(film(key, "Sable Rouge", 2026, "imdb://tt1"), json!({ "Media": [{ "Part": [{ "key": "/parts/un" }] }, { "Part": [{ "key": "/parts/deux" }] }] }));
+    let server = |section: &'static str, key: &'static str| {
+        let (all, page) = (format!("/library/sections/{section}/all"), format!("/library/metadata/{key}"));
+        async move { Fake::start(vec![("/library/sections", sections(&[(section, "movie")])), (&all, list(vec![two(key)])), (&page, list(vec![two(key)]))]).await }
+    };
+    let (mut home, friend) = (server("1", "10").await, server("5", "50").await);
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    assert!(u.play_info(&id("maison", "10"), Some(1), None, None).await.unwrap().url.contains("/parts/deux"));
+    home.stop().await;
+    let info = u.play_info(&id("maison", "10"), Some(1), Some(7), None).await.unwrap();
+    assert!(info.url.starts_with(&friend.base) && info.url.contains("/parts/un"), "{}", info.url);
+}
+
+#[tokio::test]
+async fn une_connexion_refusee_se_voit_et_s_oublie_avec_un_nouveau_jeton() {
+    let (home, _, _) = three().await;
+    let closed = Fake::start(vec![("/library/sections", json!(401))]).await;
+    let shared = Arc::new(Shared::default());
+    let u = Unified::new(vec![home.plex("maison"), closed.plex("ami")], None, shared.clone());
+    assert_eq!(u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap().total, 2);
+    let (maison, ami) = (tag_of("maison"), tag_of("ami"));
+    assert!(shared.is_refused(&ami) && !shared.is_refused(&maison));
+    // Il répond : ce n'est pas une panne.
+    assert!(!shared.is_down(&ami));
+
+    // Les deux mis de côté ; « ami » change d'adresse : lui seul est réessayé tout de suite.
+    u.mark_away(&["maison".to_owned(), "ami".to_owned()]);
+    let moved = Fake::start(vec![]).await;
+    Unified::new(vec![home.plex("maison"), moved.plex("ami")], None, shared.clone());
+    assert!(shared.is_down(&maison) && !shared.is_down(&ami) && !shared.is_refused(&ami));
+}
+
+#[tokio::test]
+async fn les_rangees_des_serveurs_sont_reunies() {
+    let hub = |name: &str, title: &str, items: Vec<Value>| json!({ "hubIdentifier": name, "title": title, "Metadata": items });
+    let added = |key: &str, title: &str, at: u64| with(film(key, title, 2024, &format!("imdb://{title}")), json!({ "addedAt": at }));
+    let hubs = |list: Vec<Value>| json!({ "MediaContainer": { "Hub": list } });
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("1", "movie")])),
+        ("/hubs/sections/1", hubs(vec![hub("movie.recentlyadded.1", "Ajoutés récemment", vec![added("1", "Orage", 300), added("2", "Cendres", 100)]), hub("movie.by.actor.1", "Avec Nora", vec![film("3", "Nora", 2001, "imdb://n")])])),
+    ])
+    .await;
+    let friend = Fake::start(vec![
+        ("/library/sections", sections(&[("4", "movie")])),
+        ("/hubs/sections/4", hubs(vec![hub("movie.recentlyadded.4", "Recently Added", vec![added("8", "Marées", 200), added("9", "Orage", 150)]), hub("movie.genre.4", "Du même genre", vec![film("7", "Autre", 2001, "imdb://a")])])),
+    ])
+    .await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    let rows = u.section_hubs(MOVIES).await.unwrap();
+    let named: Vec<(&str, Vec<&str>)> = rows.iter().map(|h| (h.title.as_str(), h.items.iter().map(|i| i.title.as_str()).collect())).collect();
+    // Les mêmes rangées n'en font qu'une, sans doublon et par date ; celles propres au serveur suivant sont laissées.
+    assert_eq!(named, [("Ajoutés récemment", vec!["Orage", "Marées", "Cendres"]), ("Avec Nora", vec!["Nora"])]);
+}
+
+#[tokio::test]
+async fn une_playlist_recoit_la_copie_de_son_serveur() {
+    let track = |key: &str| json!({ "ratingKey": key, "type": "track", "title": "Pluie", "parentTitle": "Nuit", "grandparentTitle": "Lune" });
+    let playlist = |key: &str| json!({ "ratingKey": key, "type": "playlist", "title": "Favoris", "leafCount": 12 });
+    let home = Fake::start(vec![("/playlists", list(vec![playlist("30")])), ("/library/metadata/31", list(vec![track("31")]))]).await;
+    let friend = Fake::start(vec![("/playlists", list(vec![playlist("40")]))]).await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    let all = u.playlist_choices().await.unwrap();
+    // Deux « Favoris » ne sont pas la même : le nom du serveur les distingue.
+    assert_eq!(keys(&all), [id("maison", "30"), id("ami", "40")]);
+    assert!(all[1].subtitle.as_deref().unwrap().ends_with("ami"));
+    // Le titre n'existe pas chez Ami : refus, et rien ne lui est envoyé.
+    let e = u.add_to_playlist(&id("maison", "31"), &id("ami", "40")).await.unwrap_err();
+    assert!(e.to_string().contains("ami"), "{e}");
+    assert!(!friend.asked("PUT"));
+}
+
+/// Une collection intelligente est montrée comme une autre : ses règles ne se modifient que sans ce mode.
+#[tokio::test]
+async fn une_collection_intelligente_ne_se_modifie_pas_ici() {
+    let home = Fake::start(vec![("/library/metadata/60", list(vec![json!({ "ratingKey": "60", "type": "collection", "title": "Nuits", "smart": true })]))]).await;
+    let source = home.plex("maison");
+    assert!(source.server.metadata("60").await.unwrap().item.smart, "le serveur la dit intelligente");
+    assert!(!unified(vec![source]).metadata(&id("maison", "60")).await.unwrap().item.smart);
+}
+
+#[test]
+fn les_identifiants_portent_la_marque_de_leur_serveur() {
+    assert_eq!(tag_of("plex:abc").len(), 8);
+    assert_ne!(tag_of("plex:abc"), tag_of("plex:abd"));
+    assert_eq!(split("1a2b3c4d~45~Nora"), Some(("1a2b3c4d", "45~Nora")));
+    assert_eq!(split("4567"), None);
+    assert_eq!(split("ami~4567"), None);
+    // Sans marque (lien de Seerr, de Tracearr) : le serveur principal, même s'il n'est pas le préféré.
+    let of = |name: &str| source(name, "plex", MediaServer::Plex(PlexServer { http: reqwest::Client::new(), base: format!("http://{name}"), token: "t".into(), client_id: "c".into(), tracks: Default::default() }));
+    let u = Unified::new(vec![of("ami"), of("maison")], Some("maison"), Default::default());
+    assert_eq!(u.source_of("45").unwrap().0.name, "maison");
+    assert_eq!(u.source_of(&id("ami", "45")).unwrap().0.name, "ami");
+    assert!(u.source_of(&id("parti", "45")).is_err());
+}
+
+#[test]
+fn les_memes_rangees_portent_le_meme_nom() {
+    let name = |identifier: &str| hub_id(&Hub { title: "Titre".into(), identifier: identifier.into(), items: vec![] });
+    for (id, common) in [("movie.recentlyadded.12", "added"), ("music.recent.added.3", "added"), ("jellyfin.recent", "added"), ("tv.inprogress.2", "inprogress"), ("jellyfin.inprogress", "inprogress"), ("movie.toprated.1", "toprated")] {
+        assert_eq!(name(id), (common.to_owned(), true), "{id}");
+    }
+    assert!(!name("movie.by.actor.1").1);
+}

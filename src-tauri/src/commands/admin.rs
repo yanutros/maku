@@ -62,7 +62,7 @@ pub async fn jellyfin_send_message(state: State<'_, AppState>, session_id: Strin
 
 #[tauri::command]
 pub async fn plex_account(state: State<'_, AppState>) -> CmdResult<Account> {
-    if let Ok(media::MediaServer::Jellyfin(j)) = state.server() {
+    if let Ok(media::MediaServer::Jellyfin(j)) = state.main_server() {
         return Ok(j.account().await?);
     }
     let c = state.cfg();
@@ -72,7 +72,8 @@ pub async fn plex_account(state: State<'_, AppState>) -> CmdResult<Account> {
 
 #[tauri::command]
 pub async fn plex_edit_info(state: State<'_, AppState>, rating_key: String) -> CmdResult<EditInfo> {
-    Ok(state.admin_plex().await?.edit_info(&rating_key).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    Ok(plex.edit_info(&key).await?)
 }
 
 #[tauri::command]
@@ -82,12 +83,16 @@ pub async fn plex_edit(
     changes: Vec<FieldChange>,
     genres: Option<Vec<String>>,
 ) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.edit(&rating_key, changes, genres).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.edit(&key, changes, genres).await?;
+    title_changed(&state, &rating_key);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn plex_images(state: State<'_, AppState>, rating_key: String, kind: String) -> CmdResult<Vec<ImageChoice>> {
-    Ok(state.admin_plex().await?.images(&rating_key, &kind).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    Ok(plex.images(&key, &kind).await?)
 }
 
 /// Image choisie sur l'ordinateur (`data` : son contenu en base64) ou déposée sur la fenêtre (`path`),
@@ -115,26 +120,34 @@ pub async fn plex_upload_image(state: State<'_, AppState>, rating_key: String, k
     if !image || bytes.len() > 25 * 1024 * 1024 {
         return Err(anyhow::anyhow!(i18n::tr("admin.badImage")).into());
     }
-    state.admin_plex().await?.upload_image(&rating_key, &kind, bytes).await?;
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.upload_image(&key, &kind, bytes).await?;
+    title_changed(&state, &rating_key);
     state.remote_logos.lock().unwrap().clear();
     Ok(())
 }
 
 #[tauri::command]
 pub async fn plex_set_image(state: State<'_, AppState>, rating_key: String, kind: String, url: String) -> CmdResult<()> {
-    state.admin_plex().await?.set_image(&rating_key, &kind, &url).await?;
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.set_image(&key, &kind, &url).await?;
+    title_changed(&state, &rating_key);
     state.remote_logos.lock().unwrap().clear();
     Ok(())
 }
 
 #[tauri::command]
 pub async fn plex_refresh_metadata(state: State<'_, AppState>, rating_key: String) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.refresh_metadata(&rating_key).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.refresh_metadata(&key).await?;
+    title_changed(&state, &rating_key);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn plex_analyze(state: State<'_, AppState>, rating_key: String) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.analyze(&rating_key).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    Ok(plex.analyze(&key).await?)
 }
 
 #[tauri::command]
@@ -195,15 +208,22 @@ pub async fn plex_stop_session(state: State<'_, AppState>, session_id: String, r
 /// « Corriger l'association » : titres proposés par l'agent de Plex (film ou série).
 #[tauri::command]
 pub async fn plex_matches(state: State<'_, AppState>, rating_key: String, title: Option<String>, year: Option<u32>, artist: Option<String>) -> CmdResult<Vec<MatchResult>> {
-    Ok(state.admin_plex().await?.matches(&rating_key, title.as_deref(), year, artist.as_deref()).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    Ok(plex.matches(&key, title.as_deref(), year, artist.as_deref()).await?)
 }
 
 #[tauri::command]
 pub async fn plex_fix_match(state: State<'_, AppState>, rating_key: String, guid: String, name: String, year: Option<u32>) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.fix_match(&rating_key, &guid, &name, year).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.fix_match(&key, &guid, &name, year).await?;
+    title_changed(&state, &rating_key);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn plex_unmatch(state: State<'_, AppState>, rating_key: String) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.unmatch(&rating_key).await?)
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.unmatch(&key).await?;
+    title_changed(&state, &rating_key);
+    Ok(())
 }
