@@ -1,9 +1,17 @@
+<script lang="ts" module>
+  type Range = { start: number; size: number };
+  type Letters = Map<string, Range[]>;
+  /** Place des lettres déjà lue, par serveur, bibliothèque et liste : au retour d'un album, rien n'est redemandé. */
+  const knownLetters = new Map<string, { at: number; map: Letters }>();
+  const LETTERS_KEPT_MS = 10 * 60_000;
+</script>
+
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
   import { inTopbar } from "../lib/topbar.svelte";
   import { byLastPlay } from "../lib/playlistPlays";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { clearPageTabs, pageTabs } from "../lib/pageTabs.svelte";
   import type { IconName } from "../components/Icon.svelte";
   import { api, errorText, type Hub, type Item } from "../lib/api";
@@ -12,6 +20,7 @@
   import FeaturePanels, { type Panel } from "../components/FeaturePanels.svelte";
   import TrackGrid from "../components/TrackGrid.svelte";
   import TrackList from "../components/TrackList.svelte";
+  import LetterBar, { letterOf } from "../components/LetterBar.svelte";
   import { go, nav, toast } from "../lib/nav.svelte";
   import { playMusic } from "../lib/player.svelte";
   import TvRows from "../components/TvRows.svelte";
@@ -48,6 +57,7 @@
   const memo = nav.view.name === "section" && nav.view.key === sectionKey ? nav.view : null;
   let tab = $state<Tab>(memo?.musicTab ?? "recommended");
   let shelf = $state<Shelf>(memo?.musicShelf ?? "tracks");
+  let letter = $state<string | null>(memo?.musicLetter ?? null);
   let hubs = $state<Hub[] | null>(null);
   let items = $state<Item[]>([]);
   let total = $state(0);
@@ -196,8 +206,15 @@
       const page =
         forTab === "playlists"
           ? await api.playlists(sectionKey).then((list) => ({ items: list, total: list.length }))
-          : await api.sectionItems(sectionKey, received, PAGE_SIZE, KIND[shelf]);
+          : letter
+            ? await letterPage(shelf, letter, received)
+            : await api.sectionItems(sectionKey, received, PAGE_SIZE, KIND[shelf]);
       if (asked !== generation) return;
+      // Pas d'artiste en « X », alors que des morceaux si : la liste entière plutôt qu'une page vide.
+      if (!page) {
+        setLetter(null);
+        return await nextPage();
+      }
       // Mode unifié : les morceaux de plusieurs serveurs sont mêlés page par page, un titre peut revenir.
       const known = new Set(items.map((i) => i.ratingKey));
       items.push(...page.items.filter((i) => !known.has(i.ratingKey) && !!known.add(i.ratingKey)));
@@ -211,6 +228,101 @@
       if (asked === generation) loading = false;
     }
   }
+
+  /*
+   * Bandeau des lettres (ordinateur et téléviseur) : une lettre ne montre que ses titres, au lieu d'y faire défiler la
+   * liste, qui compte des milliers de morceaux. Le serveur dit combien de titres commencent par chaque lettre, d'où la
+   * place de ceux-ci dans la liste : eux seuls sont lus.
+   */
+  let letters = $state.raw<Partial<Record<Shelf, Letters>>>({});
+  const asking: Partial<Record<Shelf, Promise<Letters>>> = {};
+  const showLetters = $derived(tab === "library" && !device.phone && (letters[shelf]?.size ?? 0) > 0);
+  // La place du bandeau est gardée avant qu'il arrive : la liste ne bouge pas.
+  const lettered = $derived(tab === "library" && !device.phone);
+
+  function readLetters(of: Shelf): Promise<Letters> {
+    const place = `${nav.serverId}/${sectionKey}/${of}`;
+    const known = knownLetters.get(place);
+    if (!asking[of] && known && Date.now() - known.at < LETTERS_KEPT_MS) {
+      letters = { ...letters, [of]: known.map };
+      asking[of] = Promise.resolve(known.map);
+    }
+    return (asking[of] ??= api.firstCharacters(sectionKey, null, null, KIND[of]).then(
+      (list) => {
+        const map: Letters = new Map();
+        let start = 0;
+        for (const { letter: initial, size } of list) {
+          const l = letterOf(initial);
+          // Une lettre peut revenir plus loin : certains serveurs rangent « É » après « Z ».
+          map.set(l, [...(map.get(l) ?? []), { start, size }]);
+          start += size;
+        }
+        letters = { ...letters, [of]: map };
+        knownLetters.set(place, { at: Date.now(), map });
+        return map;
+      },
+      (e) => {
+        delete asking[of];
+        throw e;
+      },
+    ));
+  }
+
+  /** Les titres d'une lettre à partir du `from`-ième ; `null` si elle n'en a pas, ou si le serveur n'en dit rien. */
+  async function letterPage(of: Shelf, l: string, from: number): Promise<{ items: Item[]; total: number } | null> {
+    const ranges = (await readLetters(of).catch(() => null))?.get(l);
+    if (!ranges) return null;
+    // Mode unifié : les morceaux de chaque serveur ont leur propre place, c'est lui qui les réunit.
+    if (of === "tracks" && sectionKey.startsWith("u:")) return api.sectionItems(sectionKey, from, PAGE_SIZE, KIND[of], null, null, [["letter", l]]);
+    const wanted: Range[] = [];
+    let before = 0;
+    for (const { start, size } of ranges) {
+      const a = Math.max(from - before, 0);
+      const b = Math.min(from + PAGE_SIZE - before, size);
+      if (a < b) wanted.push({ start: start + a, size: b - a });
+      before += size;
+    }
+    const pages = await Promise.all(wanted.map((r) => api.sectionItems(sectionKey, r.start, r.size, KIND[of])));
+    return { items: pages.flatMap((p) => p.items), total: before };
+  }
+
+  function setLetter(next: string | null) {
+    letter = next;
+    if (memo) memo.musicLetter = next;
+  }
+
+  /** La lettre choisie ; de nouveau elle : la liste entière. */
+  async function pickLetter(l: string) {
+    setLetter(l === letter ? null : l);
+    reload();
+    if (!device.tv) return;
+    // Téléviseur : la sélection va sur le premier titre, d'où l'on parcourt la liste.
+    const asked = generation;
+    await pending;
+    await tick();
+    if (asked === generation && document.activeElement?.closest(".letters")) tvGrid?.select(0);
+  }
+
+  // Téléviseur : droite depuis la dernière colonne entre dans le bandeau, sur la lettre choisie ou celle de la case quittée.
+  let tvGrid = $state<TvGrid>();
+  let tvLetters = $state<LetterBar>();
+  function enterLetters(index: number): boolean {
+    if (!showLetters || !tvLetters) return false;
+    let here = letter;
+    let best = -1;
+    if (!here) {
+      for (const [l, ranges] of letters[shelf] ?? []) {
+        for (const { start } of ranges) if (start <= index && start > best) [here, best] = [l, start];
+      }
+    }
+    tvLetters.enter(here);
+    return true;
+  }
+
+  $effect(() => {
+    // Sans le décompte, pas de bandeau : la page reste utilisable.
+    if (tab === "library" && !device.phone) readLetters(shelf).catch(() => {});
+  });
 
   /** Un morceau de la liste : il démarre, et les suivants de la liste prennent la suite. */
   const QUEUE = 50;
@@ -317,16 +429,19 @@
   {#if tab === "recommended" && hubs && tvRows.length}
     <TvRows rows={tvRows} header={tvHead} blur />
   {:else}
-    <div class="page tv-page">
+    <div class="page tv-page" class:lettered>
       {@render tvHead()}
       <!-- Sur sa propre ligne, et ouverte par OK : au passage des flèches, descendre vers la grille la changerait. -->
       {#if tab === "library"}<div class="tabs shelves" role="tablist" aria-label={t("library.tabs.library")} data-grid-bar>{@render shelves()}</div>{/if}
       {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
-      {#if tab !== "recommended"}<TvGrid cards={tvItems} onEnd={loadMore} />{/if}
+      {#if tab !== "recommended"}<TvGrid bind:this={tvGrid} cards={tvItems} onEnd={loadMore} onRightEdge={enterLetters} />{/if}
+      {#if showLetters}
+        <LetterBar bind:this={tvLetters} has={(l) => !!letters[shelf]?.has(l)} jump={pickLetter} active={letter} onleave={() => tvGrid?.select()} />
+      {/if}
     </div>
   {/if}
 {:else}
-<div class="page">
+<div class="page" class:lettered>
   {#if !device.phone}
   <div class="tabs over-rows" role="tablist" use:inTopbar>
     {#each TABS as tb (tb.id)}
@@ -403,6 +518,7 @@
       </div>
     {/if}
   {/if}
+  {#if showLetters}<LetterBar has={(l) => !!letters[shelf]?.has(l)} jump={pickLetter} active={letter} />{/if}
   <div bind:this={sentinel} class="sentinel">{#if loading}<span class="muted">{t("music.library.loading")}</span>{/if}</div>
 </div>
 {/if}
@@ -466,6 +582,16 @@
   .tabs button.active {
     background: var(--accent);
     color: var(--accent-text);
+  }
+
+  /* Place à droite pour le bandeau des lettres, qui ne doit pas couvrir la liste. */
+  .lettered > :global(.grid),
+  .lettered > :global(.list) {
+    margin-right: 28px;
+  }
+
+  :global(html.tv) .tv-page.lettered {
+    padding-right: 72px;
   }
 
   .mix-bar {

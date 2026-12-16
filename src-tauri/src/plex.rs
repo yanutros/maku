@@ -1657,19 +1657,48 @@ impl PlexServer {
 
     /// Titres d'une bibliothèque par première lettre de leur titre de tri, dans l'ordre alphabétique, avec le même
     /// genre et les mêmes filtres que `section_items` : le bandeau des lettres en tire la place de chaque lettre
-    /// dans la liste, comme dans Plex Web.
-    pub async fn first_characters(&self, key: &str, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
-        let mut filter = String::new();
+    /// dans la liste, comme dans Plex Web. `kind` : celui de `section_items` (morceaux, artistes ou albums).
+    pub async fn first_characters(&self, key: &str, kind: Option<u32>, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
+        let mut filter = kind.map(|k| format!("&type={k}")).unwrap_or_default();
         if let Some(g) = genre {
             filter.push_str(&format!("&genre={}", urlencoding::encode(g)));
         }
         filter.push_str(&filter_query(filters));
+        // Pour les albums et les morceaux, Plex compte par l'initiale de l'artiste, alors que leur liste suit leur titre.
+        if matches!(kind, Some(9 | 10)) {
+            return self.title_letters(key, &filter).await;
+        }
         let c = self.container(&format!("/library/sections/{key}/firstCharacter?{}", filter.trim_start_matches('&'))).await?;
         Ok(c.directory
             .into_iter()
             .filter(|d| d.size > 0)
             .map(|d| LetterCount { letter: if d.title.is_empty() { d.key } else { d.title }, size: d.size })
             .collect())
+    }
+
+    /// Suites de titres de même initiale, dans l'ordre de la liste : elle est lue réduite aux titres de tri.
+    async fn title_letters(&self, key: &str, filter: &str) -> Result<Vec<LetterCount>> {
+        const PAGE: usize = 5000;
+        let mut names: Vec<String> = Vec::new();
+        loop {
+            let start = names.len();
+            let v: serde_json::Value = self
+                .get(&format!(
+                    "/library/sections/{key}/all?sort=titleSort{filter}&includeFields=title,titleSort&excludeElements=Media,Image,Genre,Mood,Guid&X-Plex-Container-Start={start}&X-Plex-Container-Size={PAGE}"
+                ))
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
+            let c = &v["MediaContainer"];
+            let page = c["Metadata"].as_array().map(Vec::as_slice).unwrap_or_default();
+            names.extend(page.iter().map(|m| m["titleSort"].as_str().or(m["title"].as_str()).unwrap_or_default().to_owned()));
+            if page.len() < PAGE || names.len() as u64 >= c["totalSize"].as_u64().unwrap_or(0) {
+                break;
+            }
+        }
+        Ok(crate::jellyfin::letter_runs(names.iter().map(String::as_str)))
     }
 
     /// Filtres et tris d'une bibliothèque de films ou de séries, tels que le serveur les propose

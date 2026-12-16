@@ -160,6 +160,8 @@ impl Source {
 type Links = HashMap<String, Arc<Vec<Twin>>>;
 /// Titres d'un genre, et quand ils ont été demandés.
 type GenreKeys = (Instant, Arc<HashSet<String>>);
+/// Morceaux par initiale, par serveur et bibliothèque.
+type TrackLetters = HashMap<(String, String), Arc<Vec<LetterCount>>>;
 /// Saison et série où un titre est montré.
 type Place = (Option<String>, Option<String>);
 
@@ -193,6 +195,8 @@ pub struct Shared {
     /// Serveur de chaque conversion en cours.
     sessions: Mutex<HashMap<String, String>>,
     genres: Mutex<HashMap<(Kind, String), GenreKeys>>,
+    /// Morceaux par initiale de chaque bibliothèque musicale (serveur, bibliothèque).
+    track_letters: Mutex<TrackLetters>,
     /// Prévient la page que les listes ont changé (serveur revenu, bibliothèque arrivée en retard).
     pub changed: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
@@ -236,6 +240,7 @@ impl Shared {
         self.deck.lock().unwrap().clear();
         self.parents.lock().unwrap().clear();
         self.genres.lock().unwrap().clear();
+        self.track_letters.lock().unwrap().clear();
         *known = who;
     }
 
@@ -647,6 +652,9 @@ impl Unified {
     pub async fn section_items(&self, key: &str, start: u32, size: u32, kind: Option<u32>, genre: Option<&str>, sort: Option<&str>, filters: &[(String, String)]) -> Result<Page> {
         // Les titres de musique se comptent par dizaines de milliers : ils ne sont jamais lus en entier.
         if key == MUSIC && kind == Some(10) {
+            if let Some((_, letter)) = filters.iter().find(|(name, _)| name == "letter") {
+                return self.tracks_by_letter(letter, start, size).await;
+            }
             return self.first_ones(key, start, size, kind, sort).await;
         }
         let what = Self::kind_of(key, kind)?;
@@ -668,6 +676,13 @@ impl Unified {
                 Ok(page)
             })
             .await?;
+        // Bibliothèque « mixte » : la page des séries n'en montre pas les films.
+        let wanted = if key == MUSIC && kind == Some(10) { "track" } else { Self::kind_of(key, kind)?.name() };
+        Ok(self.mingle(lists, start, size, wanted, sort))
+    }
+
+    /// Les débuts de liste de chaque serveur en une seule, dont on garde `size` titres à partir de `start`.
+    fn mingle(&self, lists: Vec<(usize, Vec<Page>)>, start: u32, size: u32, wanted: &str, sort: Option<&str>) -> Page {
         let mut total = 0;
         let mut all: Vec<(usize, Item)> = Vec::new();
         for (rank, pages) in lists {
@@ -676,18 +691,64 @@ impl Unified {
                 all.extend(page.items.into_iter().map(|i| (rank, i)));
             }
         }
-        // Bibliothèque « mixte » : la page des séries n'en montre pas les films.
-        let wanted = if key == MUSIC && kind == Some(10) { "track" } else { Self::kind_of(key, kind)?.name() };
         all.retain(|(_, i)| i.kind == wanted);
         let rows = merge::order(&all.iter().map(|(_, i)| i).collect::<Vec<_>>(), sort);
         let mut slots: Vec<Option<(usize, Item)>> = all.into_iter().map(Some).collect();
         let list = rows.into_iter().filter_map(|n| slots[n].take()).collect();
         let items = self.unite_list(list).into_iter().skip(start as usize).take(size as usize).collect();
-        Ok(Page { items, total })
+        Page { items, total }
     }
 
-    pub async fn first_characters(&self, key: &str, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
-        let view = self.view(Self::kind_of(key, None)?, genre, None, filters, false).await?;
+    /// Les morceaux d'une lettre : chaque serveur n'est lu qu'à la place de cette lettre, `start` compte depuis elle.
+    async fn tracks_by_letter(&self, letter: &str, start: u32, size: u32) -> Result<Page> {
+        let end = start + size;
+        let me = self;
+        let lists = self
+            .ask_libraries(MUSIC, |s, section| async move {
+                let runs = me.track_letters(&s, &section, false).await?;
+                let (mut at, mut total) = (0, 0);
+                let mut items = Vec::new();
+                for run in runs.iter() {
+                    if merge::letter(&run.letter) == letter {
+                        let wanted = run.size.min(end.saturating_sub(total));
+                        if wanted > 0 {
+                            let page = s.server.section_items(&section, at, wanted, Some(10), None, None, &[]).await?;
+                            items.extend(s.stamp_all(page.items));
+                        }
+                        total += run.size;
+                    }
+                    at += run.size;
+                }
+                Ok(Page { items, total })
+            })
+            .await?;
+        Ok(self.mingle(lists, start, size, "track", None))
+    }
+
+    /// Les morceaux d'une bibliothèque par initiale, gardés pour les pages suivantes ; `again` les redemande.
+    async fn track_letters(&self, source: &Source, section: &str, again: bool) -> Result<Arc<Vec<LetterCount>>> {
+        let place = (source.key.clone(), section.to_owned());
+        let known = self.shared.track_letters.lock().unwrap().get(&place).cloned();
+        if let Some(known) = known.filter(|_| !again) {
+            return Ok(known);
+        }
+        let runs = Arc::new(source.server.first_characters(section, Some(10), None, &[]).await?);
+        self.shared.track_letters.lock().unwrap().insert(place, runs.clone());
+        Ok(runs)
+    }
+
+    pub async fn first_characters(&self, key: &str, kind: Option<u32>, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
+        if key == MUSIC && kind == Some(10) {
+            // Jamais lus en entier : le décompte de chaque serveur, réuni lettre par lettre (voir `tracks_by_letter`).
+            let me = self;
+            let lists = self.ask_libraries(key, |s, section| async move { me.track_letters(&s, &section, true).await }).await?;
+            let mut counts = std::collections::BTreeMap::new();
+            for run in lists.iter().flat_map(|(_, l)| l).flat_map(|l| l.iter()) {
+                *counts.entry(merge::letter(&run.letter)).or_insert(0) += run.size;
+            }
+            return Ok(counts.into_iter().map(|(letter, size)| LetterCount { letter, size }).collect());
+        }
+        let view = self.view(Self::kind_of(key, kind)?, genre, None, filters, false).await?;
         let names: Vec<String> = view.rows.iter().map(|&n| merge::sort_key(&view.merged.titles[n])).collect();
         Ok(crate::jellyfin::letter_runs(names.iter().map(String::as_str)))
     }

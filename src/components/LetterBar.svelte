@@ -18,7 +18,8 @@
   import { device } from "../lib/device";
   import { t } from "../lib/i18n";
 
-  let { has, jump, onleave }: { has: (letter: string) => boolean; jump: (letter: string) => void; onleave?: () => void } = $props();
+  // `active` : la lettre choisie, quand le bandeau filtre la liste au lieu d'y sauter (musique) ; elle reste allumée.
+  let { has, jump, onleave, active }: { has: (letter: string) => boolean; jump: (letter: string) => void; onleave?: () => void; active?: string | null } = $props();
 
   let root = $state<HTMLElement>();
 
@@ -55,7 +56,7 @@
   onkeydown={device.tv ? onKey : undefined}
 >
   {#each LETTERS as l (l)}
-    <button disabled={!has(l)} tabindex={device.tv ? -1 : undefined} onclick={() => jump(l)}>{l}</button>
+    <button disabled={!has(l)} class:active={l === active} aria-pressed={active === undefined ? undefined : l === active} tabindex={device.tv ? -1 : undefined} onclick={() => jump(l)}>{l}</button>
   {/each}
 </nav>
 
@@ -94,6 +95,11 @@
     color: var(--accent-text);
   }
 
+  .letters button.active {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
   .letters button:disabled {
     color: var(--text-faint);
     opacity: 0.4;
@@ -117,5 +123,10 @@
     outline: none;
     background: var(--accent);
     color: var(--accent-text);
+  }
+
+  /* La lettre choisie est déjà remplie : un liseré dit que la sélection est dessus. */
+  :global(html.tv) .letters button.active:focus {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
   }
 </style>

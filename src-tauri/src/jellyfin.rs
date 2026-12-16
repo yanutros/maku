@@ -725,12 +725,7 @@ impl JellyfinServer {
         sort: Option<&str>,
         filters: &[(String, String)],
     ) -> Result<Page> {
-        let types = match kind {
-            Some(8) => "MusicArtist",
-            Some(9) => "MusicAlbum",
-            Some(10) => "Audio",
-            _ => "Movie,Series",
-        };
+        let types = item_types(kind);
         let (field, order) = sort.and_then(|s| s.split_once(':')).unwrap_or((sort.unwrap_or("titleSort"), "asc"));
         let (by, extra) = match field {
             "addedAt" => ("DateCreated", ""),
@@ -763,14 +758,15 @@ impl JellyfinServer {
     /// pour 1 500 films, en une demande). On en tire les suites de titres de même initiale, dans l'ordre du serveur :
     /// chaque lettre a ainsi sa place exacte dans la liste affichée, même si le serveur range les initiales
     /// accentuées après le Z.
-    pub async fn first_characters(&self, key: &str, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
+    pub async fn first_characters(&self, key: &str, kind: Option<u32>, genre: Option<&str>, filters: &[(String, String)]) -> Result<Vec<LetterCount>> {
         const PAGE: usize = 5000;
+        let types = item_types(kind);
         let query = list_filters(genre, filters);
         let mut names = Vec::new();
         loop {
             let v = self
                 .json(&format!(
-                    "/Users/{}/Items?ParentId={key}&Recursive=true&IncludeItemTypes=Movie,Series&StartIndex={}&Limit={PAGE}&SortBy=SortName&SortOrder=Ascending{query}&Fields=SortName&EnableImages=false&EnableUserData=false",
+                    "/Users/{}/Items?ParentId={key}&Recursive=true&IncludeItemTypes={types}&StartIndex={}&Limit={PAGE}&SortBy=SortName&SortOrder=Ascending{query}&Fields=SortName&EnableImages=false&EnableUserData=false",
                     self.uid(),
                     names.len()
                 ))
@@ -1624,6 +1620,16 @@ pub(crate) fn letter_runs<'a>(names: impl Iterator<Item = &'a str>) -> Vec<Lette
     runs
 }
 
+/// Types de Jellyfin pour un type de Plex : 8 artistes, 9 albums, 10 titres ; sinon films et séries.
+fn item_types(kind: Option<u32>) -> &'static str {
+    match kind {
+        Some(8) => "MusicArtist",
+        Some(9) => "MusicAlbum",
+        Some(10) => "Audio",
+        _ => "Movie,Series",
+    }
+}
+
 fn jellyfin_filter(name: &str, value: &str) -> String {
     let v = urlencoding::encode(value);
     match name {
@@ -1915,7 +1921,7 @@ Connection: close
         let titles = ["0000000003 lunes", "Abysse", "Aquilon", "Brume", "Zénith", "Écluse"].map(String::from).to_vec();
         let (server, seen) = fake_library(titles).await;
         let filters = [("unwatched".to_string(), "1".to_string())];
-        let letters = server.first_characters("lib9", Some("g4"), &filters).await.unwrap();
+        let letters = server.first_characters("lib9", None, Some("g4"), &filters).await.unwrap();
         assert_eq!(runs(&letters), [("#", 1), ("A", 2), ("B", 1), ("Z", 1), ("É", 1)]);
         // Une seule demande : la même liste que l'onglet Bibliothèque (genre, filtres, ordre du titre de tri), réduite
         // au titre de tri.
@@ -1934,11 +1940,13 @@ Connection: close
         let mut titles: Vec<String> = (0..4000).map(|i| format!("Aube {i:04}")).collect();
         titles.extend((0..1001).map(|i| format!("Brise {i:04}")));
         let (server, seen) = fake_library(titles).await;
-        let letters = server.first_characters("lib9", None, &[]).await.unwrap();
+        let letters = server.first_characters("lib9", Some(10), None, &[]).await.unwrap();
         assert_eq!(runs(&letters), [("A", 4000), ("B", 1001)]);
         let seen = seen.lock().unwrap();
         assert_eq!(seen.len(), 2, "{seen:?}");
         assert!(seen[1].contains("&StartIndex=5000&"), "{}", seen[1]);
+        // Les morceaux, et non les films.
+        assert!(seen.iter().all(|l| l.contains("&IncludeItemTypes=Audio&")), "{seen:?}");
     }
 
     #[test]

@@ -71,10 +71,11 @@ pub async fn plex_section_items(
 pub async fn plex_first_characters(
     state: State<'_, AppState>,
     key: String,
+    kind: Option<u32>,
     genre: Option<String>,
     filters: Option<Vec<(String, String)>>,
 ) -> CmdResult<Vec<plex::LetterCount>> {
-    Ok(state.server()?.first_characters(&key, genre.as_deref(), &filters.unwrap_or_default()).await?)
+    Ok(state.server()?.first_characters(&key, kind, genre.as_deref(), &filters.unwrap_or_default()).await?)
 }
 
 /// Filtres et tris proposés pour une bibliothèque de films ou de séries.

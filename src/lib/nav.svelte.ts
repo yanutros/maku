@@ -31,6 +31,8 @@ export type View =
       musicTab?: "recommended" | "library" | "playlists";
       /** Ce que montre son onglet Bibliothèque. */
       musicShelf?: "tracks" | "artists" | "albums";
+      /** Musique : la lettre choisie dans le bandeau, dont la liste ne montre que les titres. */
+      musicLetter?: string | null;
       /** Catégorie ouverte (la bibliothèque filtrée sur ce genre). */
       genre?: Genre | null;
       /** Pour revenir au même endroit : jaquette sélectionnée, défilement, nombre de titres chargés. */

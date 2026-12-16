@@ -167,7 +167,7 @@ async fn une_seule_bibliotheque_de_films_sans_doublon() {
     let only = |tag: String| vec![("server".to_owned(), tag)];
     let salon = u.section_items(MOVIES, 0, 50, None, None, None, &only(tag_of("salon"))).await.unwrap();
     assert_eq!(keys(&salon.items), [id("maison", "10")]);
-    let letters: u32 = u.first_characters(MOVIES, None, &[]).await.unwrap().iter().map(|l| l.size).sum();
+    let letters: u32 = u.first_characters(MOVIES, None, None, &[]).await.unwrap().iter().map(|l| l.size).sum();
     assert_eq!(letters, 3);
 
     // Les serveurs où lire le titre, du préféré au dernier.
@@ -447,4 +447,45 @@ fn les_memes_rangees_portent_le_meme_nom() {
         assert_eq!(name(id), (common.to_owned(), true), "{id}");
     }
     assert!(!name("movie.by.actor.1").1);
+}
+
+/// Les morceaux ne sont jamais lus en entier : chaque serveur donne ceux de la lettre, à leur place dans sa liste.
+#[tokio::test]
+async fn les_morceaux_d_une_lettre_viennent_de_chaque_serveur() {
+    let track = |key: &str, title: &str| json!({ "ratingKey": key, "type": "track", "title": title, "grandparentTitle": "Les Nuits Pastel" });
+    let names = list([("12 h", None), ("Aube", None), ("The Lampions", Some("Lampions")), ("Lune", None), ("Mai", None)].map(|(t, s)| json!({ "title": t, "titleSort": s })).to_vec());
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("3", "artist")])),
+        // Plex compte les morceaux par l'initiale de leur artiste : ce décompte ne donne pas leur place.
+        ("/library/sections/3/firstCharacter?type=10", json!({ "MediaContainer": { "Directory": [{ "key": "N", "title": "N", "size": 5 }] } })),
+        ("/library/sections/3/firstCharacter?type=8", json!({ "MediaContainer": { "Directory": [{ "key": "N", "title": "N", "size": 1 }] } })),
+        ("/library/sections/3/all?sort=titleSort&type=10&includeFields=title,titleSort&", names),
+        ("/library/sections/3/all", list(vec![track("30", "Lampions"), track("31", "Lune")])),
+    ])
+    .await;
+    let jelly = Fake::start(vec![
+        ("/Users/u/Views", json!({ "Items": [{ "Id": "m", "Name": "Musique", "CollectionType": "music", "Type": "CollectionFolder" }] })),
+        ("/Users/u/Items?", json!({ "TotalRecordCount": 3, "Items": [{ "Id": "1", "SortName": "aube" }, { "Id": "2", "SortName": "lisière" }, { "Id": "3", "SortName": "été" }] })),
+        ("/Users/u/Items?ParentId=m&Recursive=true&IncludeItemTypes=Audio&StartIndex=1&Limit=1&", json!({ "TotalRecordCount": 3, "Items": [{ "Id": "2", "Type": "Audio", "Name": "Lisière" }] })),
+    ])
+    .await;
+    let u = unified(vec![home.plex("maison"), jelly.jellyfin("salon")]);
+    let letters = u.first_characters(MUSIC, Some(10), None, &[]).await.unwrap();
+    let letters: Vec<(&str, u32)> = letters.iter().map(|l| (l.letter.as_str(), l.size)).collect();
+    assert_eq!(letters, [("#", 1), ("A", 2), ("E", 1), ("L", 3), ("M", 1)]);
+
+    let filter = [("letter".to_owned(), "L".to_owned())];
+    let page = u.section_items(MUSIC, 0, 120, Some(10), None, None, &filter).await.unwrap();
+    assert_eq!(page.total, 3);
+    assert_eq!(page.items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Lampions", "Lisière", "Lune"]);
+    // Les morceaux d'avant ne sont pas lus.
+    assert!(home.asked("X-Plex-Container-Start=2&X-Plex-Container-Size=2"), "{:?}", home.seen.lock().unwrap());
+    // La suite commence dans la lettre, et le décompte n'est pas redemandé.
+    let rest = u.section_items(MUSIC, 2, 120, Some(10), None, None, &filter).await.unwrap();
+    assert_eq!(rest.items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Lune"]);
+    assert_eq!(home.seen.lock().unwrap().iter().filter(|l| l.contains("includeFields")).count(), 1);
+    // Les artistes : le décompte de Plex, qui suit leur liste.
+    let MediaServer::Plex(plex) = home.plex("maison").server else { unreachable!() };
+    let artists = plex.first_characters("3", Some(8), None, &[]).await.unwrap();
+    assert_eq!(artists.iter().map(|l| (l.letter.as_str(), l.size)).collect::<Vec<_>>(), [("N", 1)]);
 }

@@ -162,3 +162,112 @@ test("TV : la seconde barre s'ouvre par OK, entre les onglets et la grille", asy
   await page.keyboard.press("ArrowUp");
   await expect(actif).toHaveText("Bibliothèque");
 });
+
+/** Les titres affichés, en lignes ou en pochettes. */
+const titres = (page: Page, a: string) => page.locator(a === "tv" ? ".tv-grid .cell" : ".track .t");
+const lettre = (page: Page, l: string) => page.locator(".letters").getByRole("button", { name: l, exact: true });
+
+test("bandeau des lettres : une lettre ne montre que ses titres, et reste choisie d'une liste à l'autre", async ({ page }, info) => {
+  const a = appareil(info);
+  test.skip(a === "tv", "à la télécommande : test suivant");
+  await musique(page, info);
+  await espionner(page);
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  await expect(titres(page, a)).toHaveCount(32);
+  if (a === "telephone") return expect(page.locator(".letters")).toHaveCount(0);
+  await expect(page.locator(".letters button")).toHaveCount(27);
+  await expect(lettre(page, "X")).toBeDisabled();
+  await lettre(page, "L").click();
+  await expect(lettre(page, "L")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => [...new Set((await titres(page, a).allInnerTexts()).map((x) => x[0]))]).toEqual(["L"]);
+  const enL = await titres(page, a).count();
+  expect(enL).toBeLessThan(32);
+
+  // Un morceau lancé enchaîne sur ceux de la même lettre.
+  await page.locator(".track .main").first().click();
+  await expect.poll(async () => (await ecoutes(page))[0]?.keys?.length).toBe(enL);
+
+  // La lettre vaut aussi pour les artistes ; la fiche ouverte puis quittée, elle est toujours là.
+  const barre = page.getByRole("tablist", { name: "Bibliothèque" });
+  await barre.getByRole("tab", { name: "Artistes" }).click();
+  const cartes = page.locator(".card.round");
+  await expect(cartes).toHaveText([/Les/, /Les/, /Les/, /Les/]);
+  await cartes.first().locator(".meta").click();
+  await expect(page.locator(".letters")).toHaveCount(0);
+  await page.goBack();
+  await expect(lettre(page, "L")).toHaveAttribute("aria-pressed", "true");
+  await expect(cartes).toHaveCount(4);
+  // De nouveau la lettre : toute la liste.
+  await lettre(page, "L").click();
+  await expect(lettre(page, "L")).toHaveAttribute("aria-pressed", "false");
+  await expect(cartes).toHaveCount(12);
+});
+
+test("bandeau des lettres : une lettre sans titre dans l'autre liste rend la liste entière", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même règle partout");
+  await musique(page, info);
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  const barre = page.getByRole("tablist", { name: "Bibliothèque" });
+  await barre.getByRole("tab", { name: "Artistes" }).click();
+  await lettre(page, "K").click();
+  await expect(page.locator(".card.round")).toHaveCount(2);
+  await barre.getByRole("tab", { name: "Morceaux" }).click();
+  await expect(titres(page, "pc")).toHaveCount(32);
+  await expect(page.locator(".letters [aria-pressed=true]")).toHaveCount(0);
+});
+
+test("bandeau des lettres : lue à sa place, page par page, en plusieurs morceaux s'il le faut", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même lecture partout");
+  await musique(page, info);
+  await page.evaluate(() => {
+    const w = window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: Record<string, unknown>, o: unknown) => Promise<unknown> }; lus: unknown[] };
+    const invoke = w.__TAURI_INTERNALS__.invoke;
+    w.lus = [];
+    w.__TAURI_INTERNALS__.invoke = async (c, a, o) => {
+      if (c === "plex_first_characters") return [{ letter: "D", size: 4000 }, { letter: "E", size: 150 }, { letter: "F", size: 700 }, { letter: "É", size: 30 }];
+      const r = (await invoke(c, c === "plex_section_items" ? { ...a, start: 0, size: 1 } : a, o)) as { items: object[] };
+      if (c !== "plex_section_items" || a.sort) return r;
+      w.lus.push([a.start, a.size]);
+      return { items: Array.from({ length: Number(a.size) }, (_, i) => ({ ...r.items[0], ratingKey: `e${Number(a.start) + i}`, title: `E ${Number(a.start) + i}` })), total: 4880 };
+    };
+  });
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  await expect(titres(page, "pc")).toHaveCount(120);
+  await page.evaluate(() => ((window as unknown as { lus: unknown[] }).lus = []));
+  await lettre(page, "E").click();
+  await expect(titres(page, "pc").first()).toHaveText("E 4000");
+  await expect(async () => {
+    await page.locator(".content").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await expect(titres(page, "pc")).toHaveCount(180, { timeout: 300 });
+  }).toPass();
+  await expect(titres(page, "pc").last()).toHaveText("E 4879");
+  expect(await page.evaluate(() => (window as unknown as { lus: unknown[] }).lus)).toEqual([[4000, 120], [4120, 30], [4850, 30]]);
+});
+
+test("TV : le bandeau des lettres à la télécommande", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "télécommande");
+  await musique(page, info);
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  const cases = page.locator(".tv-grid .cell");
+  await expect(page.locator(".letters")).toBeVisible();
+  await cases.first().focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  const actif = page.locator(":focus");
+  await expect(page.locator(".letters :focus")).toHaveCount(1);
+  while ((await actif.innerText()) < "R") await page.keyboard.press("ArrowDown");
+  await expect(actif).toHaveText("R");
+  await page.keyboard.press("Enter");
+  // La sélection va sur le premier titre de la lettre ; revenir dans le bandeau mène à la lettre choisie.
+  await expect(page.locator(".tv-grid .cell:focus")).toHaveCount(1);
+  await expect(lettre(page, "R")).toHaveAttribute("aria-pressed", "true");
+  await expect(cases).toHaveCount(8);
+  await expect(actif).toHaveAttribute("data-index", "0");
+  for (let i = 1; i < 5; i++) {
+    await page.keyboard.press("ArrowRight");
+    await expect(actif).toHaveAttribute("data-index", String(i));
+  }
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".letters :focus")).toHaveText("R");
+  await page.keyboard.press("Enter");
+  await expect(cases).toHaveCount(32);
+});

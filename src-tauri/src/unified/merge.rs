@@ -201,6 +201,14 @@ pub fn one_per_series(list: Vec<(usize, u64, Item)>) -> (Vec<Item>, HashMap<Stri
     (rows.into_iter().map(|r| r.item).collect(), hidden)
 }
 
+/// Lettre du bandeau pour une initiale : sans accent, et « # » pour un chiffre, un signe ou un autre alphabet.
+pub fn letter(initial: &str) -> String {
+    match initial.to_lowercase().chars().next().map(fold) {
+        Some(c) if c.is_ascii_lowercase() => c.to_ascii_uppercase().to_string(),
+        _ => "#".into(),
+    }
+}
+
 /// Titre de tri : celui du serveur, sinon le titre sans son article (dans la langue de l'interface, et « the »), sans
 /// accents ni ponctuation.
 pub fn sort_key(item: &Item) -> String {
