@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pendingLabel } from "../lib/seerrAdmin.svelte";
   import { api, type Account, type Section } from "../lib/api";
   import { goTop, nav, type View } from "../lib/nav.svelte";
   import { ordered, saveSidebar, sidebar } from "../lib/sidebar.svelte";
@@ -244,7 +245,7 @@
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "requests"}
               aria-current={nav.view.name === "admin" && nav.view.page === "requests" ? "page" : undefined} onclick={() => open({ name: "admin", page: "requests" })} title={t("admin.requests")}>
         <Icon name="inbox" /> <span class="label">{t("admin.requests")}</span>
-        {#if nav.pendingRequests}<span class="count" aria-label={t("requests.pendingCount", { count: nav.pendingRequests })}>{nav.pendingRequests}</span>{/if}
+        {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
       </button>
     {/if}
     <!-- Kavita par Maku Server : qui lit quoi (propriétaire du serveur, quel qu'il soit). -->

@@ -46,6 +46,11 @@ struct RawMediaInfo {
     status: Option<u8>,
     seasons: Vec<RawSeasonStatus>,
     requests: Vec<RawRequest>,
+    /// Ce que Radarr ou Sonarr télécharge pour ce titre (et sa version 4K).
+    #[serde(rename = "downloadStatus")]
+    download_status: Value,
+    #[serde(rename = "downloadStatus4k")]
+    download_status4k: Value,
 }
 
 #[derive(Deserialize)]
@@ -103,6 +108,51 @@ pub struct SeerrMedia {
     pub rating: Option<f32>,
     /// 0 = inconnu de Seerr, 2 demandé, 3 en cours, 4 partiel, 5 disponible.
     pub status: u8,
+    /// Téléchargements en cours de Radarr ou de Sonarr (un par épisode), que Seerr relit chaque minute.
+    pub downloads: Vec<Download>,
+}
+
+/// Un téléchargement de Radarr ou de Sonarr. Les épisodes d'une saison complète partagent le même `id`.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Download {
+    pub id: String,
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+    pub is4k: bool,
+    pub size: u64,
+    pub size_left: u64,
+    /// État donné par Radarr ou Sonarr : « downloading », « queued », « paused », « completed », « warning »…
+    pub status: String,
+    /// Heure de fin estimée, quand elle est connue.
+    pub eta: Option<String>,
+}
+
+/// Téléchargements d'un titre, version ordinaire puis version 4K.
+fn downloads(normal: &Value, uhd: &Value) -> Vec<Download> {
+    let bytes = |v: &Value| v.as_f64().unwrap_or(0.0).max(0.0) as u64;
+    let number = |v: &Value| v.as_u64().map(|n| n as u32);
+    [(normal, false), (uhd, true)]
+        .into_iter()
+        .flat_map(|(list, is4k)| list.as_array().into_iter().flatten().map(move |d| (d, is4k)))
+        .map(|(d, is4k)| Download {
+            id: d["downloadId"].as_str().unwrap_or_default().to_owned(),
+            season: number(&d["episode"]["seasonNumber"]),
+            episode: number(&d["episode"]["episodeNumber"]),
+            is4k,
+            size: bytes(&d["size"]),
+            size_left: bytes(&d["sizeLeft"]),
+            status: d["status"].as_str().unwrap_or_default().to_lowercase(),
+            eta: d["estimatedCompletionTime"].as_str().map(str::to_owned),
+        })
+        .collect()
+}
+
+/// Où en est un titre demandé : son état, et ce qui se télécharge.
+#[derive(Serialize)]
+pub struct Progress {
+    pub status: u8,
+    pub downloads: Vec<Download>,
 }
 
 #[derive(Serialize)]
@@ -296,6 +346,7 @@ impl Seerr {
 
     fn to_media(r: RawResult) -> SeerrMedia {
         let date = r.release_date.or(r.first_air_date).filter(|d| d.len() >= 4);
+        let info = r.media_info.unwrap_or_default();
         SeerrMedia {
             tmdb_id: r.id,
             title: r.title.or(r.name).unwrap_or_default(),
@@ -304,7 +355,8 @@ impl Seerr {
             poster: r.poster_path.map(|p| format!("{TMDB_IMAGES}/w342{p}")),
             backdrop: r.backdrop_path.map(|p| format!("{TMDB_IMAGES}/w1280{p}")),
             rating: r.vote_average,
-            status: r.media_info.and_then(|i| i.status).unwrap_or(0),
+            status: info.status.unwrap_or(0),
+            downloads: downloads(&info.download_status, &info.download_status4k),
             media_type: r.media_type,
         }
     }
@@ -628,6 +680,7 @@ impl Seerr {
             backdrop: image(d["backdropPath"].as_str(), "w1280"),
             rating: d["voteAverage"].as_f64().map(|v| v as f32),
             status: d["mediaInfo"]["status"].as_u64().unwrap_or(0) as u8,
+            downloads: downloads(&d["mediaInfo"]["downloadStatus"], &d["mediaInfo"]["downloadStatus4k"]),
         };
         let rating_key = &d["mediaInfo"]["ratingKey"];
         Ok(SeerrDetail {
@@ -712,6 +765,21 @@ impl Seerr {
             .into_iter()
             .flatten()
             .collect()
+    }
+
+    /// État et téléchargements d'un titre, pour suivre son avancement sans recharger la page.
+    pub async fn progress(&self, media_type: &str, tmdb_id: u64) -> Result<Progress> {
+        let info = self.title(media_type, tmdb_id).await?["mediaInfo"].take();
+        Ok(Progress {
+            status: info["status"].as_u64().unwrap_or(0) as u8,
+            downloads: downloads(&info["downloadStatus"], &info["downloadStatus4k"]),
+        })
+    }
+
+    /// Fiche brute d'un titre ; `mediaInfo` dit ce que Seerr en sait (absent s'il ne le connaît pas).
+    async fn title(&self, media_type: &str, tmdb_id: u64) -> Result<Value> {
+        let kind = if media_type == "tv" { "tv" } else { "movie" };
+        self.json(&format!("/{kind}/{tmdb_id}?language={}", crate::i18n::language())).await
     }
 
     /// Dernières demandes, comme sur l'accueil de Seerr.
@@ -924,6 +992,7 @@ impl Seerr {
                     backdrop: None,
                     rating: None,
                     status: 0,
+                    downloads: Vec::new(),
                 });
                 media.status = r["media"]["status"].as_u64().unwrap_or(0) as u8;
                 media.media_type = kind;
@@ -1034,6 +1103,217 @@ impl Seerr {
     }
 }
 
+// ---------- Signalements (« Issues » de Seerr) ----------
+
+/// Droits de Seerr : gérer les signalements, les voir tous, en faire. L'administrateur (2) les a tous.
+const MANAGE_ISSUES: u64 = 2 | 1_048_576;
+const VIEW_ISSUES: u64 = MANAGE_ISSUES | 2_097_152;
+const CREATE_ISSUES: u64 = MANAGE_ISSUES | 4_194_304;
+
+/// Ce que le compte connecté peut faire des signalements.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct IssueRights {
+    pub create: bool,
+    pub manage: bool,
+}
+
+fn issue_rights(me: &Value) -> IssueRights {
+    let p = me["permissions"].as_u64().unwrap_or(0);
+    IssueRights { create: p & CREATE_ISSUES != 0, manage: p & MANAGE_ISSUES != 0 }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueComment {
+    pub id: u64,
+    pub user: Option<SeerrUser>,
+    pub message: String,
+    pub created_at: String,
+    /// Le compte connecté en est l'auteur : Seerr ne laisse personne d'autre changer le texte.
+    pub editable: bool,
+    /// Réponse que le compte peut supprimer ; le message du signalement ne part qu'avec lui.
+    pub deletable: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeerrIssue {
+    pub id: u64,
+    /// 1 image, 2 son, 3 sous-titres, 4 autre.
+    pub kind: u8,
+    pub resolved: bool,
+    pub media: Option<SeerrMedia>,
+    /// Saison et épisode visés ; sans eux, tout le titre.
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+    pub created_by: Option<SeerrUser>,
+    pub created_at: String,
+    /// Le premier est le message du signalement, les suivants les réponses.
+    pub comments: Vec<IssueComment>,
+    /// Le compte peut le supprimer : il gère les signalements, ou c'est le sien et personne n'y a répondu.
+    pub deletable: bool,
+}
+
+#[derive(Serialize)]
+pub struct IssuePage {
+    pub results: Vec<SeerrIssue>,
+    pub total: u64,
+}
+
+/// Un nouveau signalement.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewIssue {
+    pub media_type: String,
+    pub tmdb_id: u64,
+    pub kind: u8,
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+    pub message: String,
+}
+
+/// `me` : le compte connecté (`/auth/me`), pour ce qu'il peut modifier ou supprimer (règles de Seerr).
+fn to_issue(base: &str, v: &Value, media: Option<SeerrMedia>, me: &Value) -> Option<SeerrIssue> {
+    let rights = issue_rights(me);
+    let mine = |user: &Value| rights.create && me["id"].is_u64() && user["id"] == me["id"];
+    // Seerr écrit 0 pour « toute la série » et « toute la saison ».
+    let part = |v: &Value| v.as_u64().filter(|n| *n > 0).map(|n| n as u32);
+    Some(SeerrIssue {
+        id: v["id"].as_u64()?,
+        kind: v["issueType"].as_u64().unwrap_or(4) as u8,
+        resolved: v["status"] == 2,
+        media,
+        season: part(&v["problemSeason"]),
+        episode: part(&v["problemEpisode"]),
+        created_by: seerr_user(base, &v["createdBy"]),
+        created_at: v["createdAt"].as_str().unwrap_or_default().to_owned(),
+        comments: v["comments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .filter_map(|(n, c)| {
+                let own = mine(&c["user"]);
+                Some(IssueComment {
+                    editable: own,
+                    deletable: n > 0 && (own || rights.manage),
+                    id: c["id"].as_u64()?,
+                    user: seerr_user(base, &c["user"]),
+                    message: c["message"].as_str().unwrap_or_default().to_owned(),
+                    created_at: c["createdAt"].as_str().unwrap_or_default().to_owned(),
+                })
+            })
+            .collect(),
+        deletable: rights.manage || (mine(&v["createdBy"]) && v["comments"].as_array().is_none_or(|c| c.len() <= 1)),
+    })
+}
+
+impl Seerr {
+    pub async fn issue_rights(&self) -> Result<IssueRights> {
+        Ok(issue_rights(&self.json("/auth/me").await?))
+    }
+
+    /// Signalements, les plus récents d'abord. `filter` : open ou resolved.
+    pub async fn issues(&self, filter: &str, skip: u32, take: u32) -> Result<IssuePage> {
+        let list = format!("/issue?take={take}&skip={skip}&filter={filter}&sort=added");
+        let (raw, me) = tokio::join!(self.json(&list), self.json("/auth/me"));
+        let (raw, me) = (raw?, &me?);
+        let list: Vec<Value> = raw["results"].as_array().cloned().unwrap_or_default();
+        // La liste ne dit pas qui a écrit chaque réponse : seule la fiche du signalement le donne.
+        let results = futures::future::join_all(list.iter().map(|i| async move {
+            let kind = i["media"]["mediaType"].as_str().unwrap_or("movie");
+            let path = format!("/issue/{}", i["id"].as_u64()?);
+            let card = async {
+                match i["media"]["tmdbId"].as_u64() {
+                    Some(id) => self.card(kind, id).await,
+                    None => None,
+                }
+            };
+            let (full, media) = tokio::join!(self.json(&path), card);
+            to_issue(&self.base, full.as_ref().unwrap_or(i), media, me)
+        }))
+        .await
+        .into_iter()
+        .flatten()
+        .collect();
+        Ok(IssuePage { results, total: raw["pageInfo"]["results"].as_u64().unwrap_or(0) })
+    }
+
+    /// Signalements encore ouverts, tous utilisateurs confondus.
+    pub async fn open_issues(&self) -> Result<u64> {
+        Ok(self.json("/issue/count").await?["open"].as_u64().unwrap_or(0))
+    }
+
+    /// Signalements d'un titre que le compte a le droit de lire : les siens, ou tous s'il les gère.
+    pub async fn title_issues(&self, media_type: &str, tmdb_id: u64) -> Result<Vec<SeerrIssue>> {
+        let (title, me) = tokio::join!(self.title(media_type, tmdb_id), self.json("/auth/me"));
+        let (title, me) = (title?, me?);
+        let all = me["permissions"].as_u64().unwrap_or(0) & VIEW_ISSUES != 0;
+        let ids: Vec<u64> = title["mediaInfo"]["issues"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| all || (me["id"].is_u64() && i["createdBy"]["id"] == me["id"]))
+            .filter_map(|i| i["id"].as_u64())
+            .collect();
+        let me = &me;
+        let mut list: Vec<SeerrIssue> = futures::future::join_all(ids.iter().map(|id| async move {
+            let full = self.json(&format!("/issue/{id}")).await.ok()?;
+            to_issue(&self.base, &full, None, me)
+        }))
+        .await
+        .into_iter()
+        .flatten()
+        .collect();
+        list.sort_by_key(|i| (i.resolved, std::cmp::Reverse(i.id)));
+        Ok(list)
+    }
+
+    pub async fn create_issue(&self, issue: NewIssue) -> Result<()> {
+        let title = self.title(&issue.media_type, issue.tmdb_id).await?;
+        // Seerr ne suit un titre qu'une fois demandé, ou vu dans la bibliothèque du serveur.
+        let Some(media) = title["mediaInfo"]["id"].as_u64() else { bail!(crate::i18n::tr("seerr.titleUnknown")) };
+        let body = json!({
+            "issueType": issue.kind,
+            "message": issue.message,
+            "mediaId": media,
+            "problemSeason": issue.season.unwrap_or(0),
+            "problemEpisode": issue.episode.unwrap_or(0),
+        });
+        self.request(Method::POST, "/issue", Some(&body)).await?;
+        Ok(())
+    }
+
+    pub async fn comment_issue(&self, id: u64, message: &str) -> Result<()> {
+        self.request(Method::POST, &format!("/issue/{id}/comment"), Some(&json!({ "message": message }))).await?;
+        Ok(())
+    }
+
+    /// Change le texte d'un message : celui du signalement, ou une réponse.
+    pub async fn edit_issue_comment(&self, id: u64, message: &str) -> Result<()> {
+        self.request(Method::PUT, &format!("/issueComment/{id}"), Some(&json!({ "message": message }))).await?;
+        Ok(())
+    }
+
+    pub async fn delete_issue_comment(&self, id: u64) -> Result<()> {
+        self.request(Method::DELETE, &format!("/issueComment/{id}"), None).await?;
+        Ok(())
+    }
+
+    /// Supprime un signalement, avec toutes ses réponses.
+    pub async fn delete_issue(&self, id: u64) -> Result<()> {
+        self.request(Method::DELETE, &format!("/issue/{id}"), None).await?;
+        Ok(())
+    }
+
+    /// Clôt un signalement, ou le rouvre.
+    pub async fn set_issue_resolved(&self, id: u64, resolved: bool) -> Result<()> {
+        let status = if resolved { "resolved" } else { "open" };
+        self.request(Method::POST, &format!("/issue/{id}/{status}"), None).await?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1127,6 +1407,184 @@ mod tests {
             assert_eq!(advanced(&json!({ "id": 1, "permissions": permissions })), expected, "droits {permissions}");
         }
         assert!(!advanced(&json!({ "id": 1 })));
+    }
+
+    #[test]
+    fn droits_sur_les_signalements() {
+        let rights = |p: u64| issue_rights(&json!({ "id": 1, "permissions": p }));
+        assert_eq!(rights(32), IssueRights { create: false, manage: false });
+        assert_eq!(rights(32 | 4_194_304), IssueRights { create: true, manage: false });
+        // Voir ceux des autres (2097152) ne permet ni d'en faire, ni de les clore.
+        assert_eq!(rights(2_097_152), IssueRights { create: false, manage: false });
+        assert_eq!(rights(1_048_576), IssueRights { create: true, manage: true });
+        assert_eq!(rights(2), IssueRights { create: true, manage: true });
+        assert_eq!(issue_rights(&Value::Null), IssueRights { create: false, manage: false });
+    }
+
+    #[test]
+    fn telechargements_d_un_titre() {
+        let card = |info: Value| {
+            let raw = json!({ "id": 9, "mediaType": "tv", "name": "Archipel", "mediaInfo": info });
+            Seerr::to_media(serde_json::from_value::<RawResult>(raw).unwrap())
+        };
+        let m = card(json!({
+            "status": 3,
+            "downloadStatus": [{
+                "downloadId": "abc", "size": 1000.0, "sizeLeft": 380, "status": "Downloading",
+                "estimatedCompletionTime": "2026-11-08T19:12:00.000Z", "timeLeft": "00:12:00",
+                "episode": { "seasonNumber": 2, "episodeNumber": 4 }
+            }],
+            // Date inconnue de Radarr ou Sonarr : Seerr la rend nulle.
+            "downloadStatus4k": [{ "downloadId": "def", "size": 0, "sizeLeft": 0, "status": "queued", "estimatedCompletionTime": null }]
+        }));
+        assert_eq!(m.status, 3);
+        assert_eq!(
+            m.downloads,
+            vec![
+                Download {
+                    id: "abc".into(),
+                    season: Some(2),
+                    episode: Some(4),
+                    is4k: false,
+                    size: 1000,
+                    size_left: 380,
+                    status: "downloading".into(),
+                    eta: Some("2026-11-08T19:12:00.000Z".into()),
+                },
+                Download { id: "def".into(), season: None, episode: None, is4k: true, size: 0, size_left: 0, status: "queued".into(), eta: None },
+            ]
+        );
+        // Un Seerr qui n'en dit rien, ou qui répond nul : aucun téléchargement, et la carte reste lisible.
+        assert!(card(json!({ "status": 2 })).downloads.is_empty());
+        assert!(card(json!({ "status": 2, "downloadStatus": null })).downloads.is_empty());
+    }
+
+    /// Faux Seerr des signalements : le titre 9 en a deux (de « moi », 7, et d'un autre, 8), le titre 10 lui est
+    /// inconnu. Rend aussi les envois reçus.
+    async fn fake_issues(permissions: u64) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let sent = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = sent.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut text = String::new();
+                let mut buf = vec![0u8; 8192];
+                loop {
+                    let n = s.read(&mut buf).await.unwrap_or(0);
+                    text.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    let length = text.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok()));
+                    if n == 0 || text.find("\r\n\r\n").is_some_and(|end| text.len() >= end + 4 + length.unwrap_or(0)) {
+                        break;
+                    }
+                }
+                let line = text.lines().next().unwrap_or_default().to_owned();
+                let path = line.split(' ').nth(1).unwrap_or_default().trim_start_matches("/api/v1").split('?').next().unwrap_or_default().to_owned();
+                let issue = |id: u64, by: u64, status: u8| {
+                    json!({
+                        "id": id, "issueType": 3, "status": status, "problemSeason": 2, "problemEpisode": 0,
+                        "createdAt": "2026-11-08T10:00:00.000Z", "createdBy": { "id": by, "displayName": "Camille" },
+                        "media": { "tmdbId": 9, "mediaType": "tv" },
+                        "comments": [{ "id": 1, "message": "Décalés", "createdAt": "2026-11-08T10:00:00.000Z", "user": { "id": by, "displayName": "Camille" } }]
+                    })
+                };
+                let reply = if line.starts_with("PUT") || line.starts_with("DELETE") {
+                    let method = line.split(' ').next().unwrap_or_default();
+                    log.lock().unwrap().push(format!("{method} {path} {}", text.split("\r\n\r\n").nth(1).unwrap_or_default()));
+                    json!({})
+                } else if line.starts_with("POST") {
+                    log.lock().unwrap().push(format!("{path} {}", text.split("\r\n\r\n").nth(1).unwrap_or_default()));
+                    json!({})
+                } else {
+                    match path.as_str() {
+                        "/auth/me" => json!({ "id": 7, "permissions": permissions }),
+                        "/tv/9" => json!({ "id": 9, "name": "Archipel", "mediaInfo": { "id": 55, "status": 5, "issues": [
+                            { "id": 1, "createdBy": { "id": 7 } }, { "id": 2, "createdBy": { "id": 8 } }, { "id": 3, "createdBy": { "id": 7 } }
+                        ] } }),
+                        "/issue/1" => issue(1, 7, 1),
+                        "/issue/2" => issue(2, 8, 1),
+                        "/issue/3" => issue(3, 7, 2),
+                        "/issue/count" => json!({ "total": 3, "open": 2, "closed": 1 }),
+                        "/issue" => json!({ "pageInfo": { "results": 3 }, "results": [issue(2, 8, 1)] }),
+                        _ => json!({ "id": 10, "title": "Inconnu" }),
+                    }
+                }
+                .to_string();
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        (base, sent)
+    }
+
+    #[tokio::test]
+    async fn signalements_lus_selon_les_droits() {
+        // Simple utilisateur : les siens seulement, l'ouvert avant le clos.
+        let (base, _) = fake_issues(32 | 4_194_304).await;
+        let seerr = Seerr::new(&base, None, None, None).unwrap();
+        let mine = seerr.title_issues("tv", 9).await.unwrap();
+        assert_eq!(mine.iter().map(|i| (i.id, i.resolved)).collect::<Vec<_>>(), [(1, false), (3, true)]);
+        // Saison 2, sans épisode précis ; l'auteur et le message sont là.
+        assert_eq!((mine[0].kind, mine[0].season, mine[0].episode), (3, Some(2), None));
+        assert_eq!(mine[0].comments[0].message, "Décalés");
+        assert_eq!(mine[0].comments[0].user.as_ref().unwrap().name, "Camille");
+        // Administrateur : tous.
+        let (base, _) = fake_issues(2).await;
+        let seerr = Seerr::new(&base, None, None, None).unwrap();
+        assert_eq!(seerr.title_issues("tv", 9).await.unwrap().iter().map(|i| i.id).collect::<Vec<_>>(), [2, 1, 3]);
+        let page = seerr.issues("open", 0, 20).await.unwrap();
+        assert_eq!((page.total, page.results.len()), (3, 1));
+        assert_eq!(page.results[0].media.as_ref().unwrap().title, "Archipel");
+        assert_eq!(seerr.open_issues().await.unwrap(), 2);
+        // Celui d'un autre : l'administrateur le supprime, sans pouvoir en changer le texte.
+        assert!(page.results[0].deletable && !page.results[0].comments[0].editable);
+    }
+
+    #[test]
+    fn signalement_modifiable_et_supprimable() {
+        let said = |by: u64| json!({ "id": by, "message": "…", "user": { "id": by, "displayName": "Camille" } });
+        // (signalement supprimable, puis chaque message : modifiable, supprimable)
+        let rights = |permissions: u64, by: u64, authors: &[u64]| {
+            let v = json!({ "id": 1, "createdBy": { "id": by }, "comments": authors.iter().map(|a| said(*a)).collect::<Vec<_>>() });
+            let i = to_issue("", &v, None, &json!({ "id": 7, "permissions": permissions })).unwrap();
+            (i.deletable, i.comments.iter().map(|c| (c.editable, c.deletable)).collect::<Vec<_>>())
+        };
+        let (user, admin) = (4_194_304, 2);
+        // Le sien, sans réponse ; puis avec une réponse : il reste, seul son texte se change encore.
+        assert_eq!(rights(user, 7, &[7]), (true, vec![(true, false)]));
+        assert_eq!(rights(user, 7, &[7, 8, 7]), (false, vec![(true, false), (false, false), (true, true)]));
+        // Celui d'un autre ; sans le droit de signaler, rien non plus.
+        assert_eq!(rights(user, 8, &[8]), (false, vec![(false, false)]));
+        assert_eq!(rights(32, 7, &[7]), (false, vec![(false, false)]));
+        // L'administrateur supprime tout, mais n'écrit pas à la place des autres.
+        assert_eq!(rights(admin, 8, &[8, 7, 8]), (true, vec![(false, false), (true, true), (false, true)]));
+    }
+
+    #[tokio::test]
+    async fn signalement_envoye_repondu_et_clos() {
+        let (base, sent) = fake_issues(2).await;
+        let seerr = Seerr::new(&base, None, None, None).unwrap();
+        let new = |tmdb_id, season| NewIssue { media_type: "tv".into(), tmdb_id, kind: 2, season, episode: None, message: "Son coupé".into() };
+        seerr.create_issue(new(9, Some(2))).await.unwrap();
+        // L'identifiant envoyé est celui du titre dans Seerr (55), pas celui de TMDB (9).
+        let (path, body) = sent.lock().unwrap()[0].split_once(' ').map(|(p, b)| (p.to_owned(), b.to_owned())).unwrap();
+        assert_eq!(path, "/issue");
+        assert_eq!(
+            serde_json::from_str::<Value>(&body).unwrap(),
+            json!({ "issueType": 2, "message": "Son coupé", "mediaId": 55, "problemSeason": 2, "problemEpisode": 0 })
+        );
+        // Titre que Seerr ne suit pas : dit tel quel, rien n'est envoyé.
+        let unknown = seerr.create_issue(new(10, None)).await.err().unwrap().to_string();
+        assert_eq!(unknown, crate::i18n::tr("seerr.titleUnknown"));
+        assert_eq!(sent.lock().unwrap().len(), 1);
+        seerr.comment_issue(1, "Corrigé").await.unwrap();
+        seerr.set_issue_resolved(1, true).await.unwrap();
+        seerr.set_issue_resolved(1, false).await.unwrap();
+        seerr.edit_issue_comment(12, "Son coupé à 45 min").await.unwrap();
+        seerr.delete_issue_comment(13).await.unwrap();
+        seerr.delete_issue(1).await.unwrap();
+        let log = sent.lock().unwrap()[1..].iter().map(|l| l.trim().to_owned()).collect::<Vec<_>>();
+        assert_eq!(log, [r#"/issue/1/comment {"message":"Corrigé"}"#, "/issue/1/resolved", "/issue/1/open", r#"PUT /issueComment/12 {"message":"Son coupé à 45 min"}"#, "DELETE /issueComment/13", "DELETE /issue/1"]);
     }
 
     #[test]

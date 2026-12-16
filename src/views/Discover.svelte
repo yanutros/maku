@@ -10,6 +10,7 @@
   import { device } from "../lib/device";
   import { fromSeerr } from "../lib/tvcards";
   import { t } from "../lib/i18n";
+  import { watchProgress } from "../lib/progress.svelte";
 
   // Rangées de l'accueil de Seerr, dans le même ordre.
   type Source = { id: string; title: string; load: () => Promise<SeerrMedia[]> };
@@ -26,6 +27,7 @@
 
   let rows = $state<Record<string, SeerrMedia[] | null>>({});
   let error = $state<string | null>(null);
+  watchProgress(() => Object.values(rows).flatMap((list) => list ?? []));
 
   // Téléviseur : les mêmes rangées que l'accueil, une fois toutes chargées (une rangée arrivée en retard
   // décalerait la sélection). Les cartes d'ordinateur ne s'y prêtent pas : leurs boutons n'apparaissent

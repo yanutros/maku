@@ -81,6 +81,7 @@
     "messageHeader": "Message from the administrator"
   },
   "seerr": {
+    "titleUnknown": "Seerr doesn't know this title yet, so the report can't be sent.",
     "plexRequired": "A Plex sign-in is required to connect to Seerr",
     "unreachable": "Can't reach Seerr: {{error}}",
     "loginRefused": "Seerr refused to sign in with your Plex account ({{status}}). The admin must import your account into Seerr.",

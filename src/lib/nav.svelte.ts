@@ -62,6 +62,8 @@ export const nav = $state({
   history: [] as View[],
   /** Média Seerr dont la fenêtre de demande est ouverte. */
   requesting: null as SeerrMedia | null,
+  /** Titre dont la fenêtre « Signaler un problème » est ouverte : connu de Seerr (`media`), ou de la bibliothèque. */
+  reporting: null as { title: string; media?: { mediaType: "movie" | "tv"; tmdbId: number }; ratingKey?: string; season: number | null; episode: number | null } | null,
   /** Lecteur vidéo : ferme le menu ouvert (qualité, sous-titres, audio) ; Retour le ferme avant de quitter le film. */
   closePlayerMenu: null as (() => void) | null,
   /** Menu « ⋮ » ouvert sur une jaquette, à la position du clic. */
@@ -83,6 +85,11 @@ export const nav = $state({
   kavitaAdmin: false,
   /** Demandes Seerr en attente de validation, en pastille sur l'entrée Demandes. */
   pendingRequests: 0,
+  /** Le compte Seerr connecté peut signaler un problème ; `issueManager` : il gère ceux de tout le monde. */
+  canReport: false,
+  issueManager: false,
+  /** Signalements ouverts, comptés avec les demandes en attente sur l'entrée Demandes. */
+  openIssues: 0,
   /** Bande-annonce YouTube ouverte par-dessus la page (identifiant de la vidéo). */
   trailer: null as string | null,
   /** Téléviseur : lien d'autorisation Tracearr, montré en QR code à scanner avec un téléphone. */

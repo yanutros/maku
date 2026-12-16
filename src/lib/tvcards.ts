@@ -4,6 +4,7 @@ import { episodeTitle, errorText, formatDuration, type Item, type SeerrMedia } f
 import { go, toast } from "./nav.svelte";
 import { playMusic } from "./player.svelte";
 import { t } from "./i18n";
+import { leftLabel, mediaProgress, progressLabel } from "./progress.svelte";
 import type { IconName } from "../components/Icon.svelte";
 
 /** `tile` : grande tuile de catégorie (couleur du genre, éventail d'affiches), comme sur ordinateur. */
@@ -90,17 +91,18 @@ export function fromItem(item: Item, eyebrow: string): TvCard {
 }
 
 export function fromSeerr(m: SeerrMedia): TvCard {
+  const p = mediaProgress(m);
   return {
     key: `${m.mediaType}${m.tmdbId}`,
     image: m.poster,
     shape: "poster",
     label: m.title,
-    progress: 0,
+    progress: p?.percent ?? 0,
     eyebrow: t("tv.toRequest"),
     title: m.title,
     logo: null,
     logoGuid: null,
-    line: [m.year, m.mediaType === "tv" ? t("tv.show") : t("tv.movie"), m.rating ? `★ ${m.rating.toFixed(1)}` : null]
+    line: [m.year, m.mediaType === "tv" ? t("tv.show") : t("tv.movie"), m.rating ? `★ ${m.rating.toFixed(1)}` : null, p ? (p.state === "downloading" ? t("requestProgress.title", { percent: progressLabel(p) }) : progressLabel(p)) : null, p ? leftLabel(p.leftMs) : null]
       .filter(Boolean)
       .join("  ·  "),
     summary: m.overview,

@@ -9,7 +9,7 @@ import type {
   Item,
   ItemDetail,
   QueueTrack,
-  SeerrDetail,
+  SeerrDetail, SeerrDownload, SeerrIssue, NewIssue,
   SeerrMedia,
   SeerrRequest,
   Section,
@@ -385,7 +385,63 @@ const seerr: SeerrMedia[] = SEERR_DATA.map(([title, mediaType, status, overview]
   backdrop: scene(title),
   rating: 6.5 + (i % 4) * 0.6,
   status,
+  downloads: arriving(title),
 }));
+
+/** `&avancement` : un film qui se télécharge, et une série dont un épisode attend encore. */
+function arriving(title: string): SeerrDownload[] {
+  if (!new URLSearchParams(location.search).has("avancement")) return [];
+  const eta = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+  const go = 1_000_000_000;
+  const one = { season: null, episode: null, is4k: false, status: "downloading" };
+  if (title === "Mécanique Céleste") return [{ ...one, id: "film", size: 8.2 * go, sizeLeft: 3.1 * go, eta: eta(12) }];
+  if (title === "Archipel")
+    return [
+      { ...one, id: "e5", season: 2, episode: 5, size: 2 * go, sizeLeft: 1.5 * go, eta: eta(40) },
+      { ...one, id: "e4", season: 2, episode: 4, size: 2 * go, sizeLeft: 0.4 * go, eta: eta(6) },
+      { ...one, id: "e6", season: 2, episode: 6, size: 2 * go, sizeLeft: 2 * go, status: "queued", eta: null },
+    ];
+  return [];
+}
+
+// Signalements (`&signalements` : deux ouverts, un clos) ; ceux que l'on fait s'y ajoutent.
+let demoIssues: SeerrIssue[] | null = null;
+
+/** Ce que Camille, le compte de la démo, peut modifier ou supprimer (mêmes règles que Seerr). */
+function issueRights(i: SeerrIssue): SeerrIssue {
+  const admin = new URLSearchParams(location.search).has("admin");
+  const mine = (u: SeerrIssue["createdBy"]) => u?.name === "Camille";
+  return {
+    ...structuredClone(i),
+    deletable: admin || (mine(i.createdBy) && i.comments.length <= 1),
+    comments: i.comments.map((c, n) => ({ ...c, editable: mine(c.user), deletable: n > 0 && (admin || mine(c.user)) })),
+  };
+}
+
+function issueList(): SeerrIssue[] {
+  if (demoIssues) return demoIssues;
+  if (!new URLSearchParams(location.search).has("signalements")) return (demoIssues = []);
+  const who = (id: number, name: string) => ({ id, name, avatar: avatar(name) });
+  const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const issue = (id: number, title: string, kind: number, by: string, hours: number, message: string, more: Partial<SeerrIssue> = {}): SeerrIssue => ({
+    id,
+    kind,
+    resolved: false,
+    media: seerr.find((m) => m.title === title)!,
+    season: null,
+    episode: null,
+    createdBy: who(id, by),
+    createdAt: at(hours),
+    comments: [{ id: id * 10, user: who(id, by), message, createdAt: at(hours), editable: false, deletable: false }],
+    deletable: false,
+    ...more,
+  });
+  return (demoIssues = [
+    issue(3, "Les Funambules", 3, "Léa", 5, "Les sous-titres ont trois secondes de retard.", { season: 1, episode: 4 }),
+    issue(2, "Le Cercle de Craie", 2, "Hugo", 30, "Le son se coupe au milieu du film."),
+    issue(1, "Les Saisons de Marie", 1, "Léa", 200, "Image très sombre.", { season: 2, resolved: true }),
+  ]);
+}
 
 // Demandes vues par l'administrateur de Seerr (`?demo=…&admin` : Admin › Demandes). Hugo s'est trompé de dossier
 // pour « Ondes Courtes » : de quoi montrer « Modifier ».
@@ -1235,6 +1291,56 @@ function handle(cmd: string, a: Args): unknown {
       return seerr.filter((m) => m.status === 2 || m.status === 3 || m.status === 5);
     case "seerr_watchlist":
       return [...seerr].reverse();
+    // L'avancement relu : il a progressé, puis le titre est arrivé.
+    case "seerr_progress": {
+      const m = seerr.find((x) => x.tmdbId === a.tmdbId)!;
+      const w = window as unknown as { __seerrProgress?: number[] };
+      (w.__seerrProgress ??= []).push(a.tmdbId);
+      if (w.__seerrProgress.filter((id) => id === a.tmdbId).length > 1) return { status: 5, downloads: [] };
+      return { status: m.status, downloads: arriving(m.title).map((d) => ({ ...d, sizeLeft: d.sizeLeft / 2 })) };
+    }
+    // Tout le monde peut signaler un problème, sauf avec `&sanssignaler` ; l'administrateur gère ceux des autres.
+    case "seerr_issue_rights": {
+      const q = new URLSearchParams(location.search);
+      return { create: !q.has("sanssignaler"), manage: q.has("admin") };
+    }
+    case "seerr_title":
+      return { mediaType: "tv", tmdbId: 504 };
+    case "seerr_open_issues":
+      return issueList().filter((i) => !i.resolved).length;
+    case "seerr_issues": {
+      const list = issueList().filter((i) => i.resolved === (a.filter === "resolved"));
+      return { results: list.slice(a.skip, a.skip + a.take).map(issueRights), total: list.length };
+    }
+    case "seerr_title_issues":
+      return issueList().filter((i) => i.media?.tmdbId === a.tmdbId).map((i) => ({ ...issueRights(i), media: null }));
+    case "seerr_issue_create": {
+      const i = a.issue as NewIssue;
+      ((window as unknown as { __seerrIssues?: unknown[] }).__seerrIssues ??= []).push(i);
+      const me = { id: 1, name: "Camille", avatar: avatar("Camille") };
+      const now = new Date().toISOString();
+      const media = seerr.find((m) => m.tmdbId === i.tmdbId)!;
+      const id = Math.max(0, ...issueList().map((x) => x.id)) + 1;
+      demoIssues = [{ id, kind: i.kind, resolved: false, media, season: i.season, episode: i.episode, createdBy: me, createdAt: now, comments: [{ id: id * 10, user: me, message: i.message, createdAt: now, editable: true, deletable: false }], deletable: true }, ...issueList()];
+      return null;
+    }
+    case "seerr_issue_comment": {
+      const i = issueList().find((x) => x.id === a.id)!;
+      i.comments = [...i.comments, { id: i.id * 10 + i.comments.length, user: { id: 1, name: "Camille", avatar: avatar("Camille") }, message: a.message, createdAt: new Date().toISOString(), editable: true, deletable: true }];
+      return null;
+    }
+    case "seerr_issue_comment_edit":
+      issueList().flatMap((i) => i.comments).find((c) => c.id === a.id)!.message = a.message;
+      return null;
+    case "seerr_issue_comment_delete":
+      for (const i of issueList()) i.comments = i.comments.filter((c) => c.id !== a.id);
+      return null;
+    case "seerr_issue_delete":
+      demoIssues = issueList().filter((i) => i.id !== a.id);
+      return null;
+    case "seerr_issue_resolve":
+      issueList().find((x) => x.id === a.id)!.resolved = a.resolved;
+      return null;
     case "seerr_related":
     case "seerr_person_credits":
       return [...seerr].reverse();

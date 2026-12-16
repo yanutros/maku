@@ -31,6 +31,7 @@
   import { checkOfflineAllowed, loadOffline, offlineAvailable, showDownloads, syncOffline } from "./lib/offline.svelte";
   import { ambient } from "./lib/ambient.svelte";
   import RequestDialog from "./components/RequestDialog.svelte";
+  import ReportDialog from "./components/ReportDialog.svelte";
   import PlayerOverlay from "./components/PlayerOverlay.svelte";
   import MusicBar from "./components/MusicBar.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
@@ -274,6 +275,7 @@
     else if (nav.editing) nav.editing = null;
     else if (nav.matching) nav.matching = null;
     else if (nav.requesting) nav.requesting = null;
+    else if (nav.reporting) nav.reporting = null;
     // Téléviseur : le QR code de la connexion à Tracearr.
     else if (nav.authUrl) nav.authUrl = null;
     else if (player.active && player.video) stop();
@@ -546,6 +548,10 @@
 
 {#if nav.requesting}
   <RequestDialog media={nav.requesting} />
+{/if}
+
+{#if nav.reporting}
+  <ReportDialog />
 {/if}
 
 <!-- Téléviseur : la validation Tracearr se fait sur le téléphone, depuis ce QR code. -->

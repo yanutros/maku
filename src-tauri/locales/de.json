@@ -81,6 +81,7 @@
     "messageHeader": "Nachricht des Administrators"
   },
   "seerr": {
+    "titleUnknown": "Seerr kennt diesen Titel noch nicht: Die Meldung kann nicht gesendet werden.",
     "plexRequired": "Für die Verbindung mit Seerr ist eine Plex-Anmeldung nötig",
     "unreachable": "Seerr nicht erreichbar: {{error}}",
     "loginRefused": "Seerr hat die Anmeldung mit deinem Plex-Konto abgelehnt ({{status}}). Der Admin muss dein Konto in Seerr importieren.",

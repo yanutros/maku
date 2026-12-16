@@ -21,7 +21,7 @@ const allure = (page: Page) =>
 const PAGES = [
   { nom: "Dashboard", vue: { name: "admin", page: "dashboard" }, onglets: ["Tableau de bord", "Utilisateurs"] },
   { nom: "Réglages serveur", vue: { name: "admin", page: "settings" }, onglets: ["Général", "Réseau"] },
-  { nom: "Demandes", vue: { name: "admin", page: "requests" }, onglets: ["En attente (2)", "En cours", "Disponibles", "Toutes"] },
+  { nom: "Demandes", vue: { name: "admin", page: "requests" }, onglets: ["En attente (2)", "En cours", "Disponibles", "Toutes", "Signalements"] },
   { nom: "Livres", vue: { name: "admin", page: "books" }, onglets: [] },
   { nom: "Découvrir", vue: { name: "discover" }, onglets: [] },
   { nom: "Réglages", vue: { name: "settings" }, onglets: ["Compte", "Lecteur", "Interface", "Services"] },

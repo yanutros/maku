@@ -9,6 +9,8 @@
   import { closeOnBack, go, toast } from "../lib/nav.svelte";
   import { ago, refreshPending, requestState } from "../lib/seerrAdmin.svelte";
   import { t, locale } from "../lib/i18n";
+  import { leftLabel, progressLabel, requestProgress, watchProgress } from "../lib/progress.svelte";
+  import ProgressBar from "./ProgressBar.svelte";
 
   let { filter }: { filter: RequestFilter } = $props();
 
@@ -37,6 +39,7 @@
     }
   }
   onMount(() => load());
+  watchProgress(() => (list ?? []).filter((r) => requestProgress(r)).map((r) => r.media));
 
   async function loadMore() {
     if (!list) return;
@@ -102,6 +105,7 @@
   <div class="list">
     {#each list as r (r.id)}
       {@const st = requestState(r)}
+      {@const p = requestProgress(r)}
       <article class="req" class:busy={busy === r.id}>
         {#if r.media.backdrop}<div class="bg" style:background-image="url({r.media.backdrop})"></div>{/if}
         <button class="poster" onclick={() => open(r)} aria-label={r.media.title}>
@@ -122,6 +126,12 @@
           </div>
           {#if r.modifiedBy && r.status !== 1}
             <div class="who small muted">{t(r.status === 3 ? "requests.declinedBy" : "requests.approvedBy", { name: r.modifiedBy.name, when: ago(r.updatedAt, locale) })}</div>
+          {/if}
+          {#if p}
+            <div class="progress">
+              <span>{[progressLabel(p), leftLabel(p.leftMs)].filter(Boolean).join(" · ")}</span>
+              <ProgressBar progress={p} />
+            </div>
           {/if}
           {#if r.profileName || r.rootFolder}
             <div class="chips">
@@ -297,6 +307,14 @@
     color: var(--accent-text);
     font-size: 11px;
     font-weight: 800;
+  }
+
+  .progress {
+    display: grid;
+    gap: 6px;
+    max-width: 420px;
+    font-size: 13px;
+    font-weight: 600;
   }
 
   .chips {

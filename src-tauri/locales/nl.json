@@ -81,6 +81,7 @@
     "messageHeader": "Bericht van de beheerder"
   },
   "seerr": {
+    "titleUnknown": "Seerr kent deze titel nog niet: de melding kan niet worden verstuurd.",
     "plexRequired": "Je moet bij Plex inloggen om verbinding te maken met Seerr",
     "unreachable": "Seerr is niet bereikbaar: {{error}}",
     "loginRefused": "Seerr weigerde in te loggen met je Plex-account ({{status}}). De beheerder moet je account in Seerr importeren.",

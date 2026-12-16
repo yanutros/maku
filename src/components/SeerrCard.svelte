@@ -2,10 +2,19 @@
   import { seerrStatusLabel, type SeerrMedia } from "../lib/api";
   import { go, nav } from "../lib/nav.svelte";
   import { t } from "../lib/i18n";
+  import { leftLabel, mediaProgress, progressLabel } from "../lib/progress.svelte";
+  import ProgressBar from "./ProgressBar.svelte";
 
   let { media }: { media: SeerrMedia } = $props();
 
-  const label = $derived(seerrStatusLabel(media.status));
+  const progress = $derived(mediaProgress(media));
+  const label = $derived(progress ? progressLabel(progress) : seerrStatusLabel(media.status));
+  // « Encore 12 min » ; une série dit aussi combien d'épisodes arrivent.
+  const arriving = $derived(
+    progress
+      ? [progress.episodes.length ? t("requestProgress.episodeCount", { count: progress.episodes.length }) : null, leftLabel(progress.leftMs)].filter(Boolean).join(" · ")
+      : "",
+  );
   const type = $derived(media.mediaType === "movie" ? t("common.c1.movie") : t("common.c1.show"));
   // À demander seulement si rien n'est encore demandé : en cours, partiellement disponible (série) ou
   // disponible, la demande est déjà faite.
@@ -22,6 +31,12 @@
     <span class="type">{type}</span>
     {#if label}
       <span class="badge status" class:ok={media.status === 5} class:info={media.status !== 5}>{label}</span>
+    {/if}
+    {#if progress}
+      <div class="arriving">
+        {#if arriving}<span>{arriving}</span>{/if}
+        <ProgressBar {progress} />
+      </div>
     {/if}
     <!-- Au survol, comme sur Seerr : année, titre et début du synopsis. -->
     <button class="open" onclick={open} aria-label={t("seerrCard.viewTitle", { title: media.title })}>
@@ -89,6 +104,21 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     backdrop-filter: blur(6px);
+  }
+
+  /* Téléchargement en cours : le temps restant et la barre, en bas de l'affiche. */
+  .arriving {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    gap: 5px;
+    padding: 8px 10px 10px;
+    background: #000000c7;
+    backdrop-filter: blur(10px);
+    font-size: 12px;
+    font-weight: 600;
   }
 
   .sub-type {

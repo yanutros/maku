@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pendingLabel } from "../lib/seerrAdmin.svelte";
   import { showDownloads } from "../lib/offline.svelte";
   import type { Section } from "../lib/api";
   import { go, nav } from "../lib/nav.svelte";
@@ -60,7 +61,7 @@
         <button class="library" onclick={() => go({ name: "admin", page: "requests" })}>
           <span class="icon"><Icon name="inbox" size={22} /></span>
           <span class="name">{t("admin.requests")}</span>
-          {#if nav.pendingRequests}<span class="count">{nav.pendingRequests}</span>{/if}
+          {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
           <Icon name="chevronRight" size={18} />
         </button>
       {/if}

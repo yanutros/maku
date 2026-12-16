@@ -440,6 +440,45 @@ export interface SeerrMedia {
   backdrop: string | null;
   rating: number | null;
   status: number;
+  /** Ce que Radarr ou Sonarr télécharge pour ce titre (lib/progress.svelte.ts). */
+  downloads: SeerrDownload[];
+}
+
+/** Un téléchargement ; les épisodes d'une saison complète partagent le même `id`. */
+export interface SeerrDownload {
+  id: string;
+  season: number | null;
+  episode: number | null;
+  is4k: boolean;
+  size: number;
+  sizeLeft: number;
+  status: string;
+  eta: string | null;
+}
+
+/** Signalement d'un problème sur un titre (« Issue » de Seerr). */
+export interface SeerrIssue {
+  id: number;
+  /** 1 image, 2 son, 3 sous-titres, 4 autre. */
+  kind: number;
+  resolved: boolean;
+  media: SeerrMedia | null;
+  season: number | null;
+  episode: number | null;
+  createdBy: SeerrUser | null;
+  createdAt: string;
+  /** Le premier est le message du signalement, les suivants les réponses. */
+  comments: { id: number; user: SeerrUser | null; message: string; createdAt: string; editable: boolean; deletable: boolean }[];
+  deletable: boolean;
+}
+
+export interface NewIssue {
+  mediaType: "movie" | "tv";
+  tmdbId: number;
+  kind: number;
+  season: number | null;
+  episode: number | null;
+  message: string;
 }
 
 export interface SeerrPerson {
@@ -923,6 +962,18 @@ export const api = {
   seerrTvSeasons: (tmdbId: number) => invoke<SeerrSeason[]>("seerr_tv_seasons", { tmdbId }),
   seerrRequest: (mediaType: string, tmdbId: number, seasons: number[] | null, options: RequestOptions | null = null) =>
     invoke<void>("seerr_request", { mediaType, tmdbId, seasons, options }),
+  seerrProgress: (mediaType: string, tmdbId: number) => invoke<{ status: number; downloads: SeerrDownload[] }>("seerr_progress", { mediaType, tmdbId }),
+  seerrTitle: (ratingKey: string) => invoke<{ mediaType: "movie" | "tv"; tmdbId: number }>("seerr_title", { ratingKey }),
+  seerrIssueRights: () => invoke<{ create: boolean; manage: boolean }>("seerr_issue_rights"),
+  seerrIssues: (filter: "open" | "resolved", skip = 0, take = 20) => invoke<{ results: SeerrIssue[]; total: number }>("seerr_issues", { filter, skip, take }),
+  seerrOpenIssues: () => invoke<number>("seerr_open_issues"),
+  seerrTitleIssues: (mediaType: string, tmdbId: number) => invoke<SeerrIssue[]>("seerr_title_issues", { mediaType, tmdbId }),
+  seerrIssueCreate: (issue: NewIssue) => invoke<void>("seerr_issue_create", { issue }),
+  seerrIssueComment: (id: number, message: string) => invoke<void>("seerr_issue_comment", { id, message }),
+  seerrIssueResolve: (id: number, resolved: boolean) => invoke<void>("seerr_issue_resolve", { id, resolved }),
+  seerrIssueCommentEdit: (id: number, message: string) => invoke<void>("seerr_issue_comment_edit", { id, message }),
+  seerrIssueCommentDelete: (id: number) => invoke<void>("seerr_issue_comment_delete", { id }),
+  seerrIssueDelete: (id: number) => invoke<void>("seerr_issue_delete", { id }),
   seerrCanAdvanced: () => invoke<boolean>("seerr_can_advanced"),
   seerrCanManage: () => invoke<boolean>("seerr_can_manage"),
   seerrRequests: (filter: RequestFilter, skip = 0, take = 20) => invoke<{ results: SeerrRequest[]; total: number }>("seerr_requests", { filter, skip, take }),

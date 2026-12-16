@@ -9,6 +9,7 @@
   import QualityChoice from "./QualityChoice.svelte";
   import { t } from "../lib/i18n";
   import { inPlaylist } from "../lib/playlistEdit";
+  import { reportable, reportItem } from "../lib/issues";
 
   // Menu « ⋮ » d'une jaquette ou d'un titre : actions de lecture, file d'attente et playlists (musique),
   // puis gestion (administrateur seulement : modifier, actualiser, analyser).
@@ -194,6 +195,9 @@
   {/if}
   {#if hasFile}
     <button role="menuitem" onclick={() => ((nav.infoFor = item), close())}><Icon name="info" size={16} /> {t("trackInfo.open")}</button>
+  {/if}
+  {#if reportable(item)}
+    <button role="menuitem" onclick={() => (reportItem(item), close())}><Icon name="alert" size={16} /> {t("issues.report")}</button>
   {/if}
   {#if item.kind === "track"}
     {#if item.albumKey}

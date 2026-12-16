@@ -110,6 +110,82 @@ pub async fn seerr_can_advanced(state: State<'_, AppState>) -> CmdResult<bool> {
     Ok(state.seerr().await?.can_advanced().await?)
 }
 
+/// Où en est un titre demandé : son état et ses téléchargements.
+#[tauri::command]
+pub async fn seerr_progress(state: State<'_, AppState>, media_type: String, tmdb_id: u64) -> CmdResult<seerr::Progress> {
+    Ok(state.seerr().await?.progress(&media_type, tmdb_id).await?)
+}
+
+// ---------- Signalements ----------
+
+/// Un titre de la bibliothèque tel que Seerr le désigne.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeerrTitle {
+    media_type: &'static str,
+    tmdb_id: u64,
+}
+
+/// Film ou série de la bibliothèque (pour un épisode ou une saison : la clé de sa série) → son identifiant TMDB.
+#[tauri::command]
+pub async fn seerr_title(state: State<'_, AppState>, rating_key: String) -> CmdResult<SeerrTitle> {
+    let source = state.server()?.trailer(&rating_key).await?;
+    match (source.tmdb_kind, source.tmdb_id.and_then(|id| id.parse().ok())) {
+        (Some(media_type), Some(tmdb_id)) => Ok(SeerrTitle { media_type, tmdb_id }),
+        _ => Err(anyhow!(crate::i18n::tr("seerr.titleUnknown")).into()),
+    }
+}
+
+#[tauri::command]
+pub async fn seerr_issue_rights(state: State<'_, AppState>) -> CmdResult<seerr::IssueRights> {
+    Ok(state.seerr().await?.issue_rights().await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issues(state: State<'_, AppState>, filter: String, skip: u32, take: u32) -> CmdResult<seerr::IssuePage> {
+    Ok(state.seerr().await?.issues(&filter, skip, take).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_open_issues(state: State<'_, AppState>) -> CmdResult<u64> {
+    Ok(state.seerr().await?.open_issues().await?)
+}
+
+#[tauri::command]
+pub async fn seerr_title_issues(state: State<'_, AppState>, media_type: String, tmdb_id: u64) -> CmdResult<Vec<seerr::SeerrIssue>> {
+    Ok(state.seerr().await?.title_issues(&media_type, tmdb_id).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issue_create(state: State<'_, AppState>, issue: seerr::NewIssue) -> CmdResult<()> {
+    Ok(state.seerr().await?.create_issue(issue).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issue_comment(state: State<'_, AppState>, id: u64, message: String) -> CmdResult<()> {
+    Ok(state.seerr().await?.comment_issue(id, &message).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issue_resolve(state: State<'_, AppState>, id: u64, resolved: bool) -> CmdResult<()> {
+    Ok(state.seerr().await?.set_issue_resolved(id, resolved).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issue_comment_edit(state: State<'_, AppState>, id: u64, message: String) -> CmdResult<()> {
+    Ok(state.seerr().await?.edit_issue_comment(id, &message).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issue_comment_delete(state: State<'_, AppState>, id: u64) -> CmdResult<()> {
+    Ok(state.seerr().await?.delete_issue_comment(id).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_issue_delete(state: State<'_, AppState>, id: u64) -> CmdResult<()> {
+    Ok(state.seerr().await?.delete_issue(id).await?)
+}
+
 // ---------- Gestion des demandes (administrateur de Seerr) ----------
 
 /// Le compte Seerr connecté gère les demandes de tout le monde (administrateur de Seerr).

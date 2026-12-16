@@ -81,6 +81,7 @@
     "messageHeader": "Mensaje del administrador"
   },
   "seerr": {
+    "titleUnknown": "Seerr aún no conoce este título: no se puede enviar el aviso.",
     "plexRequired": "Hay que iniciar sesión en Plex para conectarse a Seerr",
     "unreachable": "No se puede acceder a Seerr: {{error}}",
     "loginRefused": "Seerr ha rechazado el inicio de sesión con tu cuenta de Plex ({{status}}). El administrador debe importar tu cuenta en Seerr.",

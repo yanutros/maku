@@ -11,6 +11,7 @@
   import JellyfinTasks from "../components/JellyfinTasks.svelte";
   import ServerPrefs from "../components/ServerPrefs.svelte";
   import SeerrRequests from "../components/SeerrRequests.svelte";
+  import SeerrIssues from "../components/SeerrIssues.svelte";
   import BookAccess from "../components/BookAccess.svelte";
   import type { RequestFilter } from "../lib/api";
   import { inTopbar } from "../lib/topbar.svelte";
@@ -67,10 +68,14 @@
 
   const tabs = $derived(
     page === "requests"
-      ? REQUEST_TABS.map((id) => ({
-          id,
-          label: id === "pending" && nav.pendingRequests ? `${t("requests.tabs.pending")} (${nav.pendingRequests})` : t(`requests.tabs.${id}`),
-        }))
+      ? [
+          ...REQUEST_TABS.map((id) => ({
+            id: id as string,
+            label: id === "pending" && nav.pendingRequests ? `${t("requests.tabs.pending")} (${nav.pendingRequests})` : t(`requests.tabs.${id}`),
+          })),
+          // Les problèmes signalés par les utilisateurs, pour qui les gère dans Seerr.
+          ...(nav.issueManager ? [{ id: "issues", label: nav.openIssues ? `${t("issues.title")} (${nav.openIssues})` : t("issues.title") }] : []),
+        ]
       : page === "dashboard"
       ? [
           { id: "dashboard", label: t("settings.menu.dashboard") },
@@ -114,11 +119,11 @@
       <header class="banner">
         <span class="banner-icon"><Icon name="inbox" size={30} /></span>
         <div class="banner-text">
-          <h2>{t("admin.requests")}</h2>
-          <p>{t("admin.banner.requests")}</p>
+          <h2>{t(tab === "issues" ? "issues.title" : "admin.requests")}</h2>
+          <p>{t(tab === "issues" ? "issues.banner" : "admin.banner.requests")}</p>
         </div>
       </header>
-      {#key tab}<SeerrRequests filter={tab as RequestFilter} />{/key}
+      {#if tab === "issues"}<SeerrIssues />{:else}{#key tab}<SeerrRequests filter={tab as RequestFilter} />{/key}{/if}
     {/if}
   {:else if page === "books"}
     <!-- Kavita par Maku Server : qui lit quels livres, BD et mangas (propriétaire du serveur, Plex, Jellyfin ou Emby). -->

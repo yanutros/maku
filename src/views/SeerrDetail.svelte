@@ -10,6 +10,9 @@
   import Icon from "../components/Icon.svelte";
   import { locale, t } from "../lib/i18n";
   import { device } from "../lib/device";
+  import { mediaProgress, watchProgress } from "../lib/progress.svelte";
+  import { reportMedia } from "../lib/issues";
+  import ProgressBox from "../components/ProgressBox.svelte";
 
   let { mediaType, tmdbId }: { mediaType: "movie" | "tv"; tmdbId: number } = $props();
 
@@ -33,6 +36,8 @@
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
   const label = $derived(item ? seerrStatusLabel(item.status) : null);
+  const progress = $derived(item ? mediaProgress(item) : null);
+  watchProgress(() => (item ? [item] : []));
   // Comme sur les jaquettes : en cours, partiellement disponible ou disponible, rien de plus à demander.
   const requestable = $derived(!!item && (item.status === 0 || item.status === 1));
   const releaseDate = $derived(
@@ -126,9 +131,17 @@
               <Icon name="film" size={18} /> {t("seerr.detail.trailer")}
             </button>
           {/if}
+          <!-- Déjà sur le serveur, en tout ou partie : de quoi dire ce qui ne va pas. -->
+          {#if nav.canReport && item.status >= 4}
+            <button class="btn big" onclick={() => reportMedia(item!)}>
+              <Icon name="alert" size={18} /> {t("issues.report")}
+            </button>
+          {/if}
         </div>
       </div>
     </div>
+
+    {#if progress}<ProgressBox {progress} />{/if}
 
     <div class="body">
       <div class="main">

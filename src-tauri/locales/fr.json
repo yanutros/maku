@@ -81,6 +81,7 @@
     "messageHeader": "Message de l'administrateur"
   },
   "seerr": {
+    "titleUnknown": "Seerr ne connaît pas encore ce titre : le signalement ne peut pas partir.",
     "plexRequired": "Connexion Plex requise pour se connecter à Seerr",
     "unreachable": "Seerr injoignable : {{error}}",
     "loginRefused": "Seerr a refusé la connexion avec ton compte Plex ({{status}}). Ton compte doit être importé dans Seerr par l'administrateur.",

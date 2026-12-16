@@ -8,18 +8,39 @@ import { t } from "./i18n";
 /** Vérifie les droits du compte Seerr connecté (`hasSeerr` : une adresse de Seerr est enregistrée). */
 export async function checkSeerrManager(hasSeerr: boolean) {
   // Téléviseur : pas de gestion des demandes, inutile de demander à Seerr.
-  nav.seerrManager = hasSeerr && !device.tv ? await api.seerrCanManage().catch(() => false) : false;
+  const none = { create: false, manage: false };
+  const [manager, rights] = await Promise.all([
+    hasSeerr && !device.tv ? api.seerrCanManage().catch(() => false) : false,
+    hasSeerr ? api.seerrIssueRights().catch(() => none) : none,
+  ]);
+  nav.seerrManager = manager;
+  nav.canReport = rights.create;
+  nav.issueManager = rights.manage;
   await refreshPending();
 }
 
-/** Recompte les demandes en attente (après une validation, un refus, une suppression…). */
+/** Recompte les demandes en attente et les signalements ouverts (après une validation, un refus, une clôture…). */
 export async function refreshPending() {
   if (!nav.seerrManager) {
-    nav.pendingRequests = 0;
+    nav.pendingRequests = nav.openIssues = 0;
     return;
   }
-  const counts = await api.seerrRequestCounts().catch(() => null);
+  const [counts, issues] = await Promise.all([
+    api.seerrRequestCounts().catch(() => null),
+    nav.issueManager ? api.seerrOpenIssues().catch(() => null) : 0,
+  ]);
   if (counts) nav.pendingRequests = counts.pending;
+  if (issues !== null) nav.openIssues = issues;
+}
+
+/** La pastille dite en toutes lettres : « 2 demandes en attente, 1 signalement ouvert ». */
+export function pendingLabel(): string {
+  return [
+    nav.pendingRequests ? t("requests.pendingCount", { count: nav.pendingRequests }) : null,
+    nav.openIssues ? t("issues.openCount", { count: nav.openIssues }) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export type RequestState = { label: string; tone: "pending" | "processing" | "available" | "partial" | "declined" | "failed" };

@@ -7,6 +7,7 @@
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
   import { inPlaylist, startMove } from "../lib/playlistEdit";
+  import { reportable, reportItem } from "../lib/issues";
 
   /**
    * Menu d'un titre sur téléviseur, comme dans Plex : appui long sur OK (ou touche Menu) sur une
@@ -107,6 +108,7 @@
       if (!item.watched) a.push({ icon: "checkCircle", label: t("cardMenu.markWatched"), run: () => run(() => api.setWatched(item.ratingKey, true), t("cardMenu.markedWatched"), () => setWatched(true)) });
       if (item.watched || started) a.push({ icon: "restart", label: t("cardMenu.markUnwatched"), run: () => run(() => api.setWatched(item.ratingKey, false), t("cardMenu.markedUnwatched"), () => setWatched(false)) });
     }
+    if (reportable(item)) a.push({ icon: "alert", label: t("issues.report"), run: () => ((nav.tvMenu = null), reportItem(item)) });
     return a;
   });
 
