@@ -47,6 +47,7 @@
       <a href="#invitation">Invitation en QR code</a>
       <a href="#maku-server">Maku Server</a>
       <a href="#plugin-jellyfin">Plugin Jellyfin</a>
+      <a href="#emby-services">Seerr et Tracearr avec Emby</a>
       <a href="#tmdb">Logos et bandes-annonces</a>
       <a href="#personnaliser">Personnaliser</a>
       <a href="#raccourcis">Raccourcis et télécommande</a>
@@ -72,6 +73,7 @@
         <li><strong>Quick Connect</strong> (Jellyfin) : un code à valider depuis une autre application Jellyfin déjà connectée. Pratique sur la télé.</li>
         <li><strong>Sur la télé</strong>, un QR code s'affiche à côté du formulaire : scanné par un téléphone sur le même Wi-Fi, il ouvre une page où saisir l'adresse et les identifiants, sans le clavier de la télécommande. Le mot de passe n'est pas enregistré.</li>
       </ul>
+      <p>Pour ajouter les demandes et les statistiques : le <a href="#plugin-jellyfin">plugin Maku</a> avec Jellyfin, ou <a href="#emby-services">Seerr et Tracearr avec Emby</a>.</p>
       <p>Accueil, bibliothèques, fiches, séries, recherche, lecture, progression et musique fonctionnent comme avec Plex. La musique dans la voiture aussi, et l'administrateur du serveur a sa catégorie Admin (tableau de bord, utilisateurs, tâches planifiées). Restent propres à Plex : les réglages du serveur, la modification des fiches et les collections intelligentes.</p>
 
       <h2 id="serveurs">Changer de serveur</h2>
@@ -191,6 +193,22 @@ volumes:
       </ol>
       <h3>Côté Maku</h3>
       <p>Rien à faire : connecté à ce serveur Jellyfin, Maku trouve le plugin tout seul, sur le réseau de la maison comme depuis Internet. Réglages → Services affiche « Plugin Maku détecté », et Seerr se connecte sans identifiant ni mot de passe. Pour Tracearr, <strong>Se connecter avec Jellyfin</strong> suffit.</p>
+
+      <h2 id="emby-services">Seerr et Tracearr avec Emby</h2>
+      <p>Avec <strong>Emby</strong>, il n'y a pas de plugin à installer : Maku se connecte à Seerr et à Tracearr avec votre <strong>identifiant et votre mot de passe Emby</strong>. Ils servent une seule fois, Maku ne garde que la session.</p>
+      <h3>Côté administrateur</h3>
+      <ol class="steps">
+        <li><strong>Seerr</strong> doit être relié à votre serveur Emby, et le compte de chacun importé dans Seerr. S'il est relié à un autre serveur, créez à chacun un compte local dans Seerr.</li>
+        <li><strong>Tracearr</strong> doit être en version 3.3 ou plus et suivre votre serveur Emby. Autorisez-y la connexion des membres : dans Réglages → Se connecter, et sur le serveur dans Connexions.</li>
+        <li><strong>Hors de la maison</strong>, Seerr et Tracearr doivent être joignables : chacun à son adresse, ou tous les deux par <a href="#maku-server">Maku Server</a>, qui les garde sur le réseau local. Dans son fichier Docker, mettez un <code>#</code> devant <code>PLEX_URL</code> et retirez celui de <code>EMBY_URL</code>, avec l'adresse de votre serveur Emby.</li>
+      </ol>
+      <h3>Côté Maku</h3>
+      <ol class="steps">
+        <li>Connecté à votre serveur Emby, ouvrez <strong>Réglages → Services</strong>.</li>
+        <li><strong>Seerr</strong> : indiquez son adresse, votre identifiant et votre mot de passe Emby, puis <strong>Se connecter avec Emby</strong>. Avec un compte local Seerr, saisissez son adresse e-mail et son mot de passe, avec le même bouton.</li>
+        <li><strong>Tracearr</strong> : indiquez son adresse, le même identifiant et le même mot de passe Emby, puis <strong>Se connecter avec Emby</strong>. La session dure 30 jours.</li>
+      </ol>
+      <p>Avec Maku Server sur le réseau de la maison, les deux adresses se remplissent toutes seules : il ne reste que l'identifiant et le mot de passe à saisir. L'<a href="#invitation">invitation en QR code</a>, elle, ne suffit pas encore avec Emby : donnez plutôt les deux adresses à vos proches, qui suivent ces étapes.</p>
 
       <h2 id="tmdb">Logos et bandes-annonces : la clé TMDB</h2>
       <p>Pour les films et séries dont votre serveur n'a ni logo ni bande-annonce, Maku peut les chercher sur TMDB avec votre propre clé d'API, gratuite : créez un compte sur <a href="https://www.themoviedb.org">themoviedb.org</a>, demandez une clé dans ses réglages API, puis collez-la dans <strong>Réglages → Services</strong>. Sur la télé, un QR code permet de la coller depuis le téléphone.</p>
