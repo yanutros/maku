@@ -231,10 +231,22 @@ pub async fn plex_media_stats(state: State<'_, AppState>, timespan: u32, since: 
     Ok(state.admin_plex().await?.media_stats(timespan, since).await?)
 }
 
-/// Historique des lectures de tous les comptes (administrateur).
+/// Historique des lectures (administrateur) : une page, pour un compte, une bibliothèque ou un titre.
 #[tauri::command]
-pub async fn plex_history(state: State<'_, AppState>, since: i64) -> CmdResult<plex_admin::History> {
-    Ok(state.admin_plex().await?.history(since).await?)
+pub async fn plex_history(state: State<'_, AppState>, filter: plex_admin::HistoryFilter) -> CmdResult<plex_admin::History> {
+    Ok(state.admin_plex().await?.history(&filter).await?)
+}
+
+/// Les titres les plus lus d'un type (administrateur).
+#[tauri::command]
+pub async fn plex_top_titles(state: State<'_, AppState>, kind: u32, since: i64, account: Option<i64>) -> CmdResult<Vec<plex_admin::TopTitle>> {
+    Ok(state.admin_plex().await?.top_titles(kind, since, account).await?)
+}
+
+/// Processeur et mémoire du serveur (administrateur).
+#[tauri::command]
+pub async fn plex_resources(state: State<'_, AppState>) -> CmdResult<Vec<plex_admin::ResourcePoint>> {
+    Ok(state.admin_plex().await?.resources().await?)
 }
 
 /// Arrête une lecture en cours avec un message (administrateur ; Plex Pass chez Plex).

@@ -1,4 +1,5 @@
 import type { Genre, Item, Section, SeerrMedia } from "./api";
+import type { Period } from "./periods";
 import { reveal } from "./spatial";
 import { device } from "./device";
 import { t } from "./i18n";
@@ -51,6 +52,16 @@ export type View =
   | { name: "discover" }
   | { name: "seerr"; mediaType: "movie" | "tv"; tmdbId: number }
   | { name: "stats" }
+  /** Historique des lectures du serveur (tableau de bord Plex) ; `item` : celui d'un titre, et le compteur d'où l'on
+   *  vient, avec ses choix. */
+  | {
+      name: "history";
+      period: Period;
+      account?: number | null;
+      section?: string | null;
+      sort?: { by: HistoryColumn; desc: boolean };
+      item?: { key: string; title: string; kind: string; plays: number; period: Period; account: number | null };
+    }
   /** Téléchargements de l'appareil, lisibles hors ligne (Android). */
   | { name: "downloads" }
   /** `seerr` : acteur connu par Seerr (TMDB) : ses films et séries, à demander, plutôt que ceux du serveur. */
@@ -60,6 +71,8 @@ export type View =
   /** Catégorie Admin (administrateur, sauf au téléviseur) : Dashboard, Réglages du serveur ou Demandes (Seerr), et
    *  leur section. */
   | { name: "admin"; page: "dashboard" | "settings" | "requests" | "books"; tab?: string };
+
+export type HistoryColumn = "kind" | "what" | "user" | "device" | "platform" | "when";
 
 export const nav = $state({
   view: { name: "home" } as View,

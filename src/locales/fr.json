@@ -903,6 +903,16 @@
     "submit": "Envoyer la demande"
   },
   "dashboard": {
+    "last90d": "90 derniers jours",
+    "allTime": "Depuis le début",
+    "allMedia": "Tous les médias",
+    "fullHistory": "Voir l'historique complet",
+    "userHistory": "Voir l'historique de lecture",
+    "seePlays": "Voir le détail des lectures",
+    "cpu": "Processeur",
+    "memory": "Mémoire",
+    "system": "Système",
+    "usageAverage": "Moyennes : Plex {{server}} · système {{system}}",
     "nowPlaying": "Lectures en cours",
     "nobody": "Personne ne regarde ou n'écoute quoi que ce soit en ce moment.",
     "paused": "En pause",
@@ -988,6 +998,21 @@
     "settings": "Réglages",
     "switchUser": "Changer d'utilisateur",
     "admin": "Admin"
+  },
+  "history": {
+    "sorting": "Lecture de l'historique pour le trier : {{done}} sur {{total}}…",
+    "allLibraries": "Toutes les bibliothèques",
+    "kind": "Type",
+    "title": "Titre",
+    "device": "Lecteur",
+    "platform": "Plateforme",
+    "when": "Vu",
+    "movie": "Film",
+    "episode": "Épisode",
+    "track": "Morceau",
+    "clip": "Vidéo",
+    "photo": "Photo",
+    "fewer": "Plex compte {{plays}} lectures, mais n'en garde que {{kept}} dans son historique."
   },
   "libraryMenu": {
     "open": "Actions pour {{title}}",

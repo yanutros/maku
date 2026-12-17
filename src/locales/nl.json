@@ -903,6 +903,16 @@
     "submit": "Verzoek versturen"
   },
   "dashboard": {
+    "last90d": "Laatste 90 dagen",
+    "allTime": "Sinds het begin",
+    "allMedia": "Alle media",
+    "fullHistory": "Volledige geschiedenis bekijken",
+    "userHistory": "Afspeelgeschiedenis bekijken",
+    "seePlays": "Elke weergave bekijken",
+    "cpu": "Processor",
+    "memory": "Geheugen",
+    "system": "Systeem",
+    "usageAverage": "Gemiddelden: Plex {{server}} · systeem {{system}}",
     "nowPlaying": "Nu aan het afspelen",
     "nobody": "Er kijkt of luistert op dit moment niemand.",
     "paused": "Gepauzeerd",
@@ -988,6 +998,21 @@
     "settings": "Instellingen",
     "switchUser": "Gebruiker wisselen",
     "admin": "Admin"
+  },
+  "history": {
+    "sorting": "Geschiedenis wordt gelezen om te sorteren: {{done}} van {{total}}…",
+    "allLibraries": "Alle bibliotheken",
+    "kind": "Type",
+    "title": "Titel",
+    "device": "Speler",
+    "platform": "Platform",
+    "when": "Bekeken",
+    "movie": "Film",
+    "episode": "Aflevering",
+    "track": "Nummer",
+    "clip": "Video",
+    "photo": "Foto",
+    "fewer": "Plex telt {{plays}} weergaven, maar bewaart er maar {{kept}} in zijn geschiedenis."
   },
   "libraryMenu": {
     "open": "Acties voor {{title}}",

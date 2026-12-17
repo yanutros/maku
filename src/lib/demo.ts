@@ -598,6 +598,30 @@ const demoAccounts = [
   { id: 2, name: "Hugo", thumb: avatar("Hugo") },
 ];
 
+/** Lectures de la démo : récentes, et des morceaux étalés sur plus d'un an. */
+function demoPlays() {
+  const end = Math.floor(Date.now() / 1000);
+  const play = (m: Item, owner: Item | null, kind: string, section: string, title: string, episode: number | null, accountId: number, ago: number) => ({
+    ratingKey: kind === "movie" ? m.ratingKey : `${m.ratingKey}-${episode}`,
+    owner: owner?.ratingKey ?? null,
+    section,
+    kind,
+    title,
+    parentTitle: kind === "track" ? "Premier album" : null,
+    grandparentTitle: owner?.title ?? null,
+    season: kind === "episode" ? 1 : null,
+    episode,
+    accountId,
+    deviceId: accountId === 1 ? 8 : 7,
+    viewedAt: end - ago,
+  });
+  return [
+    ...movies.slice(0, 5).flatMap((m, i) => Array.from({ length: 5 - i }, (_, j) => play(m, null, "movie", "1", m.title, null, 1 + (j % 2), 3600 + j * 4000 + i))),
+    ...shows.slice(0, 4).flatMap((s, i) => Array.from({ length: 8 - i * 2 }, (_, j) => play(s, s, "episode", "2", `Épisode ${j + 1}`, j + 1, 2, 7200 + j * 7200 + i))),
+    ...artists.slice(0, 3).flatMap((r, i) => Array.from({ length: 90 - i * 20 }, (_, j) => play(r, r, "track", "3", `Titre ${j + 1}`, j + 1, 1, 600 + j * 5 * 86400 + i))),
+  ];
+}
+
 // ---------- Commandes simulées ----------
 
 type Args = Record<string, any>;
@@ -1099,13 +1123,28 @@ function handle(cmd: string, a: Args): unknown {
       return { entries, accounts: demoAccounts };
     }
     case "plex_history": {
+      const f = a.filter as { since: number; account: number | null; section: string | null; item: string | null; start: number; size: number };
+      const list = demoPlays()
+        .filter((e) => e.viewedAt >= f.since && (f.account === null || e.accountId === f.account) && (f.section === null || e.section === f.section) && (f.item === null || e.ratingKey === f.item || e.owner === f.item))
+        .sort((x, y) => y.viewedAt - x.viewedAt);
+      const devices = [{ id: 7, name: "Salon", platform: "Android" }, { id: 8, name: "Bureau", platform: "Windows" }];
+      // Au plus 120 par réponse : une liste entière se lit toujours en plusieurs fois.
+      return { entries: list.slice(f.start, f.start + Math.min(f.size, 120)), total: list.length, accounts: f.start ? [] : demoAccounts, devices: f.start ? [] : devices };
+    }
+    case "plex_top_titles": {
+      const source = { 1: movies, 2: shows, 8: artists }[a.kind as 1 | 2 | 8];
+      const list = demoPlays().filter((e) => e.viewedAt >= Number(a.since) && (a.account === null || e.accountId === a.account));
+      return source
+        .map((m) => ({ m, mine: list.filter((e) => e.ratingKey === m.ratingKey || e.owner === m.ratingKey) }))
+        .filter(({ mine }) => mine.length)
+        // Le deuxième film : un compteur plus grand que l'historique, comme le donne parfois Plex.
+        .map(({ m, mine }) => ({ ratingKey: m.ratingKey, title: m.title, poster: m.poster, plays: mine.length + (m === movies[1] ? 3 : 0), users: new Set(mine.map((e) => e.accountId)).size }))
+        .sort((x, y) => y.plays - x.plays)
+        .slice(0, 6);
+    }
+    case "plex_resources": {
       const end = Math.floor(Date.now() / 1000);
-      const entries = [
-        ...movies.slice(0, 5).flatMap((m, i) => Array.from({ length: 5 - i }, (_, j) => ({ ratingKey: m.ratingKey, kind: "movie", title: m.title, grandparentKey: null, grandparentTitle: null, poster: m.poster, grandparentPoster: null, accountId: 1 + (j % 2), viewedAt: end - j * 3600 }))),
-        ...shows.slice(0, 4).flatMap((sh, i) => Array.from({ length: 8 - i * 2 }, (_, j) => ({ ratingKey: sh.ratingKey + "e" + j, kind: "episode", title: "Épisode " + (j + 1), grandparentKey: sh.ratingKey, grandparentTitle: sh.title, poster: sh.poster, grandparentPoster: sh.poster, accountId: 2, viewedAt: end - j * 7200 }))),
-        ...artists.slice(0, 3).flatMap((ar, i) => Array.from({ length: 12 - i * 3 }, (_, j) => ({ ratingKey: ar.ratingKey + "t" + j, kind: "track", title: "Titre " + (j + 1), grandparentKey: ar.ratingKey, grandparentTitle: ar.title, poster: ar.poster, grandparentPoster: ar.poster, accountId: 1, viewedAt: end - j * 600 }))),
-      ];
-      return { entries, accounts: demoAccounts };
+      return Array.from({ length: 25 }, (_, i) => ({ at: end - (24 - i) * 5, cpu: 6 + Math.sin(i / 2) * 4, hostCpu: 22 + Math.sin(i / 3) * 9, memory: 1.2, hostMemory: 56 + Math.sin(i / 5) }));
     }
     case "plex_collection_items":
       return a.ratingKey === collections[0].ratingKey ? movies.filter((m) => m.genres.includes("Science-fiction")) : movies.slice(4, 8);

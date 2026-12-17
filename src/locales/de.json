@@ -903,6 +903,16 @@
     "submit": "Anfrage senden"
   },
   "dashboard": {
+    "last90d": "Letzte 90 Tage",
+    "allTime": "Seit Beginn",
+    "allMedia": "Alle Medien",
+    "fullHistory": "Vollständigen Verlauf ansehen",
+    "userHistory": "Wiedergabeverlauf ansehen",
+    "seePlays": "Einzelne Wiedergaben ansehen",
+    "cpu": "Prozessor",
+    "memory": "Arbeitsspeicher",
+    "system": "System",
+    "usageAverage": "Durchschnitt: Plex {{server}} · System {{system}}",
     "nowPlaying": "Aktuelle Wiedergaben",
     "nobody": "Gerade schaut oder hört niemand etwas.",
     "paused": "Pausiert",
@@ -988,6 +998,21 @@
     "settings": "Einstellungen",
     "switchUser": "Benutzer wechseln",
     "admin": "Admin"
+  },
+  "history": {
+    "sorting": "Verlauf wird zum Sortieren gelesen: {{done}} von {{total}}…",
+    "allLibraries": "Alle Mediatheken",
+    "kind": "Typ",
+    "title": "Titel",
+    "device": "Player",
+    "platform": "Plattform",
+    "when": "Gesehen",
+    "movie": "Film",
+    "episode": "Folge",
+    "track": "Titel",
+    "clip": "Video",
+    "photo": "Foto",
+    "fewer": "Plex zählt {{plays}} Wiedergaben, behält aber nur {{kept}} in seinem Verlauf."
   },
   "libraryMenu": {
     "open": "Aktionen für {{title}}",

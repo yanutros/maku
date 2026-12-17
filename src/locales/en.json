@@ -903,6 +903,16 @@
     "submit": "Send request"
   },
   "dashboard": {
+    "last90d": "Last 90 days",
+    "allTime": "All time",
+    "allMedia": "All media",
+    "fullHistory": "See full history",
+    "userHistory": "See play history",
+    "seePlays": "See each play",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "system": "System",
+    "usageAverage": "Averages: Plex {{server}} · system {{system}}",
     "nowPlaying": "Now playing",
     "nobody": "Nobody is watching or listening to anything right now.",
     "paused": "Paused",
@@ -988,6 +998,21 @@
     "settings": "Settings",
     "switchUser": "Switch user",
     "admin": "Admin"
+  },
+  "history": {
+    "sorting": "Reading the history to sort it: {{done}} of {{total}}…",
+    "allLibraries": "All libraries",
+    "kind": "Type",
+    "title": "Title",
+    "device": "Player",
+    "platform": "Platform",
+    "when": "Played",
+    "movie": "Movie",
+    "episode": "Episode",
+    "track": "Track",
+    "clip": "Video",
+    "photo": "Photo",
+    "fewer": "Plex counts {{plays}} plays, but only keeps {{kept}} in its history."
   },
   "libraryMenu": {
     "open": "Actions for {{title}}",

@@ -1,9 +1,23 @@
+<script lang="ts" module>
+  import { onScopeChange } from "../lib/nav.svelte";
+  import type { Period } from "../lib/periods";
+
+  /** Périodes et utilisateurs choisis : gardés pendant qu'on ouvre un historique, oubliés avec le serveur. */
+  const initial = { top: "week" as Period, hist: "month" as Period, most: "month" as Period, bwUser: "all", histUser: "all", mostUser: "all", media: "all" };
+  const choice = $state({ ...initial });
+  onScopeChange(() => Object.assign(choice, initial));
+</script>
+
 <script lang="ts">
   import ErrorCard from "./ErrorCard.svelte";
   import { onDestroy, onMount } from "svelte";
-  import { api, errorText, formatLongDuration, type Bandwidth, type MediaStats, type PlayHistory, type StatAccount } from "../lib/api";
+  import { api, errorText, formatLongDuration, type Bandwidth, type MediaStats, type ResourcePoint, type StatAccount, type TopTitle } from "../lib/api";
+  import { go, nav } from "../lib/nav.svelte";
+  import { PERIODS, periodOptions, since } from "../lib/periods";
+  import LineChart from "./LineChart.svelte";
   import { locale, t } from "../lib/i18n";
   import TrackSelect from "./TrackSelect.svelte";
+  import Icon from "./Icon.svelte";
 
   // Statistiques du serveur, comme le tableau de bord de Plex Web : débit (temps réel ou passé), top des
   // utilisateurs, historique des lectures par type, et les titres les plus lus. Les couleurs suivent le type
@@ -42,7 +56,6 @@
     month: { timespan: 3, span: 30 * DAY, label: t("dashboard.last30d") },
   } as const;
   let bwRange = $state<keyof typeof BW>("live");
-  let bwUser = $state("all");
   let bw = $state<Bandwidth | null>(null);
   let bwError = $state<string | null>(null);
   let bwTimer: ReturnType<typeof setInterval> | undefined;
@@ -64,7 +77,7 @@
     if (!bw) return [];
     const byAt = new Map<number, { remote: number; local: number }>();
     for (const p of bw.points) {
-      if (bwUser !== "all" && String(p.accountId) !== bwUser) continue;
+      if (choice.bwUser !== "all" && String(p.accountId) !== choice.bwUser) continue;
       const b = byAt.get(p.at) ?? { remote: 0, local: 0 };
       if (p.lan) b.local += p.bytes;
       else b.remote += p.bytes;
@@ -86,19 +99,13 @@
   });
 
   // ---------------- Top des utilisateurs, historique ----------------
-  const PERIOD = {
-    week: { span: 7 * DAY, timespan: 3, label: t("dashboard.last7d") },
-    month: { span: 30 * DAY, timespan: 2, label: t("dashboard.last30d") },
-    year: { span: 365 * DAY, timespan: 1, label: t("dashboard.last12m") },
-  } as const;
-  let topRange = $state<keyof typeof PERIOD>("week");
   let top = $state<MediaStats | null>(null);
   let topError = $state<string | null>(null);
 
   async function loadTop() {
     try {
       // Par jour : assez fin pour toutes les périodes, et le total se fait ici.
-      const data = await api.mediaStats(3, now() - PERIOD[topRange].span);
+      const data = await api.mediaStats(3, since(choice.top));
       top = data;
       learn(data.accounts);
       topError = null;
@@ -121,14 +128,12 @@
     return [...users.values()].sort((a, b) => b.duration - a.duration);
   });
 
-  let histRange = $state<keyof typeof PERIOD>("month");
-  let histUser = $state("all");
   let hist = $state<MediaStats | null>(null);
   let histError = $state<string | null>(null);
 
   async function loadHistory() {
     try {
-      const data = await api.mediaStats(PERIOD[histRange].timespan, now() - PERIOD[histRange].span);
+      const data = await api.mediaStats(PERIODS[choice.hist].timespan, since(choice.hist));
       hist = data;
       learn(data.accounts);
       histError = null;
@@ -142,58 +147,71 @@
     const byAt = new Map<number, Record<string, number>>();
     for (const e of hist?.entries ?? []) {
       const kind = kindOf(e.kind);
-      if (!kind || (histUser !== "all" && String(e.accountId) !== histUser)) continue;
+      if (!kind || (choice.histUser !== "all" && String(e.accountId) !== choice.histUser) || (choice.media !== "all" && kind !== choice.media)) continue;
       const b = byAt.get(e.at) ?? {};
       b[kind] = (b[kind] ?? 0) + e.duration;
       byAt.set(e.at, b);
     }
     return [...byAt.entries()].sort((a, b) => a[0] - b[0]).map(([at, byKind]) => ({ at, byKind, total: Object.values(byKind).reduce((s, v) => s + v, 0) }));
   });
+  const openHistory = () => go({ name: "history", period: choice.hist, account: choice.histUser === "all" ? null : Number(choice.histUser) });
   const histTotals = $derived(KINDS.map((k) => ({ ...k, total: histBars.reduce((s, b) => s + (b.byKind[k.id] ?? 0), 0) })));
 
+  // ---------------- Processeur et mémoire ----------------
+  let resources = $state<ResourcePoint[] | null>(null);
+  let resourcesError = $state<string | null>(null);
+
+  async function loadResources() {
+    try {
+      resources = await api.resources();
+      resourcesError = null;
+    } catch (e) {
+      resourcesError = errorText(e);
+    }
+  }
+  const percent = (v: number) => `${v.toLocaleString(locale, { maximumFractionDigits: v < 10 ? 1 : 0 })} %`;
+  const USAGE = [{ label: "Plex Media Server", color: LOCAL }, { label: t("dashboard.system"), color: REMOTE }];
+  const usage = $derived.by(() => {
+    const list = resources ?? [];
+    const of = (id: string, label: string, pick: (p: ResourcePoint) => number[]) => {
+      const points = list.map((p) => ({ at: p.at, values: pick(p) }));
+      const mean = (i: number) => points.reduce((s, p) => s + p.values[i], 0) / (points.length || 1);
+      return { id, label, points, note: t("dashboard.usageAverage", { server: percent(mean(0)), system: percent(mean(1)) }) };
+    };
+    return [of("cpu", t("dashboard.cpu"), (p) => [p.cpu, p.hostCpu]), of("memory", t("dashboard.memory"), (p) => [p.memory, p.hostMemory])];
+  });
+
   // ---------------- Les plus lus ----------------
-  let mostRange = $state<"week" | "month">("month");
-  let mostUser = $state("all");
-  let plays = $state<PlayHistory | null>(null);
+  const COLUMNS = [
+    { id: "movie", plex: 1, label: t("dashboard.movies") },
+    { id: "show", plex: 2, label: t("dashboard.tv") },
+    { id: "artist", plex: 8, label: t("dashboard.artists") },
+  ];
+  let most = $state<TopTitle[][] | null>(null);
   let mostError = $state<string | null>(null);
+  let mostAsked = 0;
 
   async function loadMost() {
+    const asked = ++mostAsked;
+    const account = choice.mostUser === "all" ? null : Number(choice.mostUser);
     try {
-      const data = await api.history(now() - PERIOD[mostRange].span);
-      plays = data;
-      learn(data.accounts);
+      const from = since(choice.most);
+      const lists = await Promise.all(COLUMNS.map((c) => api.topTitles(c.plex, from, account)));
+      if (asked !== mostAsked) return;
+      most = lists;
       mostError = null;
     } catch (e) {
-      mostError = errorText(e);
+      if (asked === mostAsked) mostError = errorText(e);
     }
   }
 
-  /** Les six titres les plus lus de chaque colonne : lectures et nombre d'utilisateurs différents. */
-  const most = $derived.by(() => {
-    const cols = { movie: new Map(), show: new Map(), artist: new Map() } as Record<string, Map<string, { key: string; title: string; poster: string | null; count: number; users: Set<number> }>>;
-    for (const e of plays?.entries ?? []) {
-      if (mostUser !== "all" && String(e.accountId) !== mostUser) continue;
-      const col = e.kind === "movie" ? "movie" : e.kind === "episode" ? "show" : e.kind === "track" ? "artist" : null;
-      if (!col) continue;
-      const key = col === "movie" ? e.ratingKey : (e.grandparentKey ?? e.grandparentTitle ?? e.ratingKey);
-      const title = col === "movie" ? e.title : (e.grandparentTitle ?? e.title);
-      const poster = col === "movie" ? e.poster : (e.grandparentPoster ?? e.poster);
-      const row = cols[col].get(key) ?? { key, title, poster, count: 0, users: new Set<number>() };
-      row.count++;
-      row.users.add(e.accountId);
-      cols[col].set(key, row);
-    }
-    const best = (m: Map<string, { key: string; title: string; poster: string | null; count: number; users: Set<number> }>) =>
-      [...m.values()].sort((a, b) => b.count - a.count).slice(0, 6);
-    return [
-      { id: "movie", label: t("dashboard.movies"), rows: best(cols.movie) },
-      { id: "show", label: t("dashboard.tv"), rows: best(cols.show) },
-      { id: "artist", label: t("dashboard.artists"), rows: best(cols.artist) },
-    ];
-  });
+  /** Toutes les lectures d'un titre, avec la période et l'utilisateur choisis ici. */
+  function openPlays(kind: string, r: TopTitle) {
+    const account = choice.mostUser === "all" ? null : Number(choice.mostUser);
+    go({ name: "history", period: choice.most, account, item: { key: r.ratingKey, title: r.title, kind, plays: r.plays, period: choice.most, account } });
+  }
 
   // ---------------- Dessin des graphiques ----------------
-  let lineWidth = $state(800);
   let barWidth = $state(800);
   const H = 220;
   const PAD = { left: 56, right: 12, top: 12, bottom: 28 };
@@ -209,24 +227,10 @@
   const timeFmt = (at: number, range: string) =>
     new Intl.DateTimeFormat(
       locale,
-      range === "live" ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : range === "day" ? { hour: "2-digit", minute: "2-digit" } : range === "year" ? { month: "short" } : { day: "numeric", month: "short" },
+      range === "live" ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : range === "day" ? { hour: "2-digit", minute: "2-digit" } : range === "year" ? { month: "short" } : range === "all" ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" },
     ).format(new Date(at * 1000));
 
   const bwMax = $derived(niceMax(Math.max(0, ...bwSeries.map((p) => Math.max(p.remote, p.local)))));
-  function bwX(i: number) {
-    const w = lineWidth - PAD.left - PAD.right;
-    return PAD.left + (bwSeries.length > 1 ? (i / (bwSeries.length - 1)) * w : w / 2);
-  }
-  const bwY = (v: number) => PAD.top + (1 - v / bwMax) * (H - PAD.top - PAD.bottom);
-  const bwPath = (key: "remote" | "local") => bwSeries.map((p, i) => `${i ? "L" : "M"}${bwX(i).toFixed(1)},${bwY(p[key]).toFixed(1)}`).join("");
-  let bwHover = $state<number | null>(null);
-  function bwMove(e: PointerEvent) {
-    const r = (e.currentTarget as SVGElement).getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const w = lineWidth - PAD.left - PAD.right;
-    bwHover = bwSeries.length ? Math.max(0, Math.min(bwSeries.length - 1, Math.round(((x - PAD.left) / w) * (bwSeries.length - 1)))) : null;
-  }
-
   const histMax = $derived(niceMax(Math.max(0, ...histBars.map((b) => b.total)) / 3600));
   const barSlot = $derived(histBars.length ? (barWidth - PAD.left - PAD.right) / histBars.length : 0);
   const barW = $derived(Math.max(4, Math.min(56, barSlot * 0.6)));
@@ -250,7 +254,11 @@
     loadTop();
     loadHistory();
     loadMost();
-    bwTimer = setInterval(() => bwRange === "live" && loadBandwidth(), 6000);
+    loadResources();
+    bwTimer = setInterval(() => {
+      if (bwRange === "live") loadBandwidth();
+      loadResources();
+    }, 6000);
   });
   onDestroy(() => clearInterval(bwTimer));
 </script>
@@ -260,7 +268,7 @@
   <div class="block-head">
     <h3 class="sub">{t("dashboard.bandwidthTitle")}</h3>
     <div class="filters">
-      <div class="filter"><TrackSelect bind:value={bwUser} label={t("dashboard.allUsers")} options={userOptions} /></div>
+      <div class="filter"><TrackSelect bind:value={choice.bwUser} label={t("dashboard.allUsers")} options={userOptions} /></div>
       <div class="filter">
         <TrackSelect value={bwRange} label={t("dashboard.period")} options={Object.entries(BW).map(([value, r]) => ({ value, label: r.label }))} onchange={(v) => ((bwRange = v as keyof typeof BW), (bw = null), loadBandwidth())} />
       </div>
@@ -273,50 +281,43 @@
   {:else if !bwSeries.length}
     <p class="muted">{t("dashboard.noData")}</p>
   {:else}
-    <div class="chart" bind:clientWidth={lineWidth}>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <svg width={lineWidth} height={H} onpointermove={bwMove} onpointerleave={() => (bwHover = null)} role="img" aria-label={t("dashboard.bandwidthTitle")}>
-        {#each [0, 0.25, 0.5, 0.75, 1] as f (f)}
-          <line class="grid" x1={PAD.left} x2={lineWidth - PAD.right} y1={bwY(bwMax * f)} y2={bwY(bwMax * f)} />
-          <text class="axis" x={PAD.left - 8} y={bwY(bwMax * f) + 4} text-anchor="end">{fmtRate(bwMax * f)}</text>
-        {/each}
-        {#each [0, Math.floor((bwSeries.length - 1) / 2), bwSeries.length - 1] as i (i)}
-          <text class="axis" x={bwX(i)} y={H - 8} text-anchor={i === 0 ? "start" : i === bwSeries.length - 1 ? "end" : "middle"}>{timeFmt(bwSeries[i].at, bwRange)}</text>
-        {/each}
-        <path d={bwPath("local")} stroke={LOCAL} />
-        <path d={bwPath("remote")} stroke={REMOTE} />
-        {#if bwHover !== null}
-          {@const p = bwSeries[bwHover]}
-          <line class="cross" x1={bwX(bwHover)} x2={bwX(bwHover)} y1={PAD.top} y2={H - PAD.bottom} />
-          <circle cx={bwX(bwHover)} cy={bwY(p.remote)} r="4" fill={REMOTE} />
-          <circle cx={bwX(bwHover)} cy={bwY(p.local)} r="4" fill={LOCAL} />
-        {/if}
-      </svg>
-      {#if bwHover !== null}
-        {@const p = bwSeries[bwHover]}
-        <div class="tip" style:left="{Math.min(bwX(bwHover) + 12, lineWidth - 190)}px">
-          <strong>{timeFmt(p.at, bwRange)}</strong>
-          <span><i style:background={REMOTE}></i>{t("dashboard.remoteSeries")} <b>{fmtRate(p.remote)}</b></span>
-          <span><i style:background={LOCAL}></i>{t("dashboard.localSeries")} <b>{fmtRate(p.local)}</b></span>
-        </div>
-      {/if}
-    </div>
-    <div class="legend">
-      <span><i style:background={REMOTE}></i>{t("dashboard.remoteSeries")}</span>
-      <span><i style:background={LOCAL}></i>{t("dashboard.localSeries")}</span>
-      <span class="muted right">{t("dashboard.average", { remote: fmtRate(bwAverage.remote), local: fmtRate(bwAverage.local) })}</span>
-    </div>
+    <LineChart
+      points={bwSeries.map((p) => ({ at: p.at, values: [p.remote, p.local] }))}
+      series={[{ label: t("dashboard.remoteSeries"), color: REMOTE }, { label: t("dashboard.localSeries"), color: LOCAL }]}
+      max={bwMax}
+      label={t("dashboard.bandwidthTitle")}
+      format={fmtRate}
+      time={(at) => timeFmt(at, bwRange)}
+      note={t("dashboard.average", { remote: fmtRate(bwAverage.remote), local: fmtRate(bwAverage.local) })}
+    />
   {/if}
 </div>
+
+<!-- ---------- Processeur et mémoire ---------- -->
+{#each usage as u (u.id)}
+  <div class="block">
+    <div class="block-head"><h3 class="sub">{u.label}</h3></div>
+    {#if resourcesError}
+      <ErrorCard message={t("dashboard.statsUnavailable", { error: resourcesError })} onretry={() => ((resourcesError = null), loadResources())} />
+    {:else if !resources}
+      <div class="skeleton" style:height="{H}px"></div>
+    {:else if !u.points.length}
+      <p class="muted">{t("dashboard.noData")}</p>
+    {:else}
+      <LineChart points={u.points} series={USAGE} max={100} label={u.label} format={percent} time={(at) => timeFmt(at, "live")} note={u.note} />
+    {/if}
+  </div>
+{/each}
 
 <!-- ---------- Historique de lecture ---------- -->
 <div class="block">
   <div class="block-head">
     <h3 class="sub">{t("dashboard.history")}</h3>
-    <div class="filters">
-      <div class="filter"><TrackSelect bind:value={histUser} label={t("dashboard.allUsers")} options={userOptions} /></div>
+    <div class="filters three">
+      <div class="filter"><TrackSelect bind:value={choice.media} label={t("dashboard.allMedia")} options={[{ value: "all", label: t("dashboard.allMedia") }, ...KINDS.map((k) => ({ value: k.id, label: k.label }))]} /></div>
+      <div class="filter"><TrackSelect bind:value={choice.histUser} label={t("dashboard.allUsers")} options={userOptions} /></div>
       <div class="filter">
-        <TrackSelect value={histRange} label={t("dashboard.period")} options={Object.entries(PERIOD).map(([value, r]) => ({ value, label: r.label }))} onchange={(v) => ((histRange = v as keyof typeof PERIOD), (hist = null), loadHistory())} />
+        <TrackSelect value={choice.hist} label={t("dashboard.period")} options={periodOptions} onchange={(v) => ((choice.hist = v as Period), (hist = null), loadHistory())} />
       </div>
     </div>
   </div>
@@ -341,14 +342,14 @@
             {#each segments(b) as s (s.id)}<rect x={x} y={s.y} width={barW} height={s.h} rx="3" fill={s.color} />{/each}
           </g>
           {#if histBars.length <= 12 || i % Math.ceil(histBars.length / 8) === 0}
-            <text class="axis" x={x + barW / 2} y={H - 8} text-anchor="middle">{timeFmt(b.at, histRange)}</text>
+            <text class="axis" x={x + barW / 2} y={H - 8} text-anchor="middle">{timeFmt(b.at, choice.hist)}</text>
           {/if}
         {/each}
       </svg>
       {#if histHover !== null}
         {@const b = histBars[histHover]}
         <div class="tip" style:left="{Math.min(PAD.left + histHover * barSlot + barSlot, barWidth - 190)}px">
-          <strong>{timeFmt(b.at, histRange)}</strong>
+          <strong>{timeFmt(b.at, choice.hist)}</strong>
           {#each KINDS.filter((k) => b.byKind[k.id]) as k (k.id)}
             <span><i style:background={k.color}></i>{k.label} <b>{fmtHours(b.byKind[k.id])}</b></span>
           {/each}
@@ -357,6 +358,7 @@
     </div>
     <div class="legend">
       {#each histTotals as k (k.id)}<span><i style:background={k.color}></i>{k.label} <b>{fmtHours(k.total)}</b></span>{/each}
+      <button class="link right" onclick={openHistory}>{t("dashboard.fullHistory")}</button>
     </div>
   {/if}
 </div>
@@ -367,7 +369,7 @@
     <h3 class="sub">{t("dashboard.topUsers")}</h3>
     <div class="filters">
       <div class="filter">
-        <TrackSelect value={topRange} label={t("dashboard.period")} options={Object.entries(PERIOD).map(([value, r]) => ({ value, label: r.label }))} onchange={(v) => ((topRange = v as keyof typeof PERIOD), (top = null), loadTop())} />
+        <TrackSelect value={choice.top} label={t("dashboard.period")} options={periodOptions} onchange={(v) => ((choice.top = v as Period), (top = null), loadTop())} />
       </div>
     </div>
   </div>
@@ -381,13 +383,14 @@
     <div class="users">
       {#each topUsers as u (u.id)}
         <div class="user">
-          <div class="user-head">
+          <button class="user-head" title={t("dashboard.userHistory")} onclick={() => go({ name: "history", period: choice.top, account: u.id })}>
             {#if thumbOf(u.id)}<img class="avatar" src={thumbOf(u.id)} alt="" />{:else}<span class="avatar ph"></span>{/if}
-            <div>
-              <div class="strong">{nameOf(u.id)}</div>
-              <div class="muted small">{t("dashboard.plays", { count: u.count })} · {fmtHours(u.duration)}</div>
-            </div>
-          </div>
+            <span class="who">
+              <span class="strong">{nameOf(u.id)}</span>
+              <span class="muted small">{t("dashboard.plays", { count: u.count })} · {fmtHours(u.duration)}</span>
+            </span>
+            <Icon name="chevronRight" size={16} />
+          </button>
           {#each KINDS as k (k.id)}
             <div class="user-row">
               <span><i style:background={k.color}></i>{k.label}</span>
@@ -405,35 +408,31 @@
   <div class="block-head">
     <h3 class="sub">{t("dashboard.mostPlayed")}</h3>
     <div class="filters">
-      <div class="filter"><TrackSelect bind:value={mostUser} label={t("dashboard.allUsers")} options={userOptions} /></div>
+      <div class="filter"><TrackSelect bind:value={choice.mostUser} label={t("dashboard.allUsers")} options={userOptions} onchange={() => ((most = null), loadMost())} /></div>
       <div class="filter">
-        <TrackSelect
-          value={mostRange}
-          label={t("dashboard.period")}
-          options={[
-            { value: "week", label: PERIOD.week.label },
-            { value: "month", label: PERIOD.month.label },
-          ]}
-          onchange={(v) => ((mostRange = v as "week" | "month"), (plays = null), loadMost())}
-        />
+        <TrackSelect value={choice.most} label={t("dashboard.period")} options={periodOptions} onchange={(v) => ((choice.most = v as Period), (most = null), loadMost())} />
       </div>
     </div>
   </div>
   {#if mostError}
-    <ErrorCard message={t("dashboard.statsUnavailable", { error: mostError })} onretry={() => ((mostError = null), (plays = null), loadMost())} />
-  {:else if !plays}
+    <ErrorCard message={t("dashboard.statsUnavailable", { error: mostError })} onretry={() => ((mostError = null), (most = null), loadMost())} />
+  {:else if !most}
     <div class="skeleton" style:height="300px"></div>
   {:else}
     <div class="most">
-      {#each most as col (col.id)}
+      {#each COLUMNS as col, c (col.id)}
         <div class="most-col">
           <h4>{col.label}</h4>
-          {#each col.rows as r (r.key)}
+          {#each most[c] as r (r.ratingKey)}
             <div class="most-row">
-              <span class="most-img" class:round={col.id === "artist"}>{#if r.poster}<img src={r.poster} alt="" loading="lazy" />{/if}</span>
+              <!-- Mode unifié : la clé est celle du serveur principal, pas celle du titre réuni ; pas de fiche. -->
+              <button class="most-open" disabled={nav.unified} onclick={() => go({ name: "item", ratingKey: r.ratingKey })} aria-label={r.title} title={r.title}>
+                <span class="most-img" class:round={col.id === "artist"}>{#if r.poster}<img src={r.poster} alt="" loading="lazy" />{/if}</span>
+              </button>
               <span class="most-text">
-                <span class="strong">{r.title}</span>
-                <span class="muted small">{t("dashboard.plays", { count: r.count })} · {t("dashboard.users", { count: r.users.size })}</span>
+                <span class="strong" title={r.title}>{r.title}</span>
+                <button class="link plays" title={t("dashboard.seePlays")} onclick={() => openPlays(col.id, r)}>{t("dashboard.plays", { count: r.plays })}</button>
+                <span class="muted small">{t("dashboard.users", { count: r.users })}</span>
               </span>
             </div>
           {:else}
@@ -455,17 +454,30 @@
     background: #ffffff05;
   }
 
+  /* Deux tuiles côte à côte partagent leurs trois lignes (titre, courbe, légende) : leurs courbes restent à la même
+     hauteur, même si les menus ou la légende de l'une passent sur deux lignes. */
+  .block:not(.wide) {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
   .block-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px 16px;
+    align-self: start;
+    gap: 4px 16px;
     margin-bottom: 14px;
   }
 
+  /* La hauteur d'un menu : le titre est au même endroit, avec ou sans menus à côté. */
   .sub {
     margin: 0;
+    line-height: 39px;
     font-size: 17px;
   }
 
@@ -481,6 +493,11 @@
     display: flex;
     flex: 0 1 210px;
     min-width: 0;
+  }
+
+  /* Trois menus : plus étroits, pour tenir à côté du titre comme dans les autres tuiles. */
+  .three .filter {
+    flex-basis: 140px;
   }
 
   .chart {
@@ -502,23 +519,6 @@
   .axis {
     fill: var(--text-faint);
     font-size: 11px;
-  }
-
-  path {
-    fill: none;
-    stroke-width: 2;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-
-  .cross {
-    stroke: #ffffff40;
-    stroke-width: 1;
-  }
-
-  circle {
-    stroke: var(--bg);
-    stroke-width: 2;
   }
 
   .hit {
@@ -568,10 +568,6 @@
     font-size: 12px;
   }
 
-  .legend .right {
-    margin-left: auto;
-  }
-
   .users {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -584,8 +580,54 @@
     background: #ffffff08;
   }
 
+  .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  .plays {
+    justify-self: start;
+    font-size: 12px;
+  }
+
+  .most-open {
+    flex: none;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+  }
+
+  .who {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .user-head:hover {
+    background: #ffffff0f;
+  }
+
+  .user-head :global(svg) {
+    flex: none;
+    color: var(--text-faint);
+  }
+
   .user-head {
     display: flex;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    background: none;
+    text-align: left;
     align-items: center;
     gap: 12px;
     padding: 14px;
@@ -609,6 +651,13 @@
     justify-content: space-between;
     padding: 9px 14px;
     font-size: 13px;
+  }
+
+  /* Écrit comme le reste de la légende, pour ne pas la rendre plus haute que celle des autres tuiles. */
+  .right {
+    margin-left: auto;
+    font-size: 12px;
+    line-height: inherit;
   }
 
   .user-row:nth-child(odd) {
@@ -659,6 +708,7 @@
   }
 
   .most-img {
+    display: block;
     width: 40px;
     height: 60px;
     flex: none;

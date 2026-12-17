@@ -475,6 +475,8 @@ pub fn run() {
             plex_bandwidth,
             plex_media_stats,
             plex_history,
+            plex_top_titles,
+            plex_resources,
             plex_stop_session,
             plex_move_in_collection,
             plex_convert_collection,

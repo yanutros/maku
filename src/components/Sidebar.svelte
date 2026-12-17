@@ -36,6 +36,9 @@
     return kind === "movie" ? "film" : kind === "artist" ? "music" : kind === "book" ? "book" : "tv";
   }
 
+  // L'historique des lectures s'ouvre depuis le tableau de bord : il en fait partie.
+  const onDashboard = $derived(nav.view.name === "history" || (nav.view.name === "admin" && nav.view.page === "dashboard"));
+
   function isActive(name: string, key?: string) {
     const v = nav.view;
     return v.name === name && (key === undefined || (v.name === "section" && v.key === key));
@@ -235,8 +238,8 @@
       <div class="group"><span>{t("sidebar.admin")}</span></div>
     {/if}
     {#if (nav.admin || nav.jellyfinAdmin) && !device.tv}
-      <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "dashboard"}
-              aria-current={nav.view.name === "admin" && nav.view.page === "dashboard" ? "page" : undefined} onclick={() => open({ name: "admin", page: "dashboard" })} title={t("admin.dashboard")}>
+      <button class="item" class:active={onDashboard}
+              aria-current={onDashboard ? "page" : undefined} onclick={() => open({ name: "admin", page: "dashboard" })} title={t("admin.dashboard")}>
         <Icon name="server" /> <span class="label">{t("admin.dashboard")}</span>
       </button>
     {/if}

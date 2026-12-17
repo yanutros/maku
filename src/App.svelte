@@ -42,6 +42,7 @@
   import Wordmark from "./components/Wordmark.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import CardMenu from "./components/CardMenu.svelte";
+  import PlayHistory from "./views/PlayHistory.svelte";
   import LibraryMenu from "./components/LibraryMenu.svelte";
   import LibraryConfirm from "./components/LibraryConfirm.svelte";
   import LibraryEdit from "./components/LibraryEdit.svelte";
@@ -353,6 +354,7 @@
     if (v.name === "discover") return t("discover.title");
     if (v.name === "stats") return t("stats.title");
     if (v.name === "settings") return t("sidebar.settings");
+    if (v.name === "history") return t("dashboard.history");
     if (v.name === "admin") return t(v.page === "dashboard" ? "admin.dashboard" : v.page === "requests" ? "admin.requests" : v.page === "books" ? "admin.books" : "admin.serverSettings");
     return undefined;
   });
@@ -498,6 +500,8 @@
             {#if showDownloads()}<Downloads />{/if}
           {:else if nav.view.name === "settings"}
             {#key nav.view.page}<Settings {session} onChange={refresh} initialPage={nav.view.page} />{/key}
+          {:else if nav.view.name === "history"}
+            <PlayHistory view={nav.view} />
           {:else if nav.view.name === "admin"}
             {#key nav.view.page}<Admin page={nav.view.page} initialTab={nav.view.tab} />{/key}
           {/if}

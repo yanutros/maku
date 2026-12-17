@@ -714,19 +714,59 @@ export interface MediaStats {
   accounts: StatAccount[];
 }
 
+/** Une lecture de l'historique. `ratingKey` est vide si le titre a été supprimé du serveur. */
+export interface PlayEntry {
+  ratingKey: string;
+  kind: string;
+  title: string;
+  parentTitle: string | null;
+  grandparentTitle: string | null;
+  season: number | null;
+  episode: number | null;
+  accountId: number;
+  deviceId: number;
+  viewedAt: number;
+}
+
+export interface StatDevice {
+  id: number;
+  name: string;
+  platform: string;
+}
+
 export interface PlayHistory {
-  entries: {
-    ratingKey: string;
-    kind: string;
-    title: string;
-    grandparentKey: string | null;
-    grandparentTitle: string | null;
-    poster: string | null;
-    grandparentPoster: string | null;
-    accountId: number;
-    viewedAt: number;
-  }[];
+  entries: PlayEntry[];
+  /** Nombre de lectures en tout, au-delà de cette page. */
+  total: number;
+  /** Comptes et appareils : avec la première page seulement. */
   accounts: StatAccount[];
+  devices: StatDevice[];
+}
+
+export interface HistoryFilter {
+  since: number;
+  account: number | null;
+  section: string | null;
+  item: string | null;
+  start: number;
+  size: number;
+}
+
+export interface TopTitle {
+  ratingKey: string;
+  title: string;
+  poster: string | null;
+  plays: number;
+  users: number;
+}
+
+/** Processeur et mémoire à un instant, en pourcentage : le serveur Plex, et toute la machine (`host…`). */
+export interface ResourcePoint {
+  at: number;
+  cpu: number;
+  hostCpu: number;
+  memory: number;
+  hostMemory: number;
 }
 
 /** Un dossier d'un serveur Jellyfin ou Emby et la place sur son disque (inconnue chez Emby). */
@@ -935,7 +975,11 @@ export const api = {
   bandwidth: (timespan: number, since: number) => invoke<Bandwidth>("plex_bandwidth", { timespan, since }),
   /** Lectures par compte et par type : `timespan` 3 jours, 2 semaines, 1 mois. */
   mediaStats: (timespan: number, since: number) => invoke<MediaStats>("plex_media_stats", { timespan, since }),
-  history: (since: number) => invoke<PlayHistory>("plex_history", { since }),
+  /** Une page de l'historique des lectures, de la plus récente à la plus ancienne. */
+  history: (filter: HistoryFilter) => invoke<PlayHistory>("plex_history", { filter }),
+  /** Les plus lus : `kind` 1 film, 2 série, 8 artiste ; pour un compte, ou tous. */
+  topTitles: (kind: number, since: number, account: number | null) => invoke<TopTitle[]>("plex_top_titles", { kind, since, account }),
+  resources: () => invoke<ResourcePoint[]>("plex_resources"),
   // Une bibliothèque du serveur en cours (administrateur) : entretien, nom, dossiers et réglages.
   libraryAction: (key: string, action: LibraryAction) => invoke<void>("library_action", { key, action }),
   librarySettings: (key: string) => invoke<{ title: string; folders: string[]; options: Pref[] }>("library_settings", { key }),

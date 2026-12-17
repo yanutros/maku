@@ -288,26 +288,76 @@ pub struct MediaStats {
     pub accounts: Vec<StatAccount>,
 }
 
-/// Une lecture de l'historique du serveur (film, épisode, titre…), pour « Les plus lus ».
+/// Processeur et mémoire à un instant, en pourcentage : le serveur Plex seul, et toute la machine.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourcePoint {
+    pub at: i64,
+    pub cpu: f64,
+    pub host_cpu: f64,
+    pub memory: f64,
+    pub host_memory: f64,
+}
+
+/// Un des titres les plus lus : ses lectures, et par combien de comptes.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TopTitle {
+    pub rating_key: String,
+    pub title: String,
+    pub poster: Option<String>,
+    pub plays: u64,
+    pub users: u64,
+}
+
+/// Ce qu'on demande à l'historique : une période, un compte, une bibliothèque ou un titre (film, série, artiste…).
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HistoryFilter {
+    pub since: i64,
+    pub account: Option<i64>,
+    pub section: Option<String>,
+    pub item: Option<String>,
+    /// Page demandée : première ligne, et combien.
+    pub start: u32,
+    pub size: u32,
+}
+
+/// Appareil d'une lecture : son nom et son système.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct StatDevice {
+    pub id: i64,
+    pub name: String,
+    pub platform: String,
+}
+
+/// Une lecture de l'historique du serveur (film, épisode, titre…). `rating_key` est vide si le titre a été supprimé.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryEntry {
     pub rating_key: String,
     pub kind: String,
     pub title: String,
+    /// Album (titre).
+    pub parent_title: Option<String>,
     /// Série (épisode) ou artiste (titre).
-    pub grandparent_key: Option<String>,
     pub grandparent_title: Option<String>,
-    pub poster: Option<String>,
-    pub grandparent_poster: Option<String>,
+    /// Saison et numéro d'un épisode.
+    pub season: Option<u64>,
+    pub episode: Option<u64>,
     pub account_id: i64,
+    pub device_id: i64,
     pub viewed_at: i64,
 }
 
 #[derive(Serialize)]
 pub struct History {
     pub entries: Vec<HistoryEntry>,
+    /// Nombre de lectures en tout, au-delà de cette page.
+    pub total: u64,
+    /// Comptes et appareils du serveur : avec la première page seulement.
     pub accounts: Vec<StatAccount>,
+    pub devices: Vec<StatDevice>,
 }
 
 impl PlexServer {
@@ -360,16 +410,62 @@ impl PlexServer {
         Ok(MediaStats { entries, accounts: self.stat_accounts(&v) })
     }
 
-    /// Historique des lectures de tous les comptes depuis `since` (au plus 5 000).
-    pub async fn history(&self, since: i64) -> Result<History> {
-        let v = self
-            .json(
-                Method::GET,
-                &format!("/status/sessions/history/all?sort=viewedAt:desc&viewedAt%3E={since}&X-Plex-Container-Start=0&X-Plex-Container-Size=5000"),
-            )
-            .await?;
-        let img = |p: &Value| p.as_str().filter(|p| p.starts_with('/')).map(|p| self.image(p, 120, 180));
-        let entries = v["MediaContainer"]["Metadata"]
+    /// Processeur et mémoire du serveur pendant les deux dernières minutes, un relevé toutes les quelques secondes.
+    pub async fn resources(&self) -> Result<Vec<ResourcePoint>> {
+        let v = self.json(Method::GET, "/statistics/resources?timespan=6").await?;
+        let mut points: Vec<ResourcePoint> = v["MediaContainer"]["StatisticsResources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| ResourcePoint {
+                at: p["at"].as_i64().unwrap_or(0),
+                cpu: p["processCpuUtilization"].as_f64().unwrap_or(0.0),
+                host_cpu: p["hostCpuUtilization"].as_f64().unwrap_or(0.0),
+                memory: p["processMemoryUtilization"].as_f64().unwrap_or(0.0),
+                host_memory: p["hostMemoryUtilization"].as_f64().unwrap_or(0.0),
+            })
+            .collect();
+        points.sort_by_key(|p| p.at);
+        Ok(points)
+    }
+
+    /// Les titres les plus lus d'un type (1 film, 2 série, 8 artiste) depuis `since`, comptés par le serveur.
+    pub async fn top_titles(&self, kind: u32, since: i64, account: Option<i64>) -> Result<Vec<TopTitle>> {
+        let who = account.map(|a| format!("&accountID={a}")).unwrap_or_default();
+        let v = self.json(Method::GET, &format!("/library/all/top?type={kind}&viewedAt%3E={since}{who}&limit=6")).await?;
+        Ok(v["MediaContainer"]["Metadata"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|m| TopTitle {
+                rating_key: text(&m["ratingKey"]),
+                title: text(&m["title"]),
+                poster: m["thumb"].as_str().filter(|p| p.starts_with('/')).map(|p| self.image(p, 120, 180)),
+                plays: m["globalViewCount"].as_u64().unwrap_or(0),
+                users: m["userCount"].as_u64().unwrap_or(0),
+            })
+            .collect())
+    }
+
+    /// Une page de l'historique des lectures, de la plus récente à la plus ancienne.
+    pub async fn history(&self, f: &HistoryFilter) -> Result<History> {
+        let mut path = format!(
+            "/status/sessions/history/all?sort=viewedAt:desc&viewedAt%3E={}&X-Plex-Container-Start={}&X-Plex-Container-Size={}",
+            f.since,
+            f.start,
+            f.size.clamp(1, 500)
+        );
+        if let Some(a) = f.account {
+            path += &format!("&accountID={a}");
+        }
+        for (name, id) in [("librarySectionID", &f.section), ("metadataItemID", &f.item)] {
+            if let Some(id) = id.as_deref().filter(|id| digits(id)) {
+                path += &format!("&{name}={id}");
+            }
+        }
+        let v = self.json(Method::GET, &path).await?;
+        let c = &v["MediaContainer"];
+        let entries: Vec<HistoryEntry> = c["Metadata"]
             .as_array()
             .into_iter()
             .flatten()
@@ -377,19 +473,29 @@ impl PlexServer {
                 rating_key: text(&m["ratingKey"]),
                 kind: text(&m["type"]),
                 title: text(&m["title"]),
-                grandparent_key: m["grandparentRatingKey"]
-                    .as_str()
-                    .map(str::to_owned)
-                    .or_else(|| m["grandparentKey"].as_str().and_then(|k| k.rsplit('/').next()).map(str::to_owned)),
+                parent_title: m["parentTitle"].as_str().map(str::to_owned),
                 grandparent_title: m["grandparentTitle"].as_str().map(str::to_owned),
-                poster: img(&m["thumb"]),
-                grandparent_poster: img(&m["grandparentThumb"]),
+                season: m["parentIndex"].as_u64(),
+                episode: m["index"].as_u64(),
                 account_id: m["accountID"].as_i64().unwrap_or(0),
+                device_id: m["deviceID"].as_i64().unwrap_or(0),
                 viewed_at: m["viewedAt"].as_i64().unwrap_or(0),
             })
             .collect();
-        let accounts = self.json(Method::GET, "/accounts").await.map(|a| self.stat_accounts(&a)).unwrap_or_default();
-        Ok(History { entries, accounts })
+        let total = c["totalSize"].as_u64().unwrap_or(u64::from(f.start) + entries.len() as u64);
+        let (accounts, devices) = if f.start == 0 {
+            let (a, d) = tokio::join!(self.json(Method::GET, "/accounts"), self.json(Method::GET, "/devices"));
+            let devices = d.unwrap_or_default()["MediaContainer"]["Device"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|d| Some(StatDevice { id: d["id"].as_i64()?, name: text(&d["name"]), platform: text(&d["platform"]) }))
+                .collect();
+            (a.map(|a| self.stat_accounts(&a)).unwrap_or_default(), devices)
+        } else {
+            Default::default()
+        };
+        Ok(History { entries, total, accounts, devices })
     }
 
     /// Arrête une lecture en cours, avec un message pour celui qui regarde (Plex Pass).
@@ -900,7 +1006,24 @@ mod tests {
                 let mut buf = vec![0u8; 8192];
                 let n = s.read(&mut buf).await.unwrap_or(0);
                 let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
-                let body = if line.contains("/prefs") {
+                let body = if line.contains("/library/all/top") {
+                    serde_json::json!({ "MediaContainer": { "Metadata": [{ "ratingKey": "9", "title": "Marées", "thumb": "/library/metadata/9/thumb/1", "globalViewCount": 12, "userCount": 3 }] } })
+                } else if line.contains("/statistics/resources") {
+                    serde_json::json!({ "MediaContainer": { "StatisticsResources": [
+                        { "at": 20, "hostCpuUtilization": 30.5, "processCpuUtilization": 4.25, "hostMemoryUtilization": 56.0, "processMemoryUtilization": 0.7 },
+                        { "at": 10, "hostCpuUtilization": 1.0 }
+                    ] } })
+                } else if line.contains("/status/sessions/history/all") {
+                    serde_json::json!({ "MediaContainer": { "totalSize": 235, "Metadata": [
+                        { "ratingKey": "31", "type": "episode", "title": "Le phare", "grandparentTitle": "Marées", "parentIndex": 2, "index": 5, "accountID": 1, "deviceID": 7, "viewedAt": 1000 },
+                        // Titre supprimé du serveur : il n'a plus de clé.
+                        { "type": "track", "title": "Écume", "parentTitle": "Large", "grandparentTitle": "Les Digues", "accountID": 2, "deviceID": 8, "viewedAt": 900 }
+                    ] } })
+                } else if line.ends_with("/accounts") {
+                    serde_json::json!({ "MediaContainer": { "Account": [{ "id": 1, "name": "Lou", "thumb": "" }] } })
+                } else if line.ends_with("/devices") {
+                    serde_json::json!({ "MediaContainer": { "Device": [{ "id": 7, "name": "Salon", "platform": "Android" }, { "name": "sans numéro" }] } })
+                } else if line.contains("/prefs") {
                     serde_json::json!({ "MediaContainer": { "Setting": [
                         { "id": "enableCinemaTrailers", "label": "Bandes-annonces", "summary": "", "type": "bool", "value": true, "default": true, "hidden": false, "advanced": false, "group": "" },
                         { "id": "secret", "label": "Caché", "type": "bool", "value": true, "hidden": true }
@@ -942,6 +1065,41 @@ mod tests {
                 "DELETE /library/sections/1"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn historique_plus_lus_et_ressources() {
+        let (plex, seen) = fake_library().await;
+        let h = plex.history(&HistoryFilter { since: 5, size: 100, ..Default::default() }).await.unwrap();
+        assert_eq!((h.total, h.entries.len()), (235, 2));
+        let e = &h.entries[0];
+        assert_eq!((e.rating_key.as_str(), e.kind.as_str(), e.season, e.episode, e.device_id, e.viewed_at), ("31", "episode", Some(2), Some(5), 7, 1000));
+        let gone = &h.entries[1];
+        assert_eq!((gone.rating_key.as_str(), gone.parent_title.as_deref(), gone.grandparent_title.as_deref()), ("", Some("Large"), Some("Les Digues")));
+        assert_eq!((h.accounts[0].name.as_str(), h.accounts[0].thumb.as_deref()), ("Lou", None));
+        assert_eq!(h.devices, [StatDevice { id: 7, name: "Salon".into(), platform: "Android".into() }]);
+        let mut first = std::mem::take(&mut *seen.lock().unwrap());
+        assert_eq!(first.remove(0), "GET /status/sessions/history/all?sort=viewedAt:desc&viewedAt%3E=5&X-Plex-Container-Start=0&X-Plex-Container-Size=100");
+        first.sort();
+        assert_eq!(first, ["GET /accounts", "GET /devices"]);
+
+        // Page suivante, filtrée : ni comptes ni appareils à redemander ; ce qui n'est pas un numéro est ignoré.
+        let f = HistoryFilter { since: 0, account: Some(1), section: Some("2&x=1".into()), item: Some("9".into()), start: 100, size: 9000 };
+        assert!(plex.history(&f).await.unwrap().devices.is_empty());
+        assert_eq!(
+            std::mem::take(&mut *seen.lock().unwrap()),
+            ["GET /status/sessions/history/all?sort=viewedAt:desc&viewedAt%3E=0&X-Plex-Container-Start=100&X-Plex-Container-Size=500&accountID=1&metadataItemID=9"]
+        );
+
+        let top = plex.top_titles(2, 0, Some(1)).await.unwrap();
+        assert_eq!((top[0].rating_key.as_str(), top[0].plays, top[0].users, top[0].poster.is_some()), ("9", 12, 3, true));
+        plex.top_titles(1, 7, None).await.unwrap();
+        assert_eq!(std::mem::take(&mut *seen.lock().unwrap()), ["GET /library/all/top?type=2&viewedAt%3E=0&accountID=1&limit=6", "GET /library/all/top?type=1&viewedAt%3E=7&limit=6"]);
+
+        // Dans l'ordre du temps, même si le serveur les donne autrement.
+        let r = plex.resources().await.unwrap();
+        assert_eq!(r.iter().map(|p| p.at).collect::<Vec<_>>(), [10, 20]);
+        assert_eq!((r[1].cpu, r[1].host_cpu, r[1].memory, r[1].host_memory), (4.25, 30.5, 0.7, 56.0));
     }
 
     #[tokio::test]
