@@ -25,6 +25,8 @@ pub(crate) struct Session {
     /// Mode unifié : tous les serveurs vus comme un seul.
     unified: bool,
     seerr_url: Option<String>,
+    /// Adresse de Seerr reçue d'une invitation, où il reste à se connecter.
+    seerr_pending: Option<String>,
     mpv_path: Option<String>,
     tracearr_url: Option<String>,
     tracearr_connected: bool,
@@ -137,6 +139,7 @@ pub fn get_session(state: State<'_, AppState>) -> Session {
         server_route: c.server.as_ref().map(|s| net::describe_route(&s.uri)),
         server_name: c.server.map(|s| s.name),
         seerr_url: c.seerr_url,
+        seerr_pending: c.seerr_pending,
         mpv_path: c.mpv_path,
         tracearr_url: c.tracearr_url,
         tracearr_connected: c.tracearr_cookies.is_some(),

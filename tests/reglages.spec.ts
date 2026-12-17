@@ -245,7 +245,7 @@ test("une invitation montre ses adresses et attend un accord avant de s'y connec
     const { api } = await import(/* @vite-ignore */ "/src/lib/api.ts" as string);
     const w = window as unknown as { __appels: string[] };
     w.__appels = [];
-    for (const nom of ["seerrConfigure", "tracearrConfigure"] as const) {
+    for (const nom of ["seerrInvited", "tracearrConfigure"] as const) {
       const vrai = api[nom];
       api[nom] = (...a: unknown[]) => (w.__appels.push(nom + " " + a[0]), vrai(...a));
     }
@@ -272,7 +272,7 @@ test("une invitation montre ses adresses et attend un accord avant de s'y connec
   await coller();
   await accord.getByRole("button", { name: "Connecter", exact: true }).click();
   await expect(accord).toHaveCount(0);
-  await expect.poll(appels).toEqual(["seerrConfigure https://demandes.exemple.test", "tracearrConfigure https://stats.exemple.test"]);
+  await expect.poll(appels).toEqual(["seerrInvited https://demandes.exemple.test", "tracearrConfigure https://stats.exemple.test"]);
   await expect(page.locator(".settings .steps li")).toHaveCount(2);
 });
 

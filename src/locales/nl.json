@@ -85,7 +85,8 @@
       "steps": {
         "run": "Verbinden…",
         "ok": "Verbonden",
-        "err": "Mislukt"
+        "err": "Mislukt",
+        "login": "gebruikersnaam en wachtwoord nodig"
       },
       "quickSetup": "Snel instellen",
       "phoneHint": "Scan deze code met je telefoon (op hetzelfde wifinetwerk) en laat hem daarna de uitnodiging van de serverbeheerder zien.",
@@ -96,13 +97,19 @@
       "stepTracearr": "Statistieken (Tracearr): {{status}}",
       "authorizeOnPhone": "autoriseren op de telefoon",
       "title": "Gebruikers uitnodigen",
-      "intro": "Deel deze QR-code of deze code: Maku haalt de adressen eruit en maakt verbinding met het Plex-account van ieder persoon.",
+      "intro": "Deel deze QR-code of deze code: Maku haalt er deze adressen uit en maakt verbinding met ieders eigen account.",
       "copyCode": "Code kopiëren",
       "copyImage": "Afbeelding kopiëren",
       "photoHint": "Kies in je foto's de schermafbeelding van de QR-code van de serverbeheerder, of plak de uitnodigingscode.",
       "pickPhoto": "QR-code uit mijn foto's kiezen",
       "relayHint": "Om Seerr en Tracearr niet op internet open te zetten, installeer je Maku Server naast de server: de adressen (…:32700/seerr en …:32700/tracearr) vervangen dan die van Seerr en Tracearr.",
-      "shareImage": "Afbeelding delen"
+      "shareImage": "Afbeelding delen",
+      "accountTitle": "Aanmelden met je {{server}}-account",
+      "accountHint": "De adressen zijn opgeslagen. Vul de gebruikersnaam en het wachtwoord van je server in: ze worden maar één keer gebruikt en het wachtwoord wordt nooit bewaard.",
+      "accountPhoneHint": "De adressen zijn opgeslagen. Vul de gebruikersnaam en het wachtwoord van je server hier of op je telefoon in: ze worden maar één keer gebruikt en het wachtwoord wordt nooit bewaard.",
+      "accountConnect": "Aanmelden",
+      "later": "Later",
+      "postponed": "Adressen opgeslagen: je moet je nog aanmelden via Instellingen › Diensten."
     },
     "player": {
       "saved": "mpv-pad opgeslagen",

@@ -10,20 +10,34 @@ pub async fn seerr_configure(state: State<'_, AppState>, url: String) -> CmdResu
     state.forget_relay_key()?;
     if url.is_empty() {
         *slot = None;
-        state.update_cfg(|c| {
-            c.seerr_url = None;
-            c.seerr_cookies = None;
-        })?;
+        state.update_cfg(|c| c.set_seerr(None, None))?;
         return Ok(());
     }
     let relay = state.relay_token(&url).await?;
     let seerr = Seerr::connect(&url, state.cfg().plex_token, None, relay).await?;
-    state.update_cfg(|c| {
-        c.seerr_url = Some(url);
-        c.seerr_cookies = None;
-    })?;
+    state.update_cfg(|c| c.set_seerr(Some(url), None))?;
     *slot = Some(Arc::new(seerr));
     Ok(())
+}
+
+/// Adresse de Seerr reçue d'une invitation : s'y connecte quand rien n'est à saisir (compte Plex, plugin Maku de
+/// Jellyfin). Renvoie `false` s'il faut l'identifiant et le mot de passe du serveur (Emby, Jellyfin sans le plugin) :
+/// l'adresse est gardée en attendant `seerr_configure_jellyfin`.
+#[tauri::command]
+pub async fn seerr_invited(state: State<'_, AppState>, url: String) -> CmdResult<bool> {
+    let url = url.trim().trim_end_matches('/').to_string();
+    let mut slot = state.seerr.lock().await;
+    state.forget_relay_key()?;
+    let relay = state.relay_token(&url).await?;
+    let c = state.cfg();
+    let passwords = c.server.as_ref().is_some_and(config::SavedServer::is_jellyfin);
+    let Some(seerr) = Seerr::connect_invited(&url, c.plex_token, passwords, relay).await? else {
+        state.update_cfg(|c| c.seerr_pending = Some(url))?;
+        return Ok(false);
+    };
+    state.update_cfg(|c| c.set_seerr(Some(url), None))?;
+    *slot = Some(Arc::new(seerr));
+    Ok(true)
 }
 
 /// Enregistre l'adresse de Seerr et s'y connecte avec un compte Jellyfin : seule la session est gardée.
@@ -35,10 +49,7 @@ pub async fn seerr_configure_jellyfin(state: State<'_, AppState>, url: String, u
     let relay = state.relay_token(&url).await?;
     let seerr = Seerr::connect_jellyfin(&url, username.trim(), &password, relay).await?;
     let cookies = seerr.saved_cookies();
-    state.update_cfg(|c| {
-        c.seerr_url = Some(url);
-        c.seerr_cookies = cookies;
-    })?;
+    state.update_cfg(|c| c.set_seerr(Some(url), cookies))?;
     *slot = Some(Arc::new(seerr));
     Ok(())
 }

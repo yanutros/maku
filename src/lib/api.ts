@@ -29,6 +29,8 @@ export interface Session {
   /** Mode unifié : tous les serveurs vus comme un seul (Réglages › Compte). */
   unified?: boolean;
   seerrUrl: string | null;
+  /** Adresse de Seerr reçue d'une invitation, où il reste à se connecter (identifiant et mot de passe). */
+  seerrPending?: string | null;
   mpvPath: string | null;
   tracearrUrl: string | null;
   /** Kavita (livres, BD, mangas) connecté pour ce serveur : son adresse (la clé reste dans la configuration). */
@@ -1007,6 +1009,8 @@ export const api = {
   sendMessage: (sessionId: string, text: string) => invoke<void>("jellyfin_send_message", { sessionId, text }),
 
   seerrConfigure: (url: string) => invoke<void>("seerr_configure", { url }),
+  /** Adresse reçue d'une invitation. Faux : gardée, mais l'identifiant et le mot de passe du serveur sont à demander. */
+  seerrInvited: (url: string) => invoke<boolean>("seerr_invited", { url }),
   seerrConfigureJellyfin: (url: string, username: string, password: string) =>
     invoke<void>("seerr_configure_jellyfin", { url, username, password }),
   seerrSearch: (query: string, page = 1) => invoke<SeerrMedia[]>("seerr_search", { query, page }),

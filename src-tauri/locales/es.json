@@ -151,7 +151,12 @@
     "watchTv": "Mira la tele: Maku se está configurando.",
     "connected": "Conectado",
     "connecting": "Conectando…",
-    "failed": "La configuración ha fallado."
+    "failed": "La configuración ha fallado.",
+    "account": "Falta el usuario y la contraseña",
+    "accountIntro": "Escribe el usuario y la contraseña de tu cuenta de {server}. Solo se usan una vez: la contraseña nunca se guarda.",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "signIn": "Iniciar sesión"
   },
   "tmdb": {
     "invalidKey": "Esta clave de TMDB no es válida."

@@ -151,7 +151,12 @@
     "watchTv": "Schau auf deinen Fernseher: Maku wird eingerichtet.",
     "connected": "Verbunden",
     "connecting": "Verbinden…",
-    "failed": "Einrichtung fehlgeschlagen."
+    "failed": "Einrichtung fehlgeschlagen.",
+    "account": "Benutzername und Passwort erforderlich",
+    "accountIntro": "Gib Benutzername und Passwort deines {server}-Kontos ein. Sie werden nur einmal verwendet: Das Passwort wird nie gespeichert.",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "signIn": "Anmelden"
   },
   "tmdb": {
     "invalidKey": "Dieser TMDB-Schlüssel wird nicht akzeptiert."

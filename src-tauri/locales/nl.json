@@ -151,7 +151,12 @@
     "watchTv": "Kijk naar je tv: Maku wordt ingesteld.",
     "connected": "Verbonden",
     "connecting": "Verbinden…",
-    "failed": "Instellen mislukt."
+    "failed": "Instellen mislukt.",
+    "account": "Gebruikersnaam en wachtwoord nodig",
+    "accountIntro": "Vul de gebruikersnaam en het wachtwoord van je {server}-account in. Ze worden maar één keer gebruikt: het wachtwoord wordt nooit bewaard.",
+    "username": "Gebruikersnaam",
+    "password": "Wachtwoord",
+    "signIn": "Aanmelden"
   },
   "tmdb": {
     "invalidKey": "Deze TMDB-sleutel wordt niet geaccepteerd."

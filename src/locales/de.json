@@ -85,7 +85,8 @@
       "steps": {
         "run": "Verbinden…",
         "ok": "Verbunden",
-        "err": "Fehlgeschlagen"
+        "err": "Fehlgeschlagen",
+        "login": "Benutzername und Passwort erforderlich"
       },
       "quickSetup": "Schnelleinrichtung",
       "phoneHint": "Scanne diesen Code mit deinem Handy im selben WLAN und zeig ihm dann die Einladung des Serveradministrators.",
@@ -96,13 +97,19 @@
       "stepTracearr": "Statistiken (Tracearr): {{status}}",
       "authorizeOnPhone": "auf dem Handy zu autorisieren",
       "title": "Nutzer einladen",
-      "intro": "Teile diesen QR-Code oder diesen Code: Maku liest daraus die Adressen und verbindet sich mit dem Plex-Konto der jeweiligen Person.",
+      "intro": "Teile diesen QR-Code oder diesen Code: Maku liest daraus die Adressen und verbindet sich mit dem Konto der jeweiligen Person.",
       "copyCode": "Code kopieren",
       "copyImage": "Bild kopieren",
       "photoHint": "Wähle in deinen Fotos den Screenshot des QR-Codes vom Server-Admin oder füge seinen Einladungscode ein.",
       "pickPhoto": "QR-Code aus meinen Fotos wählen",
       "relayHint": "Damit Seerr und Tracearr nicht im Internet erreichbar sein müssen, installieren Sie Maku Server neben dem Server: Seine Adressen (…:32700/seerr und …:32700/tracearr) ersetzen dann die von Seerr und Tracearr.",
-      "shareImage": "Bild teilen"
+      "shareImage": "Bild teilen",
+      "accountTitle": "Mit deinem {{server}}-Konto anmelden",
+      "accountHint": "Die Adressen sind gespeichert. Gib Benutzername und Passwort deines Servers ein: Sie werden nur einmal verwendet, und das Passwort wird nie gespeichert.",
+      "accountPhoneHint": "Die Adressen sind gespeichert. Gib Benutzername und Passwort deines Servers hier oder auf deinem Handy ein: Sie werden nur einmal verwendet, und das Passwort wird nie gespeichert.",
+      "accountConnect": "Anmelden",
+      "later": "Später",
+      "postponed": "Adressen gespeichert: Du musst dich noch unter Einstellungen › Dienste anmelden."
     },
     "player": {
       "saved": "mpv-Pfad gespeichert",

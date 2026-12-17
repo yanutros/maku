@@ -573,6 +573,7 @@ pub fn run() {
             player_finished,
             seerr_configure,
             seerr_configure_jellyfin,
+            seerr_invited,
             seerr_search,
             seerr_trending,
             seerr_tv_seasons,

@@ -445,7 +445,7 @@
   margin: 0;
 }
 
-.settings label:where(.card > *, .invite-fields > *) {
+.settings label:where(.card > *, .invite-fields > *, .account > *) {
   display: grid;
   gap: 4px;
   color: var(--text-dim);

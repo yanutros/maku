@@ -112,7 +112,8 @@ demanderait d'embarquer mpv dans le bac à sable et de passer la relecture de Fl
 
 Au premier lancement, choisissez **Plex** (connexion par code dans le navigateur, ou sur plex.tv/link depuis une TV),
 **Jellyfin** ou **Emby** (adresse, identifiant et mot de passe, ou Quick Connect). Seerr et Tracearr s'ajoutent dans
-**Réglages → Services**, à la main ou avec l'invitation en QR code de l'administrateur.
+**Réglages → Services**, à la main ou avec l'invitation en QR code de l'administrateur. Avec Emby, ou Jellyfin sans le
+plugin Maku, l'invitation demande ensuite l'identifiant et le mot de passe du serveur, une seule fois, sans les garder.
 
 Tout est expliqué pas à pas dans le [guide de configuration](https://yanutros.github.io/maku/configurer.html).
 L'administrateur qui ne veut pas exposer Seerr et Tracearr sur Internet installe le relais [Maku Server](server/README.md)
@@ -445,7 +446,8 @@ La politique de confidentialité complète, en français et en anglais, est dans
   répond est le vôtre : sur un autre réseau, la machine qui occupe la même adresse locale ne reçoit rien. Une adresse
   Jellyfin ou Emby saisie sans `http://` ni `https://` est essayée en `https` d'abord.
 - Pendant la configuration par téléphone, et seulement tant que l'écran est ouvert, Maku écoute sur le réseau
-  local à une adresse aléatoire, qui n'accepte qu'un code d'invitation.
+  local à une adresse aléatoire, qui n'accepte qu'un code d'invitation, une clé TMDB et, seulement quand une invitation
+  acceptée le demande, l'identifiant et le mot de passe du serveur (jamais enregistrés).
 - La configuration est stockée sur votre appareil : `%APPDATA%\io.github.yanutros.plexr\config.json` sous Windows,
   `~/.config/io.github.yanutros.plexr/config.json` sous Linux, `~/Library/Application Support/io.github.yanutros.plexr/config.json`
   sous macOS, dans les données privées de l'application sur Android. Elle contient

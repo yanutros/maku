@@ -141,7 +141,14 @@
         <li><strong>sur téléphone</strong>, <strong>Choisir le QR code dans mes photos</strong> lit la capture reçue ;</li>
         <li><strong>sur la télé et la tablette</strong>, Maku affiche son propre QR code : scanné par un téléphone sur le même Wi-Fi, il ouvre une page où prendre en photo l'invitation.</li>
       </ul>
-      <p>Maku affiche alors les adresses de l'invitation et attend votre accord : vérifiez qu'elles viennent bien de l'administrateur de votre serveur, puis choisissez <strong>Connecter</strong>. Sur la télé, la demande s'affiche à l'écran et se valide à la télécommande. Maku enregistre ensuite les adresses, se connecte à Seerr avec votre compte et lance la connexion à Tracearr.</p>
+      <p>Maku affiche alors les adresses de l'invitation et attend votre accord : vérifiez qu'elles viennent bien de l'administrateur de votre serveur, puis choisissez <strong>Connecter</strong>. Sur la télé, la demande s'affiche à l'écran et se valide à la télécommande. Maku enregistre ensuite les adresses et s'y connecte avec votre compte :</p>
+      <ul>
+        <li><strong>avec Plex</strong>, rien à saisir pour Seerr ; pour Tracearr, votre navigateur (ou votre téléphone, depuis la télé) s'ouvre une fois pour l'autoriser ;</li>
+        <li><strong>avec Jellyfin et le <a href="#plugin-jellyfin">plugin Maku</a></strong>, rien à saisir du tout ;</li>
+        <li><strong>avec Jellyfin sans le plugin</strong>, Maku demande votre identifiant et votre mot de passe Jellyfin pour Seerr ; Tracearr se connecte sans rien demander ;</li>
+        <li><strong>avec Emby</strong>, Maku demande votre identifiant et votre mot de passe Emby, une seule fois pour Seerr et Tracearr.</li>
+      </ul>
+      <p>Le mot de passe sert une seule fois et n'est jamais enregistré. Sur la télé et la tablette, vous pouvez le saisir sur le téléphone, dans la page où vous avez donné l'invitation. <strong>Plus tard</strong> garde les adresses : il vous restera à vous connecter dans Réglages → Services.</p>
 
       <h2 id="maku-server">Maku Server : Seerr et Tracearr sans les exposer</h2>
       <p><strong>Maku Server</strong> est un petit relais que l'administrateur installe à côté de son serveur Plex, Jellyfin ou Emby. Seerr, Tracearr et Kavita restent sur le réseau local : seul le relais est joignable, sur un seul port (32700), et il ne laisse passer que les utilisateurs du serveur. Il ne transmet que leur API, jamais leurs pages d'administration. Pour Kavita, il donne en plus à chacun son propre compte (voir <a href="#kavita-partage">Partager Kavita</a>).</p>
@@ -208,7 +215,7 @@ volumes:
         <li><strong>Seerr</strong> : indiquez son adresse, votre identifiant et votre mot de passe Emby, puis <strong>Se connecter avec Emby</strong>. Avec un compte local Seerr, saisissez son adresse e-mail et son mot de passe, avec le même bouton.</li>
         <li><strong>Tracearr</strong> : indiquez son adresse, le même identifiant et le même mot de passe Emby, puis <strong>Se connecter avec Emby</strong>. La session dure 30 jours.</li>
       </ol>
-      <p>Avec Maku Server sur le réseau de la maison, les deux adresses se remplissent toutes seules : il ne reste que l'identifiant et le mot de passe à saisir. L'<a href="#invitation">invitation en QR code</a>, elle, ne suffit pas encore avec Emby : donnez plutôt les deux adresses à vos proches, qui suivent ces étapes.</p>
+      <p>Avec Maku Server sur le réseau de la maison, les deux adresses se remplissent toutes seules : il ne reste que l'identifiant et le mot de passe à saisir. L'<a href="#invitation">invitation en QR code</a> de l'administrateur les remplit aussi : Maku demande alors l'identifiant et le mot de passe Emby une seule fois, pour les deux services.</p>
 
       <h2 id="tmdb">Logos et bandes-annonces : la clé TMDB</h2>
       <p>Pour les films et séries dont votre serveur n'a ni logo ni bande-annonce, Maku peut les chercher sur TMDB avec votre propre clé d'API, gratuite : créez un compte sur <a href="https://www.themoviedb.org">themoviedb.org</a>, demandez une clé dans ses réglages API, puis collez-la dans <strong>Réglages → Services</strong>. Sur la télé, un QR code permet de la coller depuis le téléphone.</p>

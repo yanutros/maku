@@ -151,7 +151,12 @@
     "watchTv": "Regarde ta télé : Maku se configure.",
     "connected": "Connecté",
     "connecting": "Connexion…",
-    "failed": "La configuration a échoué."
+    "failed": "La configuration a échoué.",
+    "account": "Identifiant et mot de passe à saisir",
+    "accountIntro": "Saisis l'identifiant et le mot de passe de ton compte {server}. Ils servent une seule fois : le mot de passe n'est jamais gardé.",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "signIn": "Se connecter"
   },
   "tmdb": {
     "invalidKey": "Cette clé TMDB n'est pas acceptée."

@@ -1,7 +1,9 @@
 //! Relais d'invitation : pendant que l'écran « Configurer avec ton téléphone » est ouvert, Maku
 //! sert sur le réseau local une petite page à une adresse secrète (affichée en QR code). Le
 //! téléphone y envoie le code d'invitation de l'administrateur ; l'interface l'applique et publie
-//! l'avancement (dont le lien d'autorisation Tracearr), que la page du téléphone affiche.
+//! l'avancement (dont le lien d'autorisation Tracearr), que la page du téléphone affiche. Avec Emby, ou
+//! Jellyfin sans le plugin Maku, l'interface demande ensuite l'identifiant et le mot de passe du serveur : la page
+//! les envoie à `…/account`, qui n'existe que le temps de cette demande.
 //!
 //! Même relais pour se connecter à Jellyfin ou Emby sur un téléviseur : le téléphone saisit l'adresse,
 //! l'identifiant et le mot de passe (page `relay-login.html`), la télé se connecte et publie le résultat.
@@ -47,6 +49,11 @@ struct Shared {
 
 const WAITING: &str = r#"{"step":"waiting"}"#;
 const RECEIVED: &str = r#"{"step":"received"}"#;
+
+/// L'avancement publié demande-t-il l'identifiant et le mot de passe du serveur (`step` vaut « login ») ?
+fn asks_account(status: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(status).is_ok_and(|s| s["step"] == "login")
+}
 
 impl Relay {
     /// Avancement de la page principale, ou de celle de la clé TMDB (`tmdb`).
@@ -130,6 +137,12 @@ fn route(method: &str, path: &str, body: &str, shared: &Shared) -> (&'static str
         ("POST", p, _) if p == format!("{base}/{}", shared.route) => {
             *shared.status.lock().unwrap() = RECEIVED.into();
             event = Some((if shared.route == "login" { "relay-login" } else { "relay-code" }, body.trim().to_string()));
+            ok()
+        }
+        // Invitation acceptée, à finir avec le compte du serveur : reçu seulement si Maku vient de le demander.
+        ("POST", p, Some(_)) if p == format!("{base}/account") && asks_account(&shared.status.lock().unwrap()) => {
+            *shared.status.lock().unwrap() = RECEIVED.into();
+            event = Some(("relay-account", body.to_string()));
             ok()
         }
         ("GET", p, Some(page)) if p == tmdb => ("200 OK", html, page.clone()),
@@ -248,6 +261,30 @@ mod tests {
         let (_, _, _, event) = route("POST", "/secret123/tmdb", "cle", &s);
         assert_eq!(event, Some(("relay-tmdb", "cle".to_string())));
         assert_eq!(route("GET", "/secret123/tmdb/status", "", &s).2, RECEIVED);
+    }
+
+    #[test]
+    fn compte_du_serveur_recu_seulement_quand_maku_le_demande() {
+        let s = shared(false);
+        let compte = r#"{"username":"moi","password":" secret "}"#;
+        // Avant que l'invitation soit acceptée, pendant la connexion, et une fois finie : rien n'est reçu.
+        for status in [WAITING, RECEIVED, r#"{"step":"running"}"#, r#"{"step":"done"}"#, r#"{"step":"error","error":"login"}"#] {
+            *s.status.lock().unwrap() = status.into();
+            let (code, _, _, event) = route("POST", "/secret123/account", compte, &s);
+            assert_eq!((code, event), ("404 Not Found", None), "{status}");
+            assert_eq!(*s.status.lock().unwrap(), status);
+        }
+        *s.status.lock().unwrap() = r#"{"step":"login","server":"Emby"}"#.into();
+        assert_eq!(route("POST", "/autre/account", compte, &s).0, "404 Not Found");
+        let (code, _, _, event) = route("POST", "/secret123/account", compte, &s);
+        assert_eq!((code, event), ("200 OK", Some(("relay-account", compte.to_string()))));
+        // Envoyé une fois : un second envoi attend que Maku redemande. Le mot de passe ne se relit nulle part.
+        assert_eq!(route("GET", "/secret123/status", "", &s).2, RECEIVED);
+        assert_eq!(route("POST", "/secret123/account", compte, &s).0, "404 Not Found");
+        // Relais de connexion d'un téléviseur : il n'a pas cette adresse.
+        let s = shared(true);
+        *s.status.lock().unwrap() = r#"{"step":"login"}"#.into();
+        assert_eq!(route("POST", "/secret123/account", compte, &s).0, "404 Not Found");
     }
 
     #[test]

@@ -85,7 +85,8 @@
       "steps": {
         "run": "Conectando…",
         "ok": "Conectado",
-        "err": "Error"
+        "err": "Error",
+        "login": "falta el usuario y la contraseña"
       },
       "quickSetup": "Configuración rápida",
       "phoneHint": "Escanea este código con tu móvil, conectado a la misma red wifi, y luego enséñale la invitación del administrador del servidor.",
@@ -96,13 +97,19 @@
       "stepTracearr": "Estadísticas (Tracearr): {{status}}",
       "authorizeOnPhone": "pendiente de autorizar en el móvil",
       "title": "Invitar usuarios",
-      "intro": "Comparte este código QR o este código: Maku encontrará en él estas direcciones y se conectará con la cuenta de Plex de cada persona.",
+      "intro": "Comparte este código QR o este código: Maku encontrará en él estas direcciones y se conectará con la cuenta de cada persona.",
       "copyCode": "Copiar código",
       "copyImage": "Copiar imagen",
       "photoHint": "Elige en tus fotos la captura del código QR enviada por el administrador del servidor, o pega su código de invitación.",
       "pickPhoto": "Elegir el código QR en mis fotos",
       "relayHint": "Para no exponer Seerr y Tracearr en Internet, instala Maku Server junto al servidor: sus direcciones (…:32700/seerr y …:32700/tracearr) sustituyen entonces a las de Seerr y Tracearr.",
-      "shareImage": "Compartir la imagen"
+      "shareImage": "Compartir la imagen",
+      "accountTitle": "Iniciar sesión con tu cuenta de {{server}}",
+      "accountHint": "Las direcciones están guardadas. Escribe el usuario y la contraseña de tu servidor: solo se usan una vez y la contraseña nunca se guarda.",
+      "accountPhoneHint": "Las direcciones están guardadas. Escribe el usuario y la contraseña de tu servidor aquí o en tu teléfono: solo se usan una vez y la contraseña nunca se guarda.",
+      "accountConnect": "Iniciar sesión",
+      "later": "Más tarde",
+      "postponed": "Direcciones guardadas: falta iniciar sesión en Ajustes › Servicios."
     },
     "player": {
       "saved": "Ruta de mpv guardada",

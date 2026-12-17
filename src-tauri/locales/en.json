@@ -151,7 +151,12 @@
     "watchTv": "Look at your TV: Maku is setting up.",
     "connected": "Connected",
     "connecting": "Connecting…",
-    "failed": "Setup failed."
+    "failed": "Setup failed.",
+    "account": "Username and password needed",
+    "accountIntro": "Enter the username and password of your {server} account. They are used only once: the password is never kept.",
+    "username": "Username",
+    "password": "Password",
+    "signIn": "Sign in"
   },
   "tmdb": {
     "invalidKey": "This TMDB key was not accepted."

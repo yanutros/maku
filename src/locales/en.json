@@ -85,7 +85,8 @@
       "steps": {
         "run": "Connecting…",
         "ok": "Connected",
-        "err": "Failed"
+        "err": "Failed",
+        "login": "username and password needed"
       },
       "quickSetup": "Quick setup",
       "phoneHint": "Scan this code with your phone, connected to the same Wi-Fi, then show it the server administrator's invite.",
@@ -96,13 +97,19 @@
       "stepTracearr": "Statistics (Tracearr): {{status}}",
       "authorizeOnPhone": "to be authorised on the phone",
       "title": "Invite users",
-      "intro": "Share this QR code or this code: Maku will find these addresses in it and connect to them with each person's Plex account.",
+      "intro": "Share this QR code or this code: Maku will find these addresses in it and connect to them with each person's account.",
       "copyCode": "Copy code",
       "copyImage": "Copy image",
       "photoHint": "Pick the screenshot of the QR code sent by the server admin from your photos, or paste their invite code.",
       "pickPhoto": "Pick the QR code from my photos",
       "relayHint": "To keep Seerr and Tracearr off the internet, install Maku Server next to the server: its addresses (…:32700/seerr and …:32700/tracearr) then replace those of Seerr and Tracearr.",
-      "shareImage": "Share image"
+      "shareImage": "Share image",
+      "accountTitle": "Sign in with your {{server}} account",
+      "accountHint": "The addresses are saved. Enter your server username and password: they are used only once, and the password is never kept.",
+      "accountPhoneHint": "The addresses are saved. Enter your server username and password here, or on your phone: they are used only once, and the password is never kept.",
+      "accountConnect": "Sign in",
+      "later": "Later",
+      "postponed": "Addresses saved: you still need to sign in under Settings › Services."
     },
     "player": {
       "saved": "mpv path saved",

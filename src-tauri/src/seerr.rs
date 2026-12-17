@@ -215,6 +215,20 @@ impl Seerr {
         Ok(seerr)
     }
 
+    /// Connexion à l'adresse d'une invitation. `passwords` : le serveur de l'utilisateur est un Jellyfin ou un Emby, dont
+    /// Seerr demande l'identifiant et le mot de passe. Renvoie alors `None`, sauf par le plugin Maku, ou si un jeton
+    /// Plex, gardé d'une autre connexion, suffit à ce Seerr.
+    pub async fn connect_invited(base: &str, plex_token: Option<String>, passwords: bool, relay: Option<crate::maku_server::Relay>) -> Result<Option<Self>> {
+        let plugin = relay.as_ref().is_some_and(|r| r.is_plugin());
+        if plugin || !passwords {
+            return Self::connect(base, plex_token, None, relay).await.map(Some);
+        }
+        if plex_token.is_none() {
+            return Ok(None);
+        }
+        Ok(Self::connect(base, plex_token, None, relay).await.ok())
+    }
+
     /// Connexion sans Plex (compte Jellyfin, ou compte local de Seerr) : le mot de passe sert une fois, la session est gardée
     /// (`saved_cookies`).
     pub async fn connect_jellyfin(base: &str, username: &str, password: &str, relay: Option<crate::maku_server::Relay>) -> Result<Self> {
@@ -1611,6 +1625,29 @@ mod tests {
         assert_eq!(wrong, crate::i18n::tr("seerr.notSeerr"));
         let other = fake(json!({ "ServerName": "Salon", "Version": "12.4.0" })).await;
         assert_eq!(Seerr::connect_jellyfin(&other, "moi", "secret", None).await.err().unwrap().to_string(), crate::i18n::tr("seerr.notSeerr"));
+    }
+
+    /// Invitation acceptée : l'identifiant et le mot de passe ne sont demandés que si rien d'autre ne suffit.
+    #[tokio::test]
+    async fn invitation_connectee_ou_mot_de_passe_demande() {
+        let token = || Some("jeton".to_owned());
+        let emby = fake(json!({ "initialized": true, "mediaServerType": 3, "mediaServerLogin": false })).await;
+        // Emby, ou Jellyfin sans le plugin, avec ou sans Maku Server : un mot de passe à demander, pas une erreur.
+        assert!(Seerr::connect_invited(&emby, None, true, None).await.unwrap().is_none());
+        let relay = crate::maku_server::Relay::Server("jeton-emby".into());
+        assert!(Seerr::connect_invited(&emby, None, true, Some(relay)).await.unwrap().is_none());
+        // Un jeton Plex gardé d'une autre connexion, que ce Seerr refuse : le mot de passe, là aussi.
+        assert!(Seerr::connect_invited(&emby, token(), true, None).await.unwrap().is_none());
+        // Compte Plex : connecté, ou l'erreur de Seerr telle quelle.
+        let plex = fake(json!({ "initialized": true, "mediaServerType": 1 })).await;
+        let seerr = Seerr::connect_invited(&plex, token(), false, None).await.unwrap().unwrap();
+        assert_eq!(seerr.saved_cookies().as_deref(), Some("connect.sid=abc"));
+        assert_eq!(Seerr::connect_invited(&emby, token(), false, None).await.err().unwrap().to_string(), crate::i18n::tr("seerr.mediaLoginOff"));
+        // Ce Seerr accepte le jeton Plex gardé par un compte Jellyfin : rien à saisir.
+        assert!(Seerr::connect_invited(&plex, token(), true, None).await.unwrap().is_some());
+        // Plugin Maku : connecté sous le compte de l'utilisateur, ou son erreur ; jamais de mot de passe.
+        let plugin = || Some(crate::maku_server::Relay::Plugin("MediaBrowser".into()));
+        assert!(Seerr::connect_invited(&plex, None, true, plugin()).await.is_err());
     }
 
     #[tokio::test]

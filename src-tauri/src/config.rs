@@ -28,6 +28,9 @@ pub struct Config {
     pub seerr_url: Option<String>,
     /// Cookies de session Seerr d'un compte Jellyfin (le mot de passe n'est jamais gardé).
     pub seerr_cookies: Option<String>,
+    /// Adresse de Seerr reçue d'une invitation, où il reste à se connecter (identifiant et mot de passe). Le Seerr en
+    /// place, s'il y en a un, sert jusque-là.
+    pub seerr_pending: Option<String>,
     pub mpv_path: Option<String>,
     pub tracearr_url: Option<String>,
     /// Cookies de session Tracearr (« nom=valeur; … »), valables 30 jours.
@@ -63,6 +66,7 @@ pub struct Config {
 pub struct Services {
     pub seerr_url: Option<String>,
     pub seerr_cookies: Option<String>,
+    pub seerr_pending: Option<String>,
     pub tracearr_url: Option<String>,
     pub tracearr_cookies: Option<String>,
     pub kavita_url: Option<String>,
@@ -180,10 +184,19 @@ impl Config {
         }
     }
 
+    /// Seerr en service (`None` : désactivé), avec la session d'un compte Jellyfin ou Emby s'il y en a une. L'adresse
+    /// d'une invitation restée en attente est oubliée : elle vient de servir, ou d'être remplacée.
+    pub fn set_seerr(&mut self, url: Option<String>, cookies: Option<String>) {
+        self.seerr_url = url;
+        self.seerr_cookies = cookies;
+        self.seerr_pending = None;
+    }
+
     fn take_services(&mut self) -> Services {
         Services {
             seerr_url: self.seerr_url.take(),
             seerr_cookies: self.seerr_cookies.take(),
+            seerr_pending: self.seerr_pending.take(),
             tracearr_url: self.tracearr_url.take(),
             tracearr_cookies: self.tracearr_cookies.take(),
             kavita_url: self.kavita_url.take(),
@@ -195,6 +208,7 @@ impl Config {
     fn put_services(&mut self, s: Services) {
         self.seerr_url = s.seerr_url;
         self.seerr_cookies = s.seerr_cookies;
+        self.seerr_pending = s.seerr_pending;
         self.tracearr_url = s.tracearr_url;
         self.tracearr_cookies = s.tracearr_cookies;
         self.kavita_url = s.kavita_url;
@@ -336,6 +350,25 @@ mod tests {
         assert_eq!(c.seerr_url, None);
         switch(&mut c, Some(server("emby", "emby1")));
         assert_eq!((c.seerr_url.as_deref(), c.seerr_cookies.as_deref()), (Some("https://seerr-b"), Some("s=1")));
+    }
+
+    /// L'adresse de Seerr d'une invitation attend sa connexion sans déranger le Seerr en place, serveur par serveur.
+    #[test]
+    fn invited_seerr_waits_for_its_sign_in() {
+        let mut c = Config { server: Some(server("emby", "emby1")), seerr_url: Some("https://ancien".into()), seerr_cookies: Some("s=1".into()), ..Default::default() };
+        c.seerr_pending = Some("https://invite".into());
+        assert_eq!((c.seerr_url.as_deref(), c.seerr_cookies.as_deref()), (Some("https://ancien"), Some("s=1")));
+        switch(&mut c, Some(server("", "plex1")));
+        assert_eq!(c.seerr_pending, None);
+        switch(&mut c, Some(server("emby", "emby1")));
+        assert_eq!(c.seerr_pending.as_deref(), Some("https://invite"));
+        // Connecté : plus rien en attente.
+        c.set_seerr(Some("https://invite".into()), Some("s=2".into()));
+        assert_eq!((c.seerr_url.as_deref(), c.seerr_cookies.as_deref(), c.seerr_pending.as_deref()), (Some("https://invite"), Some("s=2"), None));
+        // Désactivé avant même de s'être connecté : l'adresse en attente part aussi.
+        c.seerr_pending = Some("https://autre".into());
+        c.set_seerr(None, None);
+        assert_eq!((c.seerr_url, c.seerr_cookies, c.seerr_pending), (None, None, None));
     }
 
     #[test]

@@ -1,5 +1,7 @@
 // Invitations : l'administrateur partage ses adresses Seerr et Tracearr dans un code (et son QR
-// code) ; l'utilisateur l'applique et Maku se connecte aux deux avec son compte Plex.
+// code) ; l'utilisateur l'applique et Maku se connecte aux deux avec son compte. Avec Plex, ou le plugin
+// Maku de Jellyfin, rien n'est à saisir ; sinon l'identifiant et le mot de passe du serveur sont demandés
+// une fois pour les deux (`signInInvite`).
 // Le code ne contient que des adresses, aucun identifiant.
 import { api, errorText, tracearrLogin } from "./api";
 import { t } from "./i18n";
@@ -13,12 +15,17 @@ export interface Invite {
   tracearr?: string;
 }
 
-/** Avancement, tel qu'affiché par la page du téléphone (voir relay.html). */
+/** Un service de l'invitation ; `login` : adresse enregistrée, identifiant et mot de passe à saisir. */
+export type InviteStep = "run" | "ok" | "err" | "login";
+
+/** Avancement, tel qu'affiché par la page du téléphone (voir relay.html), qui demande le compte si `step` vaut « login ». */
 export interface InviteStatus {
-  step: "running" | "done" | "error";
-  seerr?: "run" | "ok" | "err";
+  step: "running" | "login" | "done" | "error";
+  /** Type du serveur dont le compte est demandé (« Jellyfin », « Emby »). */
+  server?: string;
+  seerr?: InviteStep;
   seerrError?: string;
-  tracearr?: "run" | "ok" | "err";
+  tracearr?: InviteStep;
   tracearrError?: string;
   authUrl?: string;
   error?: string;
@@ -62,24 +69,33 @@ export async function readQrImage(file: Blob): Promise<string | null> {
   return jsQR(data.data, data.width, data.height, { inversionAttempts: "attemptBoth" })?.data ?? null;
 }
 
+/** Fin d'une étape : un compte à saisir passe avant un échec, qui se dit une fois tout le reste réglé. */
+function settle(status: InviteStatus) {
+  const steps = [status.seerr, status.tracearr];
+  status.step = steps.includes("login") ? "login" : steps.includes("err") ? "error" : "done";
+  status.error = status.step === "error" ? t("invite.partialFailure") : undefined;
+}
+
 /**
  * Enregistre les adresses de l'invitation et s'y connecte. `report` reçoit chaque étape. Avec
  * `phone`, le lien d'autorisation Tracearr y figure (`authUrl`) pour être ouvert sur le téléphone ;
- * sinon il s'ouvre comme d'habitude (navigateur, ou QR code sur téléviseur).
+ * sinon il s'ouvre comme d'habitude (navigateur, ou QR code sur téléviseur). `server` : type du serveur
+ * en cours (« Plex », « Jellyfin », « Emby »).
+ *
+ * L'étape finale « login » attend l'identifiant et le mot de passe du serveur : voir `signInInvite`.
  */
 export async function applyInvite(
   invite: Invite,
   report: (status: InviteStatus) => void,
-  phone = false,
+  { phone = false, server }: { phone?: boolean; server: string },
 ): Promise<InviteStatus> {
-  const status: InviteStatus = { step: "running" };
+  const status: InviteStatus = { step: "running", server };
   const send = () => report({ ...status });
   if (invite.seerr) {
     status.seerr = "run";
     send();
     try {
-      await api.seerrConfigure(invite.seerr);
-      status.seerr = "ok";
+      status.seerr = (await api.seerrInvited(invite.seerr)) ? "ok" : "login";
     } catch (e) {
       status.seerr = "err";
       status.seerrError = errorText(e);
@@ -90,24 +106,69 @@ export async function applyInvite(
     send();
     try {
       await api.tracearrConfigure(invite.tracearr);
-      await tracearrLogin(
-        phone
-          ? (url) => {
-              status.authUrl = url;
-              send();
-            }
-          : undefined,
-      );
-      status.tracearr = "ok";
+      // Emby n'a pas Quick Connect : Tracearr y vérifie l'identifiant et le mot de passe.
+      if (server === "Emby") status.tracearr = "login";
+      else {
+        await tracearrLogin(
+          phone
+            ? (url) => {
+                status.authUrl = url;
+                send();
+              }
+            : undefined,
+        );
+        status.tracearr = "ok";
+      }
     } catch (e) {
       status.tracearr = "err";
       status.tracearrError = errorText(e);
     }
     status.authUrl = undefined;
   }
-  const failed = status.seerr === "err" || status.tracearr === "err";
-  status.step = failed ? "error" : "done";
-  if (failed) status.error = t("invite.partialFailure");
+  settle(status);
+  send();
+  return status;
+}
+
+/**
+ * Suite d'une invitation restée à l'étape « login » : le même compte ouvre chaque service qui l'attend. Un refus
+ * laisse le service en attente, avec son message : le compte peut être redemandé, pour lui seul. Le mot de passe
+ * n'est gardé nulle part, et ne figure pas dans l'avancement.
+ */
+export async function signInInvite(
+  invite: Invite,
+  previous: InviteStatus,
+  username: string,
+  password: string,
+  report: (status: InviteStatus) => void,
+): Promise<InviteStatus> {
+  const status: InviteStatus = { ...previous, step: "running" };
+  const send = () => report({ ...status });
+  if (invite.seerr && status.seerr === "login") {
+    status.seerr = "run";
+    status.seerrError = undefined;
+    send();
+    try {
+      await api.seerrConfigureJellyfin(invite.seerr, username, password);
+      status.seerr = "ok";
+    } catch (e) {
+      status.seerr = "login";
+      status.seerrError = errorText(e);
+    }
+  }
+  if (invite.tracearr && status.tracearr === "login") {
+    status.tracearr = "run";
+    status.tracearrError = undefined;
+    send();
+    try {
+      await api.tracearrEmbyLogin(username, password);
+      status.tracearr = "ok";
+    } catch (e) {
+      status.tracearr = "login";
+      status.tracearrError = errorText(e);
+    }
+  }
+  settle(status);
   send();
   return status;
 }

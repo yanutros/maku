@@ -10,7 +10,7 @@
   import Banner from "./Banner.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
-  import { applyInvite, decodeInvite, encodeInvite, readQrImage, type Invite, type InviteStatus } from "../../lib/invite";
+  import { applyInvite, decodeInvite, encodeInvite, readQrImage, signInInvite, type Invite, type InviteStatus } from "../../lib/invite";
   import { api, errorText, tracearrLogin, type RelayFound, type Session } from "../../lib/api";
   import { go, nav, toast } from "../../lib/nav.svelte";
   import { device } from "../../lib/device";
@@ -32,7 +32,8 @@
   let seerrUrl = $state("");
   let tracearrUrl = $state("");
   $effect.pre(() => {
-    seerrUrl = session.seerrUrl ?? "";
+    // Une invitation acceptée mais pas encore connectée : son adresse, prête pour l'identifiant et le mot de passe.
+    seerrUrl = session.seerrPending ?? session.seerrUrl ?? "";
     tracearrUrl = session.tracearrUrl ?? "";
   });
 
@@ -203,6 +204,9 @@
       return;
     }
     inviteError = null;
+    // Une invitation précédente attendait encore un compte : la nouvelle la remplace.
+    if (account) applying = null;
+    closeAccount();
     pending = { invite, phone };
   }
 
@@ -215,16 +219,54 @@
     if (!pending) return;
     const { invite, phone } = pending;
     pending = null;
-    const result = await applyInvite(
-      invite,
-      (status) => {
-        applying = status;
-        if (phone) api.relayStatus(status).catch(() => {});
-      },
-      phone,
-    );
+    const result = await applyInvite(invite, (status) => showInvite(status, phone), { phone, server: session.serverBrand });
     onChange();
+    if (result.step === "login") account = { invite, phone };
     if (result.step === "done") toast(t("settings.invite.configured"));
+  }
+
+  function showInvite(status: InviteStatus, phone: boolean) {
+    applying = status;
+    if (phone) api.relayStatus(status).catch(() => {});
+  }
+
+  /** Invitation acceptée dont un service attend l'identifiant et le mot de passe du serveur, demandés une seule fois. */
+  let account = $state<{ invite: Invite; phone: boolean } | null>(null);
+  let accountUser = $state("");
+  let accountPassword = $state("");
+
+  function closeAccount() {
+    account = null;
+    accountPassword = "";
+  }
+
+  // Le compte vient du formulaire de cette page, ou de celui du téléphone (`relay-account`) : le premier arrivé sert.
+  async function signIn(username: string, password: string) {
+    if (!account || !applying || applying.step === "running") return;
+    const { invite, phone } = account;
+    const result = await signInInvite(invite, applying, username, password, (status) => showInvite(status, phone));
+    onChange();
+    if (result.step === "login") return;
+    closeAccount();
+    if (result.step === "done") toast(t("settings.invite.configured"));
+  }
+
+  function accountFromPhone(payload: string) {
+    let form: { username?: string; password?: string };
+    try {
+      form = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    signIn(form.username ?? "", form.password ?? "");
+  }
+
+  // Les adresses sont déjà enregistrées : la connexion se finit plus bas, service par service.
+  function postponeAccount() {
+    if (account?.phone) api.relayStatus({ step: "error", error: t("settings.invite.postponed") }).catch(() => {});
+    closeAccount();
+    applying = null;
+    toast(t("settings.invite.postponed"));
   }
 
   async function onInviteImage(e: Event) {
@@ -282,11 +324,14 @@
       (e) => (relayError = errorText(e)),
     );
     listen<string>("relay-code", (e) => runInvite(e.payload, true)).then((f) => (closed ? f() : (unlisten = f)));
+    let unlistenAccount: (() => void) | undefined;
+    listen<string>("relay-account", (e) => accountFromPhone(e.payload)).then((f) => (closed ? f() : (unlistenAccount = f)));
     let unlistenTmdb: (() => void) | undefined;
     listen<string>("relay-tmdb", (e) => tmdbFromPhone(e.payload)).then((f) => (closed ? f() : (unlistenTmdb = f)));
     return () => {
       closed = true;
       unlisten?.();
+      unlistenAccount?.();
       unlistenTmdb?.();
       api.relayStop().catch(() => {});
       relayUrl = null;
@@ -297,6 +342,7 @@
     run: t("settings.invite.steps.run"),
     ok: t("settings.invite.steps.ok"),
     err: t("settings.invite.steps.err"),
+    login: t("settings.invite.steps.login"),
   };
 
   async function disconnectTracearr() {
@@ -375,11 +421,32 @@
       </div>
     </div>
   {/if}
+  {#if account}
+    <form
+      class="line-body confirm account"
+      aria-labelledby="invite-account"
+      onsubmit={(e) => {
+        e.preventDefault();
+        signIn(accountUser, accountPassword);
+      }}
+    >
+      <strong id="invite-account">{t("settings.invite.accountTitle", { server: session.serverBrand })}</strong>
+      <p class="muted small">{account.phone ? t("settings.invite.accountPhoneHint") : t("settings.invite.accountHint")}</p>
+      <label>{t("login.username")} <input bind:value={accountUser} autocomplete="username" autocapitalize="off" spellcheck="false" {@attach (i) => i.focus()} /></label>
+      <label>{t("login.password")} <PasswordInput bind:value={accountPassword} /></label>
+      <div class="row">
+        <button type="button" class="btn" disabled={applying?.step === "running"} onclick={postponeAccount}>{t("settings.invite.later")}</button>
+        <button type="submit" class="btn primary" disabled={!accountUser.trim() || applying?.step === "running"}>
+          {applying?.step === "running" ? t("settings.services.connecting") : t("settings.invite.accountConnect")}
+        </button>
+      </div>
+    </form>
+  {/if}
   {#if applying}
     <ul class="steps line-body">
-      {#if applying.seerr}<li class={applying.seerr}>{t("settings.invite.stepSeerr", { status: applying.seerrError ?? STEP[applying.seerr] })}</li>{/if}
+      {#if applying.seerr}<li class={applying.seerrError ? "err" : applying.seerr}>{t("settings.invite.stepSeerr", { status: applying.seerrError ?? STEP[applying.seerr] })}</li>{/if}
       {#if applying.tracearr}
-        <li class={applying.tracearr}>
+        <li class={applying.tracearrError ? "err" : applying.tracearr}>
           {t("settings.invite.stepTracearr", {
             status: applying.tracearrError ?? (applying.authUrl ? t("settings.invite.authorizeOnPhone") : STEP[applying.tracearr]),
           })}
@@ -401,7 +468,7 @@
 {/if}
 
 <div class="tile">
-<h2 class="group-title">Seerr {#if session.seerrUrl}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
+<h2 class="group-title">Seerr {#if session.seerrUrl && !session.seerrPending}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
 <section class="card">
   <p class="muted">
     {viaPlugin

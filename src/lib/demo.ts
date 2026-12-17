@@ -847,9 +847,18 @@ const demoReleases = [
   },
 ];
 
+/** Adresses de Seerr et de Tracearr données pendant la démo (invitation, Réglages › Services). */
+let invitedSeerr: { url: string | null; pending: string | null } = { url: null, pending: null };
+let invitedTracearr: string | null = null;
+function demoSeerr() {
+  const plugin = new URLSearchParams(location.search).has("plugin");
+  return { seerrUrl: invitedSeerr.url ?? (plugin ? "http://jellyfin.local:8096/Maku/seerr" : "https://seerr.exemple.fr"), seerrPending: invitedSeerr.pending };
+}
+
 function handle(cmd: string, a: Args): unknown {
   switch (cmd) {
-    // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr. `&emby` : un serveur Emby.
+    // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr. `&jellyfin` : sans le plugin.
+    // `&emby` : un serveur Emby.
     // Image chargée par Maku à la place de la page (`&imagesbloquees`) : seulement celles du serveur.
     case "server_image": {
       (window as unknown as { __serverImages: string[] }).__serverImages.push(String(a.url));
@@ -866,10 +875,11 @@ function handle(cmd: string, a: Args): unknown {
         serverId: plugin ? "jellyfin:demo" : "plex:demo",
         serverKind: plugin ? "jellyfin" : "plex",
         serverBrand: plugin ? "Jellyfin" : "Plex",
+        ...(new URLSearchParams(location.search).has("jellyfin") ? { serverKind: "jellyfin", serverBrand: "Jellyfin", serverId: "jellyfin:demo" } : {}),
         ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
-        seerrUrl: plugin ? "http://jellyfin.local:8096/Maku/seerr" : "https://seerr.exemple.fr",
+        ...demoSeerr(),
         mpvPath: null,
-        tracearrUrl: "https://tracearr.exemple.fr",
+        tracearrUrl: invitedTracearr ?? "https://tracearr.exemple.fr",
         tracearrConnected: !new URLSearchParams(location.search).has("tracearrlogin") || tracearrLoggedIn,
         kavitaUrl:
           kavitaUrl ??
@@ -915,6 +925,22 @@ function handle(cmd: string, a: Args): unknown {
       tracearrLoggedIn = true;
       return null;
     case "tracearr_configure":
+      invitedTracearr = String(a.url);
+      return null;
+    // Invitation : connecté tout de suite avec Plex ou le plugin ; sinon (`&emby`, `&jellyfin`) l'adresse attend un compte.
+    case "seerr_invited": {
+      const params = new URLSearchParams(location.search);
+      const account = params.has("emby") || params.has("jellyfin");
+      if (account) invitedSeerr.pending = String(a.url);
+      else invitedSeerr = { url: String(a.url), pending: null };
+      return !account;
+    }
+    case "seerr_configure":
+      invitedSeerr = { url: String(a.url), pending: null };
+      return null;
+    case "seerr_configure_jellyfin":
+      if (a.password !== "secret") throw new Error("Seerr a refusé la connexion (401 Unauthorized).");
+      invitedSeerr = { url: String(a.url), pending: null };
       return null;
     // Téléchargements de l'appareil (`?demo=telechargements`) : une playlist, deux saisons d'une série et un film.
     case "offline_list":

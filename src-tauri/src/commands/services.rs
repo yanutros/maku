@@ -53,10 +53,7 @@ pub async fn relay_discover(state: State<'_, AppState>) -> CmdResult<Option<Rela
         };
         if let Ok(seerr) = Seerr::connect(&url, c.plex_token.clone(), None, Some(relay)).await {
             let mut slot = state.seerr.lock().await;
-            state.update_cfg(|c| {
-                c.seerr_url = Some(url);
-                c.seerr_cookies = None;
-            })?;
+            state.update_cfg(|c| c.set_seerr(Some(url), None))?;
             *slot = Some(Arc::new(seerr));
             applied = true;
         }
