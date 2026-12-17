@@ -15,7 +15,8 @@
    * se déplace par translation, sans redimensionnement, pour rester fluide sur les petites TV.
    * `header` (onglets d'une bibliothèque) s'affiche au-dessus et se rejoint avec la flèche haut.
    * `blur` (musique) : au lieu d'une image de fond, les couleurs floutées de la pochette sélectionnée,
-   * sur toute la page (une pochette carrée agrandie en fond 16/9 serait floue et coupée).
+   * sur toute la page (une pochette carrée agrandie en fond 16/9 serait floue et coupée). Sans image à montrer, la
+   * fiche tient en haut à droite, en face des onglets, et les rangées remontent : deux tiennent à l'écran.
    */
   let { rows, header, blur = false }: { rows: TvRow[]; header?: Snippet; blur?: boolean } = $props();
 
@@ -94,7 +95,7 @@
   }
 </script>
 
-<div class="tv-rows" class:with-header={!!header} bind:this={root} role="presentation" onfocusin={onFocusIn} onkeydown={onKey}>
+<div class="tv-rows" class:with-header={!!header} class:music={blur} bind:this={root} role="presentation" onfocusin={onFocusIn} onkeydown={onKey}>
   {#key backdrop}
     {#if backdrop && !blur}<img class="backdrop" src={backdrop} alt="" decoding="async" />{/if}
   {/key}
@@ -206,6 +207,35 @@
 
   .with-header .spotlight {
     top: 96px;
+  }
+
+  /* Musique : la fiche en face des onglets, les rangées juste dessous. */
+  .tv-rows.music {
+    --row-h: 306px;
+    --rows-top: 128px;
+  }
+
+  .music .spotlight {
+    top: 24px;
+    left: auto;
+    right: 48px;
+    width: auto;
+    max-width: 45%;
+    text-align: right;
+  }
+
+  .music h1 {
+    margin: 4px 0 6px;
+  }
+
+  .music .line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .music .spotlight p {
+    display: none;
   }
 
   .eyebrow {
