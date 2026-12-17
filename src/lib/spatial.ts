@@ -384,6 +384,16 @@ export function moveFocus(dir: Dir): boolean {
   // Haut depuis le premier élément d'une page descendue : on remonte d'abord tout en haut, pour revoir
   // ce qui n'a rien à sélectionner (bandeau des statistiques…), avant de quitter le contenu.
   const content = document.querySelector<HTMLElement>(".content");
+  // Page de recherche : haut remonte de résultat en résultat, puis au champ, pour chercher autre chose. Le champ, peu
+  // prioritaire (`data-nav-low`), perdait toujours face au menu de gauche.
+  const field = dir === "ArrowUp" && current && content?.contains(current) ? document.querySelector<HTMLElement>('main > header input[type="search"]') : null;
+  if (field && visible(field)) {
+    const above = best(from, dir, all.filter((el) => content!.contains(el)));
+    (above ?? field).focus({ preventScroll: true });
+    if (above) reveal(above);
+    else glideTo(content!, { top: 0 });
+    return true;
+  }
   if (dir === "ArrowUp" && current && content?.contains(current) && content.scrollTop > 0 && (!target || !content.contains(target))) {
     glideTo(content, { top: 0 });
     return true;
