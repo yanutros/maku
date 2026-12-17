@@ -89,6 +89,7 @@ common! {
         fn move_in_playlist(&self, playlist: &str, entry: &str, after: Option<&str>, index: usize) -> ();
         fn create_playlist(&self, rating_key: &str, title: &str) -> ();
         fn media_info(&self, rating_key: &str) -> MediaInfo;
+        fn playback_link(&self, rating_key: &str) -> crate::net::Link;
         fn previews(&self, rating_key: &str, media: Option<usize>) -> Option<Previews>;
         fn trailer(&self, rating_key: &str) -> TrailerSource;
         fn can_download(&self) -> bool;

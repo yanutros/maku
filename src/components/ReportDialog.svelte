@@ -6,6 +6,7 @@
   import { nav, toast } from "../lib/nav.svelte";
   import { ISSUE_KINDS, issueKind, issueScope } from "../lib/issues";
   import { refreshPending } from "../lib/seerrAdmin.svelte";
+  import { withReport, type ReportLine } from "../lib/playbackReport";
   import { device } from "../lib/device";
   import { t } from "../lib/i18n";
   import ErrorCard from "./ErrorCard.svelte";
@@ -21,6 +22,16 @@
   let sending = $state(false);
   let error = $state<string | null>(null);
   let dialog = $state<HTMLElement>();
+
+  // Signalé pendant la vidéo : le relevé du lecteur, montré avant l'envoi et joint sauf avis contraire.
+  const playback = target.playback;
+  let lines = $state<ReportLine[]>(playback?.now ?? []);
+  let reading = $state(!!playback);
+  let attach = $state(true);
+  const complete = playback?.rest.then((rest) => {
+    lines = [...playback.now, ...rest];
+    reading = false;
+  });
 
   async function load() {
     if (media) known = await api.seerrTitleIssues(media.mediaType, media.tmdbId);
@@ -48,8 +59,9 @@
     sending = true;
     error = null;
     try {
+      await complete;
       // Seerr attend un message : à défaut, le type du problème.
-      await api.seerrIssueCreate({ ...media, kind, season: target.season, episode: target.episode, message: message.trim() || issueKind(kind) });
+      await api.seerrIssueCreate({ ...media, kind, season: target.season, episode: target.episode, message: withReport(message.trim() || issueKind(kind), attach ? lines : []) });
       toast(t("issues.done.sent", { title: target.title }));
       close();
       refreshPending();
@@ -87,6 +99,17 @@
     {#if !device.tv}
       <label class="label" for="report-message">{t("issues.message")}</label>
       <textarea id="report-message" rows="3" bind:value={message} placeholder={t("issues.messagePlaceholder")}></textarea>
+    {/if}
+
+    {#if playback}
+      <section class="context" class:off={!attach}>
+        <label class="attach"><input type="checkbox" bind:checked={attach} /> {t("issues.context.attach")}</label>
+        <p class="muted hint">{t("issues.context.hint")}</p>
+        <dl>
+          {#each lines as l (l.label)}<dt>{l.label}</dt><dd>{l.value}</dd>{/each}
+        </dl>
+        {#if reading}<p class="muted hint" role="status">{t("issues.context.reading")}</p>{/if}
+      </section>
     {/if}
 
     {#if error}<ErrorCard message={error} />{/if}
@@ -165,11 +188,65 @@
     resize: vertical;
   }
 
+  .context {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+
+  .attach {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .attach input {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--accent);
+  }
+
+  .hint {
+    margin: 4px 0 0;
+    font-size: 13px;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 5px 14px;
+    margin: 12px 0 0;
+    font-size: 13px;
+    transition: opacity 0.2s;
+  }
+
+  .off dl {
+    opacity: 0.4;
+  }
+
+  dt {
+    color: var(--text-dim);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Toujours visibles, même quand la fenêtre défile. */
   .actions {
+    position: sticky;
+    bottom: -20px;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 20px;
+    margin: 8px -24px -20px;
+    padding: 12px 24px 20px;
+    background: var(--bg-elev);
   }
 
   :global(html.phone) .kinds {

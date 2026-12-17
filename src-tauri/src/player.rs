@@ -124,6 +124,9 @@ const OBSERVED: &[&str] = &[
     "loop-file",
     // Vrai dès que mpv affiche l'image : la page ne devient transparente qu'à ce moment-là.
     "vo-configured",
+    // Joints à un signalement fait pendant la vidéo : le décodeur en service, et les images perdues à l'affichage.
+    "hwdec-current",
+    "frame-drop-count",
 ];
 
 trait IpcStream: AsyncRead + AsyncWrite + Unpin + Send {}

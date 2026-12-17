@@ -188,6 +188,48 @@ pub fn local_host(host: &str) -> bool {
     }
 }
 
+/// La route jusqu'au serveur, telle qu'on peut la montrer : ni adresse ni port.
+#[derive(Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Link {
+    /// Aller-retour d'une petite demande, la connexion étant déjà ouverte ; rien si le serveur ne répond pas.
+    pub latency_ms: Option<u64>,
+    /// Le serveur est sur le réseau local.
+    pub local: bool,
+}
+
+/// Mesure la route jusqu'à `base` avec la petite demande `ask`.
+pub async fn link(base: &str, ask: impl Fn() -> reqwest::RequestBuilder) -> Link {
+    let send = || async { ask().timeout(Duration::from_secs(3)).send().await.ok() };
+    // La première demande ouvre la connexion (nom, TCP, TLS) : elle ne compte pas.
+    let mut times = vec![];
+    if send().await.is_some() {
+        for _ in 0..3 {
+            let started = std::time::Instant::now();
+            if send().await.is_some() {
+                times.push(started.elapsed().as_millis() as u64);
+            }
+        }
+    }
+    times.sort_unstable();
+    Link { latency_ms: times.get(times.len() / 2).copied(), local: is_local(base).await }
+}
+
+/// Un nom de domaine ordinaire peut mener au réseau local : on regarde alors l'adresse qu'il donne.
+async fn is_local(base: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(base) else { return false };
+    let Some(host) = url.host_str() else { return false };
+    if local_host(host) {
+        return true;
+    }
+    let to = (host.to_owned(), url.port_or_known_default().unwrap_or(443));
+    let lookup = tokio::net::lookup_host(to);
+    match tokio::time::timeout(Duration::from_secs(2), lookup).await {
+        Ok(Ok(mut found)) => found.next().is_some_and(|a| local_host(&a.ip().to_string())),
+        _ => false,
+    }
+}
+
 /// Adresse IPv4 d'un réseau local (privée, partagée des opérateurs, de la machine, ou attribuée sans serveur DHCP).
 fn is_local_v4(ip: std::net::Ipv4Addr) -> bool {
     let [a, b, ..] = ip.octets();
@@ -197,6 +239,38 @@ fn is_local_v4(ip: std::net::Ipv4Addr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn mesure_de_la_route() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let n = count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 2048];
+                let _ = s.read(&mut buf).await;
+                // L'ouverture est lente, les suivantes non : seules celles-ci sont mesurées.
+                tokio::time::sleep(Duration::from_millis(if n == 0 { 900 } else { 30 })).await;
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            }
+        });
+        let http = reqwest::Client::new();
+        let found = link(&base, || http.get(&base)).await;
+        assert!(found.local);
+        assert!(found.latency_ms.is_some_and(|ms| (25..700).contains(&ms)), "{found:?}");
+        assert_eq!(seen.load(std::sync::atomic::Ordering::SeqCst), 4);
+
+        // Plus personne à cette adresse : pas de mesure, et pas d'attente de plus.
+        let gone = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+        let gone = format!("http://{gone}");
+        assert_eq!(link(&gone, || http.get(&gone)).await, Link { latency_ms: None, local: true });
+        // Une adresse publique, écrite telle quelle : aucun nom à chercher.
+        assert!(!is_local("https://203.0.113.5:8443").await);
+        assert!(!is_local("pas une adresse").await);
+    }
 
     #[test]
     fn images_du_seul_serveur_en_cours() {

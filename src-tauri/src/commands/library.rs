@@ -219,6 +219,26 @@ pub async fn media_info(state: State<'_, AppState>, rating_key: String) -> CmdRe
     Ok(state.server()?.media_info(&rating_key).await?)
 }
 
+/// La connexion et l'appareil de la lecture en cours, pour un signalement.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackLink {
+    #[serde(flatten)]
+    link: crate::net::Link,
+    /// « Windows », « Fire TV · AFTKA » : la sorte d'appareil et son modèle, jamais son nom.
+    device: String,
+}
+
+#[tauri::command]
+pub async fn playback_link(state: State<'_, AppState>, rating_key: String) -> CmdResult<PlaybackLink> {
+    let device = crate::device::current();
+    let device = match &device.model {
+        Some(model) => format!("{} · {model}", device.kind),
+        None => device.kind.clone(),
+    };
+    Ok(PlaybackLink { link: state.server()?.playback_link(&rating_key).await?, device })
+}
+
 /// Miniatures d'aperçu de la vidéo, pour la barre de progression (aucune si le serveur n'en a pas).
 #[tauri::command]
 pub async fn video_previews(

@@ -2096,6 +2096,12 @@ impl PlexServer {
     }
 
     /// « Voir les informations » d'un titre : son fichier et son format.
+    /// La route jusqu'au serveur, mesurée sans jeton.
+    pub async fn playback_link(&self, _rating_key: &str) -> Result<crate::net::Link> {
+        let url = format!("{}/identity", self.base);
+        Ok(crate::net::link(&self.base, || with_plex_headers(self.http.get(&url), &self.client_id, None)).await)
+    }
+
     pub async fn media_info(&self, rating_key: &str) -> Result<MediaInfo> {
         let v: serde_json::Value = self.get(&format!("/library/metadata/{rating_key}")).send().await?.error_for_status()?.json().await?;
         let m = &v["MediaContainer"]["Metadata"][0];

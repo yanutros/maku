@@ -73,6 +73,11 @@ export const player = $state({
   /** Miniatures d'aperçu, si le serveur en a pour cette vidéo. */
   previews: null as Previews | null,
   bufferedUntil: 0,
+  /** Arrêts de l'image pour charger la suite, depuis le début de cette lecture (un saut n'en est pas un). */
+  rebuffers: 0,
+  /** Ordinateur : images perdues à l'affichage, et décodeur en service (« no » : le processeur) ; `null` : pas su. */
+  dropped: 0,
+  hwdec: null as string | null,
   /** Ordinateur : mpv affiche déjà l'image sous la page (sinon, la page reste opaque). */
   videoReady: false,
   paused: false,

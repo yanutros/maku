@@ -977,6 +977,12 @@ impl JellyfinServer {
     }
 
     /// « Voir les informations » d'un titre : son fichier et son format.
+    /// La route jusqu'au serveur, mesurée sans jeton.
+    pub async fn playback_link(&self, _id: &str) -> Result<crate::net::Link> {
+        let url = format!("{}/System/Info/Public", self.base);
+        Ok(crate::net::link(&self.base, || self.http.get(&url)).await)
+    }
+
     pub async fn media_info(&self, id: &str) -> Result<crate::plex::MediaInfo> {
         let v = self.json(&format!("/Users/{}/Items/{id}?Fields=MediaSources,Path,DateCreated", self.uid())).await?;
         let source = &v["MediaSources"][0];

@@ -207,6 +207,12 @@ impl Unified {
         Ok(Adjacent { prev, next })
     }
 
+    /// La route jusqu'au serveur qui lit ce titre.
+    pub async fn playback_link(&self, id: &str) -> Result<crate::net::Link> {
+        let (s, raw) = self.source_of(id)?;
+        s.server.playback_link(&raw).await
+    }
+
     pub async fn media_info(&self, id: &str) -> Result<MediaInfo> {
         let (s, raw) = self.source_of(id)?;
         s.server.media_info(&raw).await

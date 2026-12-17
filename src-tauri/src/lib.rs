@@ -644,6 +644,7 @@ pub fn run() {
             move_in_playlist,
             create_playlist,
             media_info,
+            playback_link,
             plex_server_libraries,
             plex_user_libraries,
             plex_user_permissions,

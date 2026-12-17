@@ -113,6 +113,9 @@ function reset(video: boolean) {
     markers: [],
     previews: null,
     bufferedUntil: 0,
+    rebuffers: 0,
+    dropped: 0,
+    hwdec: null,
     videoReady: false,
     paused: false,
     tracks: [],
@@ -516,8 +519,19 @@ export function moveInQueue(from: number, to: number) {
   else if (!player.web) invoke("player_queue_move", { from, to }).catch(() => {});
 }
 
+/** Dernier saut dans la vidéo : le chargement qui le suit est normal. */
+let jumpedAt = -Infinity;
+const AFTER_JUMP = 5000;
+
+/** L'image attend la suite, ou repart. `buffering` est déjà vrai au démarrage : seul un arrêt en cours de route compte. */
+function setBuffering(on: boolean) {
+  if (on && !player.buffering && performance.now() - jumpedAt > AFTER_JUMP) player.rebuffers++;
+  player.buffering = on;
+}
+
 /** Commande au lecteur, au format mpv (par ex. `["cycle", "pause"]`), quel que soit le moteur. */
 export function mpv(...args: unknown[]) {
+  if (args[0] === "seek") jumpedAt = performance.now();
   if (cast.device && !player.video) return Promise.resolve(castCommand(args));
   if (player.web) return Promise.resolve(web.command(args));
   return invoke<void>("player_command", { args }).catch(() => {});
@@ -721,7 +735,7 @@ const web = (() => {
       ["durationchange", () => Number.isFinite(el.duration) && el.duration > 0 && (player.duration = el.duration)],
       ["play", () => (player.paused = false)],
       ["pause", () => ((player.paused = true), report("paused"))],
-      ["waiting", () => (player.buffering = true)],
+      ["waiting", () => setBuffering(true)],
       ["playing", () => (player.buffering = false)],
       ["volumechange", () => ((player.volume = Math.round(el.volume * 100)), (player.muted = el.muted))],
       ["progress", () => el.buffered.length && (player.bufferedUntil = el.buffered.end(el.buffered.length - 1))],
@@ -804,7 +818,7 @@ const web = (() => {
       player.paused = e.paused;
       if (e.paused) report("paused");
     }
-    if (e.buffering !== undefined) player.buffering = e.buffering;
+    if (e.buffering !== undefined) setBuffering(e.buffering);
     if (e.volume !== undefined) player.volume = e.volume;
     if (e.tracks) player.tracks = e.tracks;
     if (e.aid !== undefined) player.aid = e.aid;
@@ -1072,7 +1086,7 @@ listen<{ name: string; data: unknown }>("player-prop", ({ payload: { name, data 
       player.paused = !!data;
       break;
     case "paused-for-cache":
-      player.buffering = !!data;
+      setBuffering(!!data);
       break;
     case "demuxer-cache-time":
       player.bufferedUntil = (data as number) ?? 0;
@@ -1104,6 +1118,12 @@ listen<{ name: string; data: unknown }>("player-prop", ({ payload: { name, data 
       break;
     case "loop-file":
       player.repeatOne = data !== false && data !== "no";
+      break;
+    case "hwdec-current":
+      player.hwdec = typeof data === "string" && data ? data : null;
+      break;
+    case "frame-drop-count":
+      player.dropped = typeof data === "number" ? data : 0;
       break;
     case "vo-configured":
       // Un court délai laisse mpv peindre sa première image avant que la page ne s'efface.

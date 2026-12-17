@@ -1,12 +1,15 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { errorText } from "../lib/api";
+  import { api, errorText } from "../lib/api";
+  import { reportItem } from "../lib/issues";
+  import { playbackReport } from "../lib/playbackReport";
   import { nav, toast } from "../lib/nav.svelte";
   import {
     QUALITIES,
     attachVideo,
     hasEndScreen,
+    mediaCommand,
     openEndScreen,
     detachVideo,
     mpv,
@@ -98,7 +101,7 @@
   const HIDE_PAUSED_TV = 8000;
 
   function canHide() {
-    return !menu && !dragging && player.embedded && !player.stalled;
+    return !menu && !dragging && !nav.reporting && player.embedded && !player.stalled;
   }
 
   function poke() {
@@ -231,7 +234,7 @@
    * « Passer » (intro, générique), lui, reste à un seul OK.
    */
   function onKeyCapture(e: KeyboardEvent) {
-    if (!device.tv || visible || player.endScreen || player.stalled) return;
+    if (!device.tv || visible || player.endScreen || player.stalled || nav.reporting) return;
     if (e.key !== "Enter" && e.key !== " " && !e.key.startsWith("Arrow")) return;
     if (skipEl && document.activeElement === skipEl && e.key === "Enter") return;
     e.preventDefault();
@@ -272,6 +275,49 @@
     stop();
     player.active = false;
   }
+
+  /*
+   * « Signaler un problème » depuis la vidéo : le relevé est pris à l'instant du clic, puis la vidéo attend que la
+   * fenêtre se ferme pour repartir (seulement si elle jouait).
+   */
+  const canReport = $derived(nav.canReport && !!player.ratingKey);
+  let preparing = $state(false);
+  let reported = false;
+  let resume = false;
+
+  async function report() {
+    if (preparing) return;
+    preparing = true;
+    menu = null;
+    const playback = playbackReport();
+    resume = !player.paused;
+    if (resume) mediaCommand("pause");
+    try {
+      reportItem(await api.metadata(player.ratingKey), playback);
+    } catch (e) {
+      toast(errorText(e), true);
+      afterReport();
+    } finally {
+      preparing = false;
+    }
+  }
+
+  function afterReport() {
+    if (resume) mediaCommand("play");
+    resume = false;
+    poke();
+  }
+
+  $effect(() => {
+    if (nav.reporting) {
+      reported = true;
+      return;
+    }
+    if (!reported) return;
+    reported = false;
+    if (device.tv) document.querySelector<HTMLElement>(".overlay .report")?.focus({ preventScroll: true });
+    afterReport();
+  });
 
   // Épisode précédent ou suivant de la série.
   function goTo(key: string | null) {
@@ -437,6 +483,8 @@
   });
 
   function onKey(e: KeyboardEvent) {
+    // « Signaler un problème » ouvert : les touches sont pour lui (une espace tapée ne relance pas la vidéo).
+    if (nav.reporting) return;
     poke();
     // Écran de fin : ses boutons seulement ; Échap le ferme (fin de la lecture).
     if (player.endScreen) {
@@ -628,6 +676,14 @@
 
 <!-- Qualité, sous-titres et audio : en pastilles avec la piste en cours (barre complète), ou en icônes seules
      (barre minimaliste, la piste dans l'infobulle). -->
+{#snippet reportButton(size: number)}
+  {#if canReport}
+    <button class="pill compact report" disabled={preparing} onclick={report} aria-label={t("issues.report")} title={t("issues.report")}>
+      <Icon name="alert" {size} />
+    </button>
+  {/if}
+{/snippet}
+
 {#snippet pickers(compact: boolean)}
     <div class="menu-anchor">
       <button
@@ -858,6 +914,8 @@
             <Icon name="skipNext" size={20} filled />
           </button>
         {/if}
+        <!-- En dernier : la flèche haut mène d'abord aux sous-titres. -->
+        {@render reportButton(22)}
       </div>
     </div>
   </div>
@@ -888,7 +946,7 @@
         </button>
         <div class="mini-bar">{@render seekBar()}</div>
         <span class="time end">−{fmt(player.duration - player.position)}</span>
-        <div class="pills">{@render pickers(true)}</div>
+        <div class="pills">{@render reportButton(18)}{@render pickers(true)}</div>
         <!-- Téléphone : ses touches font le volume, et la vidéo est déjà plein écran. -->
         {#if device.phone}
           <!-- rien de plus -->
@@ -918,7 +976,7 @@
         <!-- Qualité, sous-titres et audio. Une vidéo convertie par le serveur change de piste ou de qualité
              en relançant la conversion au même endroit. -->
         <div class="pills">
-            {@render pickers(false)}
+            {@render reportButton(16)}{@render pickers(false)}
           </div>
       </div>
 

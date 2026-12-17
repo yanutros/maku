@@ -1258,6 +1258,11 @@ function handle(cmd: string, a: Args): unknown {
       return a.logo && a.logo === chosenLogo ? null : demoLogo("#f00", "EN LIGNE");
     case "plex_metadata":
       return detail(a.ratingKey);
+    case "media_info":
+      return { container: "mkv", codec: "eac3", bitrateKbps: 18400, channels: 6, samplingRate: 48000, bitDepth: null, sizeBytes: 17.6e9, durationMs: 128 * MIN, file: "/films/secret/film.mkv", addedAt: null, playCount: null, video: "4K (HEVC Main 10 HDR)", frameRate: "24p", audio: "Français (EAC3 5.1)", subtitles: 2 };
+    // Connexion et appareil d'un signalement fait pendant une vidéo ; `&serveur-muet` : le serveur ne répond pas.
+    case "playback_link":
+      return new URLSearchParams(location.search).has("serveur-muet") ? new Promise((r) => setTimeout(() => r({ latencyMs: null, local: false, device: "Windows" }), 800)) : { latencyMs: 23, local: true, device: "Windows" };
     case "plex_related":
       return LONG ? Array.from({ length: 30 }, (_, i) => ({ ...movies[i % movies.length], ratingKey: `similaire-${i}`, title: `${movies[i % movies.length].title} ${i + 1}` })) : null;
     // Épisodes voisins dans leur saison (bouton suivant, écran de fin).

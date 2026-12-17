@@ -412,6 +412,13 @@ export interface MediaInfo {
   subtitles: number | null;
 }
 
+/** Connexion et appareil d'une lecture, pour un signalement ; `latencyMs` nul : le serveur n'a pas répondu. */
+export interface PlaybackLink {
+  latencyMs: number | null;
+  local: boolean;
+  device: string;
+}
+
 export interface QueueTrack {
   ratingKey: string;
   title: string;
@@ -926,6 +933,7 @@ export const api = {
     invoke<void>("move_in_playlist", { playlist, entry, after, index }),
   createPlaylist: (ratingKey: string, title: string) => invoke<void>("create_playlist", { ratingKey, title }),
   allocineRatings: (imdbId: string, show: boolean) => invoke<SiteRating[]>("allocine_ratings", { imdbId, show }),
+  playbackLink: (ratingKey: string) => invoke<PlaybackLink>("playback_link", { ratingKey }),
   mediaInfo: (ratingKey: string) => invoke<MediaInfo>("media_info", { ratingKey }),
   tracks: (ratingKey: string) => invoke<Item[]>("plex_tracks", { ratingKey }),
   home: () => invoke<Home>("plex_home"),

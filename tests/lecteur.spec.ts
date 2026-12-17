@@ -215,7 +215,7 @@ const lecteur = (page: import("@playwright/test").Page, etat: Record<string, unk
 
 const DEPART = 41 * 60 + 12;
 
-test("TV : la sélection part de la barre de progression ; deux boutons, le titre et l'heure de fin en haut", async ({ page }, info) => {
+test("TV : la sélection part de la barre de progression ; les boutons, le titre et l'heure de fin en haut", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "télécommande");
   await ouvrir(page, info, "lecteur");
   const overlay = page.locator(".overlay");
@@ -224,8 +224,8 @@ test("TV : la sélection part de la barre de progression ; deux boutons, le titr
   // Plus de boutons lecture, ±10 s ni arrêt : OK, les flèches et Retour les remplacent.
   await expect(overlay.locator(".icon-btn")).toHaveCount(0);
   const boutons = overlay.locator(".tv-actions button");
-  await expect(boutons).toHaveCount(2);
-  expect(await boutons.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["Sous-titres", "Réglages"]);
+  await expect(boutons).toHaveCount(3);
+  expect(await boutons.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["Sous-titres", "Réglages", "Signaler un problème"]);
   // Les boutons au-dessus de la barre, à droite ; rien ne se chevauche.
   const b = (await barre.boundingBox())!;
   const reglages = (await boutons.nth(1).boundingBox())!;
@@ -244,9 +244,9 @@ test("TV : la sélection part de la barre de progression ; deux boutons, le titr
   // L'heure avance, en pause aussi ; celle de la fin du film avec elle.
   await page.clock.setFixedTime(new Date("2026-11-08T20:07:00+01:00"));
   await expect(overlay.locator(".tv-clock")).toHaveText(/20:07\s*Se termine à 21:33/, { timeout: 15000 });
-  // Une série : l'épisode suivant s'ajoute aux deux boutons.
+  // Une série : l'épisode suivant s'ajoute, avant le signalement.
   await lecteur(page, { nextKey: "9" });
-  expect(await boutons.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["Sous-titres", "Réglages", "Épisode suivant"]);
+  expect(await boutons.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["Sous-titres", "Réglages", "Épisode suivant", "Signaler un problème"]);
 });
 
 test("TV : gauche recule de 10 s, droite avance de 30 s ; les appuis s'additionnent et le film ne saute qu'une fois", async ({ page }, info) => {
