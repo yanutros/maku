@@ -166,6 +166,65 @@ pub struct Pref {
     pub options: Vec<(String, String)>,
 }
 
+/// Réglage tel que Plex le décrit (serveur ou bibliothèque).
+fn pref(s: &Value) -> Pref {
+    Pref {
+        id: text(&s["id"]),
+        label: text(&s["label"]),
+        summary: text(&s["summary"]),
+        kind: text(&s["type"]),
+        value: text(&s["value"]),
+        default: text(&s["default"]),
+        advanced: s["advanced"].as_bool().unwrap_or(false),
+        group: text(&s["group"]),
+        options: text(&s["enumValues"])
+            .split('|')
+            .filter(|o| !o.is_empty())
+            .map(|o| match o.split_once(':') {
+                Some((v, l)) => (v.to_owned(), l.to_owned()),
+                None => (o.to_owned(), o.to_owned()),
+            })
+            .collect(),
+    }
+}
+
+/// Ce qu'on peut changer dans une bibliothèque : son nom, ses dossiers et, avec Plex, ses réglages.
+#[derive(Serialize)]
+pub struct LibrarySettings {
+    pub title: String,
+    pub folders: Vec<String>,
+    pub options: Vec<Pref>,
+}
+
+/// Dossier du serveur, pour en ajouter un à une bibliothèque.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct ServerFolder {
+    pub title: String,
+    pub path: String,
+}
+
+/// Entretien d'une bibliothèque, depuis son menu.
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LibraryAction {
+    /// Rechercher les nouveaux fichiers.
+    Scan,
+    /// Relire les métadonnées de tous les titres.
+    Metadata,
+    Analyze,
+    EmptyTrash,
+    /// Retirer la bibliothèque du serveur ; les fichiers restent.
+    Delete,
+}
+
+/// Numéro d'une bibliothèque Plex. Vérifié : une clé vide viserait toutes les bibliothèques à la fois.
+fn section_number(key: &str) -> Result<&str> {
+    if key.is_empty() || !key.chars().all(|c| c.is_ascii_digit()) {
+        bail!(crate::i18n::tr("admin.libraryNotFound"));
+    }
+    Ok(key)
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerSession {
@@ -690,24 +749,7 @@ impl PlexServer {
             .flatten()
             .filter(|s| s["hidden"].as_bool() != Some(true))
             .filter(|s| !s["group"].as_str().unwrap_or_default().is_empty())
-            .map(|s| Pref {
-                id: text(&s["id"]),
-                label: text(&s["label"]),
-                summary: text(&s["summary"]),
-                kind: text(&s["type"]),
-                value: text(&s["value"]),
-                default: text(&s["default"]),
-                advanced: s["advanced"].as_bool().unwrap_or(false),
-                group: text(&s["group"]),
-                options: text(&s["enumValues"])
-                    .split('|')
-                    .filter(|o| !o.is_empty())
-                    .map(|o| match o.split_once(':') {
-                        Some((v, l)) => (v.to_owned(), l.to_owned()),
-                        None => (o.to_owned(), o.to_owned()),
-                    })
-                    .collect(),
-            })
+            .map(pref)
             .collect())
     }
 
@@ -780,20 +822,148 @@ impl PlexServer {
             .collect())
     }
 
-    /// Recherche les nouveaux fichiers d'une bibliothèque.
-    pub async fn scan_section(&self, key: &str) -> Result<()> {
-        self.send(Method::GET, &format!("/library/sections/{key}/refresh")).await
+    /// Entretien d'une bibliothèque : les actions de son menu dans Plex Web.
+    pub async fn library_action(&self, key: &str, action: LibraryAction) -> Result<()> {
+        let section = format!("/library/sections/{}", section_number(key)?);
+        match action {
+            LibraryAction::Scan => self.send(Method::GET, &format!("{section}/refresh")).await,
+            LibraryAction::Metadata => self.send(Method::GET, &format!("{section}/refresh?force=1")).await,
+            LibraryAction::Analyze => self.send(Method::PUT, &format!("{section}/analyze")).await,
+            LibraryAction::EmptyTrash => self.send(Method::PUT, &format!("{section}/emptyTrash")).await,
+            LibraryAction::Delete => self.send(Method::DELETE, &section).await,
+        }
     }
 
-    /// Supprime de la bibliothèque les éléments dont le fichier a disparu.
-    pub async fn empty_trash(&self, key: &str) -> Result<()> {
-        self.send(Method::PUT, &format!("/library/sections/{key}/emptyTrash")).await
+    /// La bibliothèque telle que le serveur la décrit (nom, dossiers, agent, analyseur, langue).
+    async fn section_value(&self, key: &str) -> Result<Value> {
+        let key = section_number(key)?;
+        let c = self.json(Method::GET, "/library/sections").await?;
+        let found = c["MediaContainer"]["Directory"].as_array().into_iter().flatten().find(|d| d["key"].as_str() == Some(key));
+        found.cloned().ok_or_else(|| anyhow!(crate::i18n::tr("admin.libraryNotFound")))
+    }
+
+    pub async fn library_settings(&self, key: &str) -> Result<LibrarySettings> {
+        let section = self.section_value(key).await?;
+        let prefs = self.json(Method::GET, &format!("/library/sections/{key}/prefs")).await?;
+        Ok(LibrarySettings {
+            title: text(&section["title"]),
+            folders: section["Location"].as_array().into_iter().flatten().map(|l| text(&l["path"])).collect(),
+            options: prefs["MediaContainer"]["Setting"].as_array().into_iter().flatten().filter(|s| s["hidden"].as_bool() != Some(true)).map(pref).collect(),
+        })
+    }
+
+    /// Change une bibliothèque. Plex veut son agent, son analyseur et sa langue à chaque fois : ils sont renvoyés tels
+    /// quels. Les dossiers ne partent que s'ils ont changé.
+    pub async fn library_edit(&self, key: &str, title: &str, folders: &[String], options: &HashMap<String, String>) -> Result<()> {
+        let section = self.section_value(key).await?;
+        let mut query: Vec<(String, String)> = vec![("name".into(), title.into())];
+        for field in ["agent", "scanner", "language"] {
+            query.push((field.into(), text(&section[field])));
+        }
+        let known: Vec<String> = section["Location"].as_array().into_iter().flatten().map(|l| text(&l["path"])).collect();
+        if known != folders {
+            query.extend(folders.iter().map(|f| ("location".into(), f.clone())));
+        }
+        query.extend(options.iter().map(|(id, v)| (format!("prefs[{id}]"), v.clone())));
+        let query: Vec<String> = query.iter().map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v))).collect();
+        self.send(Method::PUT, &format!("/library/sections/{key}?{}", query.join("&"))).await
+    }
+
+    /// Dossiers du serveur : ceux de `path`, ou les disques et dossiers de départ.
+    pub async fn server_folders(&self, path: Option<&str>) -> Result<Vec<ServerFolder>> {
+        use base64::Engine;
+        let place = path.map(|p| format!("/{}", urlencoding::encode(&base64::engine::general_purpose::STANDARD.encode(p)))).unwrap_or_default();
+        let c = self.json(Method::GET, &format!("/services/browse{place}?includeFiles=0")).await?;
+        Ok(c["MediaContainer"]["Path"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| ServerFolder { title: text(&p["title"]), path: text(&p["path"]) })
+            .filter(|f| !f.path.is_empty())
+            .collect())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Faux serveur Plex : une bibliothèque « Films » ; garde les demandes reçues.
+    async fn fake_library() -> (PlexServer, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                let body = if line.contains("/prefs") {
+                    serde_json::json!({ "MediaContainer": { "Setting": [
+                        { "id": "enableCinemaTrailers", "label": "Bandes-annonces", "summary": "", "type": "bool", "value": true, "default": true, "hidden": false, "advanced": false, "group": "" },
+                        { "id": "secret", "label": "Caché", "type": "bool", "value": true, "hidden": true }
+                    ] } })
+                } else if line.contains("/services/browse") {
+                    serde_json::json!({ "MediaContainer": { "Path": [{ "key": "/services/browse/L3Zpdw==", "title": "Vidéos", "path": "/media/Vidéos" }, { "title": "Sans chemin" }] } })
+                } else {
+                    serde_json::json!({ "MediaContainer": { "Directory": [
+                        { "key": "12", "title": "Autre", "agent": "x", "scanner": "y", "language": "en", "Location": [] },
+                        { "key": "1", "title": "Films", "agent": "tv.plex.agents.movie", "scanner": "Plex Movie", "language": "fr-FR", "Location": [{ "id": 4, "path": "/media/Films" }] }
+                    ] } })
+                }
+                .to_string();
+                log.lock().unwrap().push(line);
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        (PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() }, seen)
+    }
+
+    #[tokio::test]
+    async fn entretien_d_une_bibliotheque() {
+        let (plex, seen) = fake_library().await;
+        for action in [LibraryAction::Scan, LibraryAction::Metadata, LibraryAction::Analyze, LibraryAction::EmptyTrash, LibraryAction::Delete] {
+            plex.library_action("1", action).await.unwrap();
+            // Sans numéro, « supprimer » viserait toutes les bibliothèques : rien ne part.
+            for key in ["", "1/all", "u:movie"] {
+                assert!(plex.library_action(key, action).await.is_err());
+            }
+        }
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                "GET /library/sections/1/refresh",
+                "GET /library/sections/1/refresh?force=1",
+                "PUT /library/sections/1/analyze",
+                "PUT /library/sections/1/emptyTrash",
+                "DELETE /library/sections/1"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn modifier_une_bibliotheque() {
+        let (plex, seen) = fake_library().await;
+        let s = plex.library_settings("1").await.unwrap();
+        assert_eq!((s.title.as_str(), s.folders.as_slice()), ("Films", ["/media/Films".to_owned()].as_slice()));
+        assert_eq!(s.options.iter().map(|o| (o.id.as_str(), o.value.as_str())).collect::<Vec<_>>(), [("enableCinemaTrailers", "true")]);
+        assert!(plex.library_settings("7").await.is_err());
+        let last = || seen.lock().unwrap().last().unwrap().clone();
+        // L'agent, l'analyseur et la langue sont renvoyés tels quels ; les dossiers seulement s'ils changent.
+        let same = ["/media/Films".to_owned()];
+        plex.library_edit("1", "Cinéma", &same, &HashMap::from([("enableCinemaTrailers".to_owned(), "false".to_owned())])).await.unwrap();
+        assert_eq!(last(), "PUT /library/sections/1?name=Cin%C3%A9ma&agent=tv.plex.agents.movie&scanner=Plex%20Movie&language=fr-FR&prefs%5BenableCinemaTrailers%5D=false");
+        plex.library_edit("1", "Films", &[same[0].clone(), "/media/Été".into()], &HashMap::new()).await.unwrap();
+        assert!(last().ends_with("&location=%2Fmedia%2FFilms&location=%2Fmedia%2F%C3%89t%C3%A9"), "{}", last());
+        // Les dossiers du serveur, à partir de la racine puis d'un chemin.
+        assert_eq!(plex.server_folders(None).await.unwrap(), [ServerFolder { title: "Vidéos".into(), path: "/media/Vidéos".into() }]);
+        assert_eq!(last(), "GET /services/browse?includeFiles=0");
+        plex.server_folders(Some("/media")).await.unwrap();
+        assert_eq!(last(), "GET /services/browse/L21lZGlh?includeFiles=0");
+    }
 
     /// Tableau de bord : l'appareil de chaque lecture, celui que donne Maku ou, à défaut, son système.
     #[tokio::test]

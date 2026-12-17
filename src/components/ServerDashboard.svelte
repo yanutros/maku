@@ -6,6 +6,7 @@
   import Icon from "./Icon.svelte";
   import ServerStats from "./ServerStats.svelte";
   import JellyfinOverview from "./JellyfinOverview.svelte";
+  import { device } from "../lib/device";
   import { t } from "../lib/i18n";
 
   // Tableau de bord du serveur : lectures en cours de tous les utilisateurs et entretien des bibliothèques.
@@ -14,6 +15,9 @@
   const jellyfin = nav.serverKind === "jellyfin";
   let sessions = $state<ServerSession[] | null>(null);
   let sections = $state<Section[]>([]);
+  // Ordinateur : l'entretien d'une bibliothèque est dans son menu ⋮, à gauche (LibraryMenu). Il reste ici sur téléphone
+  // et tablette, sans survol, et en mode unifié, où le menu réunit les bibliothèques de plusieurs serveurs.
+  const inDashboard = !jellyfin && (device.mobile || device.phone || nav.unified);
   let error = $state<string | null>(null);
   let timer: ReturnType<typeof setInterval> | undefined;
   /** Jaquettes qui n'ont pas pu se charger : on montre une icône à la place. */
@@ -113,7 +117,7 @@
 
   onMount(() => {
     load();
-    if (!jellyfin) api.serverSections().then((s) => (sections = s), () => {});
+    if (inDashboard) api.serverSections().then((s) => (sections = s), () => {});
     timer = setInterval(load, 3000);
     clock = setInterval(() => (now = Date.now()), 1000);
   });
@@ -182,6 +186,7 @@
 {:else}
 <ServerStats />
 
+{#if inDashboard}
 <div class="block wide">
 <h3 class="sub">{t("dashboard.libraries")}</h3>
 <div class="libs">
@@ -189,10 +194,10 @@
     <div class="lib">
       <Icon name={s.kind === "movie" ? "film" : s.kind === "artist" ? "music" : "tv"} />
       <span class="lib-name">{s.title}</span>
-      <button class="btn" onclick={() => act(() => api.scanSection(s.key), t("dashboard.scanStarted", { title: s.title }))}>
+      <button class="btn" onclick={() => act(() => api.libraryAction(s.key, "scan"), t("dashboard.scanStarted", { title: s.title }))}>
         <Icon name="search" size={16} /> {t("dashboard.scan")}
       </button>
-      <button class="btn" onclick={() => act(() => api.emptyTrash(s.key), t("dashboard.trashEmptied", { title: s.title }))} title={t("dashboard.emptyTrashHint")}>
+      <button class="btn" onclick={() => act(() => api.libraryAction(s.key, "emptyTrash"), t("dashboard.trashEmptied", { title: s.title }))} title={t("dashboard.emptyTrashHint")}>
         <Icon name="x" size={16} /> {t("dashboard.emptyTrash")}
       </button>
     </div>
@@ -200,6 +205,7 @@
 </div>
 
 </div>
+{/if}
 {/if}
 </div>
 

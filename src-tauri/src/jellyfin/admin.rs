@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{iso_ms, str_of, JellyfinServer};
-use crate::plex_admin::ServerSession;
+use crate::plex_admin::{LibraryAction, LibrarySettings, ServerFolder, ServerSession};
 
 /// Un dossier du serveur et la place sur le disque qui le porte (inconnue chez Emby et avant Jellyfin 10.11).
 #[derive(Serialize, Debug, PartialEq)]
@@ -338,6 +338,74 @@ impl JellyfinServer {
         self.admin_call(Method::POST, "/Library/Refresh", None).await.map(|_| ())
     }
 
+    /// Entretien d'une médiathèque. Pas de corbeille ni d'analyse des fichiers ici : le serveur fait les deux tout seul.
+    pub async fn library_action(&self, key: &str, action: LibraryAction) -> Result<()> {
+        if !safe_id(key) {
+            bail!(crate::i18n::tr("admin.libraryNotFound"));
+        }
+        // Métadonnées : celles qui manquent. Tout remplacer effacerait les corrections faites à la main.
+        let mode = match action {
+            LibraryAction::Scan => "Default",
+            LibraryAction::Metadata => "FullRefresh",
+            LibraryAction::Delete => {
+                let name = self.virtual_folder(key).await?.title;
+                let path = format!("/Library/VirtualFolders?name={}&refreshLibrary=true", urlencoding::encode(&name));
+                return self.admin_call(Method::DELETE, &path, None).await.map(|_| ());
+            }
+            LibraryAction::Analyze | LibraryAction::EmptyTrash => bail!(crate::i18n::tr("jellyfin.notYet")),
+        };
+        let path = format!("/Items/{key}/Refresh?Recursive=true&MetadataRefreshMode={mode}&ImageRefreshMode={mode}&ReplaceAllMetadata=false&ReplaceAllImages=false");
+        self.admin_call(Method::POST, &path, None).await.map(|_| ())
+    }
+
+    /// Nom et dossiers d'une médiathèque.
+    pub async fn virtual_folder(&self, key: &str) -> Result<LibrarySettings> {
+        let plain = |id: &str| id.replace('-', "").to_lowercase();
+        let list = self.admin_call(Method::GET, "/Library/VirtualFolders", None).await?;
+        let found = list.as_array().into_iter().flatten().find(|f| f["ItemId"].as_str().is_some_and(|id| plain(id) == plain(key)));
+        let f = found.ok_or_else(|| anyhow!(crate::i18n::tr("admin.libraryNotFound")))?;
+        let name = str_of(&f["Name"]).ok_or_else(|| anyhow!(crate::i18n::tr("admin.libraryNotFound")))?;
+        Ok(LibrarySettings {
+            title: name,
+            folders: f["Locations"].as_array().into_iter().flatten().filter_map(str_of).collect(),
+            options: Vec::new(),
+        })
+    }
+
+    /// Change le nom et les dossiers d'une médiathèque (Jellyfin). Les dossiers d'abord : le nom sert d'adresse.
+    pub async fn library_edit(&self, key: &str, title: &str, folders: &[String]) -> Result<()> {
+        let old = self.virtual_folder(key).await?;
+        let name = urlencoding::encode(&old.title).into_owned();
+        for path in folders.iter().filter(|f| !old.folders.contains(f)) {
+            let body = serde_json::json!({ "Name": old.title, "PathInfo": { "Path": path } });
+            self.admin_call(Method::POST, "/Library/VirtualFolders/Paths?refreshLibrary=true", Some(&body)).await?;
+        }
+        for path in old.folders.iter().filter(|f| !folders.contains(f)) {
+            let path = format!("/Library/VirtualFolders/Paths?name={name}&path={}&refreshLibrary=true", urlencoding::encode(path));
+            self.admin_call(Method::DELETE, &path, None).await?;
+        }
+        if title != old.title {
+            let path = format!("/Library/VirtualFolders/Name?name={name}&newName={}&refreshLibrary=true", urlencoding::encode(title));
+            self.admin_call(Method::POST, &path, None).await?;
+        }
+        Ok(())
+    }
+
+    /// Dossiers du serveur : ceux de `path`, ou ses disques.
+    pub async fn server_folders(&self, path: Option<&str>) -> Result<Vec<ServerFolder>> {
+        let path = match path {
+            Some(p) => format!("/Environment/DirectoryContents?path={}&includeFiles=false&includeDirectories=true", urlencoding::encode(p)),
+            None => "/Environment/Drives".into(),
+        };
+        let list = self.admin_call(Method::GET, &path, None).await?;
+        Ok(list
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| Some(ServerFolder { title: str_of(&f["Name"])?, path: str_of(&f["Path"])? }))
+            .collect())
+    }
+
     pub async fn restart_server(&self) -> Result<()> {
         self.admin_call(Method::POST, "/System/Restart", None).await.map(|_| ())
     }
@@ -639,6 +707,50 @@ mod tests {
         server.restart_server().await.unwrap();
         server.shutdown_server().await.unwrap();
         assert_eq!(requests(&seen), ["POST /Library/Refresh", "POST /System/Restart", "POST /System/Shutdown"]);
+    }
+
+    #[tokio::test]
+    async fn entretien_et_modification_d_une_mediatheque() {
+        let folders = serde_json::json!([
+            { "Name": "Séries", "ItemId": "b2", "Locations": [] },
+            { "Name": "Films & docs", "ItemId": "A1", "Locations": ["/media/a", "/media/b"] }
+        ]);
+        let dirs = serde_json::json!([{ "Name": "Films", "Path": "/media/Films", "Type": "Directory" }]);
+        let (server, seen) = fake(vec![
+            ("/Items/", 204, Value::Null),
+            ("/Library/VirtualFolders", 200, folders),
+            ("/Library/VirtualFolders?", 204, Value::Null),
+            ("/Library/VirtualFolders/", 204, Value::Null),
+            ("/Environment/", 200, dirs),
+        ])
+        .await;
+        server.library_action("a1", LibraryAction::Scan).await.unwrap();
+        server.library_action("a1", LibraryAction::Metadata).await.unwrap();
+        server.library_action("a1", LibraryAction::Delete).await.unwrap();
+        for refused in ["", "a1/../b2", "zz"] {
+            assert!(server.library_action(refused, LibraryAction::Delete).await.is_err());
+        }
+        // Ce qui n'est pas un identifiant n'entre pas dans l'adresse.
+        assert!(server.library_action("a1/../b2", LibraryAction::Scan).await.is_err());
+        assert!(server.library_action("a1", LibraryAction::EmptyTrash).await.is_err());
+        server.library_edit("a1", "Cinéma", &["/media/b".into(), "/media/c".into()]).await.unwrap();
+        assert_eq!(server.server_folders(None).await.unwrap()[0].path, "/media/Films");
+        server.server_folders(Some("/media")).await.unwrap();
+        let sent: Vec<String> = requests(&seen).into_iter().filter(|l| l != "GET /Library/VirtualFolders").collect();
+        let refresh = |mode: &str| format!("POST /Items/a1/Refresh?Recursive=true&MetadataRefreshMode={mode}&ImageRefreshMode={mode}&ReplaceAllMetadata=false&ReplaceAllImages=false");
+        assert_eq!(
+            sent,
+            [
+                refresh("Default").as_str(),
+                refresh("FullRefresh").as_str(),
+                "DELETE /Library/VirtualFolders?name=Films%20%26%20docs&refreshLibrary=true",
+                "POST /Library/VirtualFolders/Paths?refreshLibrary=true",
+                "DELETE /Library/VirtualFolders/Paths?name=Films%20%26%20docs&path=%2Fmedia%2Fa&refreshLibrary=true",
+                "POST /Library/VirtualFolders/Name?name=Films%20%26%20docs&newName=Cin%C3%A9ma&refreshLibrary=true",
+                "GET /Environment/Drives",
+                "GET /Environment/DirectoryContents?path=%2Fmedia&includeFiles=false&includeDirectories=true"
+            ]
+        );
     }
 
     #[tokio::test]

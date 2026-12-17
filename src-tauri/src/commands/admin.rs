@@ -168,14 +168,55 @@ pub async fn plex_sessions(state: State<'_, AppState>) -> CmdResult<Vec<ServerSe
     Ok(state.admin_plex().await?.sessions().await?)
 }
 
-#[tauri::command]
-pub async fn plex_scan_section(state: State<'_, AppState>, key: String) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.scan_section(&key).await?)
+// ---------- Une bibliothèque du serveur en cours (menu ⋮) ----------
+
+/// Emby ne documente pas comment nommer la médiathèque à supprimer ni à modifier : rien ne lui est envoyé au hasard.
+fn not_on_emby(state: &AppState) -> anyhow::Result<()> {
+    if state.cfg().server.is_some_and(|s| s.is_emby()) {
+        return Err(anyhow!(crate::i18n::tr("admin.libraryOnEmby")));
+    }
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn plex_empty_trash(state: State<'_, AppState>, key: String) -> CmdResult<()> {
-    Ok(state.admin_plex().await?.empty_trash(&key).await?)
+pub async fn library_action(state: State<'_, AppState>, key: String, action: plex_admin::LibraryAction) -> CmdResult<()> {
+    if on_jellyfin(&state) {
+        if action == plex_admin::LibraryAction::Delete {
+            not_on_emby(&state)?;
+        }
+        return Ok(state.admin_jellyfin().await?.library_action(&key, action).await?);
+    }
+    Ok(state.admin_plex().await?.library_action(&key, action).await?)
+}
+
+#[tauri::command]
+pub async fn library_settings(state: State<'_, AppState>, key: String) -> CmdResult<plex_admin::LibrarySettings> {
+    if on_jellyfin(&state) {
+        return Ok(state.admin_jellyfin().await?.virtual_folder(&key).await?);
+    }
+    Ok(state.admin_plex().await?.library_settings(&key).await?)
+}
+
+#[tauri::command]
+pub async fn library_edit(state: State<'_, AppState>, key: String, title: String, folders: Vec<String>, options: HashMap<String, String>) -> CmdResult<()> {
+    let title = title.trim();
+    if title.is_empty() || folders.is_empty() {
+        return Err(anyhow!(crate::i18n::tr("admin.libraryIncomplete")).into());
+    }
+    if on_jellyfin(&state) {
+        not_on_emby(&state)?;
+        return Ok(state.admin_jellyfin().await?.library_edit(&key, title, &folders).await?);
+    }
+    Ok(state.admin_plex().await?.library_edit(&key, title, &folders, &options).await?)
+}
+
+/// Dossiers du serveur, pour en ajouter un à une bibliothèque.
+#[tauri::command]
+pub async fn server_folders(state: State<'_, AppState>, path: Option<String>) -> CmdResult<Vec<plex_admin::ServerFolder>> {
+    if on_jellyfin(&state) {
+        return Ok(state.admin_jellyfin().await?.server_folders(path.as_deref()).await?);
+    }
+    Ok(state.admin_plex().await?.server_folders(path.as_deref()).await?)
 }
 
 /// Débit du serveur (administrateur) : `timespan` 6 secondes, 4 heures, 3 jours, 2 semaines ; depuis `since`.

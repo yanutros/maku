@@ -47,6 +47,8 @@
     "serverReplied": "Le serveur Plex a répondu {{status}}",
     "notFound": "Élément {{id}} introuvable",
     "notEditable": "Ce type d'élément ne se modifie pas",
+    "libraryIncomplete": "Il faut un nom et au moins un dossier.",
+    "libraryOnEmby": "Cette action se fait dans l'interface d'Emby.",
     "libraryNotFound": "Bibliothèque introuvable pour cet élément",
     "episodeLine": "S{{season}} · E{{episode}} — {{title}}",
     "fields": {

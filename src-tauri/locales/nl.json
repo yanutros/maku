@@ -47,6 +47,8 @@
     "serverReplied": "De Plex-server antwoordde {{status}}",
     "notFound": "Item {{id}} niet gevonden",
     "notEditable": "Dit type item kan niet worden bewerkt",
+    "libraryIncomplete": "Een naam en minstens één map zijn nodig.",
+    "libraryOnEmby": "Dit kan alleen in de interface van Emby.",
     "libraryNotFound": "Bibliotheek niet gevonden voor dit item",
     "episodeLine": "S{{season}} · E{{episode}} — {{title}}",
     "fields": {

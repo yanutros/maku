@@ -840,7 +840,8 @@ function handle(cmd: string, a: Args): unknown {
         serverName: "Maison",
         serverRoute: "https · plex.direct, IP publique, port 32400",
         serverId: plugin ? "jellyfin:demo" : "plex:demo",
-        ...(plugin ? { serverKind: "jellyfin" } : {}),
+        serverKind: plugin ? "jellyfin" : "plex",
+        serverBrand: plugin ? "Jellyfin" : "Plex",
         ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
         seerrUrl: plugin ? "http://jellyfin.local:8096/Maku/seerr" : "https://seerr.exemple.fr",
         mpvPath: null,
@@ -1051,6 +1052,23 @@ function handle(cmd: string, a: Args): unknown {
       return [{ sessionId: "demo1", user: "Hugo", userThumb: avatar("Hugo"), title: movies[3].title, subtitle: String(movies[3].year), poster: movies[3].poster, progressMs: 41 * MIN, durationMs: 112 * MIN, state: "playing", player: new URLSearchParams(location.search).has("plugin") || new URLSearchParams(location.search).has("emby") ? "TV du salon · Maku" : "TV du salon · Plex for Samsung", local: false, transcode: false, bandwidthKbps: 8200, music: false },
         { sessionId: "demo2", user: "Camille", userThumb: avatar("Camille"), title: albums[0].title, subtitle: `${albums[0].subtitle ?? ""} — ${albums[0].title}`, poster: albums[0].poster, progressMs: 95_000, durationMs: 214_000, state: "paused", player: "Téléphone Android · Pixel 8 · Maku", local: true, transcode: false, bandwidthKbps: 320, music: true },
       ];
+    case "library_action":
+      if (a.action === "delete") SECTIONS.splice(SECTIONS.findIndex((s) => s.key === a.key), 1);
+      return null;
+    case "library_settings": {
+      const plex = !new URLSearchParams(location.search).has("plugin") && !new URLSearchParams(location.search).has("emby");
+      const title = SECTIONS.find((s) => s.key === a.key)!.title;
+      const options = [
+        { id: "enableCinemaTrailers", label: "Activer les bandes-annonces", summary: "Avant le film, des bandes-annonces.", kind: "bool", value: "1", default: "1", advanced: false, group: "", options: [] },
+        { id: "collectionMode", label: "Collections", summary: "", kind: "int", value: "2", default: "2", advanced: false, group: "", options: [["0", "Désactivées"], ["2", "Afficher les collections"]] },
+      ];
+      return { title, folders: [`/media/${title}`], options: plex ? options : [] };
+    }
+    case "library_edit":
+      SECTIONS.find((s) => s.key === a.key)!.title = String(a.title);
+      return null;
+    case "server_folders":
+      return a.path ? ["Archives", "Nouveautés"].map((title) => ({ title, path: `${a.path}/${title}` })) : [{ title: "media", path: "/media" }, { title: "mnt", path: "/mnt" }];
     case "plex_prefs":
       return [
         { id: "FriendlyName", label: "Nom d'usage", summary: "Le nom du serveur sur les autres appareils du réseau.", kind: "text", value: "", default: "", advanced: false, group: "general", options: [] },

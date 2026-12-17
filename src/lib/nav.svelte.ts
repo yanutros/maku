@@ -1,4 +1,4 @@
-import type { Genre, Item, SeerrMedia } from "./api";
+import type { Genre, Item, Section, SeerrMedia } from "./api";
 import { reveal } from "./spatial";
 import { device } from "./device";
 import { t } from "./i18n";
@@ -72,6 +72,12 @@ export const nav = $state({
   closePlayerMenu: null as (() => void) | null,
   /** Menu « ⋮ » ouvert sur une jaquette, à la position du clic. */
   menu: null as { item: Item; x: number; y: number; here?: boolean } | null,
+  /** Ordinateur : menu « ⋮ » d'une bibliothèque du menu latéral, et ses fenêtres (confirmation, « Modifier… »). */
+  libraryMenu: null as { section: Section; x: number; y: number } | null,
+  libraryConfirm: null as { section: Section; action: "metadata" | "emptyTrash" | "delete" } | null,
+  libraryEditing: null as Section | null,
+  /** Relit les bibliothèques du menu (donné par App.svelte) ; celles du serveur, ou null s'il ne répond pas. */
+  refreshSections: null as (() => Promise<Section[] | null>) | null,
   /** Téléviseur : menu d'un titre (appui long sur OK ou touche Menu), en panneau à droite. */
   tvMenu: null as { item: Item } | null,
   /** Élément Plex dont la fenêtre de modification est ouverte. */
@@ -112,6 +118,8 @@ export const nav = $state({
   infoFor: null as Item | null,
   /** Serveur connecté : Plex note de 1 à 5 étoiles, Jellyfin et Emby seulement « J'aime ». */
   serverKind: "plex" as "plex" | "jellyfin",
+  /** « Plex », « Jellyfin » ou « Emby ». */
+  serverBrand: "Plex",
   /** Mode unifié : les titres viennent de tous les serveurs de l'utilisateur (lib/unified.ts). */
   unified: false,
   /** Identité du serveur en cours (vide tant qu'elle n'est pas connue). */

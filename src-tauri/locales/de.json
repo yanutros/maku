@@ -47,6 +47,8 @@
     "serverReplied": "Der Plex-Server hat mit {{status}} geantwortet",
     "notFound": "Element {{id}} nicht gefunden",
     "notEditable": "Diese Art von Element kann nicht bearbeitet werden",
+    "libraryIncomplete": "Ein Name und mindestens ein Ordner sind nötig.",
+    "libraryOnEmby": "Das geht nur in der Oberfläche von Emby.",
     "libraryNotFound": "Mediathek für dieses Element nicht gefunden",
     "episodeLine": "S{{season}} · E{{episode}} – {{title}}",
     "fields": {

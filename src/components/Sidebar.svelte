@@ -41,6 +41,14 @@
     return v.name === name && (key === undefined || (v.name === "section" && v.key === key));
   }
 
+  // Ordinateur : le bouton ⋮ d'une bibliothèque, au survol (ou au clavier) ; clic droit, menu replié compris.
+  const pc = !device.phone && !device.tv && !device.mobile;
+  function openMenu(e: MouseEvent, section: Section) {
+    e.preventDefault();
+    const { left, bottom } = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    nav.libraryMenu = { section, ...(e.type === "click" ? { x: left, y: bottom + 4 } : { x: e.clientX, y: e.clientY }) };
+  }
+
   function open(view: View) {
     goTop(view);
   }
@@ -87,6 +95,25 @@
     saveSidebar();
   }
 </script>
+
+{#snippet library(s: Section, sub: boolean)}
+  <div class="library" class:open={nav.libraryMenu?.section.key === s.key} role="presentation" oncontextmenu={pc ? (e) => openMenu(e, s) : undefined}>
+    <button
+      class="item"
+      class:sub
+      class:active={isActive("section", s.key)}
+      aria-current={isActive("section", s.key) ? "page" : undefined}
+      onclick={() => open({ name: "section", key: s.key, title: s.title, kind: s.kind })}
+      title={s.title}
+    >
+      <Icon name={icon(s.kind)} />
+      <span class="label">{s.title}</span>
+    </button>
+    {#if pc && !sidebar.collapsed}
+      <button class="dots" onclick={(e) => openMenu(e, s)} aria-haspopup="menu" aria-label={t("libraryMenu.open", { title: s.title })} title={t("libraryMenu.actions")}><Icon name="more" size={16} /></button>
+    {/if}
+  </div>
+{/snippet}
 
 <!-- Sur téléviseur, le menu reste replié et ne se déplie que lorsqu'on y entre (sauf en barre simplifiée). -->
 <aside
@@ -136,15 +163,16 @@
     {/if}
 
     {#if sections.length}
-      <div class="group">
+      <div class="group" class:libraries={!sidebar.collapsed && !device.tv}>
         <span>{t("sidebar.libraries")}</span>
-        {#if !sidebar.collapsed && !device.tv}
+        <!-- Ordinateur : « Réorganiser » est dans le menu ⋮ ; seule la coche « Terminer » s'affiche, pendant le rangement. -->
+        {#if !sidebar.collapsed && !device.tv && (!pc || sidebar.editing)}
           <button
             class="customize"
             class:on={sidebar.editing}
             onclick={() => (sidebar.editing = !sidebar.editing)}
             title={sidebar.editing ? t("sidebar.done") : t("sidebar.reorder")}
-            aria-label={t("sidebar.reorder")}
+            aria-label={sidebar.editing ? t("sidebar.done") : t("sidebar.reorder")}
           >
             <Icon name={sidebar.editing ? "check" : "edit"} size={13} />
           </button>
@@ -177,18 +205,7 @@
           </div>
         {/each}
       {:else}
-        {#each shown as s (s.key)}
-          <button
-            class="item"
-            class:active={isActive("section", s.key)}
-            aria-current={isActive("section", s.key) ? "page" : undefined}
-            onclick={() => open({ name: "section", key: s.key, title: s.title, kind: s.kind })}
-            title={s.title}
-          >
-            <Icon name={icon(s.kind)} />
-            <span class="label">{s.title}</span>
-          </button>
-        {/each}
+        {#each shown as s (s.key)}{@render library(s, false)}{/each}
 
         {#if hidden.length}
           <button class="item more" onclick={() => (sidebar.showHidden = !sidebar.showHidden)} title={t("sidebar.more")}>
@@ -196,18 +213,7 @@
             <span class="label">{t("sidebar.moreCount", { n: hidden.length })}</span>
           </button>
           {#if sidebar.showHidden}
-            {#each hidden as s (s.key)}
-              <button
-                class="item sub"
-                class:active={isActive("section", s.key)}
-            aria-current={isActive("section", s.key) ? "page" : undefined}
-                onclick={() => open({ name: "section", key: s.key, title: s.title, kind: s.kind })}
-                title={s.title}
-              >
-                <Icon name={icon(s.kind)} />
-                <span class="label">{s.title}</span>
-              </button>
-            {/each}
+            {#each hidden as s (s.key)}{@render library(s, true)}{/each}
           {/if}
         {/if}
       {/if}
@@ -469,6 +475,46 @@
     padding-left: 24px;
   }
 
+  .library {
+    position: relative;
+  }
+
+  /* Au survol, le bouton ⋮ prend la place de la fin d'un nom trop long, au lieu de le couvrir. */
+  .dots {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-dim);
+    opacity: 0;
+    transform: translateY(-50%);
+  }
+
+  .library:hover .dots,
+  .library.open .dots,
+  .dots:focus-visible {
+    opacity: 1;
+  }
+
+  .dots:hover,
+  .library.open .dots {
+    background: #ffffff1a;
+    color: var(--text);
+  }
+
+  .library:has(.dots):hover .item,
+  .library.open:has(.dots) .item,
+  .library:has(.dots:focus-visible) .item {
+    padding-right: 38px;
+  }
+
   .label {
     flex: 1;
     min-width: 0;
@@ -492,6 +538,11 @@
     text-transform: uppercase;
     letter-spacing: 0.09em;
     color: var(--text-faint);
+  }
+
+  /* La hauteur de la coche « Terminer » : le menu ne bouge pas quand elle apparaît. */
+  .libraries > span {
+    line-height: 24px;
   }
 
   .customize {

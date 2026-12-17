@@ -682,6 +682,8 @@ export interface ImageChoice {
   provider: string | null;
 }
 
+export type LibraryAction = "scan" | "metadata" | "analyze" | "emptyTrash" | "delete";
+
 export interface Pref {
   id: string;
   label: string;
@@ -934,8 +936,12 @@ export const api = {
   /** Lectures par compte et par type : `timespan` 3 jours, 2 semaines, 1 mois. */
   mediaStats: (timespan: number, since: number) => invoke<MediaStats>("plex_media_stats", { timespan, since }),
   history: (since: number) => invoke<PlayHistory>("plex_history", { since }),
-  scanSection: (key: string) => invoke<void>("plex_scan_section", { key }),
-  emptyTrash: (key: string) => invoke<void>("plex_empty_trash", { key }),
+  // Une bibliothèque du serveur en cours (administrateur) : entretien, nom, dossiers et réglages.
+  libraryAction: (key: string, action: LibraryAction) => invoke<void>("library_action", { key, action }),
+  librarySettings: (key: string) => invoke<{ title: string; folders: string[]; options: Pref[] }>("library_settings", { key }),
+  libraryEdit: (key: string, title: string, folders: string[], options: Record<string, string>) => invoke<void>("library_edit", { key, title, folders, options }),
+  /** Dossiers du serveur : ceux de `path`, ou ses disques et dossiers de départ. */
+  serverFolders: (path: string | null) => invoke<{ title: string; path: string }[]>("server_folders", { path }),
   // Jellyfin et Emby (administrateur du serveur) : tableau de bord, tâches planifiées.
   serverOverview: () => invoke<ServerOverview>("jellyfin_server_overview"),
   serverActivity: () => invoke<{ recent: ActivityEntry[]; alerts: ActivityEntry[] }>("jellyfin_activity"),

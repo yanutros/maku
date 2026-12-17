@@ -42,6 +42,9 @@
   import Wordmark from "./components/Wordmark.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import CardMenu from "./components/CardMenu.svelte";
+  import LibraryMenu from "./components/LibraryMenu.svelte";
+  import LibraryConfirm from "./components/LibraryConfirm.svelte";
+  import LibraryEdit from "./components/LibraryEdit.svelte";
   import TvMenu from "./components/TvMenu.svelte";
   import EditDialog from "./components/EditDialog.svelte";
   import FixMatchDialog from "./components/FixMatchDialog.svelte";
@@ -128,6 +131,7 @@
     session = await api.session();
     setServerRoute(session.serverRoute);
     nav.serverKind = session.serverKind;
+    nav.serverBrand = session.serverBrand;
     nav.unified = !!session.unified;
     // Autre serveur que celui d'avant : ce qui était gardé en mémoire pour l'ancien est oublié.
     const serverId = session.serverId ?? "";
@@ -219,6 +223,15 @@
     void checker.check(reason, confirmed);
   }
 
+  /** Relit les bibliothèques du serveur ; celles de Kavita ne bougent pas. */
+  async function refreshSections() {
+    const books = sections.filter((s) => s.kind === "book");
+    const next = await api.sections().catch(() => null);
+    if (next) sections = [...next, ...books];
+    return next;
+  }
+  nav.refreshSections = refreshSections;
+
   /**
    * Mode unifié : un serveur est revenu, a changé d'adresse, ou sa bibliothèque est arrivée après les autres. Les listes
    * sont relues, là où l'on en est ; une fiche ouverte ou une lecture ne sont pas dérangées.
@@ -226,9 +239,7 @@
   async function unifiedChanged() {
     if (!session?.unified) return;
     if (!sections.length) return refresh();
-    const books = sections.filter((s) => s.kind === "book");
-    const next = await api.sections().catch(() => null);
-    if (next) sections = [...next, ...books];
+    await refreshSections();
     if (["home", "section"].includes(nav.view.name) && !bookLibrary && !watching && !nav.menu && !nav.tvMenu) reload();
   }
 
@@ -272,6 +283,7 @@
     else if (nav.trailer) nav.trailer = null;
     else if (nav.tvMenu) nav.tvMenu = null;
     else if (nav.menu) nav.menu = null;
+    else if (nav.libraryMenu) nav.libraryMenu = null;
     else if (nav.editing) nav.editing = null;
     else if (nav.matching) nav.matching = null;
     else if (nav.requesting) nav.requesting = null;
@@ -520,6 +532,15 @@
 {/if}
 {#if nav.menu}
   <CardMenu />
+{/if}
+{#if nav.libraryMenu}
+  <LibraryMenu />
+{/if}
+{#if nav.libraryConfirm}
+  <LibraryConfirm />
+{/if}
+{#if nav.libraryEditing}
+  <LibraryEdit />
 {/if}
 
 {#if nav.editing}

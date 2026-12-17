@@ -19,10 +19,10 @@ test("les bibliothèques Kavita rejoignent les autres, sauf au téléviseur", as
   const menu = appareil(info) === "telephone" ? null : page.getByRole("navigation");
   if (appareil(info) === "tv") {
     await expect(page.getByRole("button", { name: "Films" }).first()).toBeAttached();
-    await expect(page.getByRole("button", { name: "Mangas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Mangas", exact: true })).toHaveCount(0);
   } else if (menu) {
-    await expect(menu.getByRole("button", { name: "Mangas" })).toBeVisible();
-    await expect(menu.getByRole("button", { name: "Romans" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Mangas", exact: true })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Romans", exact: true })).toBeVisible();
   }
   // Pas de rangée Kavita sur l'accueil : elles ont leur propre page.
   await expect(page.getByRole("heading", { name: /Mangas/ })).toHaveCount(0);
@@ -349,7 +349,7 @@ test("Maku Server : Administration › Livres, ouvrir puis retirer des biblioth�
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavitarelay&admin");
   // Les bibliothèques du compte arrivent sans rien régler.
-  if (appareil(info) !== "telephone") await expect(page.getByRole("navigation").getByRole("button", { name: "Mangas" })).toBeVisible();
+  if (appareil(info) !== "telephone") await expect(page.getByRole("navigation").getByRole("button", { name: "Mangas", exact: true })).toBeVisible();
   // Admin › Livres : dans le menu sur ordinateur, sous les bibliothèques au téléphone.
   if (appareil(info) === "telephone") {
     await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();

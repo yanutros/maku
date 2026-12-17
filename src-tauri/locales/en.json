@@ -47,6 +47,8 @@
     "serverReplied": "The Plex server responded {{status}}",
     "notFound": "Item {{id}} not found",
     "notEditable": "This type of item can't be edited",
+    "libraryIncomplete": "A name and at least one folder are required.",
+    "libraryOnEmby": "This has to be done in Emby's own interface.",
     "libraryNotFound": "Library not found for this item",
     "episodeLine": "S{{season}} · E{{episode}} — {{title}}",
     "fields": {
