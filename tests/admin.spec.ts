@@ -73,7 +73,7 @@ test("admin : tableau de bord — arrêter une lecture avec un message, débit, 
   await expect(page.locator(".legend").first()).toContainText("Distant");
   await expect(page.locator(".user").first()).toContainText("Camille");
   await expect(page.getByRole("heading", { name: "Historique de lecture" })).toBeVisible();
-  await expect(page.locator(".most-col")).toHaveCount(3);
+  await expect(page.locator(".band")).toHaveCount(3);
   await page.screenshot({ path: "test-results/dashboard-admin.png", fullPage: true });
 });
 

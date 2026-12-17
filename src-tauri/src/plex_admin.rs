@@ -306,6 +306,7 @@ pub struct TopTitle {
     pub rating_key: String,
     pub title: String,
     pub poster: Option<String>,
+    pub backdrop: Option<String>,
     pub plays: u64,
     pub users: u64,
 }
@@ -440,7 +441,8 @@ impl PlexServer {
             .map(|m| TopTitle {
                 rating_key: text(&m["ratingKey"]),
                 title: text(&m["title"]),
-                poster: m["thumb"].as_str().filter(|p| p.starts_with('/')).map(|p| self.image(p, 120, 180)),
+                poster: m["thumb"].as_str().filter(|p| p.starts_with('/')).map(|p| self.image(p, 400, 600)),
+                backdrop: m["art"].as_str().filter(|p| p.starts_with('/')).map(|p| self.image(p, 1600, 900)),
                 plays: m["globalViewCount"].as_u64().unwrap_or(0),
                 users: m["userCount"].as_u64().unwrap_or(0),
             })
@@ -1007,7 +1009,7 @@ mod tests {
                 let n = s.read(&mut buf).await.unwrap_or(0);
                 let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
                 let body = if line.contains("/library/all/top") {
-                    serde_json::json!({ "MediaContainer": { "Metadata": [{ "ratingKey": "9", "title": "Marées", "thumb": "/library/metadata/9/thumb/1", "globalViewCount": 12, "userCount": 3 }] } })
+                    serde_json::json!({ "MediaContainer": { "Metadata": [{ "ratingKey": "9", "title": "Marées", "thumb": "/library/metadata/9/thumb/1", "art": "/library/metadata/9/art/1", "globalViewCount": 12, "userCount": 3 }] } })
                 } else if line.contains("/statistics/resources") {
                     serde_json::json!({ "MediaContainer": { "StatisticsResources": [
                         { "at": 20, "hostCpuUtilization": 30.5, "processCpuUtilization": 4.25, "hostMemoryUtilization": 56.0, "processMemoryUtilization": 0.7 },
@@ -1093,6 +1095,7 @@ mod tests {
 
         let top = plex.top_titles(2, 0, Some(1)).await.unwrap();
         assert_eq!((top[0].rating_key.as_str(), top[0].plays, top[0].users, top[0].poster.is_some()), ("9", 12, 3, true));
+        assert!(top[0].backdrop.as_deref().is_some_and(|b| b.contains("art%2F1")), "{:?}", top[0].backdrop);
         plex.top_titles(1, 7, None).await.unwrap();
         assert_eq!(std::mem::take(&mut *seen.lock().unwrap()), ["GET /library/all/top?type=2&viewedAt%3E=0&accountID=1&limit=6", "GET /library/all/top?type=1&viewedAt%3E=7&limit=6"]);
 

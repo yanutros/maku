@@ -756,6 +756,7 @@ export interface TopTitle {
   ratingKey: string;
   title: string;
   poster: string | null;
+  backdrop: string | null;
   plays: number;
   users: number;
 }

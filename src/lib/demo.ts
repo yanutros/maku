@@ -1138,7 +1138,7 @@ function handle(cmd: string, a: Args): unknown {
         .map((m) => ({ m, mine: list.filter((e) => e.ratingKey === m.ratingKey || e.owner === m.ratingKey) }))
         .filter(({ mine }) => mine.length)
         // Le deuxième film : un compteur plus grand que l'historique, comme le donne parfois Plex.
-        .map(({ m, mine }) => ({ ratingKey: m.ratingKey, title: m.title, poster: m.poster, plays: mine.length + (m === movies[1] ? 3 : 0), users: new Set(mine.map((e) => e.accountId)).size }))
+        .map(({ m, mine }) => ({ ratingKey: m.ratingKey, title: m.title, poster: m === artists[2] ? null : m.poster, backdrop: m.backdrop, plays: mine.length + (m === movies[1] ? 3 : 0), users: new Set(mine.map((e) => e.accountId)).size }))
         .sort((x, y) => y.plays - x.plays)
         .slice(0, 6);
     }

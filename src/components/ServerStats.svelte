@@ -16,6 +16,7 @@
   import { PERIODS, periodOptions, since } from "../lib/periods";
   import LineChart from "./LineChart.svelte";
   import { locale, t } from "../lib/i18n";
+  import TopBand from "./TopBand.svelte";
   import TrackSelect from "./TrackSelect.svelte";
   import Icon from "./Icon.svelte";
 
@@ -183,9 +184,9 @@
 
   // ---------------- Les plus lus ----------------
   const COLUMNS = [
-    { id: "movie", plex: 1, label: t("dashboard.movies") },
-    { id: "show", plex: 2, label: t("dashboard.tv") },
-    { id: "artist", plex: 8, label: t("dashboard.artists") },
+    { id: "movie", plex: 1, color: KINDS[0].color, label: t("dashboard.movies") },
+    { id: "show", plex: 2, color: KINDS[1].color, label: t("dashboard.tv") },
+    { id: "artist", plex: 8, color: KINDS[2].color, label: t("dashboard.artists") },
   ];
   let most = $state<TopTitle[][] | null>(null);
   let mostError = $state<string | null>(null);
@@ -421,24 +422,16 @@
   {:else}
     <div class="most">
       {#each COLUMNS as col, c (col.id)}
-        <div class="most-col">
-          <h4>{col.label}</h4>
-          {#each most[c] as r (r.ratingKey)}
-            <div class="most-row">
-              <!-- Mode unifié : la clé est celle du serveur principal, pas celle du titre réuni ; pas de fiche. -->
-              <button class="most-open" disabled={nav.unified} onclick={() => go({ name: "item", ratingKey: r.ratingKey })} aria-label={r.title} title={r.title}>
-                <span class="most-img" class:round={col.id === "artist"}>{#if r.poster}<img src={r.poster} alt="" loading="lazy" />{/if}</span>
-              </button>
-              <span class="most-text">
-                <span class="strong" title={r.title}>{r.title}</span>
-                <button class="link plays" title={t("dashboard.seePlays")} onclick={() => openPlays(col.id, r)}>{t("dashboard.plays", { count: r.plays })}</button>
-                <span class="muted small">{t("dashboard.users", { count: r.users })}</span>
-              </span>
-            </div>
-          {:else}
-            <p class="muted small">{t("dashboard.noData")}</p>
-          {/each}
-        </div>
+        <!-- Mode unifié : la clé est celle du serveur principal, pas celle du titre réuni ; pas de fiche. -->
+        <TopBand
+          label={col.label}
+          color={col.color}
+          titles={most[c]}
+          round={col.id === "artist"}
+          canOpen={!nav.unified}
+          onopen={(r) => go({ name: "item", ratingKey: r.ratingKey })}
+          onplays={(r) => openPlays(col.id, r)}
+        />
       {/each}
     </div>
   {/if}
@@ -593,19 +586,6 @@
     text-decoration: underline;
   }
 
-  .plays {
-    justify-self: start;
-    font-size: 12px;
-  }
-
-  .most-open {
-    flex: none;
-    padding: 0;
-    border: none;
-    border-radius: 6px;
-    background: none;
-  }
-
   .who {
     display: grid;
     flex: 1;
@@ -677,59 +657,6 @@
 
   .most {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 16px;
-  }
-
-  .most-col {
-    overflow: hidden;
-    border-radius: 14px;
-    background: #ffffff08;
-  }
-
-  .most-col h4 {
-    margin: 0;
-    padding: 14px;
-    border-bottom: 1px solid var(--border);
-    font-size: 14px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .most-col > .small {
-    padding: 0 14px;
-  }
-
-  .most-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 14px;
-  }
-
-  .most-img {
-    display: block;
-    width: 40px;
-    height: 60px;
-    flex: none;
-    overflow: hidden;
-    border-radius: 6px;
-    background: #ffffff10;
-  }
-
-  .most-img.round {
-    height: 40px;
-    border-radius: 50%;
-  }
-
-  .most-img img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .most-text {
-    display: grid;
-    min-width: 0;
   }
 </style>

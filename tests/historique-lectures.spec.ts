@@ -23,12 +23,12 @@ test("périodes : 7, 30 et 90 jours, 12 mois et depuis le début, partout", asyn
     await expect(periode(page, titre).locator("option")).toHaveText(["7 derniers jours", "30 derniers jours", "90 derniers jours", "12 derniers mois", "Depuis le début"]);
   }
   // Les plus lus suivent la période et l'utilisateur.
-  const artiste = bloc(page, "Les plus lus").locator(".most-col").nth(2).locator(".plays").first();
+  const artiste = bloc(page, "Les plus lus").locator(".band").nth(2).locator(".plays").first();
   await expect(artiste).toHaveText("6 lectures");
   await periode(page, "Les plus lus").selectOption({ label: "Depuis le début" });
   await expect(artiste).toHaveText("90 lectures");
   await bloc(page, "Les plus lus").getByRole("combobox").first().selectOption({ label: "Hugo" });
-  await expect(bloc(page, "Les plus lus").locator(".most-col").nth(2)).toContainText("Rien sur cette période");
+  await expect(bloc(page, "Les plus lus").locator(".band").nth(2)).toContainText("Rien sur cette période");
 });
 
 test("processeur et mémoire du serveur ; historique par type de média", async ({ page }, info) => {
@@ -87,8 +87,8 @@ test("historique complet : la suite arrive en descendant", async ({ page }, info
 
 test("un titre : le nombre de lectures ouvre leur détail, l'affiche ouvre la fiche", async ({ page }, info) => {
   await tableauDeBord(page, info);
-  const films = bloc(page, "Les plus lus").locator(".most-col").first().locator(".most-row");
-  const titre = (await films.nth(0).locator(".strong").textContent())!;
+  const films = bloc(page, "Les plus lus").locator(".band").first().locator(".rank");
+  const titre = (await films.nth(0).locator(".title").textContent())!;
   const compte = async (n: number) => parseInt((await films.nth(n).locator(".plays").textContent())!);
   // Le compteur de Plex dépasse parfois son historique : c'est dit, au lieu de laisser croire à un oubli.
   const annonce = await compte(0);
@@ -103,7 +103,7 @@ test("un titre : le nombre de lectures ouvre leur détail, l'affiche ouvre la fi
   await expect(lignes(page).first()).toBeVisible();
   await expect(page.locator(".note")).toHaveCount(0);
   await page.goBack();
-  await films.nth(0).locator(".most-open").click();
+  await films.nth(0).locator(".open").click();
   await expect(page.locator("table")).toHaveCount(0);
   await expect(page.getByText(titre).first()).toBeVisible();
 });
@@ -154,7 +154,7 @@ test("tuiles côte à côte : même hauteur, courbes alignées", async ({ page }
   test.skip(appareil(info) !== "pc", "deux colonnes");
   await tableauDeBord(page, info);
   // Large : les trois menus tiennent à côté du titre. Plus étroit : ils passent dessous, et rien ne se décale.
-  for (const width of [1720, 1400]) {
+  for (const width of [2000, 1400]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const [a, b] of [["Débit", "Processeur"], ["Mémoire", "Historique de lecture"]]) {
       const boites = async () => {
@@ -166,6 +166,28 @@ test("tuiles côte à côte : même hauteur, courbes alignées", async ({ page }
       await expect.poll(boites).toEqual([0, 0, 0, 0, 0]);
     }
     const tete = await bloc(page, "Historique de lecture").locator(".block-head").boundingBox();
-    if (width === 1720) expect(tete!.height).toBeLessThan(60);
+    if (width === 2000) expect(tete!.height).toBeLessThan(60);
   }
+});
+
+test("les plus lus : le premier en vedette sur son image, les suivants comparés à lui", async ({ page }, info) => {
+  await tableauDeBord(page, info);
+  const films = bloc(page, "Les plus lus").locator(".band").first();
+  await films.scrollIntoViewIfNeeded();
+  await expect(films.locator(".scene img")).toBeVisible();
+  await expect(films.locator(".number")).toHaveText(["1", "2", "3", "4", "5"]);
+  const nombres = (await films.locator(".plays b").allTextContents()).map(Number);
+  expect(nombres).toEqual([...nombres].sort((a, b) => b - a));
+  // Chaque barre vaut la part du titre par rapport au premier, une fois l'entrée jouée.
+  const parts = () => films.locator(".bar").evaluateAll((l) => l.map((b) => Math.round((b.firstElementChild!.getBoundingClientRect().width / b.getBoundingClientRect().width) * 100)));
+  await expect.poll(parts).toEqual(nombres.slice(1).map((n) => Math.round((n / nombres[0]) * 100)));
+  await expect(films.locator(".rank").last()).toHaveCSS("opacity", "1");
+  // La vedette est plus grande que les autres.
+  const large = async (n: number) => (await films.locator(".open").nth(n).boundingBox())!.width;
+  expect(await large(0)).toBeGreaterThan((await large(1)) * 1.2);
+  // Un artiste sans photo garde son initiale ; rien ne dépasse de la page.
+  await expect(bloc(page, "Les plus lus").locator(".band").nth(2).locator(".initial")).toHaveText("M");
+  expect(await page.locator(".content").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // Au téléphone, les suivants défilent de côté.
+  if (appareil(info) === "telephone") expect(await films.locator(".others").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
 });
