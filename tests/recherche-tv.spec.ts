@@ -41,3 +41,26 @@ test("TV : depuis les résultats, la flèche gauche rejoint toujours le menu", a
   await touche(page, "ArrowLeft");
   expect(await dansMenu(page)).toBe(true);
 });
+
+test("TV : dans les résultats, droite s'arrête au bout de la rangée et gauche y revient, sans changer de rangée", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "télécommande");
+  await recherche(page, info);
+  const rangee = () => page.evaluate(() => [...document.querySelectorAll("[data-nav-row]")].indexOf(document.activeElement!.closest("[data-nav-row]")!));
+  // La première rangée n'a qu'un titre : droite ne la quitte pas.
+  await touche(page, "ArrowDown");
+  expect(await page.locator("[data-nav-row]").first().locator(".card").count()).toBe(1);
+  await touche(page, "ArrowRight", 2);
+  expect(await rangee()).toBe(0);
+  // Une longue rangée, jusqu'au bout, deux appuis de trop compris.
+  await touche(page, "ArrowDown", 2);
+  expect(await rangee()).toBe(2);
+  const n = await page.locator("[data-nav-row]").nth(2).locator(".card").count();
+  expect(n).toBeGreaterThan(3);
+  await touche(page, "ArrowRight", n + 1);
+  expect(await rangee()).toBe(2);
+  await expect(page.locator("[data-nav-row]").nth(2).locator(".card").last().locator(":focus")).toHaveCount(1);
+  // Gauche, depuis le seul titre de la première rangée, mène au menu.
+  await page.locator("[data-nav-row]").first().locator(".card button").first().focus();
+  await touche(page, "ArrowLeft");
+  expect(await dansMenu(page)).toBe(true);
+});

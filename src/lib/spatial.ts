@@ -223,11 +223,14 @@ function show(el: HTMLElement, first: boolean) {
   else reveal(el, { center: true });
 }
 
-/** Page en rangées : haut / bas d'une rangée à l'autre. `false` : la flèche n'est pas pour elle. */
+/**
+ * Rangées : gauche / droite restent dans la leur, sur toute page (recherche comprise) ; haut / bas d'une rangée à
+ * l'autre, dans une page en rangées. `false` : la flèche n'est pas pour elles.
+ */
 function moveInRows(current: HTMLElement, dir: Dir): boolean {
   const page = current.closest("[data-nav-rows]");
   const row = current.closest("[data-nav-row]");
-  if (!page || !row) return false;
+  if (!row) return false;
   const inRow = focusables(row);
   if (dir === "ArrowLeft" || dir === "ArrowRight") {
     // Dans la rangée ; au bord gauche, la flèche repart vers le menu (navigation ordinaire).
@@ -242,6 +245,7 @@ function moveInRows(current: HTMLElement, dir: Dir): boolean {
     }
     return dir === "ArrowRight";
   }
+  if (!page) return false;
   // Une grille (`data-nav-row="grid"`, saisons) se parcourt d'abord ligne par ligne.
   if (row.getAttribute("data-nav-row") === "grid") {
     const target = best(current.getBoundingClientRect(), dir, inRow.filter((el) => el !== current));
