@@ -123,15 +123,14 @@ for (const width of [375, 340]) {
     expect(gestes.length).toBe(4);
     expect(new Set(gestes.map((b) => b.y)).size).toBe(1);
     expect(gestes.at(-1)!.r).toBeLessThanOrEqual(boite.r);
-    // Modifier et Supprimer : l'icône seule, mais toujours nommés pour un lecteur d'écran.
-    expect(gestes.slice(2).map((b) => b.w)).toEqual([40, 40]);
+    // Refuser, Modifier et Supprimer : l'icône seule, ronde, mais toujours nommés pour un lecteur d'écran.
+    expect(gestes.slice(1).map((b) => [b.w, b.h])).toEqual([[36, 36], [36, 36], [36, 36]]);
+    await expect(carte.getByRole("button", { name: "Refuser" })).toBeVisible();
     await expect(carte.getByRole("button", { name: "Modifier" })).toBeVisible();
     await expect(carte.getByRole("button", { name: "Supprimer" })).toBeVisible();
-    expect(await carte.locator(".opt-label, .del-label").evaluateAll((els) => els.map((el) => getComputedStyle(el).display))).toEqual(["none", "none"]);
-    // Sur un téléphone étroit, Approuver et Refuser perdent leur icône pour garder de la marge.
-    expect(await carte.locator(".actions .btn").evaluateAll((els) => els.slice(0, 2).map((el) => getComputedStyle(el.querySelector("svg")!).display !== "none"))).toEqual([width > 360, width > 360]);
-    // Approuver et Refuser gardent leur texte en entier.
-    expect(await carte.locator(".actions .btn").evaluateAll((els) => els.slice(0, 2).map((el) => el.scrollWidth <= el.clientWidth))).toEqual([true, true]);
+    // Un seul bouton porte du texte, en entier.
+    expect(await carte.locator(".actions .btn").evaluateAll((els) => els.map((el) => (el.textContent ?? "").trim() !== ""))).toEqual([true, false, false, false]);
+    expect(await carte.locator(".actions .btn").first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     // L'état : une pastille dans le coin de la carte, au niveau de la première ligne, sans recouvrir le texte.
     const [etat] = await boites(carte.locator(".state"));
     const [titre] = await boites(carte.locator(".title"));
@@ -147,16 +146,28 @@ for (const width of [375, 340]) {
   });
 }
 
-test("ordinateur : une demande garde son état et ses boutons en colonne à droite", async ({ page }, info) => {
+test("ordinateur : une demande a son état et ses boutons sur une même ligne, à droite", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "ordinateur");
   await ouvrir(page, info, "demandes-admin&admin");
   const carte = page.locator(".req", { hasText: "Ondes Courtes" }).first();
   const [etat] = await boites(carte.locator(".state"));
   const gestes = await boites(carte.locator(".actions .btn"));
+  // L'état a la hauteur des boutons et la largeur de son texte, juste à leur gauche.
   expect(etat.h).toBe(36);
-  expect(gestes[0].y).toBeGreaterThanOrEqual(etat.b);
-  // « Modifier » garde son texte.
-  expect(await carte.locator(".opt-label").evaluate((el) => getComputedStyle(el).display)).not.toBe("none");
+  expect(etat.w).toBeLessThan(140);
+  expect(gestes.map((b) => b.y)).toEqual(gestes.map(() => etat.y));
+  expect(etat.r).toBeLessThanOrEqual(gestes[0].x);
+  // Fenêtre moyenne : la ligne se replie sans sortir de la carte, le titre reste lisible.
+  await page.setViewportSize({ width: 900, height: 800 });
+  const [boite] = await boites(carte);
+  const [titre] = await boites(carte.locator(".title"));
+  expect((await boites(carte.locator(".actions .btn"))).at(-1)!.r).toBeLessThanOrEqual(boite.r);
+  expect(titre.w).toBeGreaterThan(100);
+  // Un seul bouton avec du texte : les autres sont des icônes rondes, nommées en infobulle.
+  const boutons = await carte.locator(".actions .btn").evaluateAll((els) => els.map((el) => ({ texte: (el.textContent ?? "").trim(), bulle: el.getAttribute("title") ?? "", l: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height })));
+  expect(boutons.map((b) => b.texte !== "")).toEqual([true, false, false, false]);
+  expect(boutons.slice(1).map((b) => b.bulle)).toEqual(["Refuser", "Modifier", "Supprimer"]);
+  for (const b of boutons.slice(1)) expect(b.l).toBe(b.h);
 });
 
 test("téléphone : une affiche à demander n'a qu'une pastille, entière", async ({ page }, info) => {

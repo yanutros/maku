@@ -287,7 +287,7 @@
         </div>
         <div class="hero-actions">
           <button class="btn primary" onclick={continueFeatured}><Icon name="play" size={16} filled /> {t("books.continue")}</button>
-          <button class="btn" onclick={() => go({ name: "book", id: d.series.id })}>{t("books.openSeries")}</button>
+          <button class="btn round" onclick={() => go({ name: "book", id: d.series.id })} title={t("books.openSeries")} aria-label={t("books.openSeries")}><Icon name="info" size={19} /></button>
         </div>
       </div>
       <img class="hero-cover" src={d.series.cover} alt="" />

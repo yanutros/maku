@@ -70,7 +70,7 @@
       {#if next.summary}<p class="summary">{next.summary}</p>{/if}
       <div class="actions">
         <button class="btn primary" bind:this={playEl} onclick={go}><Icon name="play" size={18} filled /> {t("player.playNext")}</button>
-        <button class="btn" onclick={close}>{t("player.closeEnd")}</button>
+        <button class="btn round" onclick={close} title={t("player.closeEnd")} aria-label={t("player.closeEnd")}><Icon name="x" size={20} /></button>
       </div>
     </div>
   </div>
@@ -233,6 +233,11 @@
     height: 46px;
     padding: 0 22px;
     font-size: 15px;
+  }
+
+  .actions .btn.round {
+    width: 46px;
+    padding: 0;
   }
 
   .actions .btn:not(.primary) {

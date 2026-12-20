@@ -681,9 +681,8 @@
                tous, sinon tous sur la ligne du dessous (jamais un bouton seul à la ligne). -->
           <div class="side">
           {#if !collection && (view.kind === "movie" || view.kind === "show")}
-            <button class="btn big trailer" disabled={trailerBusy} onclick={openTrailer} title={t("item.trailer")} aria-label={t("item.trailer")}>
+            <button class="btn round big trailer" disabled={trailerBusy} onclick={openTrailer} title={t("item.trailer")} aria-label={t("item.trailer")}>
               <Icon name="film" size={18} />
-              <span class="label">{t("item.trailer")}</span>
             </button>
           {/if}
           <!-- Reprise en cours : recommencer depuis le début, avec les autres boutons ronds (après la bande-annonce). -->
@@ -694,9 +693,8 @@
           {/if}
           <!-- Collection intelligente (administrateur, sur ordinateur) : ses règles s'ouvrent dans la bibliothèque, comme dans Plex. -->
           {#if collection && view.smart && nav.admin && !device.tv && !device.mobile && !device.phone}
-            <button class="btn big" onclick={editSmart}>
+            <button class="btn round big" onclick={editSmart} title={t("item.editSmart")} aria-label={t("item.editSmart")}>
               <Icon name="sliders" size={18} />
-              {t("item.editSmart")}
             </button>
           {/if}
           <!-- Roue dentée (administrateur, sur ordinateur) : l'ordre de la collection, ou la conversion d'une intelligente. -->
@@ -1299,23 +1297,9 @@
   }
 
   :global(html.phone) .actions .btn.round.big,
-  :global(html.phone) .actions :global(.download > .btn.round),
-  :global(html.phone) .actions .trailer {
+  :global(html.phone) .actions :global(.download > .btn.round) {
     width: 44px;
     height: 44px;
-  }
-
-  :global(html.phone) .actions .trailer {
-    justify-content: center;
-    padding: 0;
-    border-color: #ffffff40;
-    border-radius: 50%;
-    background: #00000059;
-    backdrop-filter: blur(10px);
-  }
-
-  :global(html.phone) .actions .trailer .label {
-    display: none;
   }
 
   /* Marges réduites : un libellé long (« Reprendre S1 · E4 ») tient plus souvent à côté des petits boutons. */

@@ -131,14 +131,14 @@
             </button>
           {/if}
           {#if item.trailer}
-            <button class="btn big" onclick={() => openLink(item!.trailer!)}>
-              <Icon name="film" size={18} /> {t("seerr.detail.trailer")}
+            <button class="btn round big" onclick={() => openLink(item!.trailer!)} title={t("seerr.detail.trailer")} aria-label={t("seerr.detail.trailer")}>
+              <Icon name="film" size={18} />
             </button>
           {/if}
           <!-- Déjà sur le serveur, en tout ou partie : de quoi dire ce qui ne va pas. -->
           {#if nav.canReport && item.status >= 4}
-            <button class="btn big" onclick={() => reportMedia(item!)}>
-              <Icon name="alert" size={18} /> {t("issues.report")}
+            <button class="btn round big" onclick={() => reportMedia(item!)} title={t("issues.report")} aria-label={t("issues.report")}>
+              <Icon name="alert" size={18} />
             </button>
           {/if}
         </div>
@@ -341,6 +341,12 @@
   .big {
     height: 44px;
     padding: 0 20px;
+  }
+
+  /* Bande-annonce, signalement : des icônes rondes, à côté du seul bouton qui porte un texte. */
+  .btn.round.big {
+    width: 44px;
+    padding: 0;
   }
 
   .body {
@@ -583,6 +589,10 @@
 
   :global(html.phone) .actions .btn {
     flex: 1 1 auto;
+  }
+
+  :global(html.phone) .actions .btn.round {
+    flex: 0 0 auto;
   }
 
   :global(html.phone) .body {

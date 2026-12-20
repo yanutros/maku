@@ -101,7 +101,10 @@
             <Icon name="play" size={18} filled />
             {featured.viewOffsetMs ? t("common.c1.resume") : featured.playable ? t("common.c1.play") : t("hero.view")}
           </button>
-          <button class="btn" onclick={() => go({ name: "item", ratingKey: featured!.ratingKey })}>{t("common.c1.moreInfo")}</button>
+          <!-- Un seul bouton avec du texte : la fiche est une icône ronde à côté, son nom en infobulle. -->
+          <button class="btn round" onclick={() => go({ name: "item", ratingKey: featured!.ratingKey })} title={t("common.c1.moreInfo")} aria-label={t("common.c1.moreInfo")}>
+            <Icon name="info" size={20} />
+          </button>
         </div>
       </div>
     {/key}
@@ -238,6 +241,11 @@
   .actions .btn {
     height: 44px;
     padding: 0 22px;
+  }
+
+  .actions .btn.round {
+    width: 44px;
+    padding: 0;
   }
 
   .dots {

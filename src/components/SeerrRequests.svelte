@@ -150,13 +150,14 @@
             {:else}
               {#if r.status === 1}
                 <button class="btn primary" disabled={busy === r.id} onclick={() => approve(r)}><Icon name="check" size={16} /> {t("requests.approve")}</button>
-                <button class="btn" disabled={busy === r.id} onclick={() => decline(r)}><Icon name="x" size={16} /> {t("requests.decline")}</button>
-                <button class="btn" disabled={busy === r.id} onclick={() => (editing = r)} aria-label={t("requests.edit.open")} title={t("requests.edit.open")}><Icon name="edit" size={16} /> <span class="opt-label">{t("requests.edit.open")}</span></button>
+                <!-- Un seul bouton avec du texte par demande : refuser, modifier et supprimer sont des icônes rondes. -->
+                <button class="btn round" disabled={busy === r.id} onclick={() => decline(r)} aria-label={t("requests.decline")} title={t("requests.decline")}><Icon name="x" size={16} /></button>
+                <button class="btn round" disabled={busy === r.id} onclick={() => (editing = r)} aria-label={t("requests.edit.open")} title={t("requests.edit.open")}><Icon name="edit" size={16} /></button>
               {:else if r.status === 4}
                 <button class="btn primary" disabled={busy === r.id} onclick={() => retry(r)}><Icon name="restart" size={16} /> {t("requests.retry")}</button>
               {/if}
-              <button class="btn ghost-danger" disabled={busy === r.id} onclick={() => (confirming = r.id)} aria-label={t("requests.delete")} title={t("requests.delete")}>
-                <Icon name="trash" size={16} /> <span class="del-label">{t("requests.delete")}</span>
+              <button class="btn round ghost-danger" disabled={busy === r.id} onclick={() => (confirming = r.id)} aria-label={t("requests.delete")} title={t("requests.delete")}>
+                <Icon name="trash" size={16} />
               </button>
             {/if}
           </div>
@@ -343,13 +344,21 @@
     font-family: ui-monospace, Consolas, monospace;
   }
 
-  /* L'état et les boutons en une colonne de même largeur d'une carte à l'autre : l'état a la taille et la forme
-     d'un bouton, et un bouton seul (Supprimer) prend toute la largeur, juste sous l'état. */
+  /* L'état et les boutons sur une même ligne, calée à droite : l'état a la hauteur d'un bouton et la largeur de
+     son texte. */
   .side {
-    display: grid;
-    grid-template-columns: minmax(210px, auto);
-    justify-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: 8px;
+  }
+
+  /* Fenêtre moyenne : la ligne se replie (l'état au-dessus) plutôt que d'écraser le titre. */
+  @media (max-width: 1100px) {
+    .side {
+      max-width: 240px;
+    }
   }
 
   .state {
@@ -390,6 +399,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
   }
 
@@ -397,6 +407,13 @@
     flex: 1 1 auto;
     height: 36px;
     padding: 0 14px;
+  }
+
+  /* Le bouton à texte prend la place libre, à côté des icônes rondes. */
+  .actions .btn.round {
+    flex: none;
+    width: 36px;
+    padding: 0;
   }
 
   .btn.danger {
@@ -494,35 +511,13 @@
       flex-wrap: nowrap;
     }
 
-    /* Marges resserrées : Approuver et Refuser gardent leur texte entier à côté des deux icônes, même sur 340 px. */
-    .actions .btn {
-      flex: 1 1 auto;
+    .actions .btn:not(.round) {
       padding: 0 8px;
-    }
-
-    .actions .btn:has(.opt-label),
-    .actions .btn.ghost-danger {
-      flex: none;
-      width: 40px;
-      padding: 0;
-    }
-
-    .opt-label,
-    .del-label {
-      display: none;
     }
 
     .title {
       font-size: 17px;
       white-space: normal;
-    }
-  }
-
-  /* Téléphone étroit : Approuver et Refuser sans leur icône. Selon la police de l'appareil, leur texte ne tenait
-     qu'à quelques pixels près à côté des deux icônes. */
-  @media (max-width: 360px) {
-    .actions .btn:not(:has(.opt-label), .ghost-danger) :global(svg) {
-      display: none;
     }
   }
 </style>
