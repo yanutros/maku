@@ -94,3 +94,25 @@ test("Thème rond : fermée, une liste déroulante au libellé trop long reste s
   });
   expect(coupe).toBe(true);
 });
+
+test("Tableau de bord : chaque liste montre son libellé en entier", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "largeur d'ordinateur : sur téléphone, les listes rétrécissent ensemble");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await ouvrir(page, info, "vide&admin");
+  await page.locator("button.item", { hasText: "Dashboard" }).click();
+  const listes = page.locator(".block-head select");
+  await expect(listes.first()).toBeVisible();
+  // Largeur réelle contre largeur qu'il faut au libellé : « Tous les utilisateurs » était coupé par l'arrondi.
+  const manque = await listes.evaluateAll((l) =>
+    (l as HTMLSelectElement[]).map((s) => {
+      const reel = s.getBoundingClientRect().width;
+      s.style.flex = "none";
+      s.style.width = "max-content";
+      const voulu = s.getBoundingClientRect().width;
+      s.style.flex = s.style.width = "";
+      return Math.round(voulu - reel);
+    }),
+  );
+  expect(manque.length).toBeGreaterThanOrEqual(6);
+  expect(Math.max(...manque)).toBeLessThanOrEqual(0);
+});

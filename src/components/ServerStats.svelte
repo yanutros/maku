@@ -482,15 +482,16 @@
     gap: 10px;
   }
 
+  /* Chaque menu a la largeur de son libellé, lu en entier ; faute de place, ils rétrécissent ensemble. */
   .filter {
     display: flex;
-    flex: 0 1 210px;
+    flex: 0 1 auto;
     min-width: 0;
   }
 
-  /* Trois menus : plus étroits, pour tenir à côté du titre comme dans les autres tuiles. */
-  .three .filter {
-    flex-basis: 140px;
+  .filter :global(select) {
+    flex: 0 1 auto;
+    width: max-content;
   }
 
   .chart {
