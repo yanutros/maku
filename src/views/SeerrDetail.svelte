@@ -61,9 +61,13 @@
     }
   }
 
+  /** Sans doublon : TMDB cite parfois deux fois le même studio, et une liste à clés n'accepte qu'un exemplaire de chaque. */
+  const unique = <T,>(list: T[], key: (x: T) => string) => list.filter((x, i) => list.findIndex((y) => key(y) === key(x)) === i);
+
   async function load() {
     try {
-      item = await api.seerrDetails(mediaType, tmdbId);
+      const d = await api.seerrDetails(mediaType, tmdbId);
+      item = { ...d, studios: unique(d.studios, (s) => s), keywords: unique(d.keywords, (k) => k), providers: unique(d.providers, (p) => p.name) };
     } catch (e) {
       error = errorText(e);
     }

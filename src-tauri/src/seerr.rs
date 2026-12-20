@@ -548,10 +548,15 @@ fn image(path: Option<&str>, size: &str) -> Option<String> {
     path.filter(|p| !p.is_empty()).map(|p| format!("{TMDB_IMAGES}/{size}{p}"))
 }
 
+/// Les noms d'une liste, sans doublon : TMDB cite parfois deux fois le même studio.
 fn strings(v: &Value, key: &str) -> Vec<String> {
-    v.as_array()
-        .map(|a| a.iter().filter_map(|x| x[key].as_str().map(str::to_owned)).collect())
-        .unwrap_or_default()
+    let mut out: Vec<String> = Vec::new();
+    for name in v.as_array().into_iter().flatten().filter_map(|x| x[key].as_str()) {
+        if !out.iter().any(|n| n == name) {
+            out.push(name.to_owned());
+        }
+    }
+    out
 }
 
 /// Certification française, sinon américaine (films : `releases`, séries : `contentRatings`).
@@ -673,14 +678,14 @@ impl Seerr {
             .find(|p| p["iso_3166_1"] == "FR")
             .and_then(|p| p["flatrate"].as_array())
             .map(|list| {
-                list.iter()
-                    .filter_map(|p| {
-                        Some(Provider {
-                            name: p["name"].as_str()?.to_owned(),
-                            logo: image(p["logoPath"].as_str(), "w92")?,
-                        })
-                    })
-                    .collect()
+                let mut out: Vec<Provider> = Vec::new();
+                for p in list {
+                    let (Some(name), Some(logo)) = (p["name"].as_str(), image(p["logoPath"].as_str(), "w92")) else { continue };
+                    if !out.iter().any(|o| o.name == name) {
+                        out.push(Provider { name: name.to_owned(), logo });
+                    }
+                }
+                out
             })
             .unwrap_or_default();
         let date = d["releaseDate"].as_str().or(d["firstAirDate"].as_str()).filter(|s| !s.is_empty());
@@ -1331,6 +1336,13 @@ impl Seerr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_nom_cite_deux_fois_ne_sort_qu_une_fois() {
+        let v = json!([{ "name": "Studio A" }, { "name": "Studio B" }, { "name": "Studio A" }, { "id": 3 }]);
+        assert_eq!(strings(&v, "name"), ["Studio A", "Studio B"]);
+        assert!(strings(&Value::Null, "name").is_empty());
+    }
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     /// Faux serveur : `settings/public` répond `public` (ou 404 s'il est nul), `auth/jellyfin` accepte « moi » /

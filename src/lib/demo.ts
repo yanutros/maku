@@ -519,6 +519,9 @@ function requestMatches(r: SeerrRequest, filter: string) {
 
 function seerrDetail(tmdbId: number): SeerrDetail {
   const m = seerr.find((s) => s.tmdbId === tmdbId) ?? seerr[0];
+  // `&doublons` : la fiche cite deux fois le même studio, le même mot-clé et la même plateforme, comme le font
+  // certaines fiches de TMDB.
+  const twice = <T,>(list: T[]) => (new URLSearchParams(location.search).has("doublons") ? [...list, list[0]] : list);
   return {
     ...m,
     tagline: "Certaines histoires ne s'écrivent qu'une fois.",
@@ -530,7 +533,7 @@ function seerrDetail(tmdbId: number): SeerrDetail {
     productionStatus: m.mediaType === "movie" ? "Released" : "Returning Series",
     originalLanguage: "fr",
     countries: ["France", "Belgique"],
-    studios: ["Studio Fictif", "Production Imaginaire"],
+    studios: twice(["Studio Fictif", "Production Imaginaire"]),
     budget: m.mediaType === "movie" ? 18_000_000 : null,
     revenue: m.mediaType === "movie" ? 54_300_000 : null,
     seasons: m.mediaType === "tv" ? 2 : null,
@@ -544,12 +547,12 @@ function seerrDetail(tmdbId: number): SeerrDetail {
     trailer: "https://example.org",
     ratings: { rtCritics: 87, rtAudience: 91, rtUrl: null, imdb: 7.8, imdbUrl: null, tmdb: 7.6 },
     collection: null,
-    providers: [
+    providers: twice([
       { name: "Plateforme A", logo: logo("A", 0) },
       { name: "Plateforme B", logo: logo("B", 210) },
       { name: "Plateforme C", logo: logo("C", 280) },
-    ],
-    keywords: ["amitié", "voyage", "secret de famille", "nature", "mystère", "road trip"],
+    ]),
+    keywords: twice(["amitié", "voyage", "secret de famille", "nature", "mystère", "road trip"]),
     plexRatingKey: null,
     tmdbUrl: "https://example.org",
   };
