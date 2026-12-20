@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+import { appareil, ouvrir } from "./outils";
+
+// Un seul thème de formes : boutons, listes déroulantes, champs d'une ligne et badges sont ronds (pilule ou cercle),
+// jamais un rectangle aux coins à peine arrondis.
+const ROND = ".btn, select, input:not([type=checkbox], [type=radio], [type=range], [type=file], .switch), .badge:not(img), .seg button, .chip, .rb-group button, .rb-chip, aside .item, .tag, .corner";
+
+for (const vue of ["vide&admin", "fiche", "serie", "films", "seerr", "decouvrir", "reglages", "reglages-interface", "demandes-admin&admin", "lecteur-fige", "telechargements"]) {
+  test(`Thème rond : ${vue}`, async ({ page }, info) => {
+    await ouvrir(page, info, vue);
+    await expect(page.locator(ROND).first()).toBeAttached();
+    const carres = await page.locator(ROND).evaluateAll((els) =>
+      els.flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4) return [];
+        const s = getComputedStyle(el);
+        // Un rayon en pourcentage (50 %) fait un cercle ; en pixels, il doit couvrir la moitié du petit côté.
+        const rayons = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
+        const rond = rayons.every((v) => (v.endsWith("%") ? parseFloat(v) >= 50 : parseFloat(v) >= Math.min(r.width, r.height) / 2 - 0.5));
+        return rond ? [] : [`${el.tagName.toLowerCase()}.${el.className} « ${(el.textContent ?? "").trim().slice(0, 30)} » ${rayons[0]} pour ${Math.round(r.width)}×${Math.round(r.height)}`];
+      }),
+    );
+    expect(carres).toEqual([]);
+  });
+}
+
+test("Thème rond : la flèche d'une liste déroulante tient à l'intérieur de l'arrondi", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "la télé a ses propres listes, sans flèche du système");
+  await ouvrir(page, info, "reglages-interface");
+  const liste = page.locator("select").first();
+  await expect(liste).toBeVisible();
+  const s = await liste.evaluate((el) => {
+    const c = getComputedStyle(el);
+    return { fleche: c.appearance, image: c.backgroundImage, droite: parseFloat(c.paddingRight), position: c.backgroundPositionX, repete: c.backgroundRepeat };
+  });
+  // La flèche du système, collée au bord droit, déborde sur la courbe : la nôtre est posée à 14 px du bord, et le
+  // texte s'arrête avant elle.
+  expect(["none", "base-select"]).toContain(s.fleche);
+  expect(s.image).toContain("svg");
+  expect(s.repete).toBe("no-repeat");
+  expect(s.position).toBe("calc(100% - 14px)");
+  expect(s.droite).toBeGreaterThanOrEqual(34);
+});
+
+test("Thème rond : la liste ouverte d'un déroulant est un cadre arrondi, aux lignes en pilule", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "la télé a ses propres listes");
+  test.skip(appareil(info) === "telephone", "le téléphone garde le sélecteur du système");
+  await ouvrir(page, info, "reglages-interface");
+  test.skip(!(await page.evaluate(() => CSS.supports("appearance: base-select"))), "ce moteur garde la liste du système");
+  const liste = page.locator("select").first();
+  await liste.click();
+  const choix = liste.locator("option");
+  await expect(choix.first()).toBeVisible();
+  // Le cadre : arrondi, sous la liste (la page a la place), jamais par-dessus elle.
+  const cadre = await liste.evaluate((el) => {
+    const c = getComputedStyle(el, "::picker(select)");
+    return { rayon: parseFloat(c.borderTopLeftRadius), apparence: c.appearance };
+  });
+  expect(cadre.apparence).toBe("base-select");
+  expect(cadre.rayon).toBeGreaterThanOrEqual(16);
+  const bas = (await liste.boundingBox())!;
+  const premier = (await choix.first().boundingBox())!;
+  expect(premier.y).toBeGreaterThanOrEqual(bas.y + bas.height);
+  // Les lignes : en pilule, celle du choix en cours teintée.
+  for (const c of await choix.all()) {
+    const b = (await c.boundingBox())!;
+    expect(parseFloat(await c.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(b.height / 2 - 0.5);
+  }
+  expect(await choix.first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  // Et la liste fonctionne toujours : un clic choisit.
+  await choix.nth(2).click();
+  await expect(liste).toHaveValue(await choix.nth(2).getAttribute("value") ?? "");
+});
+
+test("Thème rond : fermée, une liste déroulante au libellé trop long reste sur une ligne", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "la télé a ses propres listes");
+  await ouvrir(page, info, "reglages-interface");
+  const liste = page.locator("select").first();
+  await expect(liste).toBeVisible();
+  const haut = (await liste.boundingBox())!.height;
+  // Un champ bien trop étroit pour son libellé : il garde sa hauteur, au lieu de passer sur deux lignes.
+  await liste.evaluate((el: HTMLSelectElement) => {
+    el.options[el.selectedIndex].textContent = "Un libellé bien trop long pour ce champ";
+    el.style.width = "120px";
+    el.style.minWidth = "0";
+  });
+  expect((await liste.boundingBox())!.height).toBe(haut);
+  // Et le libellé s'arrête avant la flèche : rien n'est dessiné dans la marge de droite.
+  const coupe = await liste.evaluate((el) => {
+    const c = getComputedStyle(el);
+    // Safari coupe de lui-même, par des points de suspension.
+    if (c.appearance !== "base-select" || !CSS.supports("overflow-clip-margin: content-box")) return true;
+    return c.overflowX === "clip" && c.overflowClipMargin === "content-box";
+  });
+  expect(coupe).toBe(true);
+});

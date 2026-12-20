@@ -454,7 +454,7 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    border-radius: 10px;
+    border-radius: 50%;
     background: color-mix(in srgb, var(--accent) 20%, transparent);
     color: var(--accent);
   }

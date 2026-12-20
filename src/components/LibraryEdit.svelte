@@ -237,7 +237,7 @@
     height: 28px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: 50%;
     background: none;
     color: var(--text-dim);
   }

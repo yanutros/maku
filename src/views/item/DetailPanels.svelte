@@ -168,7 +168,7 @@
   .genres span {
     padding: 2px 10px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 999px;
     color: var(--text-dim);
     font-size: 12px;
   }
@@ -193,7 +193,7 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: 50%;
     background: #ffffff0f;
     color: var(--accent);
   }

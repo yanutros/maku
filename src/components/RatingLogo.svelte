@@ -46,7 +46,7 @@
   .tag {
     flex: none;
     padding: 1px 4px;
-    border-radius: 4px;
+    border-radius: 999px;
     font-size: 11px;
     font-weight: 800;
     line-height: 1.3;

@@ -85,7 +85,7 @@
     align-items: center;
     gap: 4px;
     padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: 999px;
     background: var(--accent);
     color: var(--accent-text);
     font-size: 13px;

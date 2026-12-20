@@ -110,7 +110,7 @@
   select {
     flex: 1;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 8px 14px;
     color: var(--text);
     font-weight: 500;
   }
@@ -129,12 +129,18 @@
     width: 100%;
     padding: 9px 12px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: 999px;
     background: var(--bg-elev);
     color: var(--text);
     font: inherit;
     font-weight: 500;
     text-align: left;
+  }
+
+  /* Le champ fermé est rond comme les autres listes ; les choix de la liste ouverte restent des lignes. */
+  .field {
+    padding-inline: 16px;
+    border-radius: 999px;
   }
 
   .text {
@@ -154,7 +160,7 @@
     margin-top: 6px;
     padding: 4px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 20px;
     background: var(--bg-elev);
   }
 

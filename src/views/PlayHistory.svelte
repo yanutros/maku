@@ -284,7 +284,7 @@
     margin: -6px -8px;
     padding: 6px 8px;
     border: none;
-    border-radius: 8px;
+    border-radius: 999px;
     background: none;
     color: inherit;
     font: inherit;

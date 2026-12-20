@@ -255,7 +255,7 @@
     max-width: min(320px, 86vw);
     padding: 6px;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 20px;
     background: var(--bg-elev);
     box-shadow: 0 16px 40px #000a;
   }
@@ -269,7 +269,7 @@
   .action {
     padding: 10px 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: 999px;
     background: none;
     color: var(--text);
     font: inherit;

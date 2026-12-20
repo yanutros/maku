@@ -218,14 +218,15 @@
 
   .corner {
     position: absolute;
-    top: 0;
-    right: 0;
+    /* Pastille ronde posée dans le coin, comme les autres badges. */
+    top: 6px;
+    right: 6px;
     display: grid;
     place-items: center;
     min-width: 24px;
     height: 24px;
     padding: 0 7px;
-    border-bottom-left-radius: var(--radius);
+    border-radius: 999px;
     background: var(--accent);
     color: var(--accent-text);
     font-size: 12px;

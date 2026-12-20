@@ -559,7 +559,7 @@
     bottom: 20px;
     transform: translateX(-50%);
     padding: 3px 8px;
-    border-radius: 6px;
+    border-radius: 999px;
     background: #000d;
     font-size: 12px;
     font-variant-numeric: tabular-nums;

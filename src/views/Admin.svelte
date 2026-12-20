@@ -267,7 +267,7 @@
     place-items: center;
     width: 64px;
     height: 64px;
-    border-radius: 18px;
+    border-radius: 50%;
     background: var(--accent);
     color: var(--accent-text);
     box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 35%, transparent);
@@ -294,7 +294,7 @@
     align-items: center;
     gap: 14px;
     padding: 10px 14px;
-    border-radius: 14px;
+    border-radius: 999px;
     background: #0003;
     color: var(--text);
     font-size: 14px;

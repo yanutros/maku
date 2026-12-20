@@ -1323,7 +1323,7 @@
     transform: translateX(-50%);
     background: #000c;
     padding: 3px 8px;
-    border-radius: 6px;
+    border-radius: 999px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
@@ -1349,7 +1349,7 @@
   .preview span {
     margin-bottom: 6px;
     padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: 999px;
     background: #000c;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -1664,7 +1664,7 @@
 
   .side .menu button {
     padding: 14px 16px;
-    border-radius: 12px;
+    border-radius: 999px;
     font-size: 18px;
   }
 
@@ -1690,7 +1690,7 @@
     max-height: 50vh;
     overflow-y: auto;
     padding: 8px;
-    border-radius: 14px;
+    border-radius: 20px;
     background: #16181ce8;
     backdrop-filter: blur(16px);
     border: 1px solid #ffffff1a;
@@ -1721,7 +1721,7 @@
     width: 100%;
     padding: 9px 10px;
     border: none;
-    border-radius: 8px;
+    border-radius: 999px;
     background: none;
     text-align: left;
     color: #fffd;

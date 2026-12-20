@@ -486,7 +486,7 @@
   .genre {
     padding: 0 10px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 999px;
     font-size: 13px;
   }
 
@@ -943,7 +943,7 @@
     width: 44px;
     height: 44px;
     padding: 0;
-    border-radius: var(--radius);
+    border-radius: 50%;
   }
 
   :global(html.phone) .actions > :global(.download) {

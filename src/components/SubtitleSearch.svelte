@@ -234,7 +234,7 @@
     min-width: 200px;
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: 999px;
     background: var(--bg-elev);
     color: #fffa;
   }

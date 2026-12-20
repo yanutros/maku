@@ -138,7 +138,7 @@
   .adv {
     margin-left: 8px;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: 999px;
     background: #ffffff12;
     color: var(--text-faint);
     font-size: 10px;

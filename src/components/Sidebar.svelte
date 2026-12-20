@@ -386,7 +386,7 @@
     width: 40px;
     height: 40px;
     border: none;
-    border-radius: 10px;
+    border-radius: 50%;
     background: none;
     color: var(--text-dim);
   }
@@ -410,7 +410,7 @@
     min-height: 40px;
     padding: 8px 12px;
     border: none;
-    border-radius: var(--radius);
+    border-radius: 999px;
     background: none;
     color: var(--text-dim);
     text-align: left;
@@ -493,7 +493,7 @@
     height: 28px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: 50%;
     background: none;
     color: var(--text-dim);
     opacity: 0;
@@ -555,7 +555,7 @@
     height: 24px;
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: 50%;
     background: none;
     color: var(--text-faint);
   }
@@ -600,7 +600,7 @@
     height: 24px;
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: 50%;
     background: none;
     color: var(--text-dim);
   }
@@ -693,7 +693,7 @@
   .desk .item {
     position: relative;
     min-height: 38px;
-    border-radius: 10px;
+    border-radius: 999px;
   }
 
   .desk .item.active {
@@ -729,7 +729,7 @@
     margin-top: 10px;
     padding: 8px;
     border: none;
-    border-radius: 14px;
+    border-radius: 999px;
     background: #ffffff0a;
     color: var(--text);
     text-align: left;

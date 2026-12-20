@@ -229,7 +229,7 @@
     height: 28px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: 50%;
     background: none;
     color: var(--text-faint);
   }
@@ -281,7 +281,7 @@
     width: 100%;
     padding: 9px 12px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: 16px;
     background: var(--bg);
     color: var(--text);
     font: inherit;

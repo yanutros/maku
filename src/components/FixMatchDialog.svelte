@@ -315,7 +315,7 @@
   .score {
     flex: none;
     padding: 4px 8px;
-    border-radius: 8px;
+    border-radius: 999px;
     background: #ffffff12;
     color: var(--text-dim);
     font-size: 12px;

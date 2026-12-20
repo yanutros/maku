@@ -57,7 +57,7 @@ test("accueil : « Personnaliser l'accueil » se clique partout, pas seulement p
   const bouton = page.locator(".customize .btn");
   await bouton.scrollIntoViewIfNeeded();
   const cadre = (await bouton.boundingBox())!;
-  // En haut à gauche : la partie que la rangée du dessus recouvrait.
-  await page.mouse.click(cadre.x + 6, cadre.y + 5);
+  // En haut à gauche : la partie que la rangée du dessus recouvrait (à l'intérieur de l'arrondi du bouton).
+  await page.mouse.click(cadre.x + 16, cadre.y + 5);
   await expect(page.locator(".settings, [data-view=settings]").first().or(page.getByText("Rangées de l'accueil").first())).toBeVisible();
 });

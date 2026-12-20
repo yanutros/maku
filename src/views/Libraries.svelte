@@ -108,7 +108,7 @@
     place-items: center;
     width: 42px;
     height: 42px;
-    border-radius: 12px;
+    border-radius: 50%;
     background: color-mix(in srgb, var(--accent) 16%, transparent);
     color: var(--accent);
   }

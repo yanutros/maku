@@ -331,7 +331,7 @@
     max-width: 100%;
     padding: 4px 9px;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 999px;
     background: #ffffff10;
     color: var(--text-dim);
     font-size: 12px;
@@ -360,7 +360,7 @@
     height: 36px;
     padding: 0 14px;
     border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
-    border-radius: var(--radius);
+    border-radius: 999px;
     background: color-mix(in srgb, var(--tone) 16%, transparent);
     color: var(--tone);
     font-size: 13px;

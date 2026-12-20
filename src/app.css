@@ -131,8 +131,9 @@ select {
   color: var(--text);
   background: var(--bg-elev);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 9px 12px;
+  /* Tout en rond, comme les boutons : champs et listes déroulantes d'une ligne. */
+  border-radius: 999px;
+  padding: 9px 16px;
   outline: none;
   transition: border-color 0.15s;
 }
@@ -140,6 +141,83 @@ select {
 input:focus,
 select:focus {
   border-color: var(--accent);
+}
+
+/* Liste déroulante : notre propre flèche, posée à l'intérieur de l'arrondi (celle du système, collée au bord droit,
+   débordait sur la courbe). `!important` : une liste qui change son fond ou ses marges garde sa flèche à sa place. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f1f1f3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 14px center !important;
+  background-size: 16px !important;
+}
+
+/* Liste ouverte : un cadre arrondi et des lignes en pilule, comme les menus de Maku, à la place du rectangle du
+   système. Là où le moteur ne sait pas le faire (Safari, Linux), et sur téléphone où le système a son propre
+   sélecteur, la liste reste celle du système. */
+@supports (appearance: base-select) {
+  html:not(.phone) select,
+  html:not(.phone) select::picker(select) {
+    appearance: base-select;
+  }
+
+  html:not(.phone) select::picker-icon {
+    display: none;
+  }
+
+  /* Fermée, la liste tient sur une ligne : un libellé trop long est coupé avant la flèche, comme avec la liste du
+     système (sans cela il passait sur deux lignes et grossissait le champ, ou glissait sous la flèche). */
+  html:not(.phone) select {
+    display: inline-block;
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    white-space: nowrap;
+  }
+
+  html:not(.phone) select::picker(select) {
+    margin: 6px 0;
+    padding: 6px;
+    border: 1px solid #ffffff1a;
+    border-radius: 20px;
+    background: var(--bg-elev);
+    color: var(--text);
+    box-shadow: 0 18px 44px #000b;
+    /* Sous la liste quand il y a la place, au-dessus sinon (et non du côté le plus vaste, qui recouvrait la page). */
+    position-try-order: normal;
+    max-width: min(560px, 92vw);
+  }
+
+  html:not(.phone) select option {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 9px 14px;
+    border-radius: 999px;
+    background: none;
+    color: var(--text-dim);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  html:not(.phone) select option::checkmark {
+    display: none;
+  }
+
+  html:not(.phone) select option:hover,
+  html:not(.phone) select option:focus-visible {
+    background: #ffffff14;
+    color: var(--text);
+    outline: none;
+  }
+
+  html:not(.phone) select option:checked {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--text);
+    font-weight: 600;
+  }
 }
 
 .btn {
@@ -150,7 +228,7 @@ select:focus {
   height: 40px;
   padding: 0 18px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: #ffffff12;
   font-weight: 500;
   transition: background 0.15s, transform 0.1s;
@@ -241,8 +319,8 @@ select:focus {
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  border-radius: 4px;
-  padding: 4px 6px;
+  border-radius: 999px;
+  padding: 4px 8px;
   background: #ffffff1c;
   color: var(--text);
 }
@@ -473,7 +551,7 @@ html.tv *:not(.update-backdrop) {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 50%;
   background: color-mix(in srgb, var(--tone) 16%, transparent);
   color: var(--tone);
 }
@@ -522,7 +600,7 @@ html.tv *:not(.update-backdrop) {
 .notice .actions .btn {
   height: 30px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 13px;
 }
 
@@ -534,7 +612,7 @@ html.tv *:not(.update-backdrop) {
   height: 28px;
   margin: -2px -2px 0 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 50%;
   background: none;
   color: var(--text-faint);
 }

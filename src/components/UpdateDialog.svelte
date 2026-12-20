@@ -406,7 +406,7 @@
 
   .badge {
     padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: 999px;
     background: #ffffff1a;
     font-size: 12px;
     font-weight: 600;

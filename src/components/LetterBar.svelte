@@ -71,7 +71,7 @@
     flex-direction: column;
     gap: 1px;
     padding: 6px 2px;
-    border-radius: 12px;
+    border-radius: 999px;
     background: #0008;
     backdrop-filter: blur(10px);
     transform: translateY(-50%);
@@ -82,7 +82,7 @@
     height: min(22px, calc((100vh - 220px) / 27));
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: 999px;
     background: none;
     color: var(--text-dim);
     font-size: 11px;

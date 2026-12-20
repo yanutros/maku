@@ -150,7 +150,7 @@
     min-width: 250px;
     padding: 6px;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 20px;
     background: var(--bg-elev, var(--bg-mid));
     box-shadow: 0 18px 40px #0009;
   }
@@ -171,7 +171,7 @@
     gap: 10px;
     padding: 9px 10px;
     border: none;
-    border-radius: 9px;
+    border-radius: 999px;
     background: none;
     color: var(--text);
     font: inherit;

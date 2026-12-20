@@ -178,7 +178,7 @@
     min-width: 0;
     padding: 10px 12px;
     border: 1px solid #ffffff26;
-    border-radius: 10px;
+    border-radius: 999px;
     background: #0005;
     color: var(--text);
   }

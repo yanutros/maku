@@ -250,7 +250,7 @@
     overflow-y: auto;
     padding: 6px;
     border: 1px solid #ffffff1a;
-    border-radius: 12px;
+    border-radius: 20px;
     background: color-mix(in srgb, var(--bg-elev) 95%, transparent);
     backdrop-filter: blur(18px);
     box-shadow: 0 18px 44px #000b;
@@ -281,7 +281,7 @@
     width: 100%;
     padding: 8px 10px;
     border: none;
-    border-radius: 8px;
+    border-radius: 999px;
     background: none;
     text-align: left;
     font-size: 13px;

@@ -773,7 +773,7 @@
     width: 100%;
     padding: 9px 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 16px;
     background: none;
     color: #fffd;
     font-size: 14px;

@@ -392,7 +392,7 @@
   .keywords span {
     padding: 3px 10px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 999px;
     color: var(--text-dim);
     font-size: 12px;
   }
@@ -433,7 +433,7 @@
 
   .logo {
     padding: 1px 4px;
-    border-radius: 3px;
+    border-radius: 999px;
     font-size: 10px;
     font-weight: 800;
   }
@@ -500,7 +500,7 @@
   .logos img {
     width: 34px;
     height: 34px;
-    border-radius: 8px;
+    border-radius: 50%;
   }
 
   .person {

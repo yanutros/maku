@@ -25,7 +25,7 @@
     width: 100%;
     padding: 10px 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: 18px;
     background: none;
     color: var(--text);
     font: inherit;

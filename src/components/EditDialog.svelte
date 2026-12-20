@@ -396,7 +396,7 @@
     gap: 10px;
     padding: 9px 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 999px;
     background: none;
     color: var(--text-dim);
     font-weight: 500;
@@ -448,7 +448,7 @@
     color: var(--text);
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: 16px;
     padding: 9px 12px;
     outline: none;
     line-height: 1.5;
@@ -464,9 +464,14 @@
     width: 38px;
     border: 1px solid var(--border);
     border-right: none;
-    border-radius: var(--radius) 0 0 var(--radius);
+    border-radius: 16px 0 0 16px;
     background: #ffffff08;
     color: var(--text-faint);
+  }
+
+  /* Champ d'une ligne : le cadenas prend le bout arrondi du champ. */
+  .input-row:not(.long) .lock {
+    border-radius: 999px 0 0 999px;
   }
 
   .lock.on {
@@ -490,7 +495,7 @@
     align-items: center;
     gap: 6px;
     padding: 5px 6px 5px 12px;
-    border-radius: 16px;
+    border-radius: 999px;
     background: #ffffff14;
     font-size: 13px;
   }
@@ -623,7 +628,7 @@
     left: 6px;
     bottom: 6px;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: 999px;
     background: #000b;
     font-size: 10px;
     text-transform: uppercase;

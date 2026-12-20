@@ -91,8 +91,8 @@
     left: 6px;
     font-size: 11px;
     background: #000b;
-    border-radius: 4px;
-    padding: 1px 6px;
+    border-radius: 999px;
+    padding: 2px 8px;
   }
 
   .status {
