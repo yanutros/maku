@@ -376,6 +376,25 @@ html.tv .btn:focus:not(:disabled) {
   border-color: transparent;
 }
 
+/* Barres à plusieurs choix (onglets, Semaine / Mois, filtres) : le contour habituel déborde de 6 px et mordait sur
+   le choix voisin. Le bouton sous la télécommande se remplit donc, dans sa bulle ; le choix en cours garde une
+   teinte légère, pour que seul l'endroit où se trouve la télécommande soit plein. */
+/* Un espace entre les bulles : le bouton plein et le choix teinté ne se touchent pas. */
+html.tv :is(.tabs, .seg) {
+  gap: 6px;
+}
+
+html.tv :is(.tabs, .seg) button:focus {
+  outline: none;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+html.tv :is(.tabs, .seg) button:is(.active, .on):not(:focus) {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+}
+
 /* Les jaquettes ont déjà leur propre liseré quand elles sont sélectionnées. */
 html.tv .img > :focus {
   outline: none;

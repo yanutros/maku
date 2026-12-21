@@ -368,3 +368,15 @@ test("téléviseur : rien de prévu, la semaine reste affichée et la flèche su
   await expect(page.getByText("Rien de prévu cette semaine.")).toBeVisible();
   expect(await choisi(page)).toBe("Semaine suivante");
 });
+
+test("télé : les étiquettes tiennent en un mot, le nom complet reste lu à voix haute", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await expect(carte(page, "Archipel").locator(".tag")).toHaveText("Nouvelle");
+  await expect(carte(page, "Archipel")).toHaveAttribute("aria-label", /Nouvelle saison/);
+  await expect(carte(page, "Horizon 9").locator(".tag")).toHaveText("Final");
+  await expect(carte(page, "Terminus Sud").locator(".tag")).toHaveText("Nouveauté");
+  await expect(carte(page, "Les Vents d'Ardoise").locator(".tag")).toHaveText("Film");
+  // Aucune étiquette n'est coupée.
+  for (const tag of await page.locator(".week .tag").all()) expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});

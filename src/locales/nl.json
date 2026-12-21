@@ -731,6 +731,13 @@
       "seriesFinale": "Seriefinale",
       "midseason": "Halverwege het seizoen"
     },
+    "badgeShort": {
+      "newSeries": "Première",
+      "newSeason": "Nieuw",
+      "seasonFinale": "Finale",
+      "seriesFinale": "Laatste",
+      "midseason": "Midden"
+    },
     "absent": {
       "title": "Geen kalender op deze server",
       "body": "De releasekalender heeft Maku Server nodig, door de beheerder verbonden met Radarr of Sonarr."

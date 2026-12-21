@@ -54,6 +54,8 @@
     { id: "shows", label: t("calendar.filter.shows") },
   ];
   const badge = (b: Badge) => t(`calendar.badge.${b}`);
+  // Téléviseur : les cartes sont étroites et lues de loin, l'étiquette tient en un mot (le nom complet reste lu à voix haute).
+  const tag = (b: Badge) => (device.tv && b !== "movie" ? t(`calendar.badgeShort.${b}`) : badge(b));
   const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const short = new Intl.DateTimeFormat(locale, { weekday: "short" });
   const weekday = (d: Date) => short.format(d).replace(".", "");
@@ -316,7 +318,7 @@
                 onclick={opens(e) ? () => open(e) : undefined}
               >
                 {@render art(e, `${c.key}/${e.key}`)}
-                {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{badge(e.badge)}</span>{/if}
+                {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{tag(e.badge)}</span>{/if}
                 {#if e.available}<span class="ok" title={t("calendar.available")}><Icon name="check" size={13} /></span>{/if}
                 <span class="meta">
                   <span class="title">{e.title}</span>

@@ -731,6 +731,13 @@
       "seriesFinale": "Final de la serie",
       "midseason": "Mitad de temporada"
     },
+    "badgeShort": {
+      "newSeries": "Estreno",
+      "newSeason": "Nueva",
+      "seasonFinale": "Final",
+      "seriesFinale": "Último",
+      "midseason": "Mitad"
+    },
     "absent": {
       "title": "No hay calendario en este servidor",
       "body": "El calendario de estrenos necesita Maku Server, conectado a Radarr o Sonarr por el administrador."

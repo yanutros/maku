@@ -731,6 +731,13 @@
       "seriesFinale": "Series finale",
       "midseason": "Mid-season"
     },
+    "badgeShort": {
+      "newSeries": "Premiere",
+      "newSeason": "New",
+      "seasonFinale": "Finale",
+      "seriesFinale": "Last",
+      "midseason": "Mid"
+    },
     "absent": {
       "title": "No calendar on this server",
       "body": "The release calendar needs Maku Server, connected to Radarr or Sonarr by the administrator."

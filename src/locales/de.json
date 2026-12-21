@@ -731,6 +731,13 @@
       "seriesFinale": "Serienfinale",
       "midseason": "Staffelmitte"
     },
+    "badgeShort": {
+      "newSeries": "Premiere",
+      "newSeason": "Neu",
+      "seasonFinale": "Finale",
+      "seriesFinale": "Letzte",
+      "midseason": "Mitte"
+    },
     "absent": {
       "title": "Kein Kalender auf diesem Server",
       "body": "Der Veröffentlichungskalender braucht Maku Server, vom Administrator mit Radarr oder Sonarr verbunden."

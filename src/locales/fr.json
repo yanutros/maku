@@ -731,6 +731,13 @@
       "seriesFinale": "Final de la série",
       "midseason": "Mi-saison"
     },
+    "badgeShort": {
+      "newSeries": "Nouveauté",
+      "newSeason": "Nouvelle",
+      "seasonFinale": "Final",
+      "seriesFinale": "Dernier",
+      "midseason": "Mi-saison"
+    },
     "absent": {
       "title": "Pas de calendrier sur ce serveur",
       "body": "Le calendrier des sorties demande Maku Server, relié à Radarr ou à Sonarr par l'administrateur."

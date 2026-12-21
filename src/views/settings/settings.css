@@ -540,6 +540,11 @@ html.tv .settings h1.title {
   display: none;
 }
 
+/* Pastilles de thème et de fond : le contour colle à la case, pour ne pas toucher le liseré de la pastille choisie. */
+html.tv .settings .theme:focus {
+  outline-offset: 0;
+}
+
 html.tv .settings .desk-head {
   justify-content: flex-start;
   gap: 16px 40px;
