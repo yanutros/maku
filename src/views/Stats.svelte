@@ -572,6 +572,11 @@
   /* Télécommande : comme pour les acteurs, la sélection entoure l'affiche seule (plus le numéro et le
      titre en couleur), plutôt qu'un cadre autour de tout le bloc. Le survol est réservé à la souris :
      Android laisse le titre ouvert « survolé » au retour. */
+  /* Téléviseur : pas de barre de recherche au-dessus, la page commence en haut de l'écran. */
+  :global(html.tv) .hero {
+    padding-top: 28px;
+  }
+
   :global(html.tv) .top {
     padding-top: 14px;
     margin-top: -14px;

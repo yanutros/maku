@@ -965,9 +965,10 @@
 
   /* Téléviseur : la semaine entière à l'écran, sans défilement. La hauteur des cartes suit le jour le plus chargé. */
   /* Même départ que les autres pages du téléviseur (voir .tv-page) : 28 px du haut, 48 px du bord. */
+  /* Menu déplié, la page glisse vers la droite : la semaine se resserre d'autant, pour rester entière à l'écran. */
   :global(html.tv) .calendar {
     margin-top: -68px;
-    padding: 28px 48px 24px;
+    padding: 28px calc(48px + var(--menu-shift, 0px)) 24px 48px;
   }
 
   :global(html.tv) .top {

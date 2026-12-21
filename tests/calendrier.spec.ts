@@ -371,6 +371,7 @@ test("téléviseur : rien de prévu, la semaine reste affichée et la flèche su
 
 test("télé : les étiquettes tiennent en un mot, le nom complet reste lu à voix haute", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur");
+  await page.setViewportSize({ width: 1280, height: 720 }); // la page d'un téléviseur
   await ouvrir(page, info, "calendrier");
   await expect(carte(page, "Archipel").locator(".tag")).toHaveText("Nouvelle");
   await expect(carte(page, "Archipel")).toHaveAttribute("aria-label", /Nouvelle saison/);

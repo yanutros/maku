@@ -533,6 +533,8 @@
 html.tv .settings {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
+  /* Menu déplié, la page glisse vers la droite : elle se resserre d'autant, pour ne rien rogner. */
+  padding-right: calc(40px + var(--menu-shift, 0px));
 }
 
 /* Le nom de la rubrique est déjà dans son onglet. */
@@ -684,8 +686,11 @@ html.tv .settings .card {
   min-width: 200px;
 }
 
+/* justify-content : celui des lignes (space-between) empêcherait l'unique colonne de prendre toute la largeur, et
+   l'interrupteur se collerait au texte au lieu de rester à droite. */
 .settings .line-stack {
   display: grid;
+  justify-content: stretch;
 }
 
 /* Choix à plusieurs positions (Plex / Jellyfin / Les deux). */

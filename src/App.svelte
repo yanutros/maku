@@ -683,6 +683,12 @@
     transform: translateX(164px);
   }
 
+  /* La page glissée dépasse de l'écran d'autant à droite. Les pages dont le bord droit compte (Réglages, calendrier,
+     titre en face des onglets de la musique) s'en écartent avec cette variable, au lieu d'y être rognées. */
+  :global(html.tv) .shell:not(.collapsed) {
+    --menu-shift: 164px;
+  }
+
   /* Téléphone : pas de menu latéral (les onglets sont en bas). */
   .shell.phone {
     grid-template-columns: minmax(0, 1fr);

@@ -385,6 +385,11 @@ export function moveFocus(dir: Dir): boolean {
   const lines = current?.closest("[data-nav-lines]");
   const inLines = lines && (dir === "ArrowUp" || dir === "ArrowDown") ? all.filter((el) => lines.contains(el)) : [];
   let target = inLines.length ? nextLine(from, dir, inLines) : all.length ? best(from, dir, all) : null;
+  // Haut / bas depuis la page : tant qu'elle a quelque chose dans ce sens, on y reste. Sinon, depuis une colonne de
+  // gauche, le menu (tout proche en largeur) l'emportait sur une tuile plus bas mais décalée (Mes statistiques).
+  if (target?.closest("aside") && current && !current.closest("aside") && (dir === "ArrowUp" || dir === "ArrowDown")) {
+    target = best(from, dir, all.filter((el) => !el.closest("aside"))) ?? target;
+  }
   // Haut depuis le premier élément d'une page descendue : on remonte d'abord tout en haut, pour revoir
   // ce qui n'a rien à sélectionner (bandeau des statistiques…), avant de quitter le contenu.
   const content = document.querySelector<HTMLElement>(".content");

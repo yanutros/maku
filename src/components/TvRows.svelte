@@ -218,7 +218,8 @@
   .music .spotlight {
     top: 24px;
     left: auto;
-    right: 48px;
+    /* Menu déplié, la page glisse vers la droite : le titre recule d'autant, pour rester entier. */
+    right: calc(48px + var(--menu-shift, 0px));
     width: auto;
     max-width: 45%;
     text-align: right;
