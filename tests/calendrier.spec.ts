@@ -378,6 +378,7 @@ test("télé : les étiquettes tiennent en un mot, le nom complet reste lu à vo
   await expect(carte(page, "Horizon 9").locator(".tag")).toHaveText("Final");
   await expect(carte(page, "Terminus Sud").locator(".tag")).toHaveText("Nouveauté");
   await expect(carte(page, "Les Vents d'Ardoise").locator(".tag")).toHaveText("Film");
-  // Aucune étiquette n'est coupée.
+  // Aucune étiquette n'est coupée, même avec une police plus large que celle de l'ordinateur (un pixel de plus par lettre).
+  await page.addStyleTag({ content: ".tag { letter-spacing: 1px !important }" });
   for (const tag of await page.locator(".week .tag").all()) expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

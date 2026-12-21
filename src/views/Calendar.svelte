@@ -1041,8 +1041,14 @@
     font-size: 15px;
   }
 
+  /* De la marge pour le mot le plus long : la police du téléviseur n'est pas celle de l'ordinateur. */
   :global(html.tv) .tag {
-    font-size: 13px;
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+
+  :global(html.tv) .tile .tag {
+    max-width: calc(100% - 36px);
   }
 
   :global(html.tv) .none {
