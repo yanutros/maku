@@ -1043,12 +1043,19 @@
 
   /* De la marge pour le mot le plus long : la police du téléviseur n'est pas celle de l'ordinateur. */
   :global(html.tv) .tag {
-    padding: 3px 7px;
+    padding: 3px 6px;
     font-size: 12px;
   }
 
   :global(html.tv) .tile .tag {
-    max-width: calc(100% - 36px);
+    left: 6px;
+    max-width: calc(100% - 30px);
+  }
+
+  :global(html.tv) .tile .ok {
+    right: 6px;
+    width: 18px;
+    height: 18px;
   }
 
   :global(html.tv) .none {
