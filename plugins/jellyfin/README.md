@@ -1,8 +1,8 @@
 # Plugin Maku pour Jellyfin
 
 Le plugin Maku s'installe dans **Jellyfin 12**. Il permet aux utilisateurs de Maku de faire leurs demandes avec **Seerr**,
-de suivre leurs statistiques **Tracearr** et de lire les livres, BD et mangas de **Kavita** par l'adresse même du serveur
-Jellyfin, sans Docker ni port en plus, et sans que ces services soient exposés sur Internet. C'est l'équivalent, dans Jellyfin, de
+de suivre leurs statistiques **Tracearr**, de lire les livres, BD et mangas de **Kavita** et de voir le **calendrier des
+sorties** de Radarr et de Sonarr par l'adresse même du serveur Jellyfin, sans Docker ni port en plus, et sans que ces services soient exposés sur Internet. C'est l'équivalent, dans Jellyfin, de
 [Maku Server](../../server/README.md).
 
 - Seuls les utilisateurs du serveur passent : Jellyfin vérifie leur jeton avant d'appeler le plugin.
@@ -17,6 +17,12 @@ Jellyfin, sans Docker ni port en plus, et sans que ces services soient exposés 
   **Admin → Livres**. Les comptes sont retenus dans les réglages du plugin. Les administrateurs de Jellyfin lisent
   avec le compte administrateur de Kavita : leur Maku reçoit cette clé, donc tout administrateur de Jellyfin a la
   main sur Kavita. Les autres utilisateurs ne la reçoivent jamais.
+- **Calendrier des sorties** : avec Radarr, Sonarr ou les deux, tous les utilisateurs du serveur voient dans Maku les
+  films (à leur sortie numérique) et les épisodes attendus. Les clés d'API de Radarr et de Sonarr donnent tous les droits
+  sur eux : elles restent dans les réglages du plugin, et ne partent qu'à leur service, dans un en-tête. Le plugin lit
+  lui-même leur calendrier et ne rend qu'une liste : titre, date, affiche (son adresse publique), numéro d'épisode, déjà
+  sur le serveur ou non. Ni dossier, ni profil, ni adresse interne, et aucun autre appel à Radarr ou à Sonarr ne passe.
+  La réponse est gardée cinq minutes ; si l'un des deux ne répond pas, Maku montre l'autre et le signale.
 - Seule l'API de Seerr, de Tracearr et de Kavita passe, jamais leurs pages d'administration.
 
 ## Installation
@@ -26,7 +32,8 @@ Jellyfin, sans Docker ni port en plus, et sans que ces services soient exposés 
 2. Installez **Maku** depuis le catalogue, puis redémarrez Jellyfin.
 3. Dans les réglages du plugin : l'adresse de Seerr (vue depuis le serveur) et sa clé d'API (Seerr : Paramètres →
    Général), l'adresse de Tracearr, l'adresse de Kavita et la clé d'API de son compte administrateur (Kavita :
-   Paramètres → Clés d'authentification), et si besoin le compte Seerr de chaque utilisateur.
+   Paramètres → Clés d'authentification), l'adresse et la clé d'API de Radarr et de Sonarr pour le calendrier
+   (Settings → General), et si besoin le compte Seerr de chaque utilisateur.
 
 Maku trouve le plugin tout seul : Réglages → Services affiche « Plugin Maku détecté ».
 
@@ -42,6 +49,7 @@ Maku trouve le plugin tout seul : Réglages → Services affiche « Plugin Maku 
 | `GET /Maku/maku/kavita/admin` | bibliothèques Kavita, comptes et utilisateurs (administrateur de Jellyfin) |
 | `PUT /Maku/maku/kavita/admin/users/{id}` | bibliothèques ouvertes à un utilisateur ; la première crée son compte |
 | `/Maku/kavita/api/…` | API de Kavita (jeton Jellyfin ; images : clé Kavita vue depuis moins d'un jour) |
+| `GET /Maku/maku/calendar?start=AAAA-MM-JJ&end=AAAA-MM-JJ` | sorties attendues, d'après Radarr et Sonarr (jeton Jellyfin d'un utilisateur) |
 
 ## Construire
 

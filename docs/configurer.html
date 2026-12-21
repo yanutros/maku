@@ -191,7 +191,7 @@ volumes:
         <li>Dans Radarr et dans Sonarr : <strong>Settings → General</strong>, copiez la clé d'API (<em>API Key</em>).</li>
         <li>Donnez à Maku Server leur adresse et leur clé : <code>RADARR_URL</code> et <code>RADARR_KEY</code>, <code>SONARR_URL</code> et <code>SONARR_KEY</code>, puis redémarrez-le.</li>
       </ol>
-      <p>Les clés restent dans Maku Server : Maku ne reçoit que la liste des sorties (titre, date, affiche, épisode, déjà sur le serveur ou non), et seulement pour un utilisateur du serveur. Seuls les titres suivis (<em>monitored</em>) y figurent ; un film y est à la date de sa sortie numérique, et n'apparaît pas tant qu'elle n'est pas connue. Le plugin Jellyfin ne propose pas encore le calendrier.</p>
+      <p>Les clés restent dans Maku Server : Maku ne reçoit que la liste des sorties (titre, date, affiche, épisode, déjà sur le serveur ou non), et seulement pour un utilisateur du serveur. Seuls les titres suivis (<em>monitored</em>) y figurent ; un film y est à la date de sa sortie numérique, et n'apparaît pas tant qu'elle n'est pas connue. Avec Jellyfin, le <a href="#plugin-jellyfin">plugin Maku</a> le propose de la même façon, sans Maku Server.</p>
       <h3>Côté Maku</h3>
       <ul>
         <li><strong>Sur le réseau de la maison</strong>, Maku trouve le relais tout seul (en <code>https</code> s'il le propose, sinon en <code>http</code>), vérifie que c'est bien celui de son serveur, et remplit les adresses de Seerr et de Tracearr. Réglages → Services affiche alors « Maku Server local détecté ».</li>
@@ -209,6 +209,7 @@ volumes:
         <li>Ouvrez les réglages du plugin : l'adresse de Seerr (vue depuis le serveur Jellyfin) et sa <strong>clé d'API</strong> (dans Seerr : Paramètres → Général), puis l'adresse de Tracearr si vous l'utilisez.</li>
         <li>Chaque utilisateur Jellyfin utilise le compte Seerr importé de Jellyfin. Si Seerr est relié à un autre serveur, choisissez dans la même page le compte Seerr de chacun.</li>
         <li>Pour Kavita : son adresse et la <strong>clé d'API de son compte administrateur</strong> (dans Kavita : Paramètres → Clés d'authentification). Qui lit quoi se règle ensuite dans Maku, <strong>Admin → Livres</strong> (voir <a href="#kavita-partage">Partager Kavita</a>).</li>
+        <li>Pour le <a href="demandes.html#calendrier">calendrier des sorties</a> : l'adresse et la <strong>clé d'API</strong> de Radarr, de Sonarr ou des deux (<strong>Settings → General</strong>). Il apparaît alors chez tous les utilisateurs du serveur. Les clés restent dans Jellyfin : Maku ne reçoit que la liste des sorties.</li>
       </ol>
       <h3>Côté Maku</h3>
       <p>Rien à faire : connecté à ce serveur Jellyfin, Maku trouve le plugin tout seul, sur le réseau de la maison comme depuis Internet. Réglages → Services affiche « Plugin Maku détecté », et Seerr se connecte sans identifiant ni mot de passe. Pour Tracearr, <strong>Se connecter avec Jellyfin</strong> suffit.</p>

@@ -1,10 +1,10 @@
 {
   "category": "General",
-  "changelog": "Sécurité : sans jeton Jellyfin, une clé Kavita n'ouvre plus que les images (couvertures et pages), et une clé que Kavita refuse n'est plus retenue. Le relais ne suit plus les redirections de Seerr, Tracearr ou Kavita : elles sont rendues à Maku telles quelles.",
-  "description": "Les utilisateurs de Maku font leurs demandes dans Seerr, suivent leurs statistiques Tracearr et lisent les livres, BD et mangas de Kavita par l'adresse de ce serveur Jellyfin, sans que ces services soient exposés sur Internet. Seerr et Kavita s'utilisent sous le compte de chacun, sans mot de passe à saisir.",
+  "changelog": "Calendrier des sorties : avec l'adresse et la clé d'API de Radarr, de Sonarr ou des deux, tous les utilisateurs du serveur voient dans Maku les films et les épisodes attendus. Les clés restent dans Jellyfin : Maku ne reçoit qu'une liste (titre, date, affiche).",
+  "description": "Les utilisateurs de Maku font leurs demandes dans Seerr, suivent leurs statistiques Tracearr, lisent les livres, BD et mangas de Kavita et voient le calendrier des sorties de Radarr et de Sonarr par l'adresse de ce serveur Jellyfin, sans que ces services soient exposés sur Internet. Seerr et Kavita s'utilisent sous le compte de chacun, sans mot de passe à saisir.",
   "guid": "662e5017-18be-4b27-9def-d03d195ba88e",
   "name": "Maku",
-  "overview": "Seerr, Tracearr et Kavita pour les utilisateurs de Maku, sans les exposer sur Internet.",
+  "overview": "Seerr, Tracearr, Kavita et le calendrier des sorties pour les utilisateurs de Maku, sans les exposer sur Internet.",
   "owner": "yanutros",
   "targetAbi": "12.0.0.0",
   "timestamp": "2026-11-15T00:00:00.0000000Z",

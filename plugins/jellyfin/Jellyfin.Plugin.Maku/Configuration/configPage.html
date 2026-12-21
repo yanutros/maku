@@ -53,6 +53,31 @@
                     </div>
 
                     <div class="verticalSection">
+                        <h3 class="sectionTitle" data-t="calendarTitle"></h3>
+                        <p class="fieldDescription" data-t="calendarIntro"></p>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="RadarrUrl" data-t="radarrUrl"></label>
+                            <input id="RadarrUrl" type="url" is="emby-input" placeholder="http://192.168.1.10:7878" />
+                            <div class="fieldDescription" data-t="radarrUrlHint"></div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="RadarrApiKey" data-t="radarrKey"></label>
+                            <input id="RadarrApiKey" type="password" is="emby-input" autocomplete="off" />
+                            <div class="fieldDescription" data-t="arrKeyHint"></div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="SonarrUrl" data-t="sonarrUrl"></label>
+                            <input id="SonarrUrl" type="url" is="emby-input" placeholder="http://192.168.1.10:8989" />
+                            <div class="fieldDescription" data-t="sonarrUrlHint"></div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="SonarrApiKey" data-t="sonarrKey"></label>
+                            <input id="SonarrApiKey" type="password" is="emby-input" autocomplete="off" />
+                            <div class="fieldDescription" data-t="arrKeyHint"></div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
                         <h3 class="sectionTitle" data-t="usersTitle"></h3>
                         <p class="fieldDescription" data-t="usersHint"></p>
                         <p id="MakuSeerrStatus" class="fieldDescription"></p>
@@ -85,6 +110,15 @@
                         kavitaUrlHint: 'Vue depuis le serveur Jellyfin. Vide : pas de Kavita.',
                         kavitaKey: 'Clé d\'API de l\'administrateur de Kavita',
                         kavitaKeyHint: 'Dans Kavita, avec le compte administrateur : Paramètres → Clés d\'authentification. Elle ne quitte jamais le serveur ; chaque utilisateur reçoit la clé de son propre compte.',
+                        calendarTitle: 'Calendrier des sorties',
+                        calendarIntro: 'Avec Radarr, Sonarr ou les deux, tous les utilisateurs du serveur voient dans Maku les films et les épisodes attendus. Ils ne reçoivent qu\'une liste (titre, date, affiche) : rien d\'autre de Radarr ni de Sonarr ne passe.',
+                        radarrUrl: 'Adresse de Radarr',
+                        radarrUrlHint: 'Vue depuis le serveur Jellyfin. Vide : pas de films au calendrier.',
+                        radarrKey: 'Clé d\'API de Radarr',
+                        sonarrUrl: 'Adresse de Sonarr',
+                        sonarrUrlHint: 'Vue depuis le serveur Jellyfin. Vide : pas de séries au calendrier.',
+                        sonarrKey: 'Clé d\'API de Sonarr',
+                        arrKeyHint: 'Settings → General → API Key. Elle ne quitte jamais le serveur. L\'adresse et la clé vont ensemble.',
                         usersTitle: 'Comptes Seerr des utilisateurs',
                         usersHint: 'Par défaut, chaque utilisateur Jellyfin utilise le compte Seerr importé de Jellyfin. Choisissez un autre compte ici si besoin (par exemple si Seerr est relié à un autre serveur).',
                         auto: 'Automatique',
@@ -107,6 +141,15 @@
                         kavitaUrlHint: 'As seen from the Jellyfin server. Empty: no Kavita.',
                         kavitaKey: 'Kavita administrator API key',
                         kavitaKeyHint: 'In Kavita, with the administrator account: Settings → Authentication Keys. It never leaves the server; each user gets the key of their own account.',
+                        calendarTitle: 'Release calendar',
+                        calendarIntro: 'With Radarr, Sonarr or both, every user of the server sees upcoming movies and episodes in Maku. They only get a list (title, date, poster): nothing else from Radarr or Sonarr gets through.',
+                        radarrUrl: 'Radarr address',
+                        radarrUrlHint: 'As seen from the Jellyfin server. Empty: no movies in the calendar.',
+                        radarrKey: 'Radarr API key',
+                        sonarrUrl: 'Sonarr address',
+                        sonarrUrlHint: 'As seen from the Jellyfin server. Empty: no shows in the calendar.',
+                        sonarrKey: 'Sonarr API key',
+                        arrKeyHint: 'Settings → General → API Key. It never leaves the server. The address and the key go together.',
                         usersTitle: 'Users\' Seerr accounts',
                         usersHint: 'By default, each Jellyfin user uses the Seerr account imported from Jellyfin. Pick another account here if needed (for example when Seerr is linked to another server).',
                         auto: 'Automatic',
@@ -184,6 +227,7 @@
                         page.querySelector('#TracearrUrl').value = c.TracearrUrl || '';
                         page.querySelector('#KavitaUrl').value = c.KavitaUrl || '';
                         page.querySelector('#KavitaApiKey').value = c.KavitaApiKey || '';
+                        ['RadarrUrl', 'RadarrApiKey', 'SonarrUrl', 'SonarrApiKey'].forEach(function (id) { page.querySelector('#' + id).value = c[id] || ''; });
                         Dashboard.hideLoadingMsg();
                         loadUsers();
                     });
@@ -198,6 +242,7 @@
                         c.TracearrUrl = page.querySelector('#TracearrUrl').value.trim();
                         c.KavitaUrl = page.querySelector('#KavitaUrl').value.trim();
                         c.KavitaApiKey = page.querySelector('#KavitaApiKey').value.trim();
+                        ['RadarrUrl', 'RadarrApiKey', 'SonarrUrl', 'SonarrApiKey'].forEach(function (id) { c[id] = page.querySelector('#' + id).value.trim(); });
                         c.UserLinks = [];
                         page.querySelectorAll('#MakuUsers select').forEach(function (s) {
                             if (s.value !== '0') c.UserLinks.push({ JellyfinUserId: s.dataset.jellyfinUser, SeerrUserId: parseInt(s.value, 10) });

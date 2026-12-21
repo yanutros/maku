@@ -25,7 +25,8 @@ namespace Jellyfin.Plugin.Maku.Api;
 /// <item>« /Maku/seerr/api/v1/… » : l'API de Seerr, au nom du compte Seerr de l'utilisateur (clé d'API du plugin) ;</item>
 /// <item>« /Maku/tracearr/api/v1/… » : l'API de Tracearr, transmise telle quelle (cookies de session compris) ;</item>
 /// <item>« /Maku/maku/kavita… » et « /Maku/kavita/api/… » : un compte Kavita par utilisateur, et l'API de Kavita
-/// (voir <see cref="KavitaAccounts"/>).</item>
+/// (voir <see cref="KavitaAccounts"/>) ;</item>
+/// <item>« GET /Maku/maku/calendar » : les sorties que Radarr et Sonarr attendent (voir <see cref="Calendar"/>).</item>
 /// </list>
 /// Seuls les utilisateurs du serveur passent : Jellyfin vérifie leur jeton avant d'appeler le relais.
 /// </summary>
@@ -76,7 +77,40 @@ public class MakuController : ControllerBase
             seerr = RelayRules.CleanBase(c.SeerrUrl).Length > 0 && c.SeerrApiKey.Length > 0,
             tracearr = RelayRules.CleanBase(c.TracearrUrl).Length > 0,
             kavita = KavitaReady(c),
+            calendar = Calendar.Ready(c),
         });
+    }
+
+    /// <summary>
+    /// Calendrier des sorties : ce que Radarr et Sonarr attendent, du « start » au « end ». Lecture seule, pour tout
+    /// utilisateur du serveur ; les clés de Radarr et de Sonarr restent ici, et rien d'autre de leur API ne passe.
+    /// </summary>
+    /// <param name="start">Premier jour, « AAAA-MM-JJ ».</param>
+    /// <param name="end">Dernier jour, « AAAA-MM-JJ ».</param>
+    /// <param name="cancel">Annulation.</param>
+    /// <returns>Les sorties, et le service qui n'a pas répondu s'il y en a un.</returns>
+    [Authorize]
+    [HttpGet("maku/calendar")]
+    public async Task<ActionResult> CalendarList([FromQuery] string? start, [FromQuery] string? end, CancellationToken cancel)
+    {
+        var c = Config;
+        if (!Calendar.Ready(c))
+        {
+            return Error(HttpStatusCode.NotFound, "not found");
+        }
+
+        if (JellyfinUserId() is null)
+        {
+            return Error(HttpStatusCode.Forbidden, "a user token is required");
+        }
+
+        var answer = await Calendar.Shared.List(RelayRules.Http, c, start, end, cancel).ConfigureAwait(false);
+        if (answer.Status == (int)HttpStatusCode.BadGateway)
+        {
+            _logger.LogWarning("Maku : ni Radarr ni Sonarr ne répond pour le calendrier");
+        }
+
+        return new ContentResult { StatusCode = answer.Status, ContentType = "application/json", Content = answer.Json };
     }
 
     /// <summary>API de Seerr, au nom du compte Seerr de l'utilisateur.</summary>

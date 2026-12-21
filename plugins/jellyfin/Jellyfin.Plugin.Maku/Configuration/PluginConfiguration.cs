@@ -34,6 +34,21 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets les comptes Kavita créés pour les utilisateurs Jellyfin (Maku › Admin › Livres).</summary>
     public List<KavitaAccount> KavitaAccounts { get; set; } = [];
+
+    /// <summary>Gets or sets l'adresse de Radarr, vue depuis le serveur Jellyfin (vide : pas de films au calendrier).</summary>
+    public string RadarrUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets la clé d'API de Radarr. Elle donne tous les droits sur Radarr : elle ne quitte jamais le serveur, le
+    /// plugin ne s'en sert que pour lire le calendrier.
+    /// </summary>
+    public string RadarrApiKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets l'adresse de Sonarr, vue depuis le serveur Jellyfin (vide : pas de séries au calendrier).</summary>
+    public string SonarrUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets la clé d'API de Sonarr, gardée comme celle de Radarr.</summary>
+    public string SonarrApiKey { get; set; } = string.Empty;
 }
 
 /// <summary>Le compte Kavita d'un utilisateur Jellyfin, et les bibliothèques qui lui sont ouvertes.</summary>
