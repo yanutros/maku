@@ -38,6 +38,11 @@ services:
       # Kavita : son adresse et la clé d'API de son compte administrateur (voir « Kavita » plus bas).
       # KAVITA_URL: http://192.168.1.10:5000
       # KAVITA_KEY: "clé d'API de l'administrateur de Kavita"
+      # Calendrier des sorties : Radarr, Sonarr, ou les deux (voir « Calendrier » plus bas).
+      # RADARR_URL: http://192.168.1.10:7878
+      # RADARR_KEY: "clé d'API de Radarr"
+      # SONARR_URL: http://192.168.1.10:8989
+      # SONARR_KEY: "clé d'API de Sonarr"
       # Conseillé : une longue phrase au hasard, par laquelle le relais prouve à Maku qui il est (voir plus bas).
       # MAKU_KEY: "collez ici le résultat de : openssl rand -hex 24"
     # Avec Kavita seulement : le dossier où le relais retient le compte Kavita de chacun.
@@ -69,6 +74,10 @@ utilisateur, dans `/data`.
 | `TRACEARR_URL` | | adresse de Tracearr, vue depuis le conteneur |
 | `KAVITA_URL` | | adresse de Kavita, vue depuis le conteneur |
 | `KAVITA_KEY` | (obligatoire avec Kavita) | clé d'API du compte administrateur de Kavita |
+| `RADARR_URL` | | adresse de Radarr, vue depuis le conteneur (calendrier des sorties) |
+| `RADARR_KEY` | (obligatoire avec Radarr) | clé d'API de Radarr |
+| `SONARR_URL` | | adresse de Sonarr, vue depuis le conteneur (calendrier des sorties) |
+| `SONARR_KEY` | (obligatoire avec Sonarr) | clé d'API de Sonarr |
 | `MAKU_DATA` | `/data` | dossier où sont retenus les comptes Kavita (à garder d'une mise à jour à l'autre) |
 | `MAKU_LISTEN` | `0.0.0.0:32700` | adresse et port d'écoute |
 | `MAKU_KEY` | | phrase secrète (16 caractères au moins) : le relais prouve son identité à Maku |
@@ -77,7 +86,24 @@ Le port 32600 est évité : Plex l'utilise pour son service tuner (DVR). Si 3270
 choisissez-en un autre avec `MAKU_LISTEN` ; Maku ne le trouvera alors plus tout seul, et ses adresses se
 renseignent dans les Réglages ou l'invitation.
 
-Il faut au moins `SEERR_URL`, `TRACEARR_URL` ou `KAVITA_URL`.
+Il faut au moins `SEERR_URL`, `TRACEARR_URL`, `KAVITA_URL`, `RADARR_URL` ou `SONARR_URL`.
+
+## Calendrier des sorties
+
+Avec Radarr, Sonarr ou les deux, Maku affiche un **Calendrier** à tous les utilisateurs du serveur : les épisodes et
+les films attendus, semaine par semaine. Sans ces variables, le calendrier n'apparaît chez personne.
+
+1. Dans Radarr et dans Sonarr : **Settings → General**, copiez la clé d'API.
+2. Donnez au relais `RADARR_URL` et `RADARR_KEY`, `SONARR_URL` et `SONARR_KEY`, puis redémarrez-le.
+
+- Les clés ne quittent pas le relais. Il interroge lui-même le calendrier de Radarr et de Sonarr, et ne rend à Maku
+  qu'une liste réduite : titre, année, identifiants TMDB et TVDB, date, affiche (son adresse publique), durée, saison et épisode, type de final,
+  et si le fichier est déjà là. Ni chemin, ni nom de fichier, ni qualité.
+- Seuls les titres suivis (*monitored*) y figurent. Un film y est à la date de sa sortie numérique ; sans cette date,
+  il n'apparaît pas.
+- La réponse est gardée cinq minutes : dix utilisateurs qui ouvrent le calendrier ne font qu'une demande à Radarr et
+  à Sonarr. Une plage ne dépasse pas 100 jours.
+- Si l'un des deux ne répond pas, le calendrier montre ce que l'autre a rendu, et Maku le signale.
 
 ## Kavita : livres, BD et mangas
 
@@ -211,6 +237,7 @@ passer les jetons : si cela vous gêne, préférez votre propre proxy inverse ou
 | `GET /maku/info` | version, type et identifiant du serveur, services relayés (sans jeton) |
 | `/seerr/api/v1/…` | API de Seerr (jeton `X-Maku-Token` obligatoire) |
 | `/tracearr/api/v1/…` | API de Tracearr (jeton `X-Maku-Token` obligatoire) |
+| `GET /maku/calendar?start=AAAA-MM-JJ&end=AAAA-MM-JJ` | sorties attendues, d'après Radarr et Sonarr (jeton obligatoire) |
 | `GET /maku/kavita` | clé du compte Kavita de l'utilisateur, s'il a accès (jeton obligatoire) |
 | `GET /maku/kavita/admin` | bibliothèques Kavita et accès de chacun (propriétaire du serveur) |
 | `PUT /maku/kavita/admin/users/{id}` | bibliothèques ouvertes à un utilisateur ; la première crée son compte |

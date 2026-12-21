@@ -694,6 +694,48 @@
     "loginWithJellyfin": "Conectar con Jellyfin",
     "connecting": "Conectando…"
   },
+  "calendar": {
+    "title": "Calendario",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "previousWeek": "Semana anterior",
+    "nextWeek": "Semana siguiente",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "week": "Semana",
+    "month": "Mes",
+    "view": "Vista",
+    "more": "{{count}} más",
+    "nothing": "Nada previsto",
+    "nothingDay": "Nada previsto ese día.",
+    "nothingWeek": "Nada previsto esta semana.",
+    "dayCount_one": "{{date}}, {{count}} estreno",
+    "dayCount_other": "{{date}}, {{count}} estrenos",
+    "hours": "{{h}} h {{m}}",
+    "minutes": "{{m}} min",
+    "episodeCode": "S{{season}} · E{{episode}}",
+    "seasonCount": "S{{season}} · {{count}} episodios",
+    "available": "Disponible",
+    "missing": "{{name}} no responde: la lista está incompleta.",
+    "filter": {
+      "label": "Tipo de estreno",
+      "all": "Todo",
+      "movies": "Películas",
+      "shows": "Series"
+    },
+    "badge": {
+      "movie": "Película",
+      "newSeries": "Nueva serie",
+      "newSeason": "Nueva temporada",
+      "seasonFinale": "Final de temporada",
+      "seriesFinale": "Final de la serie",
+      "midseason": "Mitad de temporada"
+    },
+    "absent": {
+      "title": "No hay calendario en este servidor",
+      "body": "El calendario de estrenos necesita Maku Server, conectado a Radarr o Sonarr por el administrador."
+    }
+  },
   "common": {
     "c1": {
       "loading": "Cargando…",
@@ -1001,6 +1043,7 @@
     "moreCount": "Más ({{n}})",
     "requests": "Solicitudes",
     "discover": "Descubrir",
+    "calendar": "Calendario",
     "stats": "Mis estadísticas",
     "settings": "Ajustes",
     "switchUser": "Cambiar de usuario",

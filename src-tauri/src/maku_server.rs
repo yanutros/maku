@@ -38,6 +38,9 @@ pub struct Info {
     /// Kavita relayé, avec un compte par utilisateur (Maku Server 0.35 et suivants).
     #[serde(default)]
     pub kavita: bool,
+    /// Calendrier des sorties, lu dans Radarr et Sonarr (Maku Server 0.53 et suivants).
+    #[serde(default)]
+    pub calendar: bool,
     /// Le plugin Maku de Jellyfin (et non Maku Server) : Seerr s'y utilise sans mot de passe.
     #[serde(default)]
     pub plugin: bool,
@@ -285,7 +288,7 @@ mod tests {
     #[test]
     fn relais_du_bon_serveur() {
         let server = SavedServer { name: "s".into(), machine_id: "abc".into(), uri: "http://h:32400".into(), token: "t".into(), kind: String::new(), user_id: None };
-        let mut info = Info { app: "maku-server".into(), server: "plex".into(), id: Some("abc".into()), seerr: true, tracearr: false, kavita: false, plugin: false, key: None, proof: None };
+        let mut info = Info { app: "maku-server".into(), server: "plex".into(), id: Some("abc".into()), seerr: true, tracearr: false, kavita: false, calendar: false, plugin: false, key: None, proof: None };
         assert!(serves(&info, &server));
         info.id = Some("autre".into());
         assert!(!serves(&info, &server));
@@ -324,6 +327,7 @@ mod tests {
             seerr: true,
             tracearr: false,
             kavita: false,
+            calendar: false,
             plugin,
             key: key.map(str::to_owned),
             proof: proof.map(str::to_owned),

@@ -14,6 +14,9 @@
     "imageNotImage": "The server didn't send back an image.",
     "imageTooLarge": "Image too large."
   },
+  "calendar": {
+    "unreachable": "The release calendar is not responding. Try again in a moment."
+  },
   "player": {
     "noPlayback": "Nothing is playing",
     "mpvNotAtPath": "mpv not found at the location set in Settings: {{path}}",

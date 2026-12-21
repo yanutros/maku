@@ -694,6 +694,48 @@
     "loginWithJellyfin": "Aanmelden met Jellyfin",
     "connecting": "Bezig met aanmelden…"
   },
+  "calendar": {
+    "title": "Kalender",
+    "today": "Vandaag",
+    "tomorrow": "Morgen",
+    "previousWeek": "Vorige week",
+    "nextWeek": "Volgende week",
+    "previousMonth": "Vorige maand",
+    "nextMonth": "Volgende maand",
+    "week": "Week",
+    "month": "Maand",
+    "view": "Weergave",
+    "more": "nog {{count}}",
+    "nothing": "Niets gepland",
+    "nothingDay": "Die dag is er niets gepland.",
+    "nothingWeek": "Deze week is er niets gepland.",
+    "dayCount_one": "{{date}}, {{count}} release",
+    "dayCount_other": "{{date}}, {{count}} releases",
+    "hours": "{{h}} u {{m}}",
+    "minutes": "{{m}} min",
+    "episodeCode": "S{{season}} · E{{episode}}",
+    "seasonCount": "S{{season}} · {{count}} afleveringen",
+    "available": "Beschikbaar",
+    "missing": "{{name}} reageert niet: de lijst is onvolledig.",
+    "filter": {
+      "label": "Soort release",
+      "all": "Alles",
+      "movies": "Films",
+      "shows": "Series"
+    },
+    "badge": {
+      "movie": "Film",
+      "newSeries": "Nieuwe serie",
+      "newSeason": "Nieuw seizoen",
+      "seasonFinale": "Seizoensfinale",
+      "seriesFinale": "Seriefinale",
+      "midseason": "Halverwege het seizoen"
+    },
+    "absent": {
+      "title": "Geen kalender op deze server",
+      "body": "De releasekalender heeft Maku Server nodig, door de beheerder verbonden met Radarr of Sonarr."
+    }
+  },
   "common": {
     "c1": {
       "loading": "Laden…",
@@ -1001,6 +1043,7 @@
     "moreCount": "Meer ({{n}})",
     "requests": "Verzoeken",
     "discover": "Ontdekken",
+    "calendar": "Kalender",
     "stats": "Mijn statistieken",
     "settings": "Instellingen",
     "switchUser": "Gebruiker wisselen",

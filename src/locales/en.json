@@ -694,6 +694,48 @@
     "loginWithJellyfin": "Sign in with Jellyfin",
     "connecting": "Signing in…"
   },
+  "calendar": {
+    "title": "Calendar",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "week": "Week",
+    "month": "Month",
+    "view": "View",
+    "more": "{{count}} more",
+    "nothing": "Nothing planned",
+    "nothingDay": "Nothing planned that day.",
+    "nothingWeek": "Nothing planned this week.",
+    "dayCount_one": "{{date}}, {{count}} release",
+    "dayCount_other": "{{date}}, {{count}} releases",
+    "hours": "{{h}} h {{m}}",
+    "minutes": "{{m}} min",
+    "episodeCode": "S{{season}} · E{{episode}}",
+    "seasonCount": "S{{season}} · {{count}} episodes",
+    "available": "Available",
+    "missing": "{{name}} isn't responding: the list is incomplete.",
+    "filter": {
+      "label": "Release type",
+      "all": "All",
+      "movies": "Movies",
+      "shows": "Shows"
+    },
+    "badge": {
+      "movie": "Movie",
+      "newSeries": "New show",
+      "newSeason": "New season",
+      "seasonFinale": "Season finale",
+      "seriesFinale": "Series finale",
+      "midseason": "Mid-season"
+    },
+    "absent": {
+      "title": "No calendar on this server",
+      "body": "The release calendar needs Maku Server, connected to Radarr or Sonarr by the administrator."
+    }
+  },
   "common": {
     "c1": {
       "loading": "Loading…",
@@ -1001,6 +1043,7 @@
     "moreCount": "More ({{n}})",
     "requests": "Requests",
     "discover": "Discover",
+    "calendar": "Calendar",
     "stats": "My stats",
     "settings": "Settings",
     "switchUser": "Switch user",

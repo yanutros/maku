@@ -53,6 +53,8 @@ export type View =
   | { name: "discover" }
   | { name: "seerr"; mediaType: "movie" | "tv"; tmdbId: number }
   | { name: "stats" }
+  /** Calendrier des sorties (Radarr et Sonarr, par Maku Server). */
+  | { name: "calendar" }
   /** Historique des lectures du serveur (tableau de bord Plex) ; `item` : celui d'un titre, et le compteur d'où l'on
    *  vient, avec ses choix. */
   | {
@@ -107,6 +109,8 @@ export const nav = $state({
   seerrManager: false,
   /** Kavita par Maku Server, et l'on est le propriétaire du serveur (Plex, Jellyfin ou Emby) : Admin › Livres. */
   kavitaAdmin: false,
+  /** Le Maku Server du serveur propose le calendrier des sorties (Radarr, Sonarr) : son entrée apparaît dans le menu. */
+  calendar: false,
   /** Demandes Seerr en attente de validation, en pastille sur l'entrée Demandes. */
   pendingRequests: 0,
   /** Le compte Seerr connecté peut signaler un problème ; `issueManager` : il gère ceux de tout le monde. */

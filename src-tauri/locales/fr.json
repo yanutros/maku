@@ -14,6 +14,9 @@
     "imageNotImage": "Le serveur n'a pas renvoyé une image.",
     "imageTooLarge": "Image trop lourde."
   },
+  "calendar": {
+    "unreachable": "Le calendrier des sorties ne répond pas. Réessayez dans un instant."
+  },
   "player": {
     "noPlayback": "Aucune lecture en cours",
     "mpvNotAtPath": "mpv introuvable à l'emplacement indiqué dans les Réglages : {{path}}",

@@ -388,6 +388,42 @@ const seerr: SeerrMedia[] = SEERR_DATA.map(([title, mediaType, status, overview]
   downloads: arriving(title),
 }));
 
+/** Sorties fictives du calendrier, autour de la semaine en cours (lundi = 0) : films à leur date de sortie numérique,
+ *  épisodes à leur heure. Ce qui est passé est déjà sur le serveur, sauf un épisode qui se fait attendre. */
+function demoCalendar(): import("./calendar").CalendarItem[] {
+  const now = new Date();
+  const monday = now.getDate() - ((now.getDay() + 6) % 7);
+  const at = (days: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), monday + days, hour);
+  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const tmdb = (title: string) => SEERR_DATA.findIndex(([t]) => t === title);
+  const movie = (title: string, days: number, runtime: number) => ({
+    kind: "movie" as const, title, year: now.getFullYear(), date: day(at(days, 12)), poster: poster(title, "Film"), tmdbId: tmdb(title) < 0 ? null : 500 + tmdb(title), runtime,
+    available: day(at(days, 12)) < day(now),
+  });
+  const episode = (title: string, days: number, hour: number, season: number, n: number, name: string | null, more: { late?: boolean; finale?: "season" | "series" | "midseason" } = {}) => ({
+    kind: "episode" as const, title, year: 2024, date: at(days, hour).toISOString(), poster: poster(title, `Saison ${season}`), tmdbId: tmdb(title) < 0 ? null : 500 + tmdb(title), tvdbId: 7000 + title.length * 7 + title.charCodeAt(0),
+    runtime: 52, available: !more.late && at(days, hour) < now, season, episode: n, episodeTitle: name, finale: more.finale ?? null,
+  });
+  return [
+    episode("Station Polaris", -3, 20, 2, 4, "Dérive"),
+    episode("Station Polaris", 0, 9, 2, 5, "Aurore"),
+    movie("Les Vents d'Ardoise", 1, 118),
+    // Une saison entière le même jour : une seule carte.
+    ...Array.from({ length: 10 }, (_, i) => episode("Archipel", 2, 9, 2, i + 1, `Île ${i + 1}`)),
+    episode("Les Funambules", 2, 18, 3, 4, "Le Fil", { late: true }),
+    episode("Horizon 9", 2, 20, 1, 12, null, { finale: "season" }),
+    movie("Eclipse Totale", 3, 95),
+    episode("Terminus Sud", 4, 20, 1, 1, "Le Départ"),
+    episode("Le Gardien des Marées", 5, 21, 1, 8, "La Digue"),
+    movie("Le Cercle de Craie", 6, 104),
+    episode("Station Polaris", 6, 21, 2, 6, "Banquise"),
+    episode("Station Polaris", 7, 20, 2, 7, "Le Phare"),
+    episode("Le Gardien des Marées", 9, 21, 1, 9, "Ressac"),
+    episode("Le Gardien des Marées", 12, 21, 1, 10, "Dernière Marée", { finale: "series" }),
+    movie("Mécanique Céleste", 15, 110),
+  ];
+}
+
 /** `&avancement` : un film qui se télécharge, et une série dont un épisode attend encore. */
 function arriving(title: string): SeerrDownload[] {
   if (!new URLSearchParams(location.search).has("avancement")) return [];
@@ -1507,6 +1543,15 @@ function handle(cmd: string, a: Args): unknown {
       return kavitaUrl;
     case "kavita_libraries":
       return kavitaLibraries;
+    // `?demo=calendrier` ou `&calendrier` : un Maku Server qui propose le calendrier des sorties. `&calendriervide` :
+    // rien de prévu ; `&calendrierpanne` : Sonarr ne répond pas.
+    case "calendar": {
+      const q = new URLSearchParams(location.search);
+      if (q.get("demo") !== "calendrier" && !q.has("calendrier")) return null;
+      if (q.has("calendriervide")) return { items: [], missing: [] };
+      const items = demoCalendar();
+      return q.has("calendrierpanne") ? { items: items.filter((i) => i.kind === "movie"), missing: ["sonarr"] } : { items, missing: [] };
+    }
     case "kavita_relay": {
       if (!new URLSearchParams(location.search).has("kavitarelay")) return null;
       const changed = !relayTaken && new URLSearchParams(location.search).has("kavitamain");
@@ -1746,6 +1791,9 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
         break;
       case "stats":
         go({ name: "stats" });
+        break;
+      case "calendrier":
+        go({ name: "calendar" });
         break;
       case "musique":
         go({ name: "section", key: "3", title: "Musique", kind: "artist" });

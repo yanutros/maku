@@ -9,8 +9,10 @@
 //!   il y prouve aussi son identité : Maku lui envoie un nombre au hasard, qu'il signe (voir `proof`).
 //! - `/seerr/api/v1/…` et `/tracearr/api/v1/…` : l'API de chacun, et rien d'autre (ni leur site web).
 //! - `/maku/kavita…` et `/kavita/api/…` : un compte Kavita par utilisateur, et l'API de Kavita (voir `kavita`).
+//! - `GET /maku/calendar` : les sorties attendues par Radarr et Sonarr, en lecture seule (voir `calendar`).
 
 mod auth;
+mod calendar;
 mod kavita;
 mod proof;
 mod proxy;
@@ -53,6 +55,10 @@ pub struct Config {
     pub tracearr: Option<String>,
     /// Kavita, et la clé d'API de son administrateur (`KAVITA_URL`, `KAVITA_KEY`).
     pub kavita: Option<(String, String)>,
+    /// Radarr et Sonarr, chacun avec sa clé d'API (`RADARR_URL` et `RADARR_KEY`, `SONARR_URL` et `SONARR_KEY`) :
+    /// le calendrier des sorties. Les clés ne sortent jamais du relais.
+    pub radarr: Option<(String, String)>,
+    pub sonarr: Option<(String, String)>,
     /// Dossier où le relais garde les comptes Kavita (`MAKU_DATA`, par défaut `/data`).
     pub data: PathBuf,
     /// plex.tv, qui dit à qui appartient un jeton Plex (remplacé dans les tests).
@@ -64,8 +70,9 @@ pub struct Config {
 
 impl Config {
     /// Lue dans l'environnement : `PLEX_URL`, `JELLYFIN_URL` ou `EMBY_URL` (un seul), `SEERR_URL`,
-    /// `TRACEARR_URL`, `KAVITA_URL` et `KAVITA_KEY`, `MAKU_DATA` (par défaut `/data`), `MAKU_LISTEN` (par
-    /// défaut `0.0.0.0:32700`) et `MAKU_KEY` (phrase secrète, facultative).
+    /// `TRACEARR_URL`, `KAVITA_URL` et `KAVITA_KEY`, `RADARR_URL` et `RADARR_KEY`, `SONARR_URL` et `SONARR_KEY`,
+    /// `MAKU_DATA` (par défaut `/data`), `MAKU_LISTEN` (par défaut `0.0.0.0:32700`) et `MAKU_KEY` (phrase secrète,
+    /// facultative).
     pub fn from_env(get: impl Fn(&str) -> Option<String>) -> Result<Self> {
         let url = |key: &str| -> Result<Option<String>> {
             let Some(v) = get(key).map(|v| v.trim().trim_end_matches('/').to_owned()).filter(|v| !v.is_empty()) else {
@@ -88,16 +95,22 @@ impl Config {
         };
         let seerr = url("SEERR_URL")?;
         let tracearr = url("TRACEARR_URL")?;
-        let kavita_key = get("KAVITA_KEY").map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
-        let kavita = match (url("KAVITA_URL")?, kavita_key) {
-            (Some(u), Some(k)) if k.len() <= 256 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') => Some((u, k)),
-            (Some(_), Some(_)) => bail!("KAVITA_KEY : clé invalide (lettres, chiffres et tirets)"),
-            (Some(_), None) => bail!("KAVITA_KEY : indiquez la clé d'API de l'administrateur de Kavita"),
-            (None, Some(_)) => bail!("KAVITA_URL : indiquez l'adresse de Kavita"),
-            (None, None) => None,
+        // Un service que le relais interroge avec une clé d'API : son adresse et sa clé vont ensemble.
+        let keyed = |url_key: &str, key_key: &str, whose: &str| -> Result<Option<(String, String)>> {
+            let key = get(key_key).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+            Ok(match (url(url_key)?, key) {
+                (Some(u), Some(k)) if k.len() <= 256 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') => Some((u, k)),
+                (Some(_), Some(_)) => bail!("{key_key} : clé invalide (lettres, chiffres et tirets)"),
+                (Some(_), None) => bail!("{key_key} : indiquez la clé d'API {whose}"),
+                (None, Some(_)) => bail!("{url_key} : indiquez l'adresse {whose}"),
+                (None, None) => None,
+            })
         };
-        if seerr.is_none() && tracearr.is_none() && kavita.is_none() {
-            bail!("rien à relayer : indiquez SEERR_URL, TRACEARR_URL ou KAVITA_URL");
+        let kavita = keyed("KAVITA_URL", "KAVITA_KEY", "de l'administrateur de Kavita")?;
+        let radarr = keyed("RADARR_URL", "RADARR_KEY", "de Radarr")?;
+        let sonarr = keyed("SONARR_URL", "SONARR_KEY", "de Sonarr")?;
+        if seerr.is_none() && tracearr.is_none() && kavita.is_none() && radarr.is_none() && sonarr.is_none() {
+            bail!("rien à relayer : indiquez SEERR_URL, TRACEARR_URL, KAVITA_URL, RADARR_URL ou SONARR_URL");
         }
         let data = PathBuf::from(get("MAKU_DATA").map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).unwrap_or_else(|| "/data".into()));
         let listen = get("MAKU_LISTEN").unwrap_or_else(|| "0.0.0.0:32700".into());
@@ -109,7 +122,7 @@ impl Config {
             Some(phrase) => Some(proof::seed(&phrase)),
             None => None,
         };
-        Ok(Config { kind, media, seerr, tracearr, kavita, data, plextv: "https://plex.tv".into(), listen, key })
+        Ok(Config { kind, media, seerr, tracearr, kavita, radarr, sonarr, data, plextv: "https://plex.tv".into(), listen, key })
     }
 }
 
@@ -121,6 +134,8 @@ pub struct App {
     pub signer: Option<proof::Signer>,
     /// Kavita, s'il est relayé : ses comptes par utilisateur.
     pub kavita: Option<kavita::Kavita>,
+    /// Calendrier des sorties : les dernières réponses de Radarr et Sonarr.
+    pub calendar: calendar::Cache,
 }
 
 pub type Shared = Arc<App>;
@@ -134,10 +149,11 @@ pub fn app(cfg: Config) -> Result<Router> {
         .build()?;
     let signer = cfg.key.as_ref().map(proof::Signer::new).transpose()?;
     let kavita = cfg.kavita.clone().map(|(url, key)| kavita::Kavita::open(url, key, cfg.data.clone())).transpose()?;
-    let state = Arc::new(App { cfg, http, auth: auth::Cache::default(), signer, kavita });
+    let state = Arc::new(App { cfg, http, auth: auth::Cache::default(), signer, kavita, calendar: calendar::Cache::default() });
     Ok(Router::new()
         .route("/", get(|| async { format!("Maku Server {VERSION}\n") }))
         .route("/maku/info", get(info))
+        .route("/maku/calendar", get(calendar::list))
         .route("/maku/kavita", get(kavita::session))
         .route("/maku/kavita/admin", get(kavita::admin_list))
         .route("/maku/kavita/admin/users/{id}", put(kavita::admin_set))
@@ -161,6 +177,7 @@ async fn info(State(app): State<Shared>, Query(q): Query<HashMap<String, String>
         "seerr": app.cfg.seerr.is_some(),
         "tracearr": app.cfg.tracearr.is_some(),
         "kavita": app.cfg.kavita.is_some(),
+        "calendar": app.cfg.radarr.is_some() || app.cfg.sonarr.is_some(),
     });
     if let Some(signer) = &app.signer {
         out["key"] = json!(signer.public());
@@ -182,12 +199,14 @@ async fn main() {
     };
     let listen = cfg.listen;
     println!(
-        "Maku Server {VERSION} : {} {} ; Seerr {} ; Tracearr {} ; Kavita {} ; écoute sur {listen}",
+        "Maku Server {VERSION} : {} {} ; Seerr {} ; Tracearr {} ; Kavita {} ; Radarr {} ; Sonarr {} ; écoute sur {listen}",
         cfg.kind.name(),
         cfg.media,
         cfg.seerr.as_deref().unwrap_or("non"),
         cfg.tracearr.as_deref().unwrap_or("non"),
         cfg.kavita.as_ref().map(|(u, _)| u.as_str()).unwrap_or("non"),
+        cfg.radarr.as_ref().map(|(u, _)| u.as_str()).unwrap_or("non"),
+        cfg.sonarr.as_ref().map(|(u, _)| u.as_str()).unwrap_or("non"),
     );
     if cfg.key.is_none() {
         println!("Maku Server : sans MAKU_KEY, le relais ne prouve pas son identité à Maku (voir le README).");
@@ -237,5 +256,7 @@ async fn shutdown() {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_calendar;
 #[cfg(test)]
 mod tests_kavita;

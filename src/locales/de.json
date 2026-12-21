@@ -694,6 +694,48 @@
     "loginWithJellyfin": "Mit Jellyfin anmelden",
     "connecting": "Anmeldung…"
   },
+  "calendar": {
+    "title": "Kalender",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "previousWeek": "Vorherige Woche",
+    "nextWeek": "Nächste Woche",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "week": "Woche",
+    "month": "Monat",
+    "view": "Ansicht",
+    "more": "{{count}} weitere",
+    "nothing": "Nichts geplant",
+    "nothingDay": "An diesem Tag ist nichts geplant.",
+    "nothingWeek": "Diese Woche ist nichts geplant.",
+    "dayCount_one": "{{date}}, {{count}} Veröffentlichung",
+    "dayCount_other": "{{date}}, {{count}} Veröffentlichungen",
+    "hours": "{{h}} h {{m}}",
+    "minutes": "{{m}} Min.",
+    "episodeCode": "S{{season}} · E{{episode}}",
+    "seasonCount": "S{{season}} · {{count}} Folgen",
+    "available": "Verfügbar",
+    "missing": "{{name}} antwortet nicht: Die Liste ist unvollständig.",
+    "filter": {
+      "label": "Art der Veröffentlichung",
+      "all": "Alle",
+      "movies": "Filme",
+      "shows": "Serien"
+    },
+    "badge": {
+      "movie": "Film",
+      "newSeries": "Neue Serie",
+      "newSeason": "Neue Staffel",
+      "seasonFinale": "Staffelfinale",
+      "seriesFinale": "Serienfinale",
+      "midseason": "Staffelmitte"
+    },
+    "absent": {
+      "title": "Kein Kalender auf diesem Server",
+      "body": "Der Veröffentlichungskalender braucht Maku Server, vom Administrator mit Radarr oder Sonarr verbunden."
+    }
+  },
   "common": {
     "c1": {
       "loading": "Wird geladen…",
@@ -1001,6 +1043,7 @@
     "moreCount": "Mehr ({{n}})",
     "requests": "Anfragen",
     "discover": "Entdecken",
+    "calendar": "Kalender",
     "stats": "Meine Statistiken",
     "settings": "Einstellungen",
     "switchUser": "Benutzer wechseln",

@@ -1,0 +1,370 @@
+// Calendrier des sorties (Radarr et Sonarr, par Maku Server) : la semaine en colonnes à l'ordinateur, le mois en
+// grille au téléphone, une rangée par jour au téléviseur. La démo est figée au dimanche 8 novembre 2026, 20 h.
+import { expect, test, type Page } from "@playwright/test";
+import { appareil, ouvrir, touche } from "./outils";
+
+const carte = (page: Page, titre: string) => page.locator(".card").filter({ has: page.locator(".title", { hasText: new RegExp(`^${titre}$`) }) });
+/** Ordinateur : la colonne d'un jour de la semaine (0 = lundi). */
+const colonne = (page: Page, n: number) => page.locator(".week .col").nth(n);
+/** Téléphone : la case d'un jour du mois affiché. */
+const caseDu = (page: Page, jour: string) => page.getByRole("button", { name: new RegExp(`^${jour}`) });
+const grand = (info: Parameters<typeof appareil>[0]) => appareil(info) === "pc" || appareil(info) === "safari";
+
+test("sans Maku Server qui le propose, le calendrier n'est pas dans le menu", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "le téléphone a ses onglets");
+  await ouvrir(page, info, "vide");
+  await expect(page.getByRole("button", { name: "Découvrir" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Calendrier" })).toHaveCount(0);
+});
+
+test("le menu ouvre le calendrier, sous Découvrir", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await ouvrir(page, info, "vide&calendrier");
+  const entree = page.getByRole("button", { name: "Calendrier" });
+  await entree.click();
+  await expect(page.locator(".week .col")).toHaveCount(7);
+  // Pas de titre dans la page : le menu dit déjà où l'on est.
+  await expect(page.locator(".calendar h1")).toHaveCount(0);
+  await expect(entree).toHaveAttribute("aria-current", "page");
+  const decouvrir = (await page.getByRole("button", { name: "Découvrir" }).boundingBox())!;
+  expect((await entree.boundingBox())!.y).toBeGreaterThan(decouvrir.y);
+});
+
+test("ordinateur : toute la semaine tient sur une ligne, une colonne par jour", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  await expect(page.locator(".week .col h2")).toHaveText(["lun2", "mar3", "mer4", "jeu5", "ven6", "sam7", "dim8"]);
+  // Sept colonnes à la même hauteur, sans sortir de la page.
+  const boites = await page.locator(".week .col").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => ({ y: Math.round(b.y), droite: b.right })));
+  expect(new Set(boites.map((b) => b.y)).size).toBe(1);
+  expect(Math.max(...boites.map((b) => b.droite))).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // Aujourd'hui est mis en avant, les jours passés s'effacent.
+  await expect(page.locator(".week .col.today h2")).toHaveText("dim8");
+  await expect(page.locator(".week .col.past")).toHaveCount(6);
+  // Dans un jour : les films d'abord, puis par heure de diffusion ; un jour sans sortie reste une colonne.
+  await expect(colonne(page, 2).locator(".title")).toHaveText(["Archipel", "Les Funambules", "Horizon 9"]);
+  await expect(colonne(page, 6).locator(".title")).toHaveText(["Le Cercle de Craie", "Station Polaris"]);
+  await expect(colonne(page, 0).locator(".line")).toHaveText("S2 · E5 · 09:00");
+  // Les sorties des autres semaines n'y sont pas.
+  await expect(carte(page, "Mécanique Céleste")).toHaveCount(0);
+  await expect(carte(page, "Station Polaris")).toHaveCount(2);
+});
+
+test("ordinateur : semaine suivante, précédente, et retour à aujourd'hui", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  await expect(page.getByRole("button", { name: "Aujourd'hui" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Semaine suivante" }).click();
+  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(colonne(page, 0).locator(".line")).toHaveText("S2 · E7 · 20:00");
+  await expect(page.locator(".week .col.today")).toHaveCount(0);
+  await expect(page.locator(".week .col.past")).toHaveCount(0);
+  // Un jour sans sortie : la colonne reste, vide.
+  await expect(colonne(page, 1).locator(".card")).toHaveCount(0);
+  await expect(colonne(page, 1).locator(".none")).toBeVisible();
+  await page.getByRole("button", { name: "Aujourd'hui" }).click();
+  await expect(page.locator(".week .col.today h2")).toHaveText("dim8");
+  await page.getByRole("button", { name: "Semaine précédente" }).click();
+  await expect(page.locator(".stepper .when")).toHaveText(/^26 octobre\D+1 novembre$/);
+  await expect(colonne(page, 4).locator(".line")).toHaveText("S2 · E4 · 20:00");
+});
+
+test("une saison entière le même jour ne fait qu'une carte, et chaque carte dit ce qu'elle a de particulier", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  const saison = carte(page, "Archipel");
+  await expect(saison).toHaveCount(1);
+  await expect(saison.locator(".line")).toHaveText("S2 · 10 épisodes · 09:00");
+  await expect(saison.locator(".tag")).toHaveText("Nouvelle saison");
+  await expect(carte(page, "Horizon 9").locator(".tag")).toHaveText("Final de saison");
+  await expect(carte(page, "Terminus Sud").locator(".tag")).toHaveText("Nouvelle série");
+  // Un film : son étiquette et sa durée, sans heure.
+  const film = carte(page, "Les Vents d'Ardoise");
+  await expect(film.locator(".tag")).toHaveText("Film");
+  await expect(film.locator(".line")).toHaveText("1 h 58");
+  // Un épisode ordinaire n'a pas d'étiquette.
+  await expect(carte(page, "Le Gardien des Marées").locator(".tag")).toHaveCount(0);
+  // Déjà sur le serveur : une coche, dite aussi aux lecteurs d'écran ; pas pour ce qui se fait attendre ou n'est pas sorti.
+  await expect(saison.locator(".ok")).toBeVisible();
+  await expect(saison).toHaveAttribute("aria-label", /Disponible/);
+  await expect(carte(page, "Les Funambules").locator(".ok")).toHaveCount(0);
+  await expect(carte(page, "Station Polaris").last().locator(".ok")).toHaveCount(0);
+  await expect(carte(page, "Le Cercle de Craie").locator(".ok")).toHaveCount(0);
+  // Le final de la série, la semaine d'après.
+  await page.getByRole("button", { name: "Semaine suivante" }).click();
+  await expect(colonne(page, 5).locator(".tag")).toHaveText("Final de la série");
+});
+
+test("le filtre ne garde que les films, ou que les séries", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  const total = await page.locator(".card").count();
+  await page.getByRole("tab", { name: "Films" }).click();
+  await expect(page.locator(".card .title")).toHaveText(["Les Vents d'Ardoise", "Eclipse Totale", "Le Cercle de Craie"]);
+  await expect(page.getByRole("tab", { name: "Films" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Séries" }).click();
+  await expect(page.locator(".card .tag.film")).toHaveCount(0);
+  await expect(page.locator(".card")).toHaveCount(total - 3);
+  await page.getByRole("tab", { name: "Tout" }).click();
+  await expect(page.locator(".card")).toHaveCount(total);
+});
+
+test("une carte ouvre la fiche du titre", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "le téléviseur a ses rangées");
+  await ouvrir(page, info, "calendrier");
+  if (appareil(info) === "telephone") await caseDu(page, "mardi 3 novembre").click();
+  // Un titre que Seerr ne saurait pas retrouver n'est pas un bouton.
+  if (grand(info)) expect(await carte(page, "Horizon 9").evaluate((el) => el.tagName)).toBe("DIV");
+  await carte(page, "Les Vents d'Ardoise").click();
+  await expect(page.getByRole("heading", { name: /Les Vents d'Ardoise/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Demander" }).first()).toBeVisible();
+});
+
+test("ordinateur : rien de prévu, les colonnes restent et la page le dit", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier&calendriervide");
+  await expect(page.locator(".week .col")).toHaveCount(7);
+  await expect(page.locator(".card")).toHaveCount(0);
+  await expect(page.getByText("Rien de prévu cette semaine.")).toBeVisible();
+});
+
+test("Sonarr en panne : les films restent, et la page dit que la liste est incomplète", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "le téléviseur a ses rangées");
+  await ouvrir(page, info, "calendrier&calendrierpanne");
+  await expect(page.getByText("Sonarr ne répond pas : la liste est incomplète.")).toBeVisible();
+  await expect(page.locator(".card .title").first()).toHaveText(grand(info) ? "Les Vents d'Ardoise" : "Le Cercle de Craie");
+  await expect(page.locator(".card .tag:not(.film)")).toHaveCount(0);
+});
+
+test("téléphone : le calendrier s'ouvre depuis l'onglet Bibliothèques, sur le mois en cours", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "vide&calendrier");
+  await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+  await page.locator("button.library", { hasText: "Calendrier" }).click();
+  await expect(page.locator(".stepper .when")).toHaveText("Novembre 2026");
+  // Le nom de la page est dans l'en-tête : elle ne le répète pas.
+  await expect(page.locator(".calendar h1")).toHaveCount(0);
+  // Des semaines entières, du lundi au dimanche, sept jours par ligne, dans l'écran.
+  await expect(page.locator(".monthgrid .wd")).toHaveText(["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]);
+  await expect(page.locator(".monthgrid .cell")).toHaveCount(42);
+  await expect(page.locator(".monthgrid .cell .n").first()).toHaveText("26");
+  await expect(page.locator(".monthgrid .cell.out")).toHaveCount(12);
+  const ligne = await page.locator(".monthgrid .cell").evaluateAll((els) => els.slice(0, 7).map((el) => el.getBoundingClientRect()).map((b) => ({ y: Math.round(b.y), droite: b.right })));
+  expect(new Set(ligne.map((b) => b.y)).size).toBe(1);
+  expect(Math.max(...ligne.map((b) => b.droite))).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // Aujourd'hui est choisi : la liste commence par lui, puis vient la suite.
+  await expect(page.locator(".monthgrid .cell.on .n")).toHaveText("8");
+  await expect(page.locator(".monthgrid .cell.today .n")).toHaveText("8");
+  await expect(page.locator(".agenda h2 b")).toHaveText(["Aujourd'hui", "Demain", "Mercredi", "Samedi", "Mardi"]);
+  await expect(page.locator(".agenda h2 span").first()).toHaveText("dimanche 8 novembre");
+  await expect(page.locator(".agenda .day").first().locator(".title")).toHaveText(["Le Cercle de Craie", "Station Polaris"]);
+  await expect(carte(page, "Station Polaris").first().locator(".line")).toHaveText("S2 · E6 · Banquise");
+  await expect(carte(page, "Station Polaris").first().locator(".time")).toHaveText("21:00");
+});
+
+test("téléphone : un point par genre de sortie, et un jour touché ouvre sa liste", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "calendrier");
+  // Série : un point ; film : un autre ; les deux le même jour : deux points ; rien : aucun.
+  await expect(caseDu(page, "mercredi 11 novembre").locator(".dots i")).toHaveCount(1);
+  await expect(caseDu(page, "mercredi 11 novembre").locator(".dots .show")).toHaveCount(1);
+  await expect(caseDu(page, "mardi 17 novembre").locator(".dots .movie")).toHaveCount(1);
+  await expect(caseDu(page, "dimanche 8 novembre").locator(".dots i")).toHaveCount(2);
+  await expect(caseDu(page, "mardi 10 novembre").locator(".dots i")).toHaveCount(0);
+  // Tout est déjà sur le serveur ce jour-là : les points passent au vert.
+  await expect(caseDu(page, "lundi 2 novembre").locator(".dots")).toHaveClass(/done/);
+  await expect(caseDu(page, "mercredi 4 novembre").locator(".dots")).not.toHaveClass(/done/);
+  // Le nombre de sorties est dit aux lecteurs d'écran.
+  await expect(caseDu(page, "mercredi 4 novembre")).toHaveAttribute("aria-label", "mercredi 4 novembre, 3 sorties");
+
+  await caseDu(page, "mercredi 4 novembre").click();
+  await expect(caseDu(page, "mercredi 4 novembre")).toHaveAttribute("aria-pressed", "true");
+  await expect(caseDu(page, "dimanche 8 novembre")).toHaveAttribute("aria-pressed", "false");
+  const jour = page.locator(".agenda .day").first();
+  await expect(jour.locator("h2")).toHaveText("Mercredi4 novembre");
+  await expect(jour.locator(".title")).toHaveText(["Archipel", "Les Funambules", "Horizon 9"]);
+  await expect(carte(page, "Archipel").locator(".line")).toHaveText("S2 · 10 épisodes");
+  await expect(carte(page, "Archipel").locator(".tag")).toHaveText("Nouvelle saison");
+  await expect(carte(page, "Archipel").locator(".ok")).toBeVisible();
+  await expect(carte(page, "Les Funambules").locator(".ok")).toHaveCount(0);
+  await expect(carte(page, "Les Funambules").locator(".line")).toHaveText("S3 · E4 · Le Fil");
+
+  // Un jour sans sortie : la liste le dit, puis montre la suite.
+  await caseDu(page, "mardi 10 novembre").click();
+  await expect(page.locator(".agenda .day").first().locator("h2")).toHaveText("Mardi10 novembre");
+  await expect(page.locator(".agenda .day").first()).toContainText("Rien de prévu ce jour-là.");
+  await expect(page.locator(".agenda .day").nth(1).locator("h2 b")).toHaveText("Mercredi");
+});
+
+test("téléphone : mois suivant, puis retour à aujourd'hui", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "calendrier");
+  await page.getByRole("button", { name: "Mois suivant" }).click();
+  await expect(page.locator(".stepper .when")).toHaveText("Décembre 2026");
+  // Le premier du mois est choisi ; aujourd'hui n'est plus dans la grille.
+  await expect(page.locator(".monthgrid .cell.on .n")).toHaveText("1");
+  await expect(page.locator(".monthgrid .cell.today")).toHaveCount(0);
+  await expect(page.locator(".card")).toHaveCount(0);
+  await page.getByRole("button", { name: "Aujourd'hui" }).click();
+  await expect(page.locator(".stepper .when")).toHaveText("Novembre 2026");
+  await expect(page.locator(".monthgrid .cell.on .n")).toHaveText("8");
+  await page.getByRole("tab", { name: "Films" }).click();
+  await expect(page.locator(".card .title")).toHaveText(["Le Cercle de Craie", "Mécanique Céleste"]);
+  await expect(caseDu(page, "mercredi 11 novembre").locator(".dots i")).toHaveCount(0);
+});
+
+test("ordinateur : la date, Semaine / Mois et le filtre sont sur la ligne de la recherche, comme les onglets des autres pages", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  const recherche = (await page.locator('main > header input[type="search"]').boundingBox())!;
+  const milieu = recherche.y + recherche.height / 2;
+  // Dans l'ordre : la recherche, la date et ses flèches, puis à droite Semaine / Mois et le filtre.
+  let avant = recherche.x + recherche.width - 1;
+  for (const piece of ["#topbar-tools .stepper", "#topbar-slot .switch", "#topbar-slot [role=tablist]"]) {
+    await expect(page.locator(piece)).toBeVisible();
+    const b = (await page.locator(piece).boundingBox())!;
+    expect(Math.abs(b.y + b.height / 2 - milieu), piece).toBeLessThan(8);
+    expect(b.x, piece).toBeGreaterThan(avant);
+    avant = b.x + b.width - 1;
+  }
+  expect(avant).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // Il ne reste rien de tout cela dans la page, qui commence par la semaine.
+  await expect(page.locator(".calendar .seg, .calendar .stepper, .calendar h1")).toHaveCount(0);
+  expect((await page.locator(".calendar .top").boundingBox())!.height).toBe(0);
+  // En quittant la page, il s'en va de la barre.
+  await page.getByRole("button", { name: "Découvrir" }).click();
+  await expect(page.locator("#topbar-slot .seg, #topbar-tools .stepper")).toHaveCount(0);
+});
+
+test("ordinateur : l'affichage au mois, et un clic sur un jour ouvre sa semaine", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  await page.getByRole("button", { name: "Mois", exact: true }).click();
+  await expect(page.locator(".stepper .when")).toHaveText("Novembre 2026");
+  await expect(page.getByRole("button", { name: "Mois", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".monthgrid .cell")).toHaveCount(42);
+  // Tout le mois tient dans la fenêtre.
+  const bas = await page.locator(".monthgrid .cell").evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().bottom)));
+  expect(bas).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await expect(page.getByRole("button", { name: /^mercredi 4 novembre/ }).locator(".thumb")).toHaveCount(3);
+  // Le filtre vaut aussi pour le mois.
+  await page.getByRole("tab", { name: "Films" }).click();
+  await expect(page.getByRole("button", { name: /^mercredi 4 novembre/ }).locator(".thumb")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^mardi 3 novembre/ }).locator(".thumb")).toHaveCount(1);
+  await page.getByRole("tab", { name: "Tout" }).click();
+  await page.getByRole("button", { name: "Mois suivant" }).click();
+  await expect(page.locator(".stepper .when")).toHaveText("Décembre 2026");
+  await page.getByRole("button", { name: "Aujourd'hui" }).click();
+  await page.getByRole("button", { name: /^mercredi 11 novembre/ }).click();
+  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(page.getByRole("button", { name: "Semaine", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(colonne(page, 2).locator(".line")).toHaveText("S1 · E9 · 21:00");
+});
+
+test("téléphone : le filtre reste dans la page", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "calendrier");
+  await expect(page.locator(".calendar .controls .seg")).toBeVisible();
+});
+
+const choisi = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? "");
+
+test("téléviseur : toute la semaine est à l'écran dès l'arrivée, et se parcourt aux flèches", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  await expect(page.locator(".week .col")).toHaveCount(7);
+  await expect(page.locator(".week .card")).toHaveCount(10);
+  await expect(page.locator(".calendar h1")).toHaveCount(0);
+  // Rien ne dépasse de l'écran, même le jour le plus chargé : pas de défilement.
+  const bords = await page.locator(".week .card, .week .col").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => ({ bas: b.bottom, droite: b.right })));
+  expect(Math.max(...bords.map((b) => b.bas))).toBeLessThanOrEqual(1080);
+  expect(Math.max(...bords.map((b) => b.droite))).toBeLessThanOrEqual(1920);
+  // La première sortie d'aujourd'hui est sélectionnée.
+  expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film");
+  // Haut et bas restent dans le jour.
+  await touche(page, "ArrowDown");
+  expect(await choisi(page)).toBe("Station Polaris, S2 · E6 · 21:00, Banquise");
+  await touche(page, "ArrowDown");
+  expect(await choisi(page)).toBe("Station Polaris, S2 · E6 · 21:00, Banquise");
+  // Gauche et droite changent de jour, à la même hauteur si possible, sinon sur sa dernière sortie.
+  await touche(page, "ArrowLeft");
+  expect(await choisi(page)).toBe("Le Gardien des Marées, S1 · E8 · 21:00, La Digue, Disponible");
+  await touche(page, "ArrowLeft", 3);
+  expect(await choisi(page)).toMatch(/^Archipel, /);
+  await touche(page, "ArrowDown", 2);
+  expect(await choisi(page)).toMatch(/^Horizon 9, /);
+  await touche(page, "ArrowRight");
+  expect(await choisi(page)).toMatch(/^Eclipse Totale, /);
+  // De la première sortie d'un jour, haut mène à la barre ; bas revient où l'on était.
+  await touche(page, "ArrowUp");
+  expect(await page.evaluate(() => !!document.activeElement?.closest(".top"))).toBe(true);
+  await touche(page, "ArrowDown");
+  expect(await choisi(page)).toMatch(/^Eclipse Totale, /);
+});
+
+test("téléviseur : au bout de la semaine, droite passe à la suivante et gauche en revient", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await touche(page, "ArrowRight");
+  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  expect(await choisi(page)).toBe("Station Polaris, S2 · E7 · 20:00, Le Phare");
+  await touche(page, "ArrowLeft");
+  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film");
+  // À la semaine d'aujourd'hui, gauche depuis le premier jour rejoint le menu, comme partout.
+  await touche(page, "ArrowLeft", 6);
+  expect(await choisi(page)).toMatch(/^Station Polaris, S2 · E5/);
+  await touche(page, "ArrowLeft");
+  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  expect(await page.evaluate(() => !!document.activeElement?.closest("aside"))).toBe(true);
+});
+
+test("téléviseur : l'affichage au mois, et OK sur un jour ouvre sa semaine", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await page.getByRole("button", { name: "Mois", exact: true }).focus();
+  await touche(page, "Enter");
+  await expect(page.locator(".stepper .when")).toHaveText("Novembre 2026");
+  await expect(page.getByRole("button", { name: "Mois", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".monthgrid .cell")).toHaveCount(42);
+  // Tout le mois à l'écran, les affiches dans les cases.
+  const bas = await page.locator(".monthgrid .cell").evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().bottom)));
+  expect(bas).toBeLessThanOrEqual(1080);
+  await expect(page.getByRole("button", { name: /^mercredi 4 novembre/ }).locator(".thumb")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^mardi 10 novembre/ }).locator(".thumb")).toHaveCount(0);
+  // La sélection est restée sur « Mois » ; bas va à aujourd'hui.
+  expect(await choisi(page)).toBe("Mois");
+  await touche(page, "ArrowDown");
+  expect(await choisi(page)).toBe("dimanche 8 novembre, 2 sorties");
+  await touche(page, "ArrowLeft", 4);
+  expect(await choisi(page)).toBe("mercredi 4 novembre, 3 sorties");
+  await touche(page, "ArrowDown");
+  expect(await choisi(page)).toBe("mercredi 11 novembre, 1 sortie");
+  // OK : la semaine de ce jour, sa première sortie sélectionnée.
+  await touche(page, "Enter");
+  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(page.locator(".week .col")).toHaveCount(7);
+  expect(await choisi(page)).toBe("Le Gardien des Marées, S1 · E9 · 21:00, Ressac");
+});
+
+test("téléviseur : sous la dernière ligne du mois, bas passe au mois suivant", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await page.getByRole("button", { name: "Mois", exact: true }).focus();
+  await touche(page, "Enter");
+  await touche(page, "ArrowDown", 5);
+  expect(await choisi(page)).toBe("dimanche 6 décembre");
+  await touche(page, "ArrowDown");
+  await expect(page.locator(".stepper .when")).toHaveText("Décembre 2026");
+  expect(await choisi(page)).toBe("mardi 1 décembre");
+});
+
+test("téléviseur : rien de prévu, la semaine reste affichée et la flèche suivante est sélectionnée", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "calendrier&calendriervide");
+  await expect(page.locator(".week .col")).toHaveCount(7);
+  await expect(page.getByText("Rien de prévu cette semaine.")).toBeVisible();
+  expect(await choisi(page)).toBe("Semaine suivante");
+});

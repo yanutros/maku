@@ -27,6 +27,8 @@
   import Settings from "./views/Settings.svelte";
   import Admin from "./views/Admin.svelte";
   import Stats from "./views/Stats.svelte";
+  import Calendar from "./views/Calendar.svelte";
+  import { calendarRange, loadCalendar } from "./lib/calendar";
   import Downloads from "./views/Downloads.svelte";
   import { checkOfflineAllowed, loadOffline, offlineAvailable, showDownloads, syncOffline } from "./lib/offline.svelte";
   import { ambient } from "./lib/ambient.svelte";
@@ -187,6 +189,10 @@
           }
         }, () => {});
       }
+      // Calendrier des sorties : son entrée n'apparaît que si le Maku Server du serveur le propose (Radarr, Sonarr).
+      // La plage demandée est celle que la page affichera : elle s'ouvrira sans attendre.
+      const shown = calendarRange(device.phone ? "month" : "week", new Date());
+      loadCalendar(shown.from, shown.to).then((c) => (nav.calendar = c !== null), () => {});
       // Kavita par Maku Server : le compte Kavita de l'utilisateur, si l'administrateur lui a ouvert des bibliothèques ;
       // il passe avant un Kavita saisi à la main. Ses bibliothèques sont relues si l'accès a changé.
       if (!device.tv) {
@@ -353,6 +359,7 @@
     if (v.name === "libraries") return t("phone.libraries");
     if (v.name === "discover") return t("discover.title");
     if (v.name === "stats") return t("stats.title");
+    if (v.name === "calendar") return t("calendar.title");
     if (v.name === "settings") return t("sidebar.settings");
     if (v.name === "history") return t("dashboard.history");
     if (v.name === "admin") return t(v.page === "dashboard" ? "admin.dashboard" : v.page === "requests" ? "admin.requests" : v.page === "books" ? "admin.books" : "admin.serverSettings");
@@ -495,6 +502,8 @@
             <SeerrDetail mediaType={nav.view.mediaType} tmdbId={nav.view.tmdbId} />
           {:else if nav.view.name === "stats"}
             <Stats {session} onChange={refresh} />
+          {:else if nav.view.name === "calendar"}
+            <Calendar seerr={!!session.seerrUrl} />
           {:else if nav.view.name === "downloads"}
             <!-- Sans le droit de télécharger, la page n'existe pas (même ouverte avant que le droit ne soit retiré). -->
             {#if showDownloads()}<Downloads />{/if}

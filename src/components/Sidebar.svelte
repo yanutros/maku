@@ -227,6 +227,12 @@
             aria-current={(isActive("discover") || isActive("seerr")) ? "page" : undefined} onclick={() => open({ name: "discover" })} title={t("sidebar.discover")}>
       <Icon name="compass" /> <span class="label">{t("sidebar.discover")}</span>
     </button>
+    {#if nav.calendar}
+      <button class="item" class:active={isActive("calendar")}
+              aria-current={isActive("calendar") ? "page" : undefined} onclick={() => open({ name: "calendar" })} title={t("sidebar.calendar")}>
+        <Icon name="calendar" /> <span class="label">{t("sidebar.calendar")}</span>
+      </button>
+    {/if}
     <div class="group"><span>Tracearr</span></div>
     <button class="item" class:active={isActive("stats")}
             aria-current={isActive("stats") ? "page" : undefined} onclick={() => open({ name: "stats" })} title={t("sidebar.stats")}>

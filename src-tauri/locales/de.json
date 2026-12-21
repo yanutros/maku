@@ -14,6 +14,9 @@
     "imageNotImage": "Der Server hat kein Bild zurückgegeben.",
     "imageTooLarge": "Bild zu groß."
   },
+  "calendar": {
+    "unreachable": "Der Veröffentlichungskalender antwortet nicht. Versuche es gleich noch einmal."
+  },
   "player": {
     "noPlayback": "Es wird nichts abgespielt",
     "mpvNotAtPath": "mpv nicht am in den Einstellungen angegebenen Ort gefunden: {{path}}",

@@ -171,6 +171,11 @@ services:
       TRACEARR_URL: http://192.168.1.10:3000
       # KAVITA_URL: http://192.168.1.10:5000
       # KAVITA_KEY: "clé d'API de l'administrateur de Kavita"
+      # Calendrier des sorties : Radarr, Sonarr, ou les deux.
+      # RADARR_URL: http://192.168.1.10:7878
+      # RADARR_KEY: "clé d'API de Radarr"
+      # SONARR_URL: http://192.168.1.10:8989
+      # SONARR_KEY: "clé d'API de Sonarr"
       # Conseillé : une longue phrase au hasard (16 caractères au moins).
       # MAKU_KEY: "collez ici le résultat de : openssl rand -hex 24"
     # Avec Kavita : le dossier où le relais retient le compte de chacun.
@@ -180,6 +185,13 @@ services:
 volumes:
   maku-data:</code></pre>
       <p>L'image fonctionne sur les ordinateurs (amd64) et sur les serveurs ARM 64 bits (Raspberry Pi, NAS). Elle ne garde rien sur disque, sauf avec Kavita : les comptes de chacun, dans <code>/data</code>.</p>
+      <h3 id="calendrier">Le calendrier des sorties</h3>
+      <p>Reliez Radarr, Sonarr ou les deux à Maku Server, et le <a href="demandes.html#calendrier">Calendrier</a> apparaît dans le menu de tous les utilisateurs du serveur : les épisodes et les films attendus, semaine par semaine. Sans ces variables, il n'apparaît chez personne.</p>
+      <ol>
+        <li>Dans Radarr et dans Sonarr : <strong>Settings → General</strong>, copiez la clé d'API (<em>API Key</em>).</li>
+        <li>Donnez à Maku Server leur adresse et leur clé : <code>RADARR_URL</code> et <code>RADARR_KEY</code>, <code>SONARR_URL</code> et <code>SONARR_KEY</code>, puis redémarrez-le.</li>
+      </ol>
+      <p>Les clés restent dans Maku Server : Maku ne reçoit que la liste des sorties (titre, date, affiche, épisode, déjà sur le serveur ou non), et seulement pour un utilisateur du serveur. Seuls les titres suivis (<em>monitored</em>) y figurent ; un film y est à la date de sa sortie numérique, et n'apparaît pas tant qu'elle n'est pas connue. Le plugin Jellyfin ne propose pas encore le calendrier.</p>
       <h3>Côté Maku</h3>
       <ul>
         <li><strong>Sur le réseau de la maison</strong>, Maku trouve le relais tout seul (en <code>https</code> s'il le propose, sinon en <code>http</code>), vérifie que c'est bien celui de son serveur, et remplit les adresses de Seerr et de Tracearr. Réglages → Services affiche alors « Maku Server local détecté ».</li>

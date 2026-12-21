@@ -31,6 +31,14 @@
         <Icon name="chevronRight" size={18} />
       </button>
     {/if}
+    <!-- Calendrier des sorties, quand le Maku Server du serveur le propose. -->
+    {#if nav.calendar}
+      <button class="library" onclick={() => go({ name: "calendar" })}>
+        <span class="icon"><Icon name="calendar" size={22} /></span>
+        <span class="name">{t("sidebar.calendar")}</span>
+        <Icon name="chevronRight" size={18} />
+      </button>
+    {/if}
     {#each list as s (s.key)}
       <button class="library" onclick={() => go({ name: "section", key: s.key, title: s.title, kind: s.kind })}>
         <span class="icon"><Icon name={icon(s.kind)} size={22} /></span>

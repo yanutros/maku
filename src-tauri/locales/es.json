@@ -14,6 +14,9 @@
     "imageNotImage": "El servidor no devolvió una imagen.",
     "imageTooLarge": "Imagen demasiado pesada."
   },
+  "calendar": {
+    "unreachable": "El calendario de estrenos no responde. Inténtalo de nuevo en un momento."
+  },
   "player": {
     "noPlayback": "No hay ninguna reproducción en curso",
     "mpvNotAtPath": "No se encuentra mpv en la ruta indicada en Ajustes: {{path}}",

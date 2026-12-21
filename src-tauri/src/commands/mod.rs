@@ -17,6 +17,7 @@ mod services;
 mod app;
 mod invite;
 mod books;
+mod calendar;
 mod subtitles;
 mod unified;
 
@@ -36,5 +37,6 @@ pub(crate) use services::*;
 pub(crate) use app::*;
 pub(crate) use invite::*;
 pub(crate) use books::*;
+pub(crate) use calendar::*;
 pub(crate) use subtitles::*;
 pub(crate) use unified::*;
