@@ -583,6 +583,17 @@ a.card:hover {
   font-size: clamp(28px, 3.4vw, 40px);
 }
 
+.feature .media.stack {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.feature .media.stack .phone {
+  width: min(46%, 260px);
+  border-radius: 26px;
+}
+
 .points {
   display: grid;
   gap: 12px;
