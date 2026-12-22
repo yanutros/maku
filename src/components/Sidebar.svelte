@@ -41,6 +41,8 @@
 
   function isActive(name: string, key?: string) {
     const v = nav.view;
+    // Une recherche faite depuis une bibliothèque ou Découvrir : c'est cette page qui reste allumée dans le menu.
+    if (v.name === "search" && v.section) return v.section.kind === "seerr" ? name === "discover" : name === "section" && v.section.key === key;
     return v.name === name && (key === undefined || (v.name === "section" && v.key === key));
   }
 

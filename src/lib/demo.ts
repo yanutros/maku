@@ -1366,6 +1366,11 @@ function handle(cmd: string, a: Args): unknown {
       return null;
     case "plex_search":
       return [...movies, ...shows].filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
+    case "plex_search_section": {
+      const wanted = SECTIONS.find((s) => s.key === a.key)?.items ?? [];
+      const all = a.kind === "artist" ? [...artists, ...albums, ...tracksOf(albums[0])] : wanted;
+      return all.filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
+    }
     case "play":
       return { session: "demo", title: findItem(a.ratingKey)?.title ?? "", subtitle: null };
     case "release_notes": {

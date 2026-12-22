@@ -3,13 +3,18 @@
   import { reloadView } from "../lib/nav.svelte";
   import { onMount } from "svelte";
   import { api, errorText, type Item, type SeerrMedia } from "../lib/api";
-  import { go } from "../lib/nav.svelte";
+  import { go, type SearchSection } from "../lib/nav.svelte";
+  import SearchEverywhere from "../components/SearchEverywhere.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import SeerrCard from "../components/SeerrCard.svelte";
   import Row from "../components/Row.svelte";
   import { t } from "../lib/i18n";
 
-  let { query }: { query: string } = $props();
+  /** `section` : la bibliothèque où l'on cherche, ou Seerr seul (depuis Découvrir) ; absente, partout. */
+  let { query, section }: { query: string; section?: SearchSection } = $props();
+  // Seerr ne connaît que les films et les séries.
+  const askSeerr = $derived(section?.kind !== "artist");
+  const seerrOnly = $derived(section?.kind === "seerr");
 
   let plex = $state<Item[] | null>(null);
   let seerr = $state<SeerrMedia[] | null>(null);
@@ -19,9 +24,20 @@
   onMount(() => {
     // Page ouverte depuis le menu (téléviseur) : rien à chercher tant qu'aucun titre n'est saisi.
     if (!query) return;
-    api.search(query).then((r) => (plex = r), (e) => (plexError = errorText(e)));
-    api.seerrSearch(query).then((r) => (seerr = r), (e) => (seerrError = errorText(e)));
+    if (!seerrOnly) (section ? api.searchSection(section.key, section.kind, query) : api.search(query)).then((r) => (plex = r), (e) => (plexError = errorText(e)));
+    if (askSeerr) seerrTitles().then((r) => (seerr = r), (e) => (seerrError = errorText(e)));
   });
+
+  /** Ce que Seerr trouve. Dans une bibliothèque, seulement ses films ou ses séries ; une seconde page compense ceux
+   *  qu'on écarte, et complète Découvrir (sans elle, tant pis). */
+  async function seerrTitles(): Promise<SeerrMedia[]> {
+    if (!section) return api.seerrSearch(query);
+    const [first, more] = await Promise.all([api.seerrSearch(query), api.seerrSearch(query, 2).catch(() => [])]);
+    const type = { movie: "movie", show: "tv" }[section.kind];
+    const seen = new Set<string>();
+    const id = (m: SeerrMedia) => `${m.mediaType}${m.tmdbId}`;
+    return [...first, ...more].filter((m) => (!type || m.mediaType === type) && !seen.has(id(m)) && seen.add(id(m)));
+  }
 
   /*
    * Résultats rangés par type, une rangée chacun : films, séries (saisons et épisodes compris), musique (artistes,
@@ -32,10 +48,17 @@
     { key: "shows", title: t("search.shows"), kinds: ["show", "season", "episode"] },
     { key: "music", title: t("search.music"), kinds: ["artist", "album", "track", "playlist"] },
   ];
+  // Dans une bibliothèque musicale : une rangée par type de résultat.
+  const MUSIC = [
+    { key: "artists", title: t("search.artists"), kinds: ["artist"] },
+    { key: "albums", title: t("search.albums"), kinds: ["album"] },
+    { key: "tracks", title: t("search.tracks"), kinds: ["track"] },
+  ];
   const known = KINDS.flatMap((k) => k.kinds);
   const rows = $derived.by(() => {
     if (!plex) return [];
     const list = plex;
+    if (section?.kind === "artist") return MUSIC.map((k) => ({ ...k, items: list.filter((i) => k.kinds.includes(i.kind)) })).filter((r) => r.items.length);
     return [
       ...KINDS.map((k) => ({ key: k.key, title: k.title, items: list.filter((i) => k.kinds.includes(i.kind)) })),
       { key: "other", title: t("search.other"), items: list.filter((i) => !known.includes(i.kind)) },
@@ -43,7 +66,8 @@
   });
 
   // Les titres déjà disponibles apparaissent dans la bibliothèque : on ne garde que le reste, films puis séries.
-  const requestable = $derived(seerr?.filter((m) => m.status !== 5) ?? null);
+  // Depuis Découvrir, il n'y a pas de bibliothèque au-dessus : tout ce que Seerr trouve, disponible compris.
+  const requestable = $derived(seerr?.filter((m) => seerrOnly || m.status !== 5) ?? null);
   const seerrRows = $derived(
     requestable
       ? [
@@ -58,8 +82,16 @@
   {#if !query}
     <p class="muted hint">{t("search.hint")}</p>
   {:else}
-  <div class="row-title section">{t("search.inLibrary")}</div>
-  {#if plexError}
+  <div class="row-title section">
+    {section ? t("search.inSection", { title: section.title }) : t("search.inLibrary")}
+  </div>
+  {#if section}
+    <!-- Dans la barre du haut, juste après le champ. -->
+    <SearchEverywhere {query} />
+  {/if}
+  {#if seerrOnly}
+    <!-- Que les titres de Seerr, plus bas. -->
+  {:else if plexError}
     <ErrorCard message={plexError} onretry={reloadView} />
   {:else if !plex}
     <p class="muted">{t("search.searching")}</p>
@@ -73,7 +105,8 @@
     {/each}
   {/if}
 
-  <div class="row-title section">{t("search.notInLibrary")}</div>
+  {#if askSeerr}
+  {#if !seerrOnly}<div class="row-title section">{t("search.notInLibrary")}</div>{/if}
   {#if seerrError}
     <p class="muted">
       {t("search.seerrUnavailable", { error: seerrError })}
@@ -82,13 +115,14 @@
   {:else if !requestable}
     <p class="muted">{t("search.searchingSeerr")}</p>
   {:else if !requestable.length}
-    <p class="muted">{t("search.nothingElse")}</p>
+    <p class="muted">{seerrOnly ? t("search.noResults", { query }) : t("search.nothingElse")}</p>
   {:else}
     {#each seerrRows as r (r.key)}
       <Row title={r.title}>
         {#each r.items as media (media.mediaType + media.tmdbId)}<SeerrCard {media} />{/each}
       </Row>
     {/each}
+  {/if}
   {/if}
   {/if}
 </div>

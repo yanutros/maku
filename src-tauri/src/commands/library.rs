@@ -202,6 +202,12 @@ pub async fn plex_search(state: State<'_, AppState>, query: String) -> CmdResult
     Ok(state.server()?.search(&query).await?)
 }
 
+/// La même recherche, dans une seule bibliothèque (`kind` : sa nature, « movie », « show » ou « artist »).
+#[tauri::command]
+pub async fn plex_search_section(state: State<'_, AppState>, key: String, kind: String, query: String) -> CmdResult<Vec<Item>> {
+    Ok(state.server()?.search_section(&key, &kind, &query).await?)
+}
+
 #[tauri::command]
 pub async fn plex_adjacent(state: State<'_, AppState>, rating_key: String) -> CmdResult<Adjacent> {
     Ok(state.server()?.adjacent(&rating_key).await?)

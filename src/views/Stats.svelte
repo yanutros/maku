@@ -342,6 +342,12 @@
     padding: 120px 40px 36px;
   }
 
+  /* Ordinateur : pas de barre du haut sur cette page (voir App.svelte), le bandeau commence en haut. */
+  :global(html:not(.tv):not(.phone)) .hero {
+    margin-top: 0;
+    padding-top: 26px;
+  }
+
   /* Toute la fenêtre, menu compris, comme dans « En cours de lecture » : le menu translucide flotte par-dessus. */
   .backdrop {
     position: fixed;

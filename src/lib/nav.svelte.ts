@@ -20,6 +20,9 @@ export type Toast = {
   icon?: string;
 };
 
+/** Où une recherche se limite : une bibliothèque, ou Seerr seul (`kind` « seerr », depuis Découvrir). */
+export type SearchSection = { key: string; title: string; kind: string };
+
 export type View =
   | { name: "home" }
   | { name: "libraries" }
@@ -49,7 +52,8 @@ export type View =
   | { name: "book"; id: number }
   /** Fiche d'un « Mix of Three » (lib/mixes.svelte.ts). */
   | { name: "mix"; id: string }
-  | { name: "search"; query: string }
+  /** `section` : recherche faite depuis une bibliothèque, qui ne montre que ses titres ; absente, partout. */
+  | { name: "search"; query: string; section?: SearchSection }
   | { name: "discover" }
   | { name: "seerr"; mediaType: "movie" | "tv"; tmdbId: number }
   | { name: "stats" }

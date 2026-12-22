@@ -5,7 +5,7 @@
   import { diag } from "./lib/player/bridge";
   import { serverChecker, setServerLost } from "./lib/serverCheck";
   import { setServerRoute } from "./lib/imageRescue";
-  import { back, go, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot } from "./lib/nav.svelte";
+  import { back, go, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot, type SearchSection } from "./lib/nav.svelte";
   import { topbar } from "./lib/topbar.svelte";
   import { checkSeerrManager } from "./lib/seerrAdmin.svelte";
   import { player, stop } from "./lib/player.svelte";
@@ -88,11 +88,12 @@
     const fit = () => {
       const style = getComputedStyle(bar);
       const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      // Le retour (40 px), la recherche à sa largeur minimale (200 px), et 12 px entre chaque élément.
-      const base = 40 + 12 + 200;
+      // Le retour (40 px), la recherche à sa largeur minimale (200 px), et 12 px entre chaque élément. Certaines pages
+      // n'ont ni l'un ni l'autre (voir noSearch).
+      const base = bar.querySelector(".search") ? 40 + 12 + 200 + 12 : 0;
       const [w, o] = [width(tools), width(tabs)];
-      stack = o > 0 && base + 12 + o > room;
-      tight = w > 0 && (stack || base + 12 + w + (o ? 12 + o : 0) > room);
+      stack = o > 0 && base + o > room;
+      tight = w > 0 && (stack || base + w + (o ? 12 + o : 0) > room);
     };
     const sizes = new ResizeObserver(fit);
     sizes.observe(bar);
@@ -368,13 +369,51 @@
 
   function onSearchInput() {
     clearTimeout(searchTimer);
+    // Téléchargements : la page se filtre elle-même, au fil de la saisie.
+    if (nav.view.name === "downloads") return;
     searchTimer = setTimeout(() => {
       const q = query.trim();
       if (q.length < 2) return;
-      if (nav.view.name === "search") nav.view = { name: "search", query: q };
-      else go({ name: "search", query: q });
+      // Depuis une bibliothèque, la recherche ne montre que ses titres, et depuis Découvrir ceux de Seerr ; ailleurs,
+      // elle cherche partout.
+      const section = searched ?? undefined;
+      if (nav.view.name === "search") nav.view = { name: "search", query: q, section };
+      else go({ name: "search", query: q, section });
     }, 350);
   }
+
+  /** La bibliothèque (ou Seerr) où cherche la barre du haut ; aucune : partout. */
+  const searched = $derived.by((): SearchSection | null => {
+    const v = nav.view;
+    if (v.name === "section" && v.kind !== "book") return { key: v.key, title: v.title, kind: v.kind };
+    if (v.name === "discover") return { key: "seerr", title: t("discover.title"), kind: "seerr" };
+    return (v.name === "search" && v.section) || null;
+  });
+  const searchHint = $derived.by(() => {
+    const title = nav.view.name === "downloads" ? t("offline.title") : searched?.title;
+    return title ? t("app.searchIn", { title }) : t("app.searchPlaceholder");
+  });
+
+  /** Ordinateur : rien à chercher dans le calendrier, les statistiques, l'administration ni les réglages. */
+  const noSearch = $derived(!device.phone && !device.tv && ["calendar", "stats", "admin", "settings", "history"].includes(nav.view.name));
+  /** Ni retour : ces pages s'ouvrent du menu. Sauf l'historique des lectures, ouvert depuis le tableau de bord. */
+  const noBack = $derived(noSearch && nav.view.name !== "history");
+  /** Barre du haut sans rien (pas même les onglets de la page) : elle s'efface, et la page commence en haut. */
+  const emptyHeader = $derived(noBack && !topbar.filled);
+
+  // Le champ suit la page : vide en ouvrant une bibliothèque, Découvrir, les téléchargements ou la recherche du menu, et
+  // la recherche affichée quand on y revient. Pas pendant la saisie, que la page suit de son côté.
+  let shown = "";
+  $effect(() => {
+    const v = nav.view;
+    const page = v.name === "section" ? `section/${v.key}` : v.name === "search" ? `search/${v.section?.key ?? ""}/${v.query}` : v.name;
+    if (page === shown) return;
+    shown = page;
+    if (!["section", "search", "discover", "downloads"].includes(v.name)) return;
+    if (v.name === "search" && v.query && document.activeElement?.matches('header input[type="search"]')) return;
+    clearTimeout(searchTimer);
+    query = v.name === "search" ? v.query : "";
+  });
 </script>
 
 {#if !session}
@@ -446,14 +485,16 @@
       {/if}
       <!-- Sur téléviseur, la recherche passe par le menu : la barre n'apparaît que sur sa page. -->
       {#if !device.phone && (!device.tv || nav.view.name === "search") && !bookLibrary}
-      <header data-nav-low bind:this={header} bind:offsetHeight={headerHeight} class:tight class:stack class:clear={nav.view.name === "stats" || nav.view.name === "item" || nav.view.name === "mix" || nav.view.name === "seerr" || nav.view.name === "book"}>
-        <button class="btn round ghost" disabled={!nav.history.length} onclick={back} aria-label={t("common.c1.back")}>
-          <Icon name="back" />
-        </button>
-        {#if !bookPage}
+      <header data-nav-low bind:this={header} bind:offsetHeight={headerHeight} class:tight class:stack class:bare={noSearch} class:empty={emptyHeader} class:clear={nav.view.name === "item" || nav.view.name === "mix" || nav.view.name === "seerr" || nav.view.name === "book"}>
+        {#if !noBack}
+          <button class="btn round ghost" disabled={!nav.history.length} onclick={back} aria-label={t("common.c1.back")}>
+            <Icon name="back" />
+          </button>
+        {/if}
+        {#if !bookPage && !noSearch}
           <label class="search">
             <Icon name="search" size={18} />
-            <input type="search" placeholder={t("app.searchPlaceholder")} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
+            <input type="search" placeholder={searchHint} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
           </label>
         {/if}
         <!-- Les outils (filtres, boutons) et les onglets de la page ouverte, sur la ligne de la recherche : voir
@@ -464,7 +505,7 @@
         {/if}
       </header>
       {/if}
-      <div class="content" class:headless={bookLibrary && !device.phone} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content}>
+      <div class="content" class:headless={!device.phone && (bookLibrary || emptyHeader)} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content}>
         {#key nav.view}
           {#if nav.view.name === "home"}
             <Home {sections} />
@@ -495,7 +536,7 @@
           {:else if nav.view.name === "person"}
             <Person id={nav.view.id} name={nav.view.personName} photo={nav.view.photo} seerr={nav.view.seerr ?? false} />
           {:else if nav.view.name === "search"}
-            <Search query={nav.view.query} />
+            <Search query={nav.view.query} section={nav.view.section} />
           {:else if nav.view.name === "discover"}
             <Discover />
           {:else if nav.view.name === "seerr"}
@@ -506,7 +547,7 @@
             <Calendar seerr={!!session.seerrUrl} />
           {:else if nav.view.name === "downloads"}
             <!-- Sans le droit de télécharger, la page n'existe pas (même ouverte avant que le droit ne soit retiré). -->
-            {#if showDownloads()}<Downloads />{/if}
+            {#if showDownloads()}<Downloads search={device.phone || device.tv ? "" : query} />{/if}
           {:else if nav.view.name === "settings"}
             {#key nav.view.page}<Settings {session} onChange={refresh} initialPage={nav.view.page} />{/key}
           {:else if nav.view.name === "history"}
@@ -784,7 +825,7 @@
     pointer-events: none;
   }
 
-  /* Statistiques, fiches et séries Kavita : le fond de la page couvre toute la fenêtre, menu compris ; le dégradé du haut, qui ne
+  /* Fiches et séries Kavita : le fond de la page couvre toute la fenêtre, menu compris ; le dégradé du haut, qui ne
      couvre que la page, y faisait une marque sombre en haut à gauche, contre le menu. Les fiches ont leur propre
      ombre en haut de l'image. */
   header.clear {
@@ -880,6 +921,15 @@
     flex-basis: 100%;
   }
 
+  header.empty {
+    display: none;
+  }
+
+  /* Calendrier : ses flèches ouvrent la ligne, même quand le reste passe dessous. */
+  header.bare.tight .tools {
+    order: 0;
+  }
+
   header.stack .tabs-slot {
     order: 1;
     flex-basis: 100%;
@@ -899,6 +949,8 @@
     flex: 1;
     padding: 0;
     border: none;
+    /* L'arrondi commun des champs rognerait le curseur et la première lettre : ici, c'est la pilule qui est ronde. */
+    border-radius: 0;
     background: none;
   }
 
@@ -909,8 +961,8 @@
     padding-top: 68px;
   }
 
-  /* Sans barre du haut (bibliothèque Kavita) : la page commence en haut, son retour et sa recherche à la place de
-     ceux de la barre (14 px du bord, avec les 8 px de la page). */
+  /* Sans barre du haut (bibliothèque Kavita, statistiques, accès aux livres) : la page commence en haut, le retour et la recherche de la
+     bibliothèque à la place de ceux de la barre (14 px du bord, avec les 8 px de la page). */
   .content.headless {
     padding-top: 6px;
   }

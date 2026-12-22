@@ -244,6 +244,7 @@
     min-width: 0;
     padding: 9px 0;
     border: none;
+    border-radius: 0;
     outline: none;
     background: none;
     color: var(--text);

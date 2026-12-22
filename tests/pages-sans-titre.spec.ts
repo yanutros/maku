@@ -1,6 +1,6 @@
 // Découvrir, Dashboard, Réglages serveur, Demandes, Livres (administration), Réglages, Statistiques : la page ne
-// répète pas son nom, déjà dans le menu. À l'ordinateur ses onglets montent sur la ligne de la recherche, comme ceux
-// des bibliothèques ; au téléphone son nom s'écrit dans l'en-tête, à la place de « MAKU ».
+// répète pas son nom, déjà dans le menu. À l'ordinateur ses onglets montent dans la barre du haut, comme ceux des
+// bibliothèques, sans retour ni recherche (sauf Découvrir, où l'on cherche) ; au téléphone son nom s'écrit dans l'en-tête, à la place de « MAKU ».
 import { expect, test, type Page } from "@playwright/test";
 import { appareil, ouvrir } from "./outils";
 
@@ -28,7 +28,7 @@ const PAGES = [
   { nom: "Mes statistiques", vue: { name: "stats" }, onglets: [] },
 ] as const;
 
-test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont sur la ligne de la recherche", async ({ page }, info) => {
+test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont dans la barre du haut", async ({ page }, info) => {
   const a = appareil(info);
   test.skip(a !== "pc" && a !== "safari", "barre du haut : ordinateur");
   // Sept pages à la suite : plus de 30 s dans Safari quand la machine est chargée.
@@ -50,26 +50,32 @@ test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont sur 
     // Ni grand titre de page, ni titre qui reprend le nom tout en haut.
     await expect(page.locator("main > .content .page-title"), nom).toHaveCount(0);
     const barre = page.locator("main > header .tabs");
+    // Le retour et la recherche : dans Découvrir seulement.
+    const cherche = nom === "Découvrir" ? 1 : 0;
+    await expect(page.locator("main > header .search"), nom).toHaveCount(cherche);
+    await expect(page.locator("main > header").getByRole("button", { name: "Retour", includeHidden: true }), nom).toHaveCount(cherche);
     if (!onglets.length) {
       // Pas d'onglets : rien dans la barre du haut, pas même un cadre vide, et la page garde sa place.
       await expect(barre, nom).toHaveCount(0);
       await expect(page.locator("#topbar-slot > *"), nom).toHaveCount(0);
       await expect(page.locator("main > .content")).not.toHaveClass(/tabbed/);
+      // Une barre vide s'efface : la page commence en haut de la fenêtre.
+      if (cherche) await expect(page.locator("main > header")).toBeVisible();
+      else await expect(page.locator("main > header")).toBeHidden();
+      if (nom === "Livres") expect((await page.locator("main > .content .page > *:visible").first().boundingBox())!.y).toBeLessThan(40);
       continue;
     }
     await expect(barre, nom).toHaveCount(1);
     await expect(barre.locator("[role=tab]")).toHaveText([...onglets]);
     // Plus aucune barre d'onglets dans la page elle-même.
     await expect(page.locator("main > .content .page > .tabs, main > .content .desk-head .tabs"), nom).toHaveCount(0);
-    // Sur la ligne de la recherche, à sa hauteur, leur bord droit sur celui du contenu (40 px de marge).
+    // À la hauteur qu'aurait la recherche, leur bord droit sur celui du contenu (40 px de marge).
     const mesures = async () => ({
-      r: (await page.locator("main > header .search").boundingBox())!,
       o: (await barre.boundingBox())!,
       p: (await page.locator("main > .content .page").boundingBox())!,
     });
-    await expect.poll(async () => { const { r, o } = await mesures(); return Math.abs(o.y - r.y) + Math.abs(o.height - r.height); }, { message: nom }).toBeLessThan(1);
-    const { r, o, p } = await mesures();
-    expect(o.x, nom).toBeGreaterThanOrEqual(r.x + r.width + 12 - 0.5);
+    await expect.poll(async () => { const { o } = await mesures(); return Math.abs(o.y - 14) + Math.abs(o.height - 40); }, { message: nom }).toBeLessThan(1);
+    const { o, p } = await mesures();
     expect(Math.abs(o.x + o.width - (p.x + p.width - 40)), nom).toBeLessThan(1);
     // La même allure que les onglets des bibliothèques.
     expect(await allure(page), nom).toEqual(reference);
@@ -88,18 +94,24 @@ test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont sur 
   expect(y).toBeGreaterThanOrEqual(72);
   expect(y).toBeLessThan(90);
 
-  // Fenêtre étroite : les sept onglets d'un serveur complet ne recouvrent ni la recherche ni la page.
+  // Fenêtre étroite : les sept onglets d'un serveur complet tiennent dans la page, sans la recouvrir.
   await page.setViewportSize({ width: 900, height: 700 });
   await go(page, { name: "settings" });
   const barre = page.locator("main > header .tabs");
   await expect(barre).toHaveCount(1);
   await expect.poll(async () => { const b = (await barre.boundingBox())!; return b.x + b.width; }).toBeLessThanOrEqual(900 - 40 + 1);
-  const r = (await page.locator("main > header .search").boundingBox())!;
-  const o = (await barre.boundingBox())!;
-  expect(r.width).toBeGreaterThanOrEqual(200);
-  expect(o.y >= r.y + r.height || o.x >= r.x + r.width + 12 - 0.5).toBe(true);
   const tete = (await page.locator("main > header").boundingBox())!;
   await expect.poll(async () => (await page.locator("main > .content .page > *:visible").first().boundingBox())!.y).toBeGreaterThanOrEqual(tete.y + tete.height - 14 + 8);
+});
+
+test("ordinateur : l'historique des lectures garde son retour vers le tableau de bord, sans recherche", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "ordinateur");
+  await ouvrir(page, info, "demandes-admin&admin");
+  await go(page, { name: "admin", page: "dashboard" });
+  await go(page, { name: "history", period: "month" });
+  await expect(page.locator("main > header .search")).toHaveCount(0);
+  await page.locator("main > header").getByRole("button", { name: "Retour" }).click();
+  await expect(page.locator("main > header .tabs [role=tab]").first()).toHaveText("Tableau de bord");
 });
 
 test("téléphone : le nom de ces pages s'écrit dans l'en-tête, comme « MAKU », et plus dans la page", async ({ page }, info) => {

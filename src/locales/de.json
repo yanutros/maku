@@ -341,6 +341,11 @@
   "search": {
     "hint": "Gib den Titel eines Films, einer Serie oder einen Künstler ein.",
     "inLibrary": "In deiner Mediathek",
+    "inSection": "In {{title}}",
+    "everywhere": "Überall suchen",
+    "artists": "Künstler",
+    "albums": "Alben",
+    "tracks": "Titel",
     "searching": "Suche läuft…",
     "noResults": "Keine Ergebnisse für „{{query}}“.",
     "notInLibrary": "Nicht in der Mediathek? Frag es an",
@@ -790,6 +795,7 @@
   },
   "app": {
     "searchPlaceholder": "Film, Serie, Künstler suchen…",
+    "searchIn": "In {{title}} suchen…",
     "authTracearr": "Tracearr autorisieren",
     "authScan": "Scanne diesen Code mit deinem Handy und bestätige mit deinem Plex-Konto."
   },

@@ -1052,6 +1052,24 @@ impl JellyfinServer {
         .await
     }
 
+    /// Recherche dans une seule bibliothèque. Une demande par type : les morceaux, bien plus nombreux, prendraient sinon
+    /// la place des artistes et des albums. Une bibliothèque « mixte » (vue comme des séries) rend aussi ses films.
+    pub async fn search_section(&self, key: &str, kind: &str, query: &str) -> Result<Vec<Item>> {
+        let types: &[Option<u32>] = if kind == "artist" { &[Some(8), Some(9), Some(10)] } else { &[None] };
+        let lists = futures::future::try_join_all(types.iter().map(|&t| async move {
+            self.items(&format!(
+                "/Users/{}/Items?ParentId={}&searchTerm={}&Recursive=true&IncludeItemTypes={}&Limit=50&{FIELDS}",
+                self.uid(),
+                urlencoding::encode(key),
+                urlencoding::encode(query),
+                item_types(t)
+            ))
+            .await
+        }))
+        .await?;
+        Ok(lists.into_iter().flatten().collect())
+    }
+
     /// Saisons d'une série, épisodes d'une saison, titres d'un album, albums d'un artiste.
     pub async fn children(&self, id: &str) -> Result<Vec<Item>> {
         let u = self.uid();
@@ -1920,6 +1938,24 @@ Connection: close
         assert_eq!(seen.lock().unwrap()[1], "POST /Playlists/p1/Items/e7/Move/3");
         assert!(server.move_in_playlist("p1", "e7/../e8", None, 0).await.is_err());
         assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn recherche_dans_une_seule_bibliotheque_jellyfin() {
+        let (server, seen) = fake_library(vec!["Phare".into()]).await;
+        assert_eq!(server.search_section("lib9", "movie", "phare & co").await.unwrap().len(), 1);
+        {
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1);
+            assert!(seen[0].starts_with("GET /Users/u1/Items?ParentId=lib9&searchTerm=phare%20%26%20co&Recursive=true&IncludeItemTypes=Movie,Series&"), "{}", seen[0]);
+        }
+        // Musique : une demande par type, pour que les morceaux ne prennent pas toute la place.
+        seen.lock().unwrap().clear();
+        server.search_section("lib3", "artist", "phare").await.unwrap();
+        let seen = seen.lock().unwrap();
+        for t in ["MusicArtist", "MusicAlbum", "Audio"] {
+            assert_eq!(seen.iter().filter(|l| l.contains("ParentId=lib3&") && l.contains(&format!("IncludeItemTypes={t}&"))).count(), 1, "{t}");
+        }
     }
 
     #[tokio::test]

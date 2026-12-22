@@ -171,6 +171,8 @@ test("barre de musique : la page se fond au-dessus d'elle au lieu d'être coupé
 
 test("barre de musique : sur Mes statistiques, la page se fond dans le fond d'ambiance, sans bande sombre", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "la barre de l'ordinateur ; au téléphone elle flotte sur la page");
+  // Fenêtre basse : le Top 10 doit dépasser du bas de la page, pour y poser une affiche à cheval.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 620 });
   await ouvrir(page, info, "ecoute");
   await page.evaluate(async () => {
     (await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = false;

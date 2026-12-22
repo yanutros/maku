@@ -524,6 +524,7 @@ pub fn run() {
             plex_person_items,
             plex_remote_logo,
             plex_search,
+            plex_search_section,
             plex_set_watched,
             plex_is_admin,
             jellyfin_server_overview,

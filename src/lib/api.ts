@@ -954,6 +954,8 @@ export const api = {
   trailer: (ratingKey: string) => invoke<{ ratingKey: string | null; youtube: string | null } | null>("plex_trailer", { ratingKey }),
   remoteLogo: (guid: string, fallback: boolean, logo: string | null) => invoke<string | null>("plex_remote_logo", { guid, fallback, logo }),
   search: (query: string) => invoke<Item[]>("plex_search", { query }),
+  /** Dans une seule bibliothèque : ses films, ses séries, ou ses artistes, albums et morceaux. */
+  searchSection: (key: string, kind: string, query: string) => invoke<Item[]>("plex_search_section", { key, kind, query }),
   setWatched: (ratingKey: string, watched: boolean) => invoke<void>("plex_set_watched", { ratingKey, watched }),
 
   isAdmin: () => invoke<boolean>("plex_is_admin"),

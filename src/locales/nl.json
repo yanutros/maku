@@ -341,6 +341,11 @@
   "search": {
     "hint": "Typ de titel van een film of serie, of een artiest.",
     "inLibrary": "In je bibliotheek",
+    "inSection": "In {{title}}",
+    "everywhere": "Overal zoeken",
+    "artists": "Artiesten",
+    "albums": "Albums",
+    "tracks": "Nummers",
     "searching": "Zoeken…",
     "noResults": "Geen resultaten voor ‘{{query}}’.",
     "notInLibrary": "Niet in de bibliotheek? Vraag het aan",
@@ -790,6 +795,7 @@
   },
   "app": {
     "searchPlaceholder": "Zoek een film, serie, artiest…",
+    "searchIn": "Zoeken in {{title}}…",
     "authTracearr": "Tracearr autoriseren",
     "authScan": "Scan deze code met je telefoon en bevestig met je Plex-account."
   },

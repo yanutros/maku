@@ -10,7 +10,12 @@ for (const vue of ["vide&admin", "fiche", "serie", "films", "seerr", "decouvrir"
     await ouvrir(page, info, vue);
     await expect(page.locator(ROND).first()).toBeAttached();
     const carres = await page.locator(ROND).evaluateAll((els) =>
-      els.flatMap((el) => {
+      els.flatMap((champ) => {
+        // Un champ sans cadre ni fond ne se voit pas : c'est la pilule qui l'entoure qui doit être ronde (lui a des coins
+        // droits, sinon l'arrondi rogne le curseur).
+        const c = getComputedStyle(champ);
+        const invisible = champ.tagName === "INPUT" && parseFloat(c.borderTopWidth) === 0 && c.backgroundColor === "rgba(0, 0, 0, 0)";
+        const el = invisible ? champ.parentElement! : champ;
         const r = el.getBoundingClientRect();
         if (r.width < 4 || r.height < 4) return [];
         const s = getComputedStyle(el);

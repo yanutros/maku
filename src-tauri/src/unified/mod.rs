@@ -1004,6 +1004,18 @@ impl Unified {
         Ok(self.unite_list(undated(weave(lists, |_| None))))
     }
 
+    /// Recherche dans une bibliothèque commune : celles de cette nature sur chaque serveur.
+    pub async fn search_section(&self, key: &str, kind: &str, query: &str) -> Result<Vec<Item>> {
+        let lists = self.ask_libraries(key, |s, section| async move { Ok(s.stamp_all(s.server.search_section(&section, kind, query).await?)) }).await?;
+        // Bibliothèque « mixte » d'un serveur : la recherche dans les séries n'en montre pas les films.
+        let wanted = crate::plex::section_kinds(kind);
+        let lists = lists
+            .into_iter()
+            .map(|(rank, l)| (rank, l.into_iter().flatten().filter(|i| wanted.iter().any(|(k, _)| *k == i.kind)).collect()))
+            .collect();
+        Ok(self.unite_list(undated(weave(lists, |_| None))))
+    }
+
     /// Films et séries d'une personne : `id` porte aussi son nom, seul repère commun aux autres serveurs.
     pub async fn person_items(&self, id: &str) -> Result<Vec<Item>> {
         let (own, raw) = self.locate(id)?;

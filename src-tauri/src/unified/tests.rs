@@ -232,6 +232,24 @@ async fn le_serveur_tombe_apres_coup_et_revient() {
 fn void<T>(_: T) {}
 
 #[tokio::test]
+async fn recherche_dans_une_bibliotheque_commune() {
+    let (home, friend, jelly) = three().await;
+    let u = unified(vec![friend.plex("ami"), home.plex("maison"), jelly.jellyfin("salon")]);
+    u.section_items(MOVIES, 0, 50, None, None, None, &[]).await.unwrap();
+    // Le film des trois serveurs n'y est qu'une fois.
+    let found = u.search_section(MOVIES, "movie", "sable").await.unwrap();
+    let mut titles: Vec<&str> = found.iter().map(|i| i.title.as_str()).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Cendres", "Les Marées", "Red Sand"]);
+    // Chaque serveur cherche dans ses bibliothèques de films, et dans aucune autre.
+    assert!(home.asked("/library/sections/1/all?type=1&title=sable") && friend.asked("/library/sections/5/all?type=1&title=sable"));
+    assert!(jelly.asked("ParentId=f&searchTerm=sable"));
+    assert!(!home.asked("/library/sections/2/all?type=") && !friend.asked("/library/sections/6/all?type="));
+    // Un film trouvé là où l'on cherche des séries n'est pas montré.
+    assert!(u.search_section(MOVIES, "show", "sable").await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn vu_est_envoye_a_tous_les_serveurs_du_titre() {
     let (home, friend, jelly) = three().await;
     let u = unified(vec![friend.plex("ami"), home.plex("maison"), jelly.jellyfin("salon")]);

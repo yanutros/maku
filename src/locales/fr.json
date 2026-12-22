@@ -341,6 +341,11 @@
   "search": {
     "hint": "Saisis le titre d'un film, d'une série ou un artiste.",
     "inLibrary": "Dans ta bibliothèque",
+    "inSection": "Dans {{title}}",
+    "everywhere": "Chercher partout",
+    "artists": "Artistes",
+    "albums": "Albums",
+    "tracks": "Morceaux",
     "searching": "Recherche…",
     "noResults": "Aucun résultat pour « {{query}} ».",
     "notInLibrary": "Pas dans la bibliothèque ? Demande-le",
@@ -790,6 +795,7 @@
   },
   "app": {
     "searchPlaceholder": "Rechercher un film, une série, un artiste…",
+    "searchIn": "Rechercher dans {{title}}…",
     "authTracearr": "Autoriser Tracearr",
     "authScan": "Scanne ce code avec ton téléphone et valide avec ton compte Plex."
   },

@@ -495,6 +495,7 @@
     min-width: 0;
     padding: 0;
     border: none;
+    border-radius: 0;
     background: none;
     color: var(--text);
     outline: none;

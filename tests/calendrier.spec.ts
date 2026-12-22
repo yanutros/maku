@@ -72,7 +72,7 @@ test("ordinateur : semaine suivante, précédente, et retour à aujourd'hui", as
 
 test("les semaines proches ont un nom, avec leurs dates au survol ; plus loin, les dates", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
-  // Une grande fenêtre : la recherche y garde sa largeur, et la flèche suit la longueur du nom.
+  // Une grande fenêtre : le nom y garde la place du plus long, les flèches ne bougent pas.
   await page.setViewportSize({ width: 1920, height: 1000 });
   await ouvrir(page, info, "calendrier");
   const titre = page.locator(".stepper .when");
@@ -247,13 +247,16 @@ test("téléphone : mois suivant, puis retour à aujourd'hui", async ({ page }, 
   await expect(caseDu(page, "mercredi 11 novembre").locator(".dots i")).toHaveCount(0);
 });
 
-test("ordinateur : la date, Semaine / Mois et le filtre sont sur la ligne de la recherche, comme les onglets des autres pages", async ({ page }, info) => {
+test("ordinateur : la date, Semaine / Mois et le filtre sont dans la barre du haut, sans retour ni recherche", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
   await ouvrir(page, info, "calendrier");
-  const recherche = (await page.locator('main > header input[type="search"]').boundingBox())!;
-  const milieu = recherche.y + recherche.height / 2;
-  // Dans l'ordre : la recherche, la date et ses flèches, puis à droite Semaine / Mois et le filtre.
-  let avant = recherche.x + recherche.width - 1;
+  await expect(page.locator('main > header input[type="search"]')).toHaveCount(0);
+  await expect(page.locator("main > header").getByRole("button", { name: "Retour" })).toHaveCount(0);
+  // Dans l'ordre : la date et ses flèches au bord gauche du contenu, puis à droite Semaine / Mois et le filtre.
+  const fleche = (await page.locator(".stepper .previous").boundingBox())!;
+  const milieu = fleche.y + fleche.height / 2;
+  let avant = (await page.locator(".calendar .week").boundingBox())!.x - 1;
+  expect(fleche.x - avant).toBeLessThan(3);
   for (const piece of ["#topbar-tools .stepper", "#topbar-slot .switch", "#topbar-slot [role=tablist]"]) {
     await expect(page.locator(piece)).toBeVisible();
     const b = (await page.locator(piece).boundingBox())!;
@@ -265,8 +268,9 @@ test("ordinateur : la date, Semaine / Mois et le filtre sont sur la ligne de la 
   // Il ne reste rien de tout cela dans la page, qui commence par la semaine.
   await expect(page.locator(".calendar .seg, .calendar .stepper, .calendar h1")).toHaveCount(0);
   expect((await page.locator(".calendar .top").boundingBox())!.height).toBe(0);
-  // En quittant la page, il s'en va de la barre.
+  // En quittant la page, il s'en va de la barre, et la recherche revient.
   await page.getByRole("button", { name: "Découvrir" }).click();
+  await expect(page.locator('main > header input[type="search"]')).toBeVisible();
   await expect(page.locator("#topbar-slot .seg, #topbar-tools .stepper")).toHaveCount(0);
 });
 

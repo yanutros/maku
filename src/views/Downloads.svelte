@@ -2,6 +2,7 @@
   // Téléchargements de l'appareil (Android) : films, séries et musique, lisibles sans réseau.
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
+  import SearchEverywhere from "../components/SearchEverywhere.svelte";
   import { errorText, formatDuration } from "../lib/api";
   import { t } from "../lib/i18n";
   import { closeOnBack, toast } from "../lib/nav.svelte";
@@ -20,16 +21,24 @@
   } from "../lib/offline.svelte";
   import { playOffline, playOfflineMusic } from "../lib/player.svelte";
 
+  /** `search` : texte de la barre du haut (ordinateur), qui filtre la page. */
+  let { search = "" }: { search?: string } = $props();
+
+  // Sans les accents ni les majuscules : « épisode » se trouve en tapant « EPISODE ».
+  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  const wanted = $derived(plain(search));
+  const match = (...texts: (string | null | undefined)[]) => texts.some((x) => x && plain(x).includes(wanted));
+
   onMount(() => {
     loadOffline().catch((e) => toast(errorText(e), true));
   });
 
-  const movies = $derived(offline.items.filter((d) => d.kind === "movie").sort((a, b) => b.added - a.added));
+  const movies = $derived(offline.items.filter((d) => d.kind === "movie" && match(d.title)).sort((a, b) => b.added - a.added));
   /**
    * Séries et musique, rangées dans un dossier par saison, par album ou par playlist : la page liste les dossiers, et
    * chacun s'ouvre sur son contenu. Sans cela, une playlist de cent titres ou trois saisons donnaient une liste sans fin.
    */
-  type Group = { key: string; groupKey: string; title: string; season: number | null; music: boolean; items: Download[] };
+  type Group = { key: string; groupKey: string; title: string; season: number | null; music: boolean; items: Download[]; partial: boolean };
   function groups(kind: "episode" | "track"): Group[] {
     const map = new Map<string, Download[]>();
     for (const d of offline.items.filter((x) => x.kind === kind)) {
@@ -46,7 +55,15 @@
         season: kind === "episode" ? (items[0].parentIndex ?? 0) : null,
         music: kind === "track",
         items: items.sort((a, b) => (a.parentIndex ?? 0) - (b.parentIndex ?? 0) || (a.index ?? 0) - (b.index ?? 0)),
+        partial: false,
       }))
+      // Recherche : le dossier entier si c'est lui qu'on cherche, sinon ses seuls titres trouvés (par leur nom, ou par
+      // l'artiste dans une playlist).
+      .flatMap((g) => {
+        if (match(g.title)) return [g];
+        const found = g.items.filter((d) => match(d.title, g.music ? d.showTitle : null));
+        return found.length ? [{ ...g, items: found, partial: found.length < g.items.length }] : [];
+      })
       .sort((a, b) => a.title.localeCompare(b.title) || (a.season ?? 0) - (b.season ?? 0));
   }
   const shows = $derived(groups("episode"));
@@ -140,7 +157,11 @@
       <p>{t("offline.empty")}</p>
     </div>
   {:else}
+    {#if wanted}<SearchEverywhere query={search.trim()} />{/if}
     <p class="muted">{t("offline.used", { size: formatSize(used) })}</p>
+    {#if wanted && !movies.length && !shows.length && !albums.length}
+      <p class="muted">{t("search.noResults", { query: search.trim() })}</p>
+    {/if}
 
     {#if movies.length}
       <h2 class="section">{t("offline.movies")}</h2>
@@ -152,7 +173,8 @@
     {#if shows.length || albums.length}
       <div class="groups">
         {#each [...shows, ...albums] as g (g.key)}
-          {@const open = !!opened[g.key]}
+          <!-- Quelques titres trouvés dans le dossier : il s'ouvre sur eux. -->
+          {@const open = opened[g.key] ?? g.partial}
           <!-- Dossier d'une série : la jaquette de la série, plutôt que l'image d'un de ses épisodes. -->
           {@const cover = g.items.map(coverUrl).find((p) => p) ?? g.items.map(posterUrl).find((p) => p)}
           <section class="group" class:open data-group={g.key}>
@@ -176,6 +198,8 @@
               <div class="list">
                 {#each g.items as d (d.id)}{@render row(d, !g.music, () => (g.music ? playAlbum(g.groupKey, d) : play(d)))}{/each}
               </div>
+              <!-- Pas quand la recherche n'en montre qu'une partie : on ne saurait pas ce qui part. -->
+              {#if !g.partial}
               <div class="group-foot">
                 {#if confirming === g.key}
                   <!-- La question prend la place du bouton, avec ce que le dossier contient. -->
@@ -188,6 +212,7 @@
                   <button class="btn" onclick={() => (confirming = g.key)}><Icon name="x" size={16} /> {t("offline.removeAll")}</button>
                 {/if}
               </div>
+              {/if}
             {/if}
           </section>
         {/each}

@@ -19,8 +19,8 @@
   // Catégorie « Admin » du menu (administrateur, sauf au téléviseur) : le Dashboard (tableau de bord du serveur et
   // ses utilisateurs), les Réglages du serveur (une section par rubrique de Plex Web) et les Demandes (Seerr, pour
   // son administrateur), chacun avec la barre de sections des bibliothèques (Recommandé, Bibliothèque…). La page ne
-  // répète pas son nom, déjà dans le menu ; à l'ordinateur ses sections montent dans la barre du haut, à droite de
-  // la recherche (`inTopbar`), et au téléphone son nom est dans l'en-tête.
+  // répète pas son nom, déjà dans le menu ; à l'ordinateur ses sections montent dans la barre du haut
+  // (`inTopbar`), sans retour ni recherche, et au téléphone son nom est dans l'en-tête.
   // Jellyfin et Emby : le Dashboard seul (tableau de bord, utilisateurs, tâches planifiées), pour l'administrateur du
   // serveur ; leurs réglages restent dans leur propre interface.
   let { page, initialTab = null }: { page: "dashboard" | "settings" | "requests" | "books"; initialTab?: string | null } = $props();

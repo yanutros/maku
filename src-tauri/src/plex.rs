@@ -1180,6 +1180,15 @@ fn plex_type(kind: &str) -> u32 {
     if kind == "show" { 2 } else { 1 }
 }
 
+/// Ce que cherche la recherche d'une bibliothèque de cette nature : le type des titres, et son numéro chez Plex.
+pub(crate) fn section_kinds(kind: &str) -> &'static [(&'static str, u32)] {
+    match kind {
+        "artist" => &[("artist", 8), ("album", 9), ("track", 10)],
+        "show" => &[("show", 2)],
+        _ => &[("movie", 1)],
+    }
+}
+
 /// Genre d'une bibliothèque, avec quelques affiches pour l'illustrer.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -2419,6 +2428,39 @@ impl PlexServer {
         Ok(items)
     }
 
+    /// Recherche dans une seule bibliothèque : films, séries, ou artistes, albums et morceaux selon sa nature (`kind`).
+    ///
+    /// La recherche générale de Plex trouve aussi les titres mal orthographiés, mais couvre tout le serveur et rend
+    /// peu de titres : on n'en garde que ceux de la bibliothèque, puis on ajoute ceux dont le titre contient le texte,
+    /// demandés à la bibliothèque elle-même.
+    pub async fn search_section(&self, key: &str, kind: &str, query: &str) -> Result<Vec<Item>> {
+        if !filter_name_ok(key) {
+            bail!("bibliothèque inconnue");
+        }
+        let q = urlencoding::encode(query);
+        let types = section_kinds(kind);
+        let mut paths = vec![format!("/hubs/search?query={q}&sectionId={key}&limit=50")];
+        paths.extend(types.iter().map(|(_, n)| format!("/library/sections/{key}/all?type={n}&title={q}&X-Plex-Container-Start=0&X-Plex-Container-Size=50")));
+        let mut answers = join_all(paths.into_iter().map(|p| self.container_owned(p))).await.into_iter();
+        let general = answers.next().expect("la recherche générale est toujours demandée");
+        let own: Vec<Result<MediaContainer>> = answers.collect();
+        if general.is_err() && own.iter().all(Result::is_err) {
+            return Err(general.err().expect("vérifié juste avant"));
+        }
+        let mut seen = std::collections::HashSet::new();
+        let found = general
+            .into_iter()
+            .flat_map(|c| c.hub)
+            .flat_map(|h| h.metadata)
+            .filter(|m| m.library_section_id.is_some_and(|s| s.to_string() == key))
+            .chain(own.into_iter().flatten().flat_map(|c| c.metadata))
+            .filter(|m| types.iter().any(|(k, _)| *k == m.kind) && seen.insert(m.rating_key.clone()))
+            .collect();
+        let mut items = self.to_items(found);
+        self.fill_album_posters(&mut items).await;
+        Ok(items)
+    }
+
     /// Flux HLS du transcodeur Plex, lisible par le lecteur vidéo du système (Android, iOS).
     /// Les pistes choisies sont enregistrées sur le fichier avant de lancer la conversion ;
     /// les sous-titres sont incrustés dans l'image.
@@ -2794,6 +2836,54 @@ mod tests {
         assert!(server.move_in_playlist("9", "71", Some("72&x=1"), 1).await.is_err());
         assert!(server.move_in_playlist("9", "", None, 0).await.is_err());
         assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    /// Recherche dans une bibliothèque : rien des autres, les titres que la recherche générale a manqués, sans doublon.
+    #[tokio::test]
+    async fn recherche_dans_une_seule_bibliotheque() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                let hubs = r#""Hub":[{"type":"movie","title":"Films","hubIdentifier":"movie","Metadata":[
+                    {"ratingKey":"1","type":"movie","title":"Phare","librarySectionID":4},
+                    {"ratingKey":"2","type":"movie","title":"Phare animé","librarySectionID":7}]},
+                    {"type":"episode","title":"Épisodes","hubIdentifier":"episode","Metadata":[
+                    {"ratingKey":"3","type":"episode","title":"Le phare","librarySectionID":5}]},
+                    {"type":"show","title":"Séries","hubIdentifier":"show","Metadata":[
+                    {"ratingKey":"4","type":"show","title":"Les Phares","librarySectionID":5}]}]"#;
+                let (status, items) = match line.split("&title=").next().unwrap_or_default() {
+                    p if p.starts_with("GET /hubs/search") => ("200 OK", hubs),
+                    "GET /library/sections/4/all?type=1" => (
+                        "200 OK",
+                        r#""Metadata":[{"ratingKey":"1","type":"movie","title":"Phare"},{"ratingKey":"9","type":"movie","title":"Au pied du phare"}]"#,
+                    ),
+                    "GET /library/sections/6/all?type=8" => ("200 OK", r#""Metadata":[{"ratingKey":"20","type":"artist","title":"Phare","thumb":"/a"}]"#),
+                    "GET /library/sections/6/all?type=9" => ("200 OK", r#""Metadata":[{"ratingKey":"21","type":"album","title":"Phare","thumb":"/b"}]"#),
+                    "GET /library/sections/6/all?type=10" => ("200 OK", r#""Metadata":[{"ratingKey":"22","type":"track","title":"Phare"}]"#),
+                    _ => ("500 Oups", ""),
+                };
+                log.lock().unwrap().push(line);
+                let body = format!(r#"{{"MediaContainer":{{{items}}}}}"#);
+                let resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let keys = |list: Vec<Item>| list.into_iter().map(|i| i.rating_key).collect::<Vec<_>>();
+        assert_eq!(keys(server.search_section("4", "movie", "phare & co").await.unwrap()), ["1", "9"]);
+        assert!(seen.lock().unwrap().iter().any(|l| l.contains("title=phare%20%26%20co")));
+        // Une bibliothèque de séries : la série, pas ses épisodes ; la liste de la bibliothèque a échoué, tant pis.
+        assert_eq!(keys(server.search_section("5", "show", "phare").await.unwrap()), ["4"]);
+        // Musique : artistes, albums et morceaux.
+        assert_eq!(keys(server.search_section("6", "artist", "phare").await.unwrap()), ["20", "21", "22"]);
+        assert!(server.search_section("4/all?x=", "movie", "phare").await.is_err());
     }
 
     #[test]
