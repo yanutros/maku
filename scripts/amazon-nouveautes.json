@@ -1,8 +1,8 @@
 {
-  "version": "0.53.1",
-  "fr": "- Calendrier des sorties : les épisodes et les films attendus, semaine par semaine. Il fonctionne maintenant aussi avec le plugin Maku pour Jellyfin.\n- Calendrier : étiquettes plus courtes, qui ne sont plus coupées.\n- La position de la télécommande et le choix en cours ne se chevauchent plus.\n- Menu déplié : les pages ne sont plus coupées à droite.\n- Mes statistiques : la page commence en haut de l'écran.",
-  "en": "- Release calendar: upcoming episodes and movies, week by week. It now also works with the Maku plugin for Jellyfin.\n- Calendar: shorter labels that are no longer cut off.\n- The remote's position and the current choice no longer overlap.\n- Expanded menu: pages are no longer cropped on the right.\n- My statistics: the page starts at the top of the screen.",
-  "de": "- Kalender der Neuerscheinungen: kommende Folgen und Filme, Woche für Woche. Er funktioniert jetzt auch mit dem Maku-Plugin für Jellyfin.\n- Kalender: kürzere Hinweise, die nicht mehr abgeschnitten werden.\n- Die Position der Fernbedienung und die aktuelle Auswahl überlappen sich nicht mehr.\n- Ausgeklapptes Menü: Seiten werden rechts nicht mehr abgeschnitten.\n- Meine Statistiken: Die Seite beginnt oben am Bildschirmrand.",
-  "es": "- Calendario de estrenos: los próximos episodios y películas, semana a semana. Ahora también funciona con el plugin de Maku para Jellyfin.\n- Calendario: etiquetas más cortas que ya no se cortan.\n- La posición del mando y la opción actual ya no se superponen.\n- Menú desplegado: las páginas ya no se cortan por la derecha.\n- Mis estadísticas: la página empieza en la parte superior de la pantalla.",
-  "nl": "- Releasekalender: verwachte afleveringen en films, week per week. Werkt nu ook met de Maku-plug-in voor Jellyfin.\n- Kalender: kortere labels die niet meer worden afgekapt.\n- De positie van de afstandsbediening en de huidige keuze overlappen elkaar niet meer.\n- Uitgeklapt menu: pagina's worden rechts niet meer afgesneden.\n- Mijn statistieken: de pagina begint bovenaan het scherm."
+  "version": "0.53.2",
+  "fr": "- Bibliothèques Plex : « Continuer à regarder » passe en tête des rangées, comme sur l'accueil, pour reprendre plus vite un film ou un épisode.",
+  "en": "- Plex libraries: \"Continue Watching\" is now the first row, as on the home screen, so you can resume a movie or an episode faster.",
+  "de": "- Plex-Bibliotheken: „Weiterschauen“ steht jetzt wie auf der Startseite in der ersten Reihe, damit du Filme und Folgen schneller fortsetzen kannst.",
+  "es": "- Bibliotecas de Plex: «Seguir viendo» es ahora la primera fila, como en el inicio, para retomar antes una película o un episodio.",
+  "nl": "- Plex-bibliotheken: \"Verder kijken\" staat nu op de eerste rij, net als op het startscherm, zodat je een film of aflevering sneller hervat."
 }

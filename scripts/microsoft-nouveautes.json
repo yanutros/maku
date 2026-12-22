@@ -1,8 +1,8 @@
 {
-  "version": "0.53.1",
-  "fr": "- Calendrier des sorties : les épisodes et les films attendus par votre serveur, avec leurs affiches, sur la semaine ou le mois.\n- Le calendrier fonctionne avec Maku Server et, maintenant, avec le plugin Maku pour Jellyfin. L'administrateur du serveur l'active en y reliant Radarr ou Sonarr.\n- Calendrier : étiquettes plus courtes (nouvelle série, nouvelle saison, final).",
-  "en": "- Release calendar: the episodes and movies your server is waiting for, with their posters, by week or by month.\n- The calendar works with Maku Server and now also with the Maku plugin for Jellyfin. The server administrator turns it on by connecting Radarr or Sonarr.\n- Calendar: shorter labels (new show, new season, finale).",
-  "de": "- Kalender der Neuerscheinungen: die Folgen und Filme, auf die dein Server wartet, mit Postern, als Woche oder Monat.\n- Der Kalender funktioniert mit Maku Server und jetzt auch mit dem Maku-Plugin für Jellyfin. Der Server-Administrator aktiviert ihn, indem er Radarr oder Sonarr verbindet.\n- Kalender: kürzere Hinweise (neue Serie, neue Staffel, Finale).",
-  "es": "- Calendario de estrenos: los episodios y las películas que espera tu servidor, con sus carteles, por semana o por mes.\n- El calendario funciona con Maku Server y, ahora, también con el plugin de Maku para Jellyfin. El administrador del servidor lo activa conectando Radarr o Sonarr.\n- Calendario: etiquetas más cortas (serie nueva, temporada nueva, final).",
-  "nl": "- Releasekalender: de afleveringen en films waarop je server wacht, met hun posters, per week of per maand.\n- De kalender werkt met Maku Server en nu ook met de Maku-plug-in voor Jellyfin. De serverbeheerder zet hem aan door Radarr of Sonarr te koppelen.\n- Kalender: kortere labels (nieuwe serie, nieuw seizoen, finale)."
+  "version": "0.53.2",
+  "fr": "- Bibliothèques Plex : « Continuer à regarder » passe en tête de page, en grandes cartes, comme sur l'accueil. Vous reprenez plus vite un film ou un épisode.",
+  "en": "- Plex libraries: \"Continue Watching\" now comes first on the page, with large cards, as on the home screen. You can resume a movie or an episode faster.",
+  "de": "- Plex-Bibliotheken: „Weiterschauen“ steht jetzt mit großen Karten ganz oben auf der Seite, wie auf der Startseite. So setzt du Filme und Folgen schneller fort.",
+  "es": "- Bibliotecas de Plex: «Seguir viendo» aparece ahora al principio de la página, con tarjetas grandes, como en el inicio. Así retomas antes una película o un episodio.",
+  "nl": "- Plex-bibliotheken: \"Verder kijken\" staat nu bovenaan de pagina, met grote kaarten, net als op het startscherm. Zo hervat je een film of aflevering sneller."
 }
