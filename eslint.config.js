@@ -7,7 +7,7 @@ import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
 
 export default ts.config(
-  { ignores: ["dist/", "docs/", "plugins/", "server/", "src-tauri/", "playwright-report/", "test-results/"] },
+  { ignores: [".claude/", "dist/", "docs/", "plugins/", "server/", "src-tauri/", "playwright-report/", "test-results/"] },
   js.configs.recommended,
   ts.configs.recommended,
   svelte.configs.recommended,

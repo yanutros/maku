@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { notePlay } from "./playlistPlays";
 import { listen } from "@tauri-apps/api/event";
-import { errorText, type QueueTrack, type Track } from "./api";
+import { api, errorText, type QueueTrack, type Track } from "./api";
 import { t } from "./i18n";
 import { device } from "./device";
 import { nav, notify, toast } from "./nav.svelte";
@@ -480,6 +480,13 @@ function reorderQueue(order: number[]) {
 }
 
 /** Une musique est en cours (ou en pause) : la file peut s'allonger sans l'interrompre. */
+/** La pochette d'un album vient d'être changée : ses morceaux déjà dans la file d'attente prennent la nouvelle. */
+export async function albumCoverChanged(albumKey: string) {
+  if (!player.queue.some((q) => q.albumKey === albumKey)) return;
+  const cover = await api.metadata(albumKey).then((a) => a.poster, () => null);
+  if (cover) for (const q of player.queue) if (q.albumKey === albumKey) q.cover = cover;
+}
+
 export const musicPlaying = () => player.active && !player.video && player.queue.length > 0;
 
 /**

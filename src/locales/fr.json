@@ -813,6 +813,8 @@
     },
     "title": "Modifier {{title}}",
     "posterUpdated": "Affiche mise à jour",
+    "coverUpdated": "Pochette mise à jour",
+    "albumCoverHint": "Un morceau montre la pochette de son album : la changer ici la change pour tout l'album.",
     "backgroundUpdated": "Fond d'écran mis à jour",
     "logoUpdated": "Logo mis à jour",
     "invalidImageUrl": "Indique une adresse web d'image (https://…)",

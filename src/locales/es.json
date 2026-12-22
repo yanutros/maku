@@ -813,6 +813,8 @@
     },
     "title": "Editar {{title}}",
     "posterUpdated": "Póster actualizado",
+    "coverUpdated": "Portada actualizada",
+    "albumCoverHint": "Una canción muestra la portada de su álbum: si la cambias aquí, cambia para todo el álbum.",
     "backgroundUpdated": "Fondo actualizado",
     "logoUpdated": "Logo actualizado",
     "invalidImageUrl": "Indica la dirección web de una imagen (https://…)",

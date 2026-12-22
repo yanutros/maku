@@ -125,3 +125,61 @@ test("Musique lue récemment : pas de bouton ⋮ sur les portraits d'artistes, l
   await recentes.locator(".card").first().click({ button: "right" });
   await expect(page.getByRole("menu")).toBeVisible();
 });
+
+test("Modifier la pochette depuis un morceau : c'est celle de l'album qui change, partout", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "« Modifier » n'existe pas au téléviseur");
+  await ouvrir(page, info, "musique&admin");
+  // Une playlist, avec un de ses morceaux en cours de lecture.
+  const albumKey = await page.evaluate(async () => {
+    const nav = await import("/src/lib/nav.svelte.ts");
+    const player = await import("/src/lib/player.svelte.ts");
+    const { api } = await import("/src/lib/api.ts");
+    const list = (await api.playlists()).find((p) => p.title === "Route des vacances")!;
+    await player.playMusic(list.ratingKey);
+    nav.go({ name: "item", ratingKey: list.ratingKey });
+    return (await api.tracks(list.ratingKey))[0].albumKey;
+  });
+  const piste = page.locator(".tracks .row:not(.header)").first();
+  await expect(piste).toBeVisible();
+  await espionner(page);
+  await piste.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Modifier…" }).click();
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByRole("button", { name: "Pochette" }).click();
+  await expect(fenetre.getByText("la pochette de son album")).toBeVisible();
+
+  // Des pochettes carrées, et non des affiches.
+  const choix = fenetre.locator(".choice");
+  await expect(choix).toHaveCount(2);
+  const cadre = (await choix.last().boundingBox())!;
+  expect(Math.abs(cadre.width - cadre.height)).toBeLessThan(1);
+
+  const nouvelle = await choix.last().locator("img").getAttribute("src");
+  await choix.last().click();
+  await expect(page.getByText("Pochette mise à jour")).toBeVisible();
+  expect(await appels(page, "plex_set_image")).toEqual([expect.objectContaining({ ratingKey: albumKey, kind: "posters" })]);
+  // La file d'attente la montre aussitôt, la liste à la fermeture de la fenêtre.
+  const file = () => page.evaluate(async () => (await import("/src/lib/player.svelte.ts")).player.queue.map((q) => q.cover));
+  await expect.poll(async () => new Set(await file())).toEqual(new Set([nouvelle]));
+  await fenetre.getByRole("button", { name: "Annuler" }).click();
+  await expect(piste.locator("img").first()).toHaveAttribute("src", nouvelle!);
+});
+
+test("Modifier un morceau : une image de l'ordinateur va aussi à l'album, son titre reste au morceau", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même fenêtre partout ; une fois suffit");
+  await ouvrir(page, info, "musique&admin");
+  const cles = await page.evaluate(async () => {
+    const { nav } = await import("/src/lib/nav.svelte.ts");
+    const { api } = await import("/src/lib/api.ts");
+    const morceau = (await api.tracks((await api.playlists())[0].ratingKey))[0];
+    nav.editing = morceau;
+    return { morceau: morceau.ratingKey, album: morceau.albumKey };
+  });
+  await espionner(page);
+  const fenetre = page.getByRole("dialog");
+  await fenetre.getByRole("button", { name: "Pochette" }).click();
+  await fenetre.locator("input[type=file]").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from("image") });
+  await expect.poll(() => appels(page, "plex_upload_image")).toEqual([expect.objectContaining({ ratingKey: cles.album })]);
+  await fenetre.getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => appels(page, "plex_edit")).toEqual([expect.objectContaining({ ratingKey: cles.morceau })]);
+});

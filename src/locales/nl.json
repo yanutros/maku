@@ -813,6 +813,8 @@
     },
     "title": "{{title}} bewerken",
     "posterUpdated": "Poster bijgewerkt",
+    "coverUpdated": "Hoes bijgewerkt",
+    "albumCoverHint": "Een nummer toont de hoes van het album: als je die hier wijzigt, verandert die voor het hele album.",
     "backgroundUpdated": "Achtergrond bijgewerkt",
     "logoUpdated": "Logo bijgewerkt",
     "invalidImageUrl": "Vul een webadres van een afbeelding in (https://…)",

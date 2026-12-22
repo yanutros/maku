@@ -813,6 +813,8 @@
     },
     "title": "{{title}} bearbeiten",
     "posterUpdated": "Poster aktualisiert",
+    "coverUpdated": "Cover aktualisiert",
+    "albumCoverHint": "Ein Titel zeigt das Cover seines Albums: Eine Änderung hier gilt für das ganze Album.",
     "backgroundUpdated": "Hintergrund aktualisiert",
     "logoUpdated": "Logo aktualisiert",
     "invalidImageUrl": "Gib eine Bild-Webadresse ein (https://…)",

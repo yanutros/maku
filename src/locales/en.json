@@ -813,6 +813,8 @@
     },
     "title": "Edit {{title}}",
     "posterUpdated": "Poster updated",
+    "coverUpdated": "Cover updated",
+    "albumCoverHint": "A track shows its album's cover: changing it here changes it for the whole album.",
     "backgroundUpdated": "Background updated",
     "logoUpdated": "Logo updated",
     "invalidImageUrl": "Enter an image web address (https://…)",

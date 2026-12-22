@@ -7,6 +7,7 @@
   import { nav, reload, toast } from "../lib/nav.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
+  import { albumCoverChanged } from "../lib/player.svelte";
   import { device } from "../lib/device";
 
   // Fenêtre « Modifier » d'un film, d'une série, d'un épisode ou d'un élément musical.
@@ -26,6 +27,10 @@
   let error = $state<string | null>(null);
 
   const isMusicItem = $derived(["artist", "album", "track"].includes(item.kind));
+  // Un morceau montre la pochette de son album : c'est elle qu'on change. Plex accepte aussi une image pour le morceau
+  // seul, mais ne la montre nulle part.
+  const albumCover = item.kind === "track" && !!item.albumKey;
+  const imageOwner = albumCover ? item.albumKey! : item.ratingKey;
   const tabs = $derived(
     [
       { id: "general" as Tab, label: t("editDialog.tabs.general"), icon: "edit" as const },
@@ -43,7 +48,8 @@
   function changed(kind: ImageKind) {
     imageChanged = true;
     if (kind === "clearLogos") forgetRemoteLogos();
-    toast(t(kind === "posters" ? "editDialog.posterUpdated" : kind === "arts" ? "editDialog.backgroundUpdated" : "editDialog.logoUpdated"));
+    if (kind === "posters" && (albumCover || item.kind === "album")) albumCoverChanged(imageOwner);
+    toast(t(kind === "posters" ? (isMusicItem ? "editDialog.coverUpdated" : "editDialog.posterUpdated") : kind === "arts" ? "editDialog.backgroundUpdated" : "editDialog.logoUpdated"));
   }
 
   function close() {
@@ -66,7 +72,7 @@
   async function loadImages(kind: ImageKind) {
     if (images[kind]) return;
     try {
-      images[kind] = await api.images(item.ratingKey, kind);
+      images[kind] = await api.images(imageOwner, kind);
     } catch (e) {
       error = errorText(e);
       images[kind] = [];
@@ -75,7 +81,7 @@
 
   async function chooseImage(kind: ImageKind, key: string) {
     try {
-      await api.setImage(item.ratingKey, kind, key);
+      await api.setImage(imageOwner, kind, key);
       changed(kind);
       // Image d'un morceau : copiée chez Plex, elle devient une nouvelle pochette de l'album ; la liste est relue.
       if (key.startsWith("track:")) {
@@ -99,7 +105,7 @@
     const kind = tab;
     uploading = true;
     try {
-      await api.uploadImage(item.ratingKey, kind, file);
+      await api.uploadImage(imageOwner, kind, file);
       changed(kind);
       images[kind] = null;
       await loadImages(kind);
@@ -277,7 +283,8 @@
               <input bind:this={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={(e) => (uploadFile(e.currentTarget.files?.[0]), (e.currentTarget.value = ""))} />
             </div>
           {/if}
-          <div class="images" class:wide={kind !== "posters"} class:logos={kind === "clearLogos"}>
+          {#if albumCover}<p class="hint">{t("editDialog.albumCoverHint")}</p>{/if}
+          <div class="images" class:wide={kind !== "posters"} class:square={kind === "posters" && isMusicItem} class:logos={kind === "clearLogos"}>
             {#if !images[kind]}
               {#each Array(8) as _, i (i)}<div class="skeleton img-skeleton"></div>{/each}
             {:else}
@@ -584,6 +591,11 @@
   .wide .choice,
   .wide .img-skeleton {
     aspect-ratio: 16 / 9;
+  }
+
+  .square .choice,
+  .square .img-skeleton {
+    aspect-ratio: 1;
   }
 
   .choice:hover {

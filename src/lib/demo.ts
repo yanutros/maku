@@ -1311,11 +1311,19 @@ function handle(cmd: string, a: Args): unknown {
       };
     }
     case "plex_images":
+      // Pochettes d'un album : deux au choix, celle du moment et une autre.
+      if (a.kind === "posters" && albums.some((x) => x.ratingKey === a.ratingKey)) {
+        const now = findItem(a.ratingKey)!.poster!;
+        const other = demoLogo("#4af", "AUTRE POCHETTE");
+        return [...new Set([now, other])].map((p) => ({ key: p, preview: p, selected: p === now, provider: null }));
+      }
       if (a.kind !== "clearLogos") return [];
       return ["#fff", "#f4c542", "#111"].map((color) => ({ key: demoLogo(color), preview: demoLogo(color), selected: demoLogo(color) === (chosenLogo ?? findItem(a.ratingKey)?.logo), provider: "tmdb" }));
     case "plex_set_image": {
       const it = findItem(a.ratingKey);
       if (it && a.kind === "clearLogos") it.logo = chosenLogo = String(a.url);
+      // (Un morceau n'est pas trouvé ici : comme chez Plex, sa propre image ne changerait rien à l'écran.)
+      if (it && a.kind === "posters") it.poster = String(a.url);
       return null;
     }
     // Logo en ligne : partout, sauf à la place de celui qu'on a choisi.
