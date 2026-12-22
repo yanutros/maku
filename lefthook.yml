@@ -1,0 +1,20 @@
+# Contrôles avant chaque commit et chaque envoi, installés par « npm install ». Les mêmes passent dans la CI
+# (.github/workflows/tests.yml), avec les tests plus longs (Playwright, cargo test, clippy).
+pre-commit:
+  parallel: true
+  jobs:
+    - name: eslint
+      glob: "*.{ts,js,mjs,svelte}"
+      run: npx eslint --max-warnings 0 --no-warn-ignored {staged_files}
+
+    # secretlint et ses règles doivent garder la même version : sinon il ne trouve rien, sans le dire.
+    - name: secrets
+      run: npx secretlint --no-glob {staged_files}
+
+    - name: versions, contrat et langues
+      run: node scripts/check-version.mjs && node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/amazon.test.mjs
+
+pre-push:
+  jobs:
+    - name: types
+      run: npm run check

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { api, errorText, type UpdateInfo } from "../lib/api";
+  import { api, errorText } from "../lib/api";
   import { markdown } from "../lib/markdown";
   import { onBack } from "../lib/nav.svelte";
   import Icon from "./Icon.svelte";
@@ -129,6 +129,7 @@
         <div class="current" tabindex={device.tv ? 0 : undefined}>
           {#if notes}
             <!-- Texte échappé par markdown() avant mise en forme. -->
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
             {@html markdown(notes, noteKind)}
           {:else}
             <p>{t("update.defaultNotes")}</p>
@@ -155,6 +156,7 @@
                   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                   <div class="release-notes" tabindex={device.tv ? 0 : undefined}>
                     {#if r.text}
+                      <!-- eslint-disable-next-line svelte/no-at-html-tags -- échappé par markdown() -->
                       {@html markdown(r.text, noteKind)}
                     {:else}
                       <p>{t("update.defaultNotes")}</p>

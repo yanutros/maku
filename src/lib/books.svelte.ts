@@ -278,6 +278,7 @@ export function cleanBookHtml(html: string, base: string | null = null): Documen
     const link = el.localName === "a";
     for (const attr of [...el.attributes]) {
       const name = attr.name.toLowerCase();
+      // eslint-disable-next-line no-control-regex -- les caractères de contrôle sont justement ce qu'on retire
       const value = attr.value.replace(/[\s\u0000-\u001f]/g, "");
       if (name.startsWith("on") || name === "srcdoc" || name === "formaction" || name === "autoplay" || name === "usemap" || name === "target") el.removeAttribute(attr.name);
       else if (name === "style") {

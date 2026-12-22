@@ -50,7 +50,7 @@ function simulated() {
   const start = demo.indexOf("function handle(cmd: string");
   const end = demo.indexOf("export async function installDemo");
   assert.ok(start > 0 && end > start, "fonction handle introuvable dans demo.ts");
-  const names = [...demo.slice(start, end).matchAll(/^    case "([a-z0-9_]+)":/gm)].map((m) => m[1]);
+  const names = [...demo.slice(start, end).matchAll(/^ {4}case "([a-z0-9_]+)":/gm)].map((m) => m[1]);
   assert.ok(names.length > 50, `trop peu de commandes simulées lues (${names.length})`);
   return new Set(names);
 }
