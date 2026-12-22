@@ -704,6 +704,13 @@
     "nextMonth": "Mes siguiente",
     "week": "Semana",
     "month": "Mes",
+    "weeks": {
+      "twoAgo": "Hace dos semanas",
+      "last": "Semana pasada",
+      "this": "Esta semana",
+      "next": "Próxima semana",
+      "inTwo": "En dos semanas"
+    },
     "view": "Vista",
     "more": "{{count}} más",
     "nothing": "Nada previsto",

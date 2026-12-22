@@ -16,6 +16,7 @@
     type CalendarEntry,
     type CalendarMode,
     type Filter,
+    weekName,
     weekStart,
   } from "../lib/calendar";
   import { device } from "../lib/device";
@@ -80,10 +81,13 @@
   const tallest = $derived(Math.min(5, Math.max(2, ...columns.map((c) => c.entries.length))));
   /** La carte sélectionnée à l'arrivée : la première d'aujourd'hui ou d'après, sinon la première de la semaine. */
   const firstDay = $derived((columns.find((c) => c.key >= todayKey && c.entries.length) ?? columns.find((c) => c.entries.length))?.key);
-  const weekLabel = $derived.by(() => {
+  const weekDates = $derived.by(() => {
     const f = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: range.to.getFullYear() === today.getFullYear() ? undefined : "numeric" });
     return f.formatRange ? f.formatRange(range.from, range.to) : `${f.format(range.from)} – ${f.format(range.to)}`;
   });
+
+  /** « Cette semaine », « Semaine prochaine »… ; ses dates plus loin. Les numéros des jours sont déjà sur les colonnes. */
+  const weekLabel = $derived(weekName(shift) ?? weekDates);
 
   // Téléphone : la grille du mois (semaines entières), et le jour choisi.
   const monthLabel = $derived(capital(new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(range.anchor)));
@@ -239,10 +243,10 @@
 {/snippet}
 
 <!-- Ordinateur : les flèches et la date rejoignent la ligne de la recherche, juste après elle. -->
-{#snippet stepper(text: string, previous: string, next: string)}
+{#snippet stepper(text: string, previous: string, next: string, dates?: string)}
   <div class="stepper" use:inTopbar={"tools"}>
     <button class="round previous" aria-label={previous} title={previous} onclick={() => move(-1)}><Icon name="chevronLeft" size={18} /></button>
-    <span class="when" aria-live="polite">{text}</span>
+    <span class="when" aria-live="polite" title={dates}>{text}</span>
     <button class="round next" aria-label={next} title={next} onclick={() => move(1)}><Icon name="chevronRight" size={18} /></button>
     {#if shift !== 0}
       <button class="back" onclick={backToday}>{t("calendar.today")}</button>
@@ -296,7 +300,7 @@
     {#if !device.phone}
       <!-- Pas de titre : le menu dit déjà où l'on est. Sur ordinateur, tout ceci monte dans la barre du haut. -->
       <header class="top">
-        {@render stepper(mode === "week" ? weekLabel : monthLabel, t(mode === "week" ? "calendar.previousWeek" : "calendar.previousMonth"), t(mode === "week" ? "calendar.nextWeek" : "calendar.nextMonth"))}
+        {@render stepper(mode === "week" ? weekLabel : monthLabel, t(mode === "week" ? "calendar.previousWeek" : "calendar.previousMonth"), t(mode === "week" ? "calendar.nextWeek" : "calendar.nextMonth"), mode === "week" && weekLabel !== weekDates ? weekDates : undefined)}
         {@render choices()}
       </header>
     {/if}
@@ -949,7 +953,8 @@
   }
 
   :global(#topbar-tools) .when {
-    min-width: 118px;
+    /* Le plus long nom de semaine des cinq langues : les flèches ne bougent pas d'une semaine à l'autre. */
+    min-width: 140px;
     font-size: 14px;
   }
 

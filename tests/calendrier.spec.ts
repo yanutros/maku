@@ -33,7 +33,7 @@ test("le menu ouvre le calendrier, sous Découvrir", async ({ page }, info) => {
 test("ordinateur : toute la semaine tient sur une ligne, une colonne par jour", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
   await ouvrir(page, info, "calendrier");
-  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Cette semaine");
   await expect(page.locator(".week .col h2")).toHaveText(["lun2", "mar3", "mer4", "jeu5", "ven6", "sam7", "dim8"]);
   // Sept colonnes à la même hauteur, sans sortir de la page.
   const boites = await page.locator(".week .col").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => ({ y: Math.round(b.y), droite: b.right })));
@@ -56,7 +56,7 @@ test("ordinateur : semaine suivante, précédente, et retour à aujourd'hui", as
   await ouvrir(page, info, "calendrier");
   await expect(page.getByRole("button", { name: "Aujourd'hui" })).toHaveCount(0);
   await page.getByRole("button", { name: "Semaine suivante" }).click();
-  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Semaine prochaine");
   await expect(colonne(page, 0).locator(".line")).toHaveText("S2 · E7 · 20:00");
   await expect(page.locator(".week .col.today")).toHaveCount(0);
   await expect(page.locator(".week .col.past")).toHaveCount(0);
@@ -66,8 +66,41 @@ test("ordinateur : semaine suivante, précédente, et retour à aujourd'hui", as
   await page.getByRole("button", { name: "Aujourd'hui" }).click();
   await expect(page.locator(".week .col.today h2")).toHaveText("dim8");
   await page.getByRole("button", { name: "Semaine précédente" }).click();
-  await expect(page.locator(".stepper .when")).toHaveText(/^26 octobre\D+1 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Semaine dernière");
   await expect(colonne(page, 4).locator(".line")).toHaveText("S2 · E4 · 20:00");
+});
+
+test("les semaines proches ont un nom, avec leurs dates au survol ; plus loin, les dates", async ({ page }, info) => {
+  test.skip(!grand(info), "ordinateur");
+  // Une grande fenêtre : la recherche y garde sa largeur, et la flèche suit la longueur du nom.
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await ouvrir(page, info, "calendrier");
+  const titre = page.locator(".stepper .when");
+  const suivante = page.getByRole("button", { name: "Semaine suivante" });
+  await expect(titre).toHaveText("Cette semaine");
+  await expect(titre).toHaveAttribute("title", /^2\D+8 novembre$/);
+  await suivante.click();
+  await expect(titre).toHaveText("Semaine prochaine");
+  // La flèche ne se déplace pas sous le pointeur d'une semaine à l'autre.
+  const x = (await suivante.boundingBox())!.x;
+  await suivante.click();
+  await expect(titre).toHaveText("Dans deux semaines");
+  expect(Math.abs((await suivante.boundingBox())!.x - x)).toBeLessThan(1);
+  await suivante.click();
+  await expect(titre).toHaveText(/^23\D+29 novembre$/);
+  await expect(titre).not.toHaveAttribute("title");
+  await page.getByRole("button", { name: "Aujourd'hui" }).click();
+  const precedente = page.getByRole("button", { name: "Semaine précédente" });
+  for (const nom of ["Semaine dernière", "Il y a deux semaines"]) {
+    await precedente.click();
+    await expect(titre).toHaveText(nom);
+  }
+  await precedente.click();
+  await expect(titre).toHaveText(/^12\D+18 octobre$/);
+  // Au mois, son nom, sans rien au survol.
+  await page.getByRole("button", { name: "Mois", exact: true }).click();
+  await expect(titre).toHaveText("Novembre 2026");
+  await expect(titre).not.toHaveAttribute("title");
 });
 
 test("une saison entière le même jour ne fait qu'une carte, et chaque carte dit ce qu'elle a de particulier", async ({ page }, info) => {
@@ -257,7 +290,7 @@ test("ordinateur : l'affichage au mois, et un clic sur un jour ouvre sa semaine"
   await expect(page.locator(".stepper .when")).toHaveText("Décembre 2026");
   await page.getByRole("button", { name: "Aujourd'hui" }).click();
   await page.getByRole("button", { name: /^mercredi 11 novembre/ }).click();
-  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Semaine prochaine");
   await expect(page.getByRole("button", { name: "Semaine", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(colonne(page, 2).locator(".line")).toHaveText("S1 · E9 · 21:00");
 });
@@ -273,7 +306,7 @@ const choisi = (page: Page) => page.evaluate(() => document.activeElement?.getAt
 test("téléviseur : toute la semaine est à l'écran dès l'arrivée, et se parcourt aux flèches", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur");
   await ouvrir(page, info, "calendrier");
-  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Cette semaine");
   await expect(page.locator(".week .col")).toHaveCount(7);
   await expect(page.locator(".week .card")).toHaveCount(10);
   await expect(page.locator(".calendar h1")).toHaveCount(0);
@@ -308,16 +341,16 @@ test("téléviseur : au bout de la semaine, droite passe à la suivante et gauch
   test.skip(appareil(info) !== "tv", "téléviseur");
   await ouvrir(page, info, "calendrier");
   await touche(page, "ArrowRight");
-  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Semaine prochaine");
   expect(await choisi(page)).toBe("Station Polaris, S2 · E7 · 20:00, Le Phare");
   await touche(page, "ArrowLeft");
-  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Cette semaine");
   expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film");
   // À la semaine d'aujourd'hui, gauche depuis le premier jour rejoint le menu, comme partout.
   await touche(page, "ArrowLeft", 6);
   expect(await choisi(page)).toMatch(/^Station Polaris, S2 · E5/);
   await touche(page, "ArrowLeft");
-  await expect(page.locator(".stepper .when")).toHaveText(/^2\D+8 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Cette semaine");
   expect(await page.evaluate(() => !!document.activeElement?.closest("aside"))).toBe(true);
 });
 
@@ -344,7 +377,7 @@ test("téléviseur : l'affichage au mois, et OK sur un jour ouvre sa semaine", a
   expect(await choisi(page)).toBe("mercredi 11 novembre, 1 sortie");
   // OK : la semaine de ce jour, sa première sortie sélectionnée.
   await touche(page, "Enter");
-  await expect(page.locator(".stepper .when")).toHaveText(/^9\D+15 novembre$/);
+  await expect(page.locator(".stepper .when")).toHaveText("Semaine prochaine");
   await expect(page.locator(".week .col")).toHaveCount(7);
   expect(await choisi(page)).toBe("Le Gardien des Marées, S1 · E9 · 21:00, Ressac");
 });

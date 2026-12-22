@@ -105,6 +105,12 @@ export function calendarRange(mode: CalendarMode, today: Date, shift = 0): { fro
   return { from: weekStart(anchor), to: addDays(weekStart(last), 6), anchor };
 }
 
+const NEAR_WEEKS: Record<number, string> = { [-2]: "twoAgo", [-1]: "last", 0: "this", 1: "next", 2: "inTwo" };
+
+/** Le nom d'une semaine proche (« Cette semaine », « Dans deux semaines »), `shift` semaines après celle
+ *  d'aujourd'hui ; rien plus loin, où des dates se lisent mieux qu'un nombre de semaines. */
+export const weekName = (shift: number): string | null => (NEAR_WEEKS[shift] ? t(`calendar.weeks.${NEAR_WEEKS[shift]}`) : null);
+
 /** Dernières réponses, gardées cinq minutes : la page s'ouvre sans attendre après la vérification du démarrage, et
  *  revenir à une semaine déjà vue ne redemande rien. */
 const kept = new Map<string, { at: number; data: Promise<CalendarData | null> }>();

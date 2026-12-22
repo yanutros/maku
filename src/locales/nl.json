@@ -704,6 +704,13 @@
     "nextMonth": "Volgende maand",
     "week": "Week",
     "month": "Maand",
+    "weeks": {
+      "twoAgo": "Twee weken geleden",
+      "last": "Vorige week",
+      "this": "Deze week",
+      "next": "Volgende week",
+      "inTwo": "Over twee weken"
+    },
     "view": "Weergave",
     "more": "nog {{count}}",
     "nothing": "Niets gepland",
