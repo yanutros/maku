@@ -6,9 +6,9 @@ import { appareil, ouvrir } from "./outils";
 
 const CORRIGER = /Corriger l.association/;
 
-/** Ouvre le menu « ⋮ » de la première jaquette de la grille. */
+/** Ouvre le menu « ⋮ » de la première jaquette (pas des grandes cartes de « Continuer à regarder », sans `.open`). */
 async function menuJaquette(page: Page) {
-  const carte = page.locator(".card").first();
+  const carte = page.locator(".card", { has: page.locator(".open") }).first();
   await carte.locator(".open").waitFor();
   await carte.click({ button: "right" });
   const menu = page.getByRole("menu");
