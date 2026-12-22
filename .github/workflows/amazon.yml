@@ -1,0 +1,73 @@
+# Envoie chaque version publiée à l'Amazon Appstore, qui met ensuite à jour les Fire TV. L'APK (Maku_X.Y.Z_amazon.apk,
+# construit et signé sur le poste du développeur : scripts/build-play.ps1 -Apk) doit être joint à la version avant
+# sa publication. À relancer à la main (onglet Actions) si Amazon validait encore la version précédente.
+# Sans la variable de dépôt AMAZON_APP_ID, rien n'est envoyé.
+name: Amazon Appstore
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Étiquette de la version à envoyer (vX.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+
+# Un seul envoi à la fois : Amazon n'accepte qu'un brouillon par application.
+concurrency:
+  group: amazon
+
+jobs:
+  envoi:
+    name: Envoi à Amazon
+    # Ni préversion, ni plugin Jellyfin (étiquette « jellyfin-plugin »).
+    if: ${{ vars.AMAZON_APP_ID != '' && (github.event_name == 'workflow_dispatch' || (startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease)) }}
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ inputs.version || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: lts/*
+
+      - name: APK de la version
+        id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="Maku_${TAG#v}_amazon.apk"
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          if ! grep -qxF "$apk" <<<"$assets"; then
+            echo "::warning title=Version non envoyée à Amazon::$apk n'est pas joint à la version $TAG. Joignez-le, puis relancez ce workflow."
+            exit 0
+          fi
+          gh release download "$TAG" --pattern "$apk"
+          echo "fichier=$apk" >> "$GITHUB_OUTPUT"
+
+      # L'APK de GitHub, joint par erreur sous ce nom, proposerait sur Fire TV des mises à jour qu'Android refuserait
+      # (Amazon signe l'app avec sa propre clé) : il se reconnaît à sa permission d'installer des applications.
+      - name: C'est bien la version pour magasin
+        if: steps.apk.outputs.fichier
+        env:
+          APK: ${{ steps.apk.outputs.fichier }}
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          permissions=$("$aapt2" dump permissions "$APK")
+          if grep -q REQUEST_INSTALL_PACKAGES <<<"$permissions"; then
+            echo "::error::$APK a la permission REQUEST_INSTALL_PACKAGES : à construire avec scripts/build-play.ps1 -Apk"
+            exit 1
+          fi
+
+      - name: Envoi
+        if: steps.apk.outputs.fichier
+        env:
+          APK: ${{ steps.apk.outputs.fichier }}
+          AMAZON_APP_ID: ${{ vars.AMAZON_APP_ID }}
+          AMAZON_CLIENT_ID: ${{ secrets.AMAZON_CLIENT_ID }}
+          AMAZON_CLIENT_SECRET: ${{ secrets.AMAZON_CLIENT_SECRET }}
+        run: node scripts/submit-amazon.mjs "$APK" "$TAG"

@@ -324,6 +324,15 @@ elle est construite avec `MAKU_PLAY` (mise à jour intégrée désactivée) et s
 `REQUEST_INSTALL_PACKAGES`. Comme celle du Microsoft Store, elle n'affiche pas non plus le lien de dons Ko-fi, que les
 règles des magasins n'autorisent pas.
 
+La version Amazon Appstore (Fire TV) est la même, en `.apk` : `scripts/build-play.ps1 -Apk` produit
+`src-tauri/target/Maku_<version>_amazon.apk`, à joindre à la version avant de la publier. À la publication,
+[`.github/workflows/amazon.yml`](.github/workflows/amazon.yml) l'envoie à Amazon
+([`scripts/submit-amazon.mjs`](scripts/submit-amazon.mjs)), qui la valide puis met les Fire TV à jour. Il lui faut la
+variable de dépôt `AMAZON_APP_ID` (sans elle, rien n'est envoyé) et les secrets `AMAZON_CLIENT_ID` et
+`AMAZON_CLIENT_SECRET`, ceux d'un profil de sécurité rattaché à l'App Submission API dans la console Amazon. Amazon
+refuse un envoi tant qu'il valide la version précédente : relancez alors le workflow depuis l'onglet **Actions**. Les
+nouveautés affichées sur la fiche Amazon ne sont pas modifiées.
+
 ### 🌍 Traductions
 
 Les textes sont dans des fichiers JSON au format **i18next** (le même que [Tracearr](https://github.com/connorgallopo/Tracearr),
