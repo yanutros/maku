@@ -1,5 +1,6 @@
 // Envoie une nouvelle version de Maku à l'Amazon Appstore (Fire TV), par l'App Submission API : l'APK de la version
-// en ligne est remplacé, puis la version est soumise à la validation d'Amazon, qui la distribue ensuite.
+// en ligne est remplacé, les nouveautés sont écrites dans chaque langue de la fiche (scripts/amazon-nouveautes.json),
+// puis la version est soumise à la validation d'Amazon, qui la distribue ensuite.
 //   node scripts/submit-amazon.mjs Maku_0.53.1_amazon.apk v0.53.1
 // Variables : AMAZON_APP_ID, AMAZON_CLIENT_ID et AMAZON_CLIENT_SECRET (profil de sécurité de la console Amazon,
 // rattaché à l'App Submission API). Documentation : https://developer.amazon.com/docs/app-submission-api/overview.html
@@ -17,12 +18,28 @@ export function versionCode(tag) {
   return Number(m[1]) * 1_000_000 + Number(m[2]) * 1_000 + Number(m[3]);
 }
 
+/** Les nouveautés dans la langue d'une fiche (« de-DE » → « de »), sinon en anglais. */
+export function notesFor(notes, language) {
+  return notes[language.split("-")[0].toLowerCase()] ?? notes.en;
+}
+
 /**
- * Remplace l'APK et soumet la version. Renvoie « soumise », ou « déjà en ligne » si Amazon a déjà ce numéro.
+ * Les nouveautés de la version envoyée. Celles d'une autre version sont refusées : elles annonceraient aux Fire TV des
+ * changements déjà connus.
+ */
+export function readNotes(json, tag) {
+  const { version, ...notes } = JSON.parse(json);
+  if (`v${version}` !== tag) throw new Error(`scripts/amazon-nouveautes.json décrit la version ${version}, pas ${tag}`);
+  if (!notes.en) throw new Error("scripts/amazon-nouveautes.json : texte anglais absent");
+  return notes;
+}
+
+/**
+ * Remplace l'APK, écrit les nouveautés et soumet la version. Renvoie « soumise », ou « déjà en ligne » si Amazon a déjà ce numéro.
  * Un brouillon déjà ouvert n'est pas touché (il peut venir de la console) ; celui créé ici est supprimé en cas d'échec,
  * pour que l'envoi puisse être relancé.
  */
-export async function submit({ appId, clientId, clientSecret, apk, name, code, http = fetch }) {
+export async function submit({ appId, clientId, clientSecret, apk, name, code, notes, http = fetch }) {
   const call = async (what, url, init = {}) => {
     const res = await http(url, init);
     const text = await res.text();
@@ -84,6 +101,19 @@ export async function submit({ appId, clientId, clientSecret, apk, name, code, h
     });
     if (replaced?.versionCode !== code) throw new Error(`Amazon a lu le versionCode ${replaced?.versionCode} dans l'APK, ${code} attendu`);
 
+    // Amazon refuse une version sans nouveautés dans chaque langue de la fiche. Le reste de la fiche est renvoyé tel quel.
+    const { body: all } = await call("Liste des fiches", `${edit}/listings`, { headers: auth });
+    for (const language of Object.keys(all?.listings ?? {})) {
+      const page = `${edit}/listings/${encodeURIComponent(language)}`;
+      const { body: listing, etag: tag } = await call(`Lecture de la fiche ${language}`, page, { headers: auth });
+      if (!listing || !tag) throw new Error(`Lecture de la fiche ${language} : réponse incomplète`);
+      await call(`Nouveautés de la fiche ${language}`, page, {
+        method: "PUT",
+        headers: { ...auth, "Content-Type": "application/json", "If-Match": tag },
+        body: JSON.stringify({ ...listing, recentChanges: notesFor(notes, language) }),
+      });
+    }
+
     await call("Soumission", `${edit}/commit`, {
       method: "POST",
       headers: { ...auth, "If-Match": await etag("Lecture du brouillon", edit) },
@@ -108,6 +138,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       apk: readFileSync(path),
       name: basename(path),
       code: versionCode(tag),
+      notes: readNotes(readFileSync(new URL("./amazon-nouveautes.json", import.meta.url), "utf8"), tag),
     });
     console.log(`Amazon Appstore : ${tag} ${result}.`);
   } catch (e) {

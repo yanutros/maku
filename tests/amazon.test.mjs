@@ -2,7 +2,8 @@
 //   node --test tests/amazon.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { submit, versionCode } from "../scripts/submit-amazon.mjs";
+import { readFileSync } from "node:fs";
+import { notesFor, readNotes, submit, versionCode } from "../scripts/submit-amazon.mjs";
 
 /** API d'Amazon simulée : `over` remplace des réponses (« MÉTHODE chemin » → [statut, corps]). */
 function amazon(over = {}) {
@@ -16,19 +17,26 @@ function amazon(over = {}) {
     "GET /edits/e1/apks": [200, [{ id: "a1", versionCode: 53000 }]],
     "GET /edits/e1/apks/a1": [200, { id: "a1" }],
     "PUT /edits/e1/apks/a1/replace": [200, { id: "a1", versionCode: 53001 }],
+    "GET /edits/e1/listings": [200, { listings: { "fr-FR": {}, "de-DE": {}, "ja-JP": {} } }],
+    "GET /edits/e1/listings/fr-FR": [200, { language: "fr-FR", title: "Maku", keywords: ["films"] }],
+    "PUT /edits/e1/listings/fr-FR": [200, {}],
+    "GET /edits/e1/listings/de-DE": [200, { language: "de-DE", title: "Maku", recentChanges: "alt" }],
+    "PUT /edits/e1/listings/de-DE": [200, {}],
+    "GET /edits/e1/listings/ja-JP": [200, { language: "ja-JP", title: "Maku" }],
+    "PUT /edits/e1/listings/ja-JP": [200, {}],
     "POST /edits/e1/commit": [200, { id: "e1" }],
     ...over,
   };
-  const http = async (url, { method = "GET", headers = {} } = {}) => {
+  const http = async (url, { method = "GET", headers = {}, body: sent } = {}) => {
     const path = new URL(url).pathname.replace("/api/appstore/v1/applications/app", "");
     const key = `${method} ${path}`;
-    calls.push({ key, headers });
+    calls.push({ key, headers, sent });
     assert.ok(answers[key], `appel inattendu : ${key}`);
     const [status, body] = answers[key];
     return new Response(body === null ? null : JSON.stringify(body), { status, headers: { etag: `etag ${path}` } });
   };
   const run = () =>
-    submit({ appId: "app", clientId: "id", clientSecret: "secret", apk: Buffer.from("apk"), name: "Maku.apk", code: 53001, http });
+    submit({ appId: "app", clientId: "id", clientSecret: "secret", apk: Buffer.from("apk"), name: "Maku.apk", code: 53001, notes: { fr: "nouveau", en: "new", de: "neu" }, http });
   return { run, calls, did: (key) => calls.find((c) => c.key === key) };
 }
 
@@ -46,6 +54,32 @@ test("l'APK est remplacé puis la version soumise, chacun avec son ETag", async 
   assert.equal(a.did("POST /edits/e1/commit").headers["If-Match"], "etag /edits/e1");
   assert.equal(a.did("POST /edits/e1/commit").headers.Authorization, "Bearer jeton");
   assert.ok(!a.did("DELETE /edits/e1"));
+});
+
+test("les nouveautés vont dans chaque langue de la fiche, sans toucher au reste, avant la soumission", async () => {
+  const a = amazon();
+  await a.run();
+  const put = (l) => a.did(`PUT /edits/e1/listings/${l}`);
+  assert.deepEqual(JSON.parse(put("fr-FR").sent), { language: "fr-FR", title: "Maku", keywords: ["films"], recentChanges: "nouveau" });
+  assert.equal(JSON.parse(put("de-DE").sent).recentChanges, "neu");
+  // Une langue sans traduction : l'anglais.
+  assert.equal(JSON.parse(put("ja-JP").sent).recentChanges, "new");
+  assert.equal(put("de-DE").headers["If-Match"], "etag /edits/e1/listings/de-DE");
+  assert.equal(a.calls.at(-1).key, "POST /edits/e1/commit");
+});
+
+test("les nouveautés sont celles de la version envoyée", () => {
+  assert.deepEqual(readNotes('{"version":"0.53.1","en":"new"}', "v0.53.1"), { en: "new" });
+  assert.throws(() => readNotes('{"version":"0.53.0","en":"new"}', "v0.53.1"), /0\.53\.0, pas v0\.53\.1/);
+  assert.throws(() => readNotes('{"version":"0.53.1","fr":"nouveau"}', "v0.53.1"), /anglais/);
+});
+
+// Au passage à une nouvelle version, ce test rappelle d'écrire ses nouveautés pour Amazon.
+test("scripts/amazon-nouveautes.json décrit la version actuelle, dans les langues de Maku", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const notes = readNotes(read("scripts/amazon-nouveautes.json"), `v${JSON.parse(read("package.json")).version}`);
+  for (const l of ["fr", "en", "de", "es", "nl"]) assert.ok(notes[l]?.length > 20 && notes[l].length <= 1000, l);
+  assert.equal(notesFor(notes, "de-DE"), notes.de);
 });
 
 test("une version déjà en ligne n'est pas renvoyée", async () => {
@@ -71,6 +105,7 @@ test("un échec supprime le brouillon et ne soumet rien", async () => {
     [{ "PUT /edits/e1/apks/a1/replace": [200, { versionCode: 1 }] }, /53001 attendu/],
     [{ "GET /edits/e1/apks": [200, [{ id: "a1" }, { id: "a2" }]] }, /un seul APK attendu/],
     [{ "GET /edits/e1/apks": [200, [{ id: "a1", versionCode: 54000 }]] }, /plus récente/],
+    [{ "PUT /edits/e1/listings/de-DE": [412, null] }, /Nouveautés de la fiche de-DE : HTTP 412/],
   ]) {
     const a = amazon(over);
     await assert.rejects(a.run(), message);

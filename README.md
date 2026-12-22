@@ -331,7 +331,8 @@ La version Amazon Appstore (Fire TV) est la même, en `.apk` : `scripts/build-pl
 variable de dépôt `AMAZON_APP_ID` (sans elle, rien n'est envoyé) et les secrets `AMAZON_CLIENT_ID` et
 `AMAZON_CLIENT_SECRET`, ceux d'un profil de sécurité rattaché à l'App Submission API dans la console Amazon. Amazon
 refuse un envoi tant qu'il valide la version précédente : relancez alors le workflow depuis l'onglet **Actions**. Les
-nouveautés affichées sur la fiche Amazon ne sont pas modifiées.
+nouveautés affichées sur la fiche Amazon viennent de [`scripts/amazon-nouveautes.json`](scripts/amazon-nouveautes.json),
+à réécrire à chaque version (un test le rappelle) ; une langue absente du fichier reçoit le texte anglais.
 
 ### 🌍 Traductions
 
