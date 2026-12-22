@@ -310,10 +310,19 @@ Windows sont construits sans signature.
 
 Le même job construit aussi le paquet MSIX du Microsoft Store ([`scripts/build-msix.ps1`](scripts/build-msix.ps1),
 manifeste dans [`src-tauri/msix/`](src-tauri/msix/AppxManifest.xml)) et le joint à l'exécution, et non à la version :
-non signé, il ne s'installerait pas. Il s'envoie depuis l'Espace partenaires, où le Store le signe. Le script y
+non signé, il ne s'installerait pas. Le script y
 ajoute les icônes « sans plaque » de la barre des tâches (toutes les tailles, thèmes sombre et clair) et leur index
 `resources.pri` : sans elles, Windows pose l'icône réduite sur une plaque de couleur. Il refuse d'emballer un `plexr.exe` qui ne serait
 pas à la version du projet (compilation précédente restée dans `target/release`).
+
+À la publication, [`.github/workflows/microsoft.yml`](.github/workflows/microsoft.yml) envoie ce paquet au Store
+([`scripts/submit-microsoft.mjs`](scripts/submit-microsoft.mjs)), qui le certifie, le signe puis met les PC à jour. Il lui
+faut les secrets `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID` et `AZURE_AD_APPLICATION_SECRET`, ceux d'une
+application Microsoft Entra ajoutée à l'Espace partenaires avec le rôle Gestionnaire (sa clé expire : à renouveler dans
+Microsoft Entra). Une soumission déjà en cours n'est pas touchée : une fois celle-ci publiée, relancez le workflow depuis
+l'onglet **Actions**. Une soumission envoyée ainsi ne se modifie pas dans l'Espace partenaires. Les nouveautés viennent
+de [`scripts/microsoft-nouveautes.json`](scripts/microsoft-nouveautes.json), à réécrire à chaque version (un test le
+rappelle).
 
 L'APK Android est compilé et signé sur l'ordinateur du mainteneur (la clé de signature ne quitte pas sa
 machine), puis ajouté à la version avec `gh release upload`.

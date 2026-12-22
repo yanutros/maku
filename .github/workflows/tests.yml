@@ -35,7 +35,7 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           node scripts/check-version.mjs "$TAG"
-          node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/amazon.test.mjs
+          node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/amazon.test.mjs tests/microsoft.test.mjs
 
       # Types de l'interface (TypeScript et Svelte) : une erreur arrête, un avertissement non.
       - name: Types

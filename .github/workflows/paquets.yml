@@ -285,8 +285,8 @@ jobs:
           gh release upload $version $fichiers.FullName --clobber
 
       # Paquet MSIX pour le Microsoft Store (voir scripts/build-msix.ps1) : non signé, il n'est pas joint à la
-      # version (il ne s'installerait pas) mais à l'exécution, d'où il est envoyé à l'Espace partenaires. Le Store
-      # le signe à la publication.
+      # version (il ne s'installerait pas) mais à l'exécution, d'où microsoft.yml l'envoie au Store à la publication.
+      # Le Store le signe.
       - name: Paquet du Microsoft Store
         shell: pwsh
         run: ./scripts/build-msix.ps1

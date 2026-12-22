@@ -1,0 +1,70 @@
+# Envoie chaque version publiée au Microsoft Store, qui la certifie, la signe puis met les PC à jour. Le paquet MSIX est
+# celui que le workflow Paquets a construit pour cette étiquette (gardé 30 jours).
+# À relancer à la main (onglet Actions) si le Store certifiait encore la version précédente.
+name: Microsoft Store
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Étiquette de la version à envoyer (vX.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+# Un seul envoi à la fois : le Store n'accepte qu'une soumission en cours par application.
+concurrency:
+  group: microsoft
+
+jobs:
+  envoi:
+    name: Envoi au Microsoft Store
+    # Ni copie du dépôt, ni préversion, ni plugin Jellyfin (étiquette « jellyfin-plugin »).
+    if: ${{ github.repository == 'yanutros/maku' && (github.event_name == 'workflow_dispatch' || (startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease)) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      TAG: ${{ inputs.version || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: lts/*
+
+      # Seules comptent les exécutions lancées dans ce dépôt sur le commit de l'étiquette : une pull request pourrait
+      # joindre à la sienne un paquet du même nom.
+      - name: Paquet MSIX de la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/paquets.yml/runs?head_sha=$commit&per_page=100" \
+            --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .id')
+          for run in $runs; do
+            if gh run download "$run" --name Maku-store-msix --dir msix; then break; fi
+          done
+          msix="Maku_${TAG#v}.0_x64.msix"
+          if ! [ -f "msix/$msix" ]; then
+            echo "::error::$msix introuvable : le paquet n'est gardé que 30 jours. Relancez le job Windows de Paquets sur $TAG, puis ce workflow."
+            exit 1
+          fi
+          if ! unzip -p "msix/$msix" AppxManifest.xml | grep -q "<Identity Name=\"Maku.App.MakuPlayer\".* Version=\"${TAG#v}.0\""; then
+            echo "::error::$msix ne contient pas la version $TAG de Maku"
+            exit 1
+          fi
+          (cd msix && zip -0 -q paquet.zip "$msix")
+          echo "MSIX=$msix" >> "$GITHUB_ENV"
+
+      - name: Envoi
+        env:
+          # Identifiant public de Maku Player dans le Store.
+          MICROSOFT_PRODUCT_ID: 9MZSQFBJL1X5
+          AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: node scripts/submit-microsoft.mjs msix/paquet.zip "$MSIX" "$TAG"

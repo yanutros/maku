@@ -24,13 +24,13 @@ export function notesFor(notes, language) {
 }
 
 /**
- * Les nouveautés de la version envoyée. Celles d'une autre version sont refusées : elles annonceraient aux Fire TV des
- * changements déjà connus.
+ * Les nouveautés de la version envoyée (`file` : leur fichier, pour les messages). Celles d'une autre version sont
+ * refusées : elles annonceraient des changements déjà connus.
  */
-export function readNotes(json, tag) {
+export function readNotes(json, tag, file = "scripts/amazon-nouveautes.json") {
   const { version, ...notes } = JSON.parse(json);
-  if (`v${version}` !== tag) throw new Error(`scripts/amazon-nouveautes.json décrit la version ${version}, pas ${tag}`);
-  if (!notes.en) throw new Error("scripts/amazon-nouveautes.json : texte anglais absent");
+  if (`v${version}` !== tag) throw new Error(`${file} décrit la version ${version}, pas ${tag}`);
+  if (!notes.en) throw new Error(`${file} : texte anglais absent`);
   return notes;
 }
 
