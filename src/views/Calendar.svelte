@@ -953,9 +953,17 @@
   }
 
   :global(#topbar-tools) .when {
-    /* Le plus long nom de semaine des cinq langues : les flèches ne bougent pas d'une semaine à l'autre. */
-    min-width: 140px;
+    min-width: 118px;
     font-size: 14px;
+  }
+
+  /* Grande fenêtre : la place du plus long nom de semaine des cinq langues, même avec les lettres plus larges de Linux
+     et de macOS. Les flèches ne bougent pas d'une semaine à l'autre. (Pas dans une
+     fenêtre plus étroite : cette place en plus y enverrait les boutons à la ligne.) */
+  @media (min-width: 1500px) {
+    :global(#topbar-tools) .when {
+      min-width: 166px;
+    }
   }
 
   :global(#topbar-slot) .seg button {
