@@ -144,8 +144,9 @@ fn published(releases: Vec<Release>) -> Vec<PastRelease> {
 }
 
 /// Installé depuis un magasin d'applications, qui met Maku à jour lui-même : la mise à jour intégrée
-/// se tait. Microsoft Store : paquet MSIX, dans `WindowsApps`. Google Play : version construite avec
-/// `MAKU_PLAY` (scripts/build-play.ps1), car Google Play interdit qu'une app se mette à jour seule.
+/// se tait. Microsoft Store : paquet MSIX, dans `WindowsApps`. Google Play et Amazon Appstore : version
+/// construite avec `MAKU_PLAY` (scripts/build-play.ps1), car Google Play interdit qu'une app se mette à
+/// jour seule, et Amazon signe l'app avec sa propre clé (l'APK de GitHub ne s'installerait pas par-dessus).
 pub fn from_store() -> bool {
     if option_env!("MAKU_PLAY").is_some() {
         return true;
