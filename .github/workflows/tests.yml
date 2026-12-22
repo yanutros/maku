@@ -1,7 +1,7 @@
 # Tests de l'interface (Playwright, voir playwright.config.ts) : Maku en mode démo, sur ordinateur, téléviseur,
 # téléphone et moteur de Safari, un job par appareil pour qu'ils tournent en même temps. À chaque envoi sur main, et avant la construction des paquets d'une version
 # (paquets.yml) : une version ne part pas avec un test cassé. En cas d'échec, le rapport (captures, traces) est
-# joint à l'exécution. Avant eux, les contrôles sans navigateur : versions, contrat avec le Rust, types.
+# joint à l'exécution. Avant eux, les contrôles sans navigateur : versions, contrat avec le Rust, lint, secrets, types.
 name: Tests
 
 on:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   controles:
-    name: Versions, contrat et types
+    name: Versions, contrat, lint et types
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -36,6 +36,13 @@ jobs:
         run: |
           node scripts/check-version.mjs "$TAG"
           node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/amazon.test.mjs tests/microsoft.test.mjs
+
+      # Les contrôles du pre-commit (lefthook.yml), pour les commits faits sans lui.
+      - name: Lint
+        run: npm run lint
+
+      - name: Secrets
+        run: npm run secrets
 
       # Types de l'interface (TypeScript et Svelte) : une erreur arrête, un avertissement non.
       - name: Types

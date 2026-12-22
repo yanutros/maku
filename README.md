@@ -143,6 +143,12 @@ site. `?device=phone` ou `?device=tv` imposent l'interface du téléphone ou du 
 fonctionnalité, `installer.html`, `configurer.html`, `faq.html`) qui partagent [`docs/assets/site.css`](docs/assets/site.css).
 Il se tient à jour avec l'application : chaque nouvelle fonctionnalité y a sa place, sans données personnelles.
 
+**Avant chaque commit.** `npm install` installe un hook Git ([lefthook](https://lefthook.dev), voir `lefthook.yml`) qui
+passe ESLint et une recherche de secrets (clés, jetons) sur les seuls fichiers du commit, et vérifie versions, contrat avec
+le Rust et langues ; avant un envoi, il vérifie aussi les types. `npm run lint` et `npm run secrets` passent les mêmes
+contrôles sur tout le dépôt, comme GitHub à chaque demande de fusion. ESLint cherche des erreurs, pas un style. En
+cas de besoin, `git commit --no-verify` passe outre.
+
 **Tests de l'interface.** `npm test` ouvre Maku en mode démo avec [Playwright](https://playwright.dev) et le pilote
 comme un utilisateur, sur quatre appareils simulés : ordinateur, téléviseur (flèches, OK, Retour), téléphone et
 moteur de Safari (iPad, Mac). Les parcours (`tests/`) couvrent l'accueil, les fiches (série, saison, épisode),

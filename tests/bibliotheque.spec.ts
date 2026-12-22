@@ -2,6 +2,13 @@
 import { expect, test } from "@playwright/test";
 import { appareil, ouvrir, selectionVisible, touche } from "./outils";
 
+test("bibliothèque : « Continuer à regarder » ouvre la page, en grandes cartes", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "le téléviseur a ses propres rangées");
+  await ouvrir(page, info, "films");
+  await expect(page.locator("h2").first()).toHaveText("Continuer à regarder");
+  await expect(page.locator("section", { hasText: "Continuer à regarder" }).first().locator(".wide").first()).toBeAttached();
+});
+
 test("bibliothèque : filtrer les non vus, choisir un genre, trier par année", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "mêmes menus partout ; le téléviseur a son propre test");
   await ouvrir(page, info, "films");

@@ -504,7 +504,7 @@ test("livre : la taille du texte change vraiment, même quand le livre impose la
 
 test("livre : le texte reste dans la page, avec une marge à droite comme à gauche", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
-  const lecteur = await ouvrirLivre(page, info);
+  await ouvrirLivre(page, info);
   const ecran = page.viewportSize()!;
   // Ce que l'œil voit : le texte de l'écran, et rien dans la marge de droite (la colonne de l'écran suivant, déjà à
   // côté, y débordait, coupée par le bord de la fenêtre).

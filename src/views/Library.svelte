@@ -84,7 +84,7 @@
   });
 
   // « Continuer à regarder » en grand, puis des panneaux « À la une » tirés des autres rangées.
-  const isContinue = (h: Hub) => /\.inprogress/.test(h.identifier) && h.items.every((it) => it.playable);
+  const isContinue = (h: Hub) => /\.inprogress\b/.test(h.identifier) && h.items.every((it) => it.playable);
   const continueHubs = $derived(hubs?.filter(isContinue) ?? []);
   const restHubs = $derived(hubs?.filter((h) => !isContinue(h)) ?? []);
   const panels = $derived.by<Panel[]>(() => {

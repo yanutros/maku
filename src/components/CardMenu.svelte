@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, errorText, isMusic, type Item } from "../lib/api";
+  import { api, errorText, isMusic } from "../lib/api";
   import { go, nav, reload, toast } from "../lib/nav.svelte";
   import { manages, onPlex } from "../lib/unified";
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
