@@ -1,8 +1,8 @@
 {
-  "version": "0.53.2",
-  "fr": "- Bibliothèques Plex : « Continuer à regarder » passe en tête des rangées, comme sur l'accueil, pour reprendre plus vite un film ou un épisode.",
-  "en": "- Plex libraries: \"Continue Watching\" is now the first row, as on the home screen, so you can resume a movie or an episode faster.",
-  "de": "- Plex-Bibliotheken: „Weiterschauen“ steht jetzt wie auf der Startseite in der ersten Reihe, damit du Filme und Folgen schneller fortsetzen kannst.",
-  "es": "- Bibliotecas de Plex: «Seguir viendo» es ahora la primera fila, como en el inicio, para retomar antes una película o un episodio.",
-  "nl": "- Plex-bibliotheken: \"Verder kijken\" staat nu op de eerste rij, net als op het startscherm, zodat je een film of aflevering sneller hervat."
+  "version": "0.53.3",
+  "fr": "- Calendrier : la semaine affichée porte un nom (« Cette semaine », « Semaine prochaine »…) au lieu de ses dates.\n- Musique : la pochette d'un album peut être changée depuis n'importe lequel de ses morceaux (administrateur du serveur Plex).",
+  "en": "- Calendar: the week on screen now has a name (\"This week\", \"Next week\"…) instead of its dates.\n- Music: an album's cover can be changed from any of its tracks (Plex server administrator).",
+  "de": "- Kalender: Die angezeigte Woche hat jetzt einen Namen („Diese Woche“, „Nächste Woche“ …) statt ihrer Daten.\n- Musik: Das Cover eines Albums lässt sich über jeden seiner Titel ändern (Administrator des Plex-Servers).",
+  "es": "- Calendario: la semana mostrada tiene ahora un nombre («Esta semana», «Próxima semana»…) en lugar de sus fechas.\n- Música: la portada de un álbum se puede cambiar desde cualquiera de sus canciones (administrador del servidor Plex).",
+  "nl": "- Kalender: de getoonde week heeft nu een naam (\"Deze week\", \"Volgende week\"…) in plaats van datums.\n- Muziek: de hoes van een album kan vanaf elk nummer worden gewijzigd (beheerder van de Plex-server)."
 }

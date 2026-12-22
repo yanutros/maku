@@ -1,8 +1,8 @@
 {
-  "version": "0.53.2",
-  "fr": "- Bibliothèques Plex : « Continuer à regarder » passe en tête de page, en grandes cartes, comme sur l'accueil. Vous reprenez plus vite un film ou un épisode.",
-  "en": "- Plex libraries: \"Continue Watching\" now comes first on the page, with large cards, as on the home screen. You can resume a movie or an episode faster.",
-  "de": "- Plex-Bibliotheken: „Weiterschauen“ steht jetzt mit großen Karten ganz oben auf der Seite, wie auf der Startseite. So setzt du Filme und Folgen schneller fort.",
-  "es": "- Bibliotecas de Plex: «Seguir viendo» aparece ahora al principio de la página, con tarjetas grandes, como en el inicio. Así retomas antes una película o un episodio.",
-  "nl": "- Plex-bibliotheken: \"Verder kijken\" staat nu bovenaan de pagina, met grote kaarten, net als op het startscherm. Zo hervat je een film of aflevering sneller."
+  "version": "0.53.3",
+  "fr": "- Calendrier : la semaine affichée porte un nom (« Cette semaine », « Semaine prochaine »…) au lieu de ses dates.\n- Musique : la pochette d'un album peut être changée depuis n'importe lequel de ses morceaux (administrateur du serveur Plex).",
+  "en": "- Calendar: the week on screen now has a name (\"This week\", \"Next week\"…) instead of its dates.\n- Music: an album's cover can be changed from any of its tracks (Plex server administrator).",
+  "de": "- Kalender: Die angezeigte Woche hat jetzt einen Namen („Diese Woche“, „Nächste Woche“ …) statt ihrer Daten.\n- Musik: Das Cover eines Albums lässt sich über jeden seiner Titel ändern (Administrator des Plex-Servers).",
+  "es": "- Calendario: la semana mostrada tiene ahora un nombre («Esta semana», «Próxima semana»…) en lugar de sus fechas.\n- Música: la portada de un álbum se puede cambiar desde cualquiera de sus canciones (administrador del servidor Plex).",
+  "nl": "- Kalender: de getoonde week heeft nu een naam (\"Deze week\", \"Volgende week\"…) in plaats van datums.\n- Muziek: de hoes van een album kan vanaf elk nummer worden gewijzigd (beheerder van de Plex-server)."
 }
