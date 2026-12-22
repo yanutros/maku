@@ -256,7 +256,7 @@ test("ordinateur : la date, Semaine / Mois et le filtre sont dans la barre du ha
   const fleche = (await page.locator(".stepper .previous").boundingBox())!;
   const milieu = fleche.y + fleche.height / 2;
   let avant = (await page.locator(".calendar .week").boundingBox())!.x - 1;
-  expect(fleche.x - avant).toBeLessThan(3);
+  expect(fleche.x - avant).toBeLessThan(6);
   for (const piece of ["#topbar-tools .stepper", "#topbar-slot .switch", "#topbar-slot [role=tablist]"]) {
     await expect(page.locator(piece)).toBeVisible();
     const b = (await page.locator(piece).boundingBox())!;
@@ -265,6 +265,15 @@ test("ordinateur : la date, Semaine / Mois et le filtre sont dans la barre du ha
     avant = b.x + b.width - 1;
   }
   expect(avant).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // Les flèches et la date tiennent dans une même pilule, de la hauteur et de l'allure de celles de droite.
+  const allure = (s: string) => page.locator(s).evaluate((e) => { const c = getComputedStyle(e); return [Math.round(e.getBoundingClientRect().height), c.backgroundColor, c.borderTopWidth, c.borderTopColor, c.borderTopLeftRadius].join(" | "); });
+  expect(await allure("#topbar-tools .stepper")).toBe(await allure("#topbar-slot .switch"));
+  // « Aujourd'hui » y prend place sans la faire grandir en hauteur ni bouger la première flèche.
+  await page.getByRole("button", { name: "Semaine suivante" }).click();
+  const [pilule, retour] = [(await page.locator(".stepper").boundingBox())!, (await page.getByRole("button", { name: "Aujourd'hui" }).boundingBox())!];
+  expect(Math.round(pilule.height)).toBe(40);
+  expect(retour.x + retour.width).toBeLessThanOrEqual(pilule.x + pilule.width - 3);
+  expect((await page.locator(".stepper .previous").boundingBox())!.x).toBe(fleche.x);
   // Il ne reste rien de tout cela dans la page, qui commence par la semaine.
   await expect(page.locator(".calendar .seg, .calendar .stepper, .calendar h1")).toHaveCount(0);
   expect((await page.locator(".calendar .top").boundingBox())!.height).toBe(0);

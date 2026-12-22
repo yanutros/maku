@@ -948,8 +948,39 @@
 
   /* Ordinateur : sur la ligne de la recherche, le filtre prend l'allure des onglets des autres pages. */
   /* Sur la ligne de la recherche, tout se resserre pour y tenir même dans une fenêtre moyenne. */
+  /* Les flèches et la date dans une même pilule, à l'image des choix de droite. */
   :global(#topbar-tools) .stepper {
     gap: 6px;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #0000006b;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  :global(#topbar-tools) .round {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: none;
+  }
+
+  :global(#topbar-tools) .round:hover {
+    background: var(--bg-hover);
+  }
+
+  /* « Aujourd'hui » : dans la pilule aussi, teinté pour se détacher de la date. */
+  :global(#topbar-tools) .back {
+    height: 32px;
+    border: none;
+    background: #ffffff1a;
+  }
+
+  :global(#topbar-tools) .back:hover {
+    background: #ffffff2e;
   }
 
   :global(#topbar-tools) .when {
