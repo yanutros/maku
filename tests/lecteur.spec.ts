@@ -370,6 +370,8 @@ for (const barre of ["minimal", "full"])
         await page.waitForTimeout(400);
         return (await passer.boundingBox())!;
       };
+      // Libellé plus long (allemand, police large) : le titre lui laisse la place.
+      await passer.evaluate((b) => (b.style.letterSpacing = "3px"));
       const avec = await place(false);
       // Il ne couvre aucune commande, ni le titre.
       const couverts = await page.evaluate(() => {

@@ -51,6 +51,8 @@
   /** Chaque nouveau choix repart de zéro : une page arrivée pour l'ancien est écartée. */
   let generation = 0;
   let observer: IntersectionObserver | undefined;
+  /** Arrêté à la limite sans avoir rempli l'écran : seul « Afficher plus » relance, pas un signal arrivé en retard. */
+  let stopped = false;
 
   /** La suite est-elle à lire ? Au téléviseur, quelques lignes d'avance ; ailleurs, jusqu'au bas de l'écran. */
   function short(wanted: number): boolean {
@@ -61,6 +63,7 @@
   async function loadMore() {
     if (loading || !more || error) return;
     loading = true;
+    stopped = false;
     const mine = generation;
     const wanted = items.length + 24;
     let left = Math.max(MAX_PAGES, (view.pages ?? 0) - page);
@@ -82,8 +85,9 @@
     } finally {
       if (mine === generation) {
         loading = false;
-        // Réobservé (sauf limite atteinte : « Afficher plus » prend le relais) : déjà au bas de l'écran pendant la lecture (défilement rapide), il ne se signalait plus.
-        if (left > 0 && sentinel && observer) {
+        stopped = left <= 0 && short(wanted);
+        // Réobservé, sauf arrêt : déjà au bas de l'écran pendant la lecture (défilement rapide), il ne se signalait plus.
+        if (!stopped && sentinel && observer) {
           observer.unobserve(sentinel);
           observer.observe(sentinel);
         }
@@ -117,7 +121,7 @@
 
   onMount(() => {
     loadMore();
-    observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: "600px" });
+    observer = new IntersectionObserver((entries) => !stopped && entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: "600px" });
     if (sentinel) observer.observe(sentinel);
     return () => {
       generation++;

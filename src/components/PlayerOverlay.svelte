@@ -460,6 +460,8 @@
 
   // Hauteur des commandes du bas : « Passer » se pose juste au-dessus quand elles sont affichées.
   let controlsHeight = $state(0);
+  /** Largeur du bouton « Passer », selon la langue et la police : le titre s'arrête avant lui. */
+  let skipWidth = $state(0);
 
   // Repère (intro, générique) sous la tête de lecture : le bouton « Passer », qui prend le focus sur
   // téléviseur pour qu'un simple OK suffise. Le générique d'un épisode qui a une suite mène à l'écran de fin.
@@ -760,7 +762,7 @@
     </div>{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="overlay" class:hidden={!visible} class:slim={device.tv || playerBar.style === "minimal"} style:--controls="{controlsHeight}px" class:remote={!player.embedded} class:web={player.web && !player.native} class:loading={!player.web && player.embedded && !player.videoReady} onpointermove={poke} onpointerleave={onPointerLeave}>
+<div class="overlay" class:hidden={!visible} class:slim={device.tv || playerBar.style === "minimal"} style:--controls="{controlsHeight}px" style:--skip="{skipWidth}px" class:remote={!player.embedded} class:web={player.web && !player.native} class:loading={!player.web && player.embedded && !player.videoReady} onpointermove={poke} onpointerleave={onPointerLeave}>
   <!-- Android : la vidéo est dessinée sous la page par le lecteur natif ; sinon par cet élément. -->
   {#if player.web && !player.native}
     <!-- svelte-ignore a11y_media_has_caption -->
@@ -886,7 +888,7 @@
 
   <!-- Repère en cours (intro, générique) : un bouton pour le passer, comme dans Plex et Netflix. -->
   {#if skip && !player.endScreen}
-    <button class="btn skip" bind:this={skipEl} onclick={() => (skip.kind === "credits" && hasEndScreen() ? openEndScreen() : mpv("seek", skip.endMs / 1000, "absolute"))}>
+    <button class="btn skip" bind:this={skipEl} bind:offsetWidth={skipWidth} onclick={() => (skip.kind === "credits" && hasEndScreen() ? openEndScreen() : mpv("seek", skip.endMs / 1000, "absolute"))}>
       {skip.kind === "credits" ? t("player.skipCredits") : t("player.skipIntro")}
       <Icon name="skipNext" size={18} filled />
     </button>
@@ -1151,7 +1153,7 @@
   }
 
   .overlay:has(> .skip) .mini-title {
-    max-width: calc(100% - 230px);
+    max-width: calc(100% - var(--skip) - 22px);
   }
 
   .slim .menu {

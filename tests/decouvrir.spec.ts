@@ -188,6 +188,28 @@ test.describe("Grille de Découvrir", () => {
     expect((await appels(page)).length).toBe(lues);
   });
 
+  test("arrêtée à la limite, un signal « bas de page » en retard ne la relance pas", async ({ page }, info) => {
+    test.skip(info.project.name === "tv");
+    // Ordinateur lent : le navigateur signale le bas de page 700 ms après coup.
+    await page.addInitScript(() => {
+      const Vrai = window.IntersectionObserver;
+      window.IntersectionObserver = class extends Vrai {
+        constructor(cb: IntersectionObserverCallback, o?: IntersectionObserverInit) {
+          super((e, obs) => void setTimeout(() => cb(e, obs), 700), o);
+        }
+      };
+    });
+    await ouvrir(page, info, "grille&toutvu");
+    await page.getByRole("button", { name: "Masquer ce que j'ai" }).click();
+    await expect(page.getByRole("button", { name: "Afficher plus" })).toBeVisible();
+    const lues = (await appels(page)).length;
+    await page.waitForTimeout(1500);
+    expect((await appels(page)).length).toBe(lues);
+    // Le bouton, lui, relance.
+    await page.getByRole("button", { name: "Afficher plus" }).click();
+    await expect.poll(async () => (await appels(page)).length).toBeGreaterThan(lues);
+  });
+
   test("« Masquer ce que j'ai » ne laisse que ce qui est à demander, et s'en souvient", async ({ page }, info) => {
     const tv = info.project.name === "tv";
     await ouvrir(page, info, "grille");
