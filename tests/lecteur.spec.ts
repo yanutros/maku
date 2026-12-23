@@ -348,6 +348,58 @@ test("TV : « Passer l'intro » garde la sélection quand les commandes s'efface
   await expect.poll(ordres).toEqual([["seek", DEPART + 70, "absolute"]]);
 });
 
+for (const barre of ["minimal", "full"])
+  for (const largeur of [1280, 2000])
+    test(`« Passer le générique » reste dans le coin quand les commandes s'affichent (barre ${barre}, ${largeur} px)`, async ({ page }, info) => {
+      test.skip(appareil(info) !== "pc" && largeur !== 1280, "largeurs : ordinateur");
+      test.skip(appareil(info) === "tv" && barre === "full", "le téléviseur a sa propre barre");
+      if (appareil(info) === "pc") await page.setViewportSize({ width: largeur, height: 900 });
+      const appareilDemo = { tv: "&device=tv", telephone: "&device=phone" }[appareil(info) as string] ?? "";
+      await page.addInitScript((b) => {
+        localStorage.clear();
+        localStorage.setItem("maku.playerBar", b);
+      }, barre);
+      await page.goto(`/?demo=lecteur${appareilDemo}`);
+      await page.waitForLoadState("networkidle");
+      const overlay = page.locator(".overlay");
+      await lecteur(page, { title: "Un titre bien trop long pour tenir sur la barre d'un petit écran, et même au-delà", markers: [{ kind: "credits", startMs: (DEPART - 20) * 1000, endMs: (DEPART + 70) * 1000 }] });
+      await expect(overlay).toHaveClass(barre === "minimal" || appareil(info) === "tv" ? /slim/ : /^(?!.*slim)/);
+      const passer = overlay.getByRole("button", { name: "Passer le générique" });
+      const place = async (cachees: boolean) => {
+        await overlay.evaluate((o, c) => o.classList.toggle("hidden", c), cachees);
+        await page.waitForTimeout(400);
+        return (await passer.boundingBox())!;
+      };
+      const avec = await place(false);
+      // Il ne couvre aucune commande, ni le titre.
+      const couverts = await page.evaluate(() => {
+        const s = document.querySelector(".overlay .skip")!.getBoundingClientRect();
+        return [...document.querySelectorAll(".overlay .bottom :is(button, .bar, .time, .mini-title, .capsule)")]
+          .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top; })
+          .map((e) => e.className);
+      });
+      expect(couverts).toEqual([]);
+      // Et rien ne le couvre : le clic arrive.
+      expect(await passer.evaluate((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 4)); })).toBe(true);
+      if (process.env.SCR) await page.screenshot({ path: `${process.env.SCR}/passer-${info.project.name}-${barre}-${largeur}.png` });
+      // Un menu ouvert passe devant lui.
+      if (appareil(info) !== "tv") {
+        await overlay.locator(".bottom .pill").last().click();
+        const menu = overlay.locator(".bottom .menu");
+        await expect(menu).toBeVisible();
+        expect(await menu.evaluate((m) => {
+          const a = m.getBoundingClientRect(), s = document.querySelector(".overlay .skip")!.getBoundingClientRect();
+          const x = (Math.max(a.left, s.left) + Math.min(a.right, s.right)) / 2, y = (Math.max(a.top, s.top) + Math.min(a.bottom, s.bottom)) / 2;
+          const croise = Math.min(a.right, s.right) - Math.max(a.left, s.left) > 2 && Math.min(a.bottom, s.bottom) - Math.max(a.top, s.top) > 2;
+          return !croise || m.contains(document.elementFromPoint(x, y));
+        })).toBe(true);
+      }
+      const sans = await place(true);
+      expect(avec.x).toBe(sans.x);
+      if (barre === "minimal" && appareil(info) === "pc") expect(sans.y - avec.y).toBeLessThan(50);
+      if (barre === "full" && largeur === 2000) expect(avec.y).toBe(sans.y);
+    });
+
 test("TV : commandes effacées, gauche et droite agissent sans les afficher ; OK les affiche", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "télécommande");
   await ouvrir(page, info, "lecteur");

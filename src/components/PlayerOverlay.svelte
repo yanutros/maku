@@ -760,7 +760,7 @@
     </div>{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="overlay" class:hidden={!visible} style:--controls="{controlsHeight}px" class:remote={!player.embedded} class:web={player.web && !player.native} class:loading={!player.web && player.embedded && !player.videoReady} onpointermove={poke} onpointerleave={onPointerLeave}>
+<div class="overlay" class:hidden={!visible} class:slim={device.tv || playerBar.style === "minimal"} style:--controls="{controlsHeight}px" class:remote={!player.embedded} class:web={player.web && !player.native} class:loading={!player.web && player.embedded && !player.videoReady} onpointermove={poke} onpointerleave={onPointerLeave}>
   <!-- Android : la vidéo est dessinée sous la page par le lecteur natif ; sinon par cet élément. -->
   {#if player.web && !player.native}
     <!-- svelte-ignore a11y_media_has_caption -->
@@ -1122,7 +1122,7 @@
 
   .skip {
     position: absolute;
-    right: var(--edge);
+    right: var(--corner);
     bottom: var(--above);
     transition: bottom 0.25s ease;
     height: 46px;
@@ -1134,17 +1134,50 @@
     backdrop-filter: blur(8px);
   }
 
-  /* « Passer » : aligné sur le bord droit de la capsule (1100 px au plus, centrée), juste au-dessus des
-     commandes quand elles sont affichées, dans le coin en bas à droite sinon. */
+  /* « Passer » : toujours dans le coin en bas à droite. Quand les commandes sont affichées, il monte juste ce qu'il
+     faut pour ne pas les couvrir, sans jamais bouger de côté. */
   .overlay {
     --corner: 28px;
-    --edge: max(var(--corner), calc((100% - 1100px) / 2));
     --above: calc(var(--controls) + 12px);
+  }
+
+  /* Barre minimaliste : ses 70 premiers pixels ne sont qu'un dégradé, et le titre, à gauche, laisse la place. */
+  .overlay.slim {
+    --above: calc(var(--controls) - 86px);
+  }
+
+  .slim .skip {
+    z-index: 1;
+  }
+
+  .overlay:has(> .skip) .mini-title {
+    max-width: calc(100% - 230px);
+  }
+
+  .slim .menu {
+    z-index: 2;
+  }
+
+  /* Téléviseur : aligné sur la barre, au-dessus de ses boutons. */
+  :global(html.tv) .overlay {
+    --corner: 48px;
+    --above: calc(var(--controls) - 58px);
+  }
+
+  /* Écran large : la capsule (1100 px, centrée) laisse le coin libre, le bouton n'a pas à bouger. */
+  @media (min-width: 1600px) {
+    .overlay:not(.slim) {
+      --above: var(--corner);
+    }
+
+    /* Devant la zone vide à côté de la capsule, qui prenait le clic. */
+    .skip {
+      z-index: 1;
+    }
   }
 
   .overlay.hidden {
     --above: var(--corner);
-    --edge: var(--corner);
   }
 
   .skip:hover,
@@ -1801,7 +1834,6 @@
 
     .overlay {
       --corner: 12px;
-      --edge: 10px;
     }
 
 
