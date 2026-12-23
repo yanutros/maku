@@ -4,13 +4,16 @@
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
 
-  // `large` : grandes jaquettes qui grandissent avec la fenêtre (rangées de musique).
+  // `large` : grandes jaquettes qui grandissent avec la fenêtre (rangées de musique). `tiles` : tuiles (genres, studios).
+  // `onmore` : bouton « Tout voir ».
   let {
     title,
     wide = false,
     large = false,
+    tiles = false,
+    onmore,
     children,
-  }: { title: string; wide?: boolean; large?: boolean; children: Snippet } = $props();
+  }: { title: string; wide?: boolean; large?: boolean; tiles?: boolean; onmore?: () => void; children: Snippet } = $props();
 
   let scroller = $state<HTMLElement>();
   let atStart = $state(true);
@@ -34,6 +37,9 @@
 <section>
   <div class="head over-rows">
     <h2>{title}</h2>
+    {#if onmore}
+      <button class="see-all" onclick={onmore} aria-label={t("discover.seeAllOf", { title })}>{t("discover.seeAll")} <Icon name="chevronRight" size={15} /></button>
+    {/if}
     <div class="arrows">
       <button class="btn round" disabled={atStart} onclick={() => scrollBy(-1)} aria-label={t("common.c1.previous")}>
         <Icon name="chevronLeft" size={18} />
@@ -43,7 +49,7 @@
       </button>
     </div>
   </div>
-  <div class="scroller bleed-fade" class:wide class:large bind:this={scroller} onscroll={update} data-nav-row>
+  <div class="scroller bleed-fade" class:wide class:large class:tiles bind:this={scroller} onscroll={update} data-nav-row>
     {@render children()}
   </div>
 </section>
@@ -76,6 +82,32 @@
     gap: 6px;
   }
 
+  /* « Tout voir » : contre les flèches, au bout de la ligne. */
+  .see-all {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    margin: 0 10px 0 auto;
+    padding: 0 8px 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--text-dim);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .see-all:hover {
+    background: #ffffff14;
+    color: var(--text);
+  }
+
+  :global(html.phone) .see-all {
+    margin-right: -8px;
+  }
+
   .arrows .btn {
     width: 32px;
     height: 32px;
@@ -99,6 +131,11 @@
 
   .scroller.wide {
     grid-auto-columns: 300px;
+  }
+
+  /* Genres, studios et diffuseurs. */
+  .scroller.tiles {
+    grid-auto-columns: 250px;
   }
 
   .scroller.large {
@@ -136,6 +173,10 @@
 
   :global(html.phone) .scroller.wide {
     grid-auto-columns: calc((100vw - 32px - 10px) / 1.6);
+  }
+
+  :global(html.phone) .scroller.tiles {
+    grid-auto-columns: calc((100vw - 32px - 10px) / 2.2);
   }
 
   :global(html.phone) .scroller.large {

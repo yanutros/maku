@@ -368,8 +368,65 @@
       "popularMovies": "Popular movies",
       "upcomingMovies": "Upcoming movies",
       "popularTv": "Popular shows",
-      "upcomingTv": "Upcoming shows"
-    }
+      "upcomingTv": "Upcoming shows",
+      "movieGenres": "Movies by genre",
+      "studios": "Studios",
+      "tvGenres": "Shows by genre",
+      "networks": "Networks"
+    },
+    "seeAll": "See all",
+    "seeAllOf": "See all: {{title}}"
+  },
+  "browse": {
+    "movies": "Movies",
+    "shows": "TV shows",
+    "sortBy": "Sort by",
+    "sorts": {
+      "popularity": "Popularity",
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "rating": "Top rated",
+      "title": "Title"
+    },
+    "filters": "Filters",
+    "clear": "Clear all",
+    "done": "Close",
+    "hide": "Hide what I have",
+    "hideHint": "Only show titles that are neither on your server nor already requested",
+    "genre": "Genre",
+    "allGenres": "All genres",
+    "year": "Year",
+    "allYears": "All years",
+    "upcoming": "Upcoming",
+    "decade": "{{year}}s",
+    "before": "Before {{year}}",
+    "rating": "Rating",
+    "allRatings": "All ratings",
+    "ratingFrom": "{{n}} and up",
+    "runtime": "Runtime",
+    "allRuntimes": "Any runtime",
+    "runtimes": {
+      "movie": {
+        "short": "Under 1 h 30",
+        "medium": "1 h 30 to 2 h",
+        "long": "Over 2 h"
+      },
+      "tv": {
+        "short": "Under 30 min",
+        "medium": "30 to 50 min",
+        "long": "Over 50 min"
+      }
+    },
+    "language": "Original language",
+    "allLanguages": "All languages",
+    "provider": "Available on",
+    "allProviders": "All platforms",
+    "studio": "Studio",
+    "allStudios": "All studios",
+    "network": "Network",
+    "allNetworks": "All networks",
+    "empty": "No title matches these choices.",
+    "more": "Show more"
   },
   "seerr": {
     "productionStatus": {

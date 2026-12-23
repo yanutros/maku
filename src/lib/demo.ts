@@ -1,6 +1,7 @@
 // Mode démo : Maku tourne dans un navigateur, sans serveur Plex, avec une bibliothèque fictive.
 // Sert à produire les captures d'écran du README. Ouvrir http://localhost:1420/?demo=accueil
-// (vues : accueil, films, categories, fiche, seerr, decouvrir, stats, musique, lecteur).
+// (vues : accueil, films, categories, fiche, seerr, decouvrir, grille, stats, musique, lecteur).
+import { browse } from "./browse";
 import { unifiedDemo } from "./demoUnified";
 import { mockConvertFileSrc, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type {
@@ -388,6 +389,50 @@ const seerr: SeerrMedia[] = SEERR_DATA.map(([title, mediaType, status, overview]
   downloads: arriving(title),
 }));
 
+// Grilles de Découvrir : les mêmes titres, et assez d'autres pour plusieurs pages.
+const SEERR_GENRES = ["Action", "Animation", "Aventure", "Comédie", "Crime", "Documentaire", "Drame", "Familial", "Fantastique", "Histoire", "Mystère", "Romance"];
+const COMPANIES = ["Studio Fictif", "Production Imaginaire", "Films du Phare", "Atelier Nord", "Lune Rousse", "Grand Large", "Pellicule 9", "Maison Verte"];
+
+/** Logo blanc inventé, au format de ceux de TMDB. */
+const wordmark = (name: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100"><text x="160" y="64" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="40" fill="#fff">${name.toUpperCase()}</text></svg>`)}`;
+
+type Browsed = SeerrMedia & { genre: number; company: number };
+let browsed: Browsed[] | null = null;
+function browseList(): Browsed[] {
+  if (browsed) return browsed;
+  const nouns = ["Le Phare", "La Vallée", "Le Dernier Train", "La Maison", "L'Hiver", "Le Jardin", "La Traversée", "Le Silence"];
+  const ends = ["des Brumes", "sans Retour", "de Verre", "aux Corbeaux", "du Nord", "des Marées", "oublié", "sous la Neige", "d'Encre", "à Minuit"];
+  const extra = nouns.flatMap((n, i) =>
+    ends.map((e, j): SeerrMedia => {
+      const title = `${n} ${e}`;
+      const k = i * ends.length + j;
+      const mediaType = k % 2 ? "tv" : "movie";
+      return { ...seerr[k % seerr.length], tmdbId: 700 + k, mediaType, title, year: String(1965 + ((k * 7) % 63)), overview: "Un titre inventé pour la démonstration.", poster: poster(title, mediaType === "tv" ? "Série" : "Film"), backdrop: scene(title), rating: 4 + ((k * 3) % 50) / 10, status: k % 5 === 0 ? 5 : 0, downloads: [] };
+    }),
+  );
+  browsed = [...seerr, ...extra].map((m, i) => ({ ...m, genre: (i % SEERR_GENRES.length) + 1, company: (i % COMPANIES.length) + 1 }));
+  return browsed;
+}
+
+function discoverPage(mediaType: string, q: import("./api").DiscoverQuery, page: number): import("./api").DiscoverPage {
+  const year = (d: string | null, none: number) => (d ? Number(d.slice(0, 4)) : none);
+  const by: Record<string, (a: Browsed, b: Browsed) => number> = {
+    popularity: () => 0,
+    newest: (a, b) => Number(b.year) - Number(a.year),
+    oldest: (a, b) => Number(a.year) - Number(b.year),
+    rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
+    title: (a, b) => a.title.localeCompare(b.title),
+  };
+  const list = browseList()
+    .filter((m) => m.mediaType === mediaType && (!q.genre || m.genre === q.genre) && (!q.company || m.company === q.company))
+    .filter((m) => Number(m.year) >= year(q.from, 0) && Number(m.year) <= year(q.to, 9999) && (m.rating ?? 0) >= (q.rating ?? 0))
+    .sort(by[q.sort]);
+  // Pages de 20, comme TMDB ; le dernier titre d'une page revient en tête de la suivante, comme il arrive chez lui.
+  const start = Math.max(0, (page - 1) * 20 - (page > 1 ? 1 : 0));
+  return { results: list.slice(start, page * 20), total: list.length, pages: Math.ceil(list.length / 20) };
+}
+
 /** Sorties fictives du calendrier, autour de la semaine en cours (lundi = 0) : films à leur date de sortie numérique,
  *  épisodes à leur heure. Ce qui est passé est déjà sur le serveur, sauf un épisode qui se fait attendre. */
 function demoCalendar(): import("./calendar").CalendarItem[] {
@@ -554,7 +599,7 @@ function requestMatches(r: SeerrRequest, filter: string) {
 }
 
 function seerrDetail(tmdbId: number): SeerrDetail {
-  const m = seerr.find((s) => s.tmdbId === tmdbId) ?? seerr[0];
+  const m = seerr.find((s) => s.tmdbId === tmdbId) ?? browseList().find((s) => s.tmdbId === tmdbId) ?? seerr[0];
   // `&doublons` : la fiche cite deux fois le même studio, le même mot-clé et la même plateforme, comme le font
   // certaines fiches de TMDB.
   const twice = <T,>(list: T[]) => (new URLSearchParams(location.search).has("doublons") ? [...list, list[0]] : list);
@@ -563,13 +608,13 @@ function seerrDetail(tmdbId: number): SeerrDetail {
     tagline: "Certaines histoires ne s'écrivent qu'une fois.",
     runtime: m.mediaType === "movie" ? 118 : 48,
     certification: "12",
-    genres: ["Drame", "Aventure"],
+    genres: ["Drame", "Aventure"].map((name) => ({ id: SEERR_GENRES.indexOf(name) + 1, name })),
     releaseDate: `${m.year}-10-16`,
     originalTitle: m.title,
     productionStatus: m.mediaType === "movie" ? "Released" : "Returning Series",
     originalLanguage: "fr",
     countries: ["France", "Belgique"],
-    studios: twice(["Studio Fictif", "Production Imaginaire"]),
+    studios: twice([{ id: 1, name: COMPANIES[0] }, { id: 90, name: "Coproduction du Lac" }]),
     budget: m.mediaType === "movie" ? 18_000_000 : null,
     revenue: m.mediaType === "movie" ? 54_300_000 : null,
     seasons: m.mediaType === "tv" ? 2 : null,
@@ -1426,6 +1471,16 @@ function handle(cmd: string, a: Args): unknown {
     case "seerr_slider":
     case "seerr_search":
       return seerr;
+    case "seerr_discover":
+      ((window as unknown as { __seerrDiscover?: unknown[] }).__seerrDiscover ??= []).push({ mediaType: a.mediaType, page: a.page, ...a.query });
+      return discoverPage(a.mediaType, a.query, a.page);
+    case "seerr_discover_genres":
+      return SEERR_GENRES.map((name, i) => ({ id: i + 1, name, backdrop: scene(`${name} ${a.mediaType}`, 780, 440) }));
+    // Le dernier n'a pas de logo : son nom le remplace.
+    case "seerr_discover_companies":
+      return COMPANIES.map((name, i) => ({ id: i + 1, name, logo: i === COMPANIES.length - 1 ? null : wordmark(name) }));
+    case "seerr_discover_providers":
+      return ["A", "B", "C"].map((l, i) => ({ id: i + 1, name: `Plateforme ${l}`, logo: logo(l, i * 120) }));
     case "seerr_recent_requests":
       return seerr.filter((m) => m.status === 2 || m.status === 3 || m.status === 5);
     case "seerr_watchlist":
@@ -1795,6 +1850,10 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
         break;
       case "decouvrir":
         go({ name: "discover" });
+        break;
+      // Grille de Découvrir ; `&series` : celle des séries.
+      case "grille":
+        browse(new URLSearchParams(location.search).has("series") ? "tv" : "movie");
         break;
       case "seerr":
         go({ name: "seerr", mediaType: "movie", tmdbId: seerr[0].tmdbId });

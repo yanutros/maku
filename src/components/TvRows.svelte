@@ -134,7 +134,13 @@
                   use:menuable={card.item}
                   aria-label={card.title}
                 >
-                  {#if card.mosaic || card.icon || card.badge}<TvArt {card} />{:else if card.image}<img src={card.image} alt="" loading="lazy" decoding="async" />{/if}
+                  {#if card.shape === "tile"}
+                    {#if card.image}<img src={card.image} alt="" loading="lazy" decoding="async" />{/if}
+                    <span class="tint" style:--hue={card.hue ?? 220}></span>
+                    <span class="tile-name">{card.title}</span>
+                  {:else if card.shape === "logo" && !card.image}<span class="logo-name">{card.title}</span>
+                  {:else if card.mosaic || card.icon || card.badge}<TvArt {card} />{:else if card.image}<img src={card.image} alt="" loading="lazy" decoding="async" />{/if}
+                  {#if card.caption}<span class="caption">{card.caption}</span>{/if}
                   {#if card.progress > 0}<div class="progress"><div style:width="{card.progress}%"></div></div>{/if}
                   {#if card.watched}<span class="watched"><Icon name="check" size={14} /></span>{/if}
                 </button>
@@ -319,6 +325,62 @@
     --ratio: 16 / 9;
   }
 
+  /* Genres, studios et diffuseurs (Découvrir). */
+  section.tile,
+  section.logo {
+    --card-w: 320px;
+    --ratio: 16 / 9;
+  }
+
+  .tile .card,
+  .logo .card {
+    border-radius: 18px;
+  }
+
+  .tint {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(120% 90% at 0% 100%, hsl(var(--hue) 70% 12% / 0.95) 0%, transparent 60%),
+      linear-gradient(135deg, hsl(var(--hue) 70% 45% / 0.55), hsl(calc(var(--hue) + 40) 70% 20% / 0.6));
+  }
+
+  .tile-name {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+    left: 20px;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: left;
+    text-overflow: ellipsis;
+  }
+
+  .logo .card img {
+    padding: 48px 52px;
+    object-fit: contain;
+  }
+
+  .logo-name {
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .caption {
+    position: absolute;
+    right: 8px;
+    bottom: 32px;
+    left: 8px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+  }
+
   section.active {
     opacity: 1;
   }
@@ -375,6 +437,12 @@
     transform: scale(1.05);
     /* Devant ses voisines, qui ont maintenant chacune leur propre plan. */
     z-index: 1;
+  }
+
+  /* Deux fois plus larges qu'une affiche : elles grossissent moins, sinon le cadre sort de la rangée à gauche. */
+  .tile .card:focus,
+  .logo .card:focus {
+    transform: scale(1.02);
   }
 
   /* Titre vu : une petite coche discrète dans le coin, sur un rond translucide, comme dans Plex. */

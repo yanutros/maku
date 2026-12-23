@@ -508,7 +508,7 @@ pub struct SeerrDetail {
     pub tagline: Option<String>,
     pub runtime: Option<u64>,
     pub certification: Option<String>,
-    pub genres: Vec<String>,
+    pub genres: Vec<Named>,
     pub release_date: Option<String>,
     pub original_title: Option<String>,
     /// Statut TMDB (« Released », « Ended »…), traduit côté interface.
@@ -516,7 +516,7 @@ pub struct SeerrDetail {
     pub original_language: Option<String>,
     pub countries: Vec<String>,
     /// Studios (films) ou chaînes (séries).
-    pub studios: Vec<String>,
+    pub studios: Vec<Named>,
     pub budget: Option<u64>,
     pub revenue: Option<u64>,
     pub seasons: Option<u64>,
@@ -542,6 +542,131 @@ pub enum Slider {
     UpcomingMovies,
     PopularTv,
     UpcomingTv,
+}
+
+/// Un genre, un studio ou une chaîne, avec son identifiant TMDB (pour ouvrir ses titres).
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Named {
+    pub id: u64,
+    pub name: String,
+}
+
+/// Ordre des titres d'une grille de Découvrir.
+#[derive(Deserialize, Clone, Copy, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum DiscoverSort {
+    #[default]
+    Popularity,
+    Newest,
+    Oldest,
+    Rating,
+    Title,
+}
+
+/// Tri et filtres d'une grille de Découvrir (tous facultatifs).
+#[derive(Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DiscoverQuery {
+    pub sort: DiscoverSort,
+    pub genre: Option<u32>,
+    /// Studio (films) ou chaîne (séries).
+    pub company: Option<u64>,
+    /// Dates de sortie, « 2026-12-31 ».
+    pub from: Option<String>,
+    pub to: Option<String>,
+    /// Note TMDB minimale.
+    pub rating: Option<u8>,
+    pub runtime_min: Option<u32>,
+    pub runtime_max: Option<u32>,
+    /// Langue d'origine (« fr »).
+    pub language: Option<String>,
+    /// Plateforme où le titre est disponible, dans ce pays (« FR »).
+    pub provider: Option<u32>,
+    pub region: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct DiscoverPage {
+    pub results: Vec<SeerrMedia>,
+    pub total: u64,
+    pub pages: u32,
+}
+
+/// Genre de la page Découvrir, avec une image d'un de ses titres.
+#[derive(Serialize)]
+pub struct DiscoverGenre {
+    pub id: u64,
+    pub name: String,
+    pub backdrop: Option<String>,
+}
+
+/// Studio, chaîne ou plateforme, avec son logo.
+#[derive(Serialize)]
+pub struct Company {
+    pub id: u64,
+    pub name: String,
+    pub logo: Option<String>,
+}
+
+/// Studios et chaînes de l'accueil de Seerr, dans le même ordre (identifiants TMDB) ; leurs noms et logos sont lus
+/// auprès de lui.
+const STUDIOS: &[u64] = &[2, 127928, 34, 174, 33, 4, 3, 521, 420, 9993, 41077];
+const NETWORKS: &[u64] = &[213, 2739, 1024, 2552, 453, 49, 4353, 2, 19, 359, 174, 67, 318, 71, 6, 16, 4330, 4, 56, 80, 13, 3353];
+
+/// Votes demandés quand la note compte : un titre noté 10 par deux personnes passerait sinon devant tous les autres.
+const MIN_VOTES: u32 = 100;
+
+/// Adresse d'une grille de Découvrir. « language » n'y est que la langue d'origine des titres (un filtre) : celle des
+/// textes est réglée dans le compte Seerr.
+fn discover_path(movie: bool, q: &DiscoverQuery, page: u32) -> String {
+    let date = if movie { "primaryReleaseDate" } else { "firstAirDate" };
+    let sort = match (q.sort, movie) {
+        (DiscoverSort::Popularity, _) => "popularity.desc",
+        (DiscoverSort::Newest, true) => "primary_release_date.desc",
+        (DiscoverSort::Newest, false) => "first_air_date.desc",
+        (DiscoverSort::Oldest, true) => "primary_release_date.asc",
+        (DiscoverSort::Oldest, false) => "first_air_date.asc",
+        (DiscoverSort::Rating, _) => "vote_average.desc",
+        (DiscoverSort::Title, true) => "original_title.asc",
+        (DiscoverSort::Title, false) => "original_name.asc",
+    };
+    let mut path = format!("/discover/{}?page={page}&sortBy={sort}", if movie { "movies" } else { "tv" });
+    let mut add = |key: &str, value: Option<String>| {
+        if let Some(v) = value.filter(|v| !v.is_empty()) {
+            path.push_str(&format!("&{key}={}", urlencoding::encode(&v)));
+        }
+    };
+    add("genre", q.genre.map(|v| v.to_string()));
+    add(if movie { "studio" } else { "network" }, q.company.map(|v| v.to_string()));
+    add(&format!("{date}Gte"), q.from.clone());
+    add(&format!("{date}Lte"), q.to.clone());
+    add("voteAverageGte", q.rating.map(|v| v.to_string()));
+    add("voteCountGte", (q.rating.is_some() || q.sort == DiscoverSort::Rating).then(|| MIN_VOTES.to_string()));
+    add("withRuntimeGte", q.runtime_min.map(|v| v.to_string()));
+    add("withRuntimeLte", q.runtime_max.map(|v| v.to_string()));
+    add("language", q.language.clone());
+    if q.provider.is_some() && q.region.is_some() {
+        add("watchProviders", q.provider.map(|v| v.to_string()));
+        add("watchRegion", q.region.clone());
+    }
+    path
+}
+
+/// Logo blanc (TMDB le recolore), lisible sur le fond sombre de Maku.
+fn white_logo(path: Option<&str>) -> Option<String> {
+    image(path, "w500_filter(duotone,ffffff,bababa)").map(|u| u.strip_suffix(".svg").map(|b| format!("{b}.png")).unwrap_or(u))
+}
+
+/// Les genres, studios ou chaînes d'une fiche, sans doublon : TMDB cite parfois deux fois le même.
+fn named(v: &Value) -> Vec<Named> {
+    let mut out: Vec<Named> = Vec::new();
+    for x in v.as_array().into_iter().flatten() {
+        let (Some(id), Some(name)) = (x["id"].as_u64(), x["name"].as_str()) else { continue };
+        if !out.iter().any(|n| n.name == name) {
+            out.push(Named { id, name: name.to_owned() });
+        }
+    }
+    out
 }
 
 fn image(path: Option<&str>, size: &str) -> Option<String> {
@@ -706,13 +831,13 @@ impl Seerr {
             tagline: d["tagline"].as_str().filter(|s| !s.is_empty()).map(str::to_owned),
             runtime: d["runtime"].as_u64().or_else(|| d["episodeRunTime"][0].as_u64()).filter(|r| *r > 0),
             certification: certification(&d),
-            genres: strings(&d["genres"], "name"),
+            genres: named(&d["genres"]),
             release_date: date.map(str::to_owned),
             original_title: d["originalTitle"].as_str().or(d["originalName"].as_str()).map(str::to_owned),
             production_status: d["status"].as_str().map(str::to_owned),
             original_language: d["originalLanguage"].as_str().map(str::to_owned),
             countries: strings(&d["productionCountries"], "name"),
-            studios: if movie { strings(&d["productionCompanies"], "name") } else { strings(&d["networks"], "name") },
+            studios: named(if movie { &d["productionCompanies"] } else { &d["networks"] }),
             budget: d["budget"].as_u64().filter(|b| *b > 0),
             revenue: d["revenue"].as_u64().filter(|b| *b > 0),
             seasons: d["numberOfSeasons"].as_u64(),
@@ -762,13 +887,67 @@ impl Seerr {
     pub async fn slider(&self, slider: Slider, page: u32) -> Result<Vec<SeerrMedia>> {
         let (path, kind) = match slider {
             Slider::Trending => ("/discover/trending", None),
-            Slider::PopularMovies => ("/discover/movies", Some("movie")),
+            // Pas de « language » pour ces deux-là : Seerr y lit la langue d'origine, et ne rendrait que des titres français.
+            Slider::PopularMovies => return Ok(self.discover("movie", &DiscoverQuery::default(), page).await?.results),
             Slider::UpcomingMovies => ("/discover/movies/upcoming", Some("movie")),
-            Slider::PopularTv => ("/discover/tv", Some("tv")),
+            Slider::PopularTv => return Ok(self.discover("tv", &DiscoverQuery::default(), page).await?.results),
             Slider::UpcomingTv => ("/discover/tv/upcoming", Some("tv")),
         };
         let raw = self.json(&format!("{path}?page={page}&language={}", crate::i18n::language())).await?;
         Ok(with_kind(&raw["results"], kind).into_iter().map(Self::to_media).collect())
+    }
+
+    /// Une page d'une grille de Découvrir : tous les films ou toutes les séries, triés et filtrés.
+    pub async fn discover(&self, media_type: &str, query: &DiscoverQuery, page: u32) -> Result<DiscoverPage> {
+        let movie = media_type != "tv";
+        let raw = self.json(&discover_path(movie, query, page)).await?;
+        Ok(DiscoverPage {
+            results: with_kind(&raw["results"], Some(if movie { "movie" } else { "tv" })).into_iter().map(Self::to_media).collect(),
+            total: raw["totalResults"].as_u64().unwrap_or(0),
+            pages: raw["totalPages"].as_u64().unwrap_or(0) as u32,
+        })
+    }
+
+    /// Genres des films ou des séries, chacun avec l'image d'un titre différent : le même est souvent en tête de plusieurs.
+    pub async fn discover_genres(&self, media_type: &str) -> Result<Vec<DiscoverGenre>> {
+        let kind = if media_type == "tv" { "tv" } else { "movie" };
+        let raw = self.json(&format!("/discover/genreslider/{kind}?language={}", crate::i18n::language())).await?;
+        let mut used = std::collections::HashSet::new();
+        Ok(raw
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|g| {
+                let images: Vec<&str> = g["backdrops"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                let pick = images.iter().find(|i| !used.contains(**i)).or(images.first()).copied();
+                used.extend(pick.map(str::to_owned));
+                Some(DiscoverGenre { id: g["id"].as_u64()?, name: g["name"].as_str()?.to_owned(), backdrop: image(pick, "w780") })
+            })
+            .collect())
+    }
+
+    /// Studios (films) ou chaînes (séries) de l'accueil de Seerr. Celui qui ne répond pas manque, sans faire échouer les autres.
+    pub async fn discover_companies(&self, media_type: &str) -> Result<Vec<Company>> {
+        let (path, ids) = if media_type == "tv" { ("network", NETWORKS) } else { ("studio", STUDIOS) };
+        let answers = futures::future::join_all(ids.iter().map(|id| async move { self.json(&format!("/{path}/{id}")).await })).await;
+        Ok(answers
+            .into_iter()
+            .flatten()
+            .filter_map(|c| Some(Company { id: c["id"].as_u64()?, name: c["name"].as_str()?.to_owned(), logo: white_logo(c["logoPath"].as_str()) }))
+            .collect())
+    }
+
+    /// Plateformes d'un pays, les plus courantes d'abord.
+    pub async fn discover_providers(&self, media_type: &str, region: &str) -> Result<Vec<Company>> {
+        let kind = if media_type == "tv" { "tv" } else { "movies" };
+        let raw = self.json(&format!("/watchproviders/{kind}?watchRegion={}", urlencoding::encode(region))).await?;
+        let mut list: Vec<&Value> = raw.as_array().into_iter().flatten().collect();
+        list.sort_by_key(|p| p["displayPriority"].as_u64().unwrap_or(u64::MAX));
+        Ok(list
+            .into_iter()
+            .filter_map(|p| Some(Company { id: p["id"].as_u64()?, name: p["name"].as_str()?.to_owned(), logo: image(p["logoPath"].as_str(), "w92") }))
+            .take(40)
+            .collect())
     }
 
     /// Carte d'un titre connu seulement par son identifiant TMDB.
@@ -1611,6 +1790,106 @@ mod tests {
         seerr.delete_issue(1).await.unwrap();
         let log = sent.lock().unwrap()[1..].iter().map(|l| l.trim().to_owned()).collect::<Vec<_>>();
         assert_eq!(log, [r#"/issue/1/comment {"message":"Corrigé"}"#, "/issue/1/resolved", "/issue/1/open", r#"PUT /issueComment/12 {"message":"Son coupé à 45 min"}"#, "DELETE /issueComment/13", "DELETE /issue/1"]);
+    }
+
+    #[test]
+    fn adresse_d_une_grille_de_decouvrir() {
+        // Sans filtre : pas de « language », que Seerr prendrait pour la langue d'origine des titres.
+        assert_eq!(discover_path(true, &DiscoverQuery::default(), 1), "/discover/movies?page=1&sortBy=popularity.desc");
+        assert_eq!(discover_path(false, &DiscoverQuery::default(), 3), "/discover/tv?page=3&sortBy=popularity.desc");
+        let q: DiscoverQuery = serde_json::from_value(json!({
+            "sort": "newest", "genre": 18, "company": 41077, "from": "2020-01-01", "to": "2026-12-31", "rating": 7,
+            "runtimeMin": 90, "runtimeMax": 120, "language": "ja", "provider": 8, "region": "FR"
+        }))
+        .unwrap();
+        let rest = "voteAverageGte=7&voteCountGte=100&withRuntimeGte=90&withRuntimeLte=120&language=ja&watchProviders=8&watchRegion=FR";
+        assert_eq!(
+            discover_path(true, &q, 2),
+            format!("/discover/movies?page=2&sortBy=primary_release_date.desc&genre=18&studio=41077&primaryReleaseDateGte=2020-01-01&primaryReleaseDateLte=2026-12-31&{rest}")
+        );
+        assert_eq!(
+            discover_path(false, &q, 2),
+            format!("/discover/tv?page=2&sortBy=first_air_date.desc&genre=18&network=41077&firstAirDateGte=2020-01-01&firstAirDateLte=2026-12-31&{rest}")
+        );
+        // Mieux notés : il faut assez de votes. Une plateforme sans pays ne veut rien dire ; une valeur est échappée.
+        let q = DiscoverQuery { sort: DiscoverSort::Rating, provider: Some(8), language: Some("a&b".into()), ..Default::default() };
+        assert_eq!(discover_path(true, &q, 1), "/discover/movies?page=1&sortBy=vote_average.desc&voteCountGte=100&language=a%26b");
+    }
+
+    /// Un Seerr qui répond à la page Découvrir, et les adresses qu'il a reçues.
+    async fn fake_discover() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = vec![0u8; 8192];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let text = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let url = text.split(' ').nth(1).unwrap_or_default().trim_start_matches("/api/v1").to_owned();
+                log.lock().unwrap().push(url.clone());
+                let path = url.split('?').next().unwrap_or_default();
+                let reply = match path {
+                    "/discover/movies" | "/discover/tv" => Some(json!({ "page": 1, "totalPages": 4, "totalResults": 71, "results": [
+                        { "id": 1, "title": "Brume", "releaseDate": "2026-05-01", "mediaInfo": { "status": 5 } }
+                    ] })),
+                    "/discover/genreslider/movie" => Some(json!([
+                        { "id": 28, "name": "Action", "backdrops": ["/a.jpg", "/b.jpg"] },
+                        { "id": 12, "name": "Aventure", "backdrops": ["/a.jpg", "/c.jpg"] },
+                        { "id": 99, "name": "Documentaire", "backdrops": [] }
+                    ])),
+                    "/watchproviders/movies" => Some(json!([
+                        { "id": 2, "name": "B", "displayPriority": 9, "logoPath": "/b.png" },
+                        { "id": 1, "name": "A", "displayPriority": 1, "logoPath": null }
+                    ])),
+                    // Un studio qui ne répond pas, un autre au logo dessiné en SVG.
+                    "/studio/2" => None,
+                    p if p.starts_with("/studio/") || p.starts_with("/network/") => {
+                        let id: u64 = p.rsplit('/').next().unwrap().parse().unwrap();
+                        Some(json!({ "id": id, "name": format!("Studio {id}"), "logoPath": if id == 34 { json!("/s.svg") } else { Value::Null } }))
+                    }
+                    _ => None,
+                };
+                let status = if reply.is_some() { "200 OK" } else { "500 Internal Server Error" };
+                let body = reply.unwrap_or(json!({ "message": "non" })).to_string();
+                let resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        (base, seen)
+    }
+
+    #[tokio::test]
+    async fn page_decouvrir() {
+        let (base, seen) = fake_discover().await;
+        let seerr = Seerr::new(&base, None, None, None).unwrap();
+        // Rangées « populaires » : aucune langue d'origine imposée.
+        let popular = seerr.slider(Slider::PopularMovies, 1).await.unwrap();
+        assert_eq!((popular[0].title.as_str(), popular[0].media_type.as_str(), popular[0].status), ("Brume", "movie", 5));
+        assert_eq!(seerr.slider(Slider::PopularTv, 1).await.unwrap()[0].media_type, "tv");
+        assert!(seen.lock().unwrap().iter().all(|u| !u.contains("language=")), "{:?}", seen.lock().unwrap());
+        let page = seerr.discover("movie", &DiscoverQuery::default(), 1).await.unwrap();
+        assert_eq!((page.results.len(), page.total, page.pages), (1, 71, 4));
+        // Deux genres menés par le même film : une image différente chacun.
+        let genres = seerr.discover_genres("movie").await.unwrap();
+        let images: Vec<_> = genres.iter().map(|g| g.backdrop.as_deref().and_then(|b| b.rsplit('/').next())).collect();
+        assert_eq!(images, [Some("a.jpg"), Some("c.jpg"), None]);
+        // Un studio muet manque, les autres gardent leur ordre ; un logo SVG est demandé en PNG.
+        let studios = seerr.discover_companies("movie").await.unwrap();
+        assert_eq!(studios.iter().map(|s| s.id).collect::<Vec<_>>(), &STUDIOS[1..]);
+        assert!(studios[1].logo.as_deref().unwrap().ends_with("/s.png"));
+        assert_eq!(seerr.discover_companies("tv").await.unwrap().len(), NETWORKS.len());
+        let providers = seerr.discover_providers("movie", "FR").await.unwrap();
+        assert_eq!(providers.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["A", "B"]);
+        assert!(seen.lock().unwrap().iter().any(|u| u == "/watchproviders/movies?watchRegion=FR"));
+    }
+
+    #[test]
+    fn genres_et_studios_d_une_fiche() {
+        let v = json!([{ "id": 1, "name": "A" }, { "id": 2, "name": "B" }, { "id": 3, "name": "A" }, { "name": "sans identifiant" }]);
+        assert_eq!(named(&v), [Named { id: 1, name: "A".into() }, Named { id: 2, name: "B".into() }]);
     }
 
     #[test]

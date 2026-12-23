@@ -24,6 +24,7 @@
   import PhoneTabs from "./components/PhoneTabs.svelte";
   import Discover from "./views/Discover.svelte";
   import SeerrDetail from "./views/SeerrDetail.svelte";
+  import Browse from "./views/Browse.svelte";
   import Settings from "./views/Settings.svelte";
   import Admin from "./views/Admin.svelte";
   import Stats from "./views/Stats.svelte";
@@ -358,7 +359,7 @@
     if (v.name === "section") return v.title;
     if (v.name === "downloads") return t("offline.title");
     if (v.name === "libraries") return t("phone.libraries");
-    if (v.name === "discover") return t("discover.title");
+    if (v.name === "discover" || v.name === "browse") return t("discover.title");
     if (v.name === "stats") return t("stats.title");
     if (v.name === "calendar") return t("calendar.title");
     if (v.name === "settings") return t("sidebar.settings");
@@ -386,7 +387,7 @@
   const searched = $derived.by((): SearchSection | null => {
     const v = nav.view;
     if (v.name === "section" && v.kind !== "book") return { key: v.key, title: v.title, kind: v.kind };
-    if (v.name === "discover") return { key: "seerr", title: t("discover.title"), kind: "seerr" };
+    if (v.name === "discover" || v.name === "browse") return { key: "seerr", title: t("discover.title"), kind: "seerr" };
     return (v.name === "search" && v.section) || null;
   });
   const searchHint = $derived.by(() => {
@@ -409,7 +410,7 @@
     const page = v.name === "section" ? `section/${v.key}` : v.name === "search" ? `search/${v.section?.key ?? ""}/${v.query}` : v.name;
     if (page === shown) return;
     shown = page;
-    if (!["section", "search", "discover", "downloads"].includes(v.name)) return;
+    if (!["section", "search", "discover", "browse", "downloads"].includes(v.name)) return;
     if (v.name === "search" && v.query && document.activeElement?.matches('header input[type="search"]')) return;
     clearTimeout(searchTimer);
     query = v.name === "search" ? v.query : "";
@@ -539,6 +540,8 @@
             <Search query={nav.view.query} section={nav.view.section} />
           {:else if nav.view.name === "discover"}
             <Discover />
+          {:else if nav.view.name === "browse"}
+            <Browse view={nav.view} />
           {:else if nav.view.name === "seerr"}
             <SeerrDetail mediaType={nav.view.mediaType} tmdbId={nav.view.tmdbId} />
           {:else if nav.view.name === "stats"}

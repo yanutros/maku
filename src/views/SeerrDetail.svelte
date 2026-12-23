@@ -12,6 +12,7 @@
   import { device } from "../lib/device";
   import { mediaProgress, watchProgress } from "../lib/progress.svelte";
   import { reportMedia } from "../lib/issues";
+  import { browse } from "../lib/browse";
   import ProgressBox from "../components/ProgressBox.svelte";
 
   let { mediaType, tmdbId }: { mediaType: "movie" | "tv"; tmdbId: number } = $props();
@@ -67,7 +68,7 @@
   async function load() {
     try {
       const d = await api.seerrDetails(mediaType, tmdbId);
-      item = { ...d, studios: unique(d.studios, (s) => s), keywords: unique(d.keywords, (k) => k), providers: unique(d.providers, (p) => p.name) };
+      item = { ...d, studios: unique(d.studios, (s) => s.name), keywords: unique(d.keywords, (k) => k), providers: unique(d.providers, (p) => p.name) };
     } catch (e) {
       error = errorText(e);
     }
@@ -117,7 +118,10 @@
           {#if item.mediaType === "tv" && item.seasons}
             <span>{t("seerr.detail.seasons", { count: item.seasons })}</span>
           {/if}
-          {#if item.genres.length}<span>{item.genres.join(", ")}</span>{/if}
+          {#if item.genres.length}
+            <!-- Au téléviseur, du texte : chaque genre serait un arrêt de plus pour la télécommande. -->
+            <span>{#each item.genres as g, i (g.id)}{i ? ", " : ""}{#if device.tv}{g.name}{:else}<button class="link" onclick={() => browse(mediaType, { genre: g.id })}>{g.name}</button>{/if}{/each}</span>
+          {/if}
         </div>
         <div class="actions" data-nav-row>
           {#if item.plexRatingKey && item.status >= 4}
@@ -203,7 +207,7 @@
           {#if item.countries.length}<dt>{t("seerr.facts.countries")}</dt><dd>{item.countries.join(", ")}</dd>{/if}
           {#if item.studios.length}
             <dt>{item.mediaType === "tv" ? t("seerr.facts.networks") : t("seerr.facts.studios")}</dt>
-            <dd>{#each item.studios.slice(0, 5) as s (s)}<div>{s}</div>{/each}</dd>
+            <dd>{#each item.studios.slice(0, 5) as s (s.id)}<div>{#if device.tv}{s.name}{:else}<button class="link" onclick={() => browse(mediaType, { company: s })}>{s.name}</button>{/if}</div>{/each}</dd>
           {/if}
         </dl>
         {#if item.providers.length}
@@ -254,6 +258,24 @@
 {/if}
 
 <style>
+  /* Genre, studio ou chaîne : mène à ses autres titres. */
+  .link {
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+  }
+
+  .link:hover,
+  .link:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .backdrop {
     position: fixed;
     /* Jusqu'au bord gauche de la fenêtre, derrière le menu (translucide sur ordinateur, replié ou en pilule sur TV). */

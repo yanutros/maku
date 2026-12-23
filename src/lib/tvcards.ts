@@ -8,7 +8,8 @@ import { leftLabel, mediaProgress, progressLabel } from "./progress.svelte";
 import type { IconName } from "../components/Icon.svelte";
 
 /** `tile` : grande tuile de catégorie (couleur du genre, éventail d'affiches), comme sur ordinateur. */
-export type Shape = "poster" | "square" | "round" | "wide" | "tile";
+/** `logo` : studio ou diffuseur, son logo (ou son nom) sur un panneau sombre. */
+export type Shape = "poster" | "square" | "round" | "wide" | "tile" | "logo";
 
 export interface TvCard {
   key: string;
@@ -37,6 +38,8 @@ export interface TvCard {
   mosaic?: (string | null)[];
   /** Grande icône au milieu de la jaquette (« Écouter tout », « Mix of Three »…). */
   icon?: IconName;
+  /** Texte sous l'icône (« Tout voir », au bout d'une rangée). */
+  caption?: string;
   /** Étiquette en haut à gauche (« Mix »). */
   badge?: string;
 }
@@ -109,4 +112,9 @@ export function fromSeerr(m: SeerrMedia): TvCard {
     backdrop: m.backdrop,
     open: () => go({ name: "seerr", mediaType: m.mediaType, tmdbId: m.tmdbId }),
   };
+}
+
+/** Carte sans titre derrière elle : un genre, un studio, « Tout voir » (rangées de Découvrir). */
+export function plainCard(card: Pick<TvCard, "key" | "shape" | "title" | "eyebrow" | "open"> & Partial<TvCard>): TvCard {
+  return { image: null, label: card.title, progress: 0, logo: null, logoGuid: null, line: "", summary: null, backdrop: null, ...card };
 }

@@ -225,8 +225,8 @@
     {/if}
 
     <div class="group"><span>{t("sidebar.requests")}</span></div>
-    <button class="item" class:active={isActive("discover") || isActive("seerr")}
-            aria-current={(isActive("discover") || isActive("seerr")) ? "page" : undefined} onclick={() => open({ name: "discover" })} title={t("sidebar.discover")}>
+    <button class="item" class:active={isActive("discover") || isActive("browse") || isActive("seerr")}
+            aria-current={(isActive("discover") || isActive("browse") || isActive("seerr")) ? "page" : undefined} onclick={() => open({ name: "discover" })} title={t("sidebar.discover")}>
       <Icon name="compass" /> <span class="label">{t("sidebar.discover")}</span>
     </button>
     {#if nav.calendar}

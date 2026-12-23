@@ -368,8 +368,65 @@
       "popularMovies": "Films populaires",
       "upcomingMovies": "Films à venir",
       "popularTv": "Séries populaires",
-      "upcomingTv": "Séries à venir"
-    }
+      "upcomingTv": "Séries à venir",
+      "movieGenres": "Films par genre",
+      "studios": "Studios",
+      "tvGenres": "Séries par genre",
+      "networks": "Diffuseurs"
+    },
+    "seeAll": "Tout voir",
+    "seeAllOf": "Tout voir : {{title}}"
+  },
+  "browse": {
+    "movies": "Films",
+    "shows": "Séries",
+    "sortBy": "Trier par",
+    "sorts": {
+      "popularity": "Popularité",
+      "newest": "Plus récents",
+      "oldest": "Plus anciens",
+      "rating": "Mieux notés",
+      "title": "Titre"
+    },
+    "filters": "Filtres",
+    "clear": "Tout effacer",
+    "done": "Fermer",
+    "hide": "Masquer ce que j'ai",
+    "hideHint": "Ne montrer que les titres ni présents sur ton serveur, ni déjà demandés",
+    "genre": "Genre",
+    "allGenres": "Tous les genres",
+    "year": "Année",
+    "allYears": "Toutes les années",
+    "upcoming": "À venir",
+    "decade": "Années {{year}}",
+    "before": "Avant {{year}}",
+    "rating": "Note",
+    "allRatings": "Toutes les notes",
+    "ratingFrom": "{{n}} et plus",
+    "runtime": "Durée",
+    "allRuntimes": "Toutes les durées",
+    "runtimes": {
+      "movie": {
+        "short": "Moins de 1 h 30",
+        "medium": "De 1 h 30 à 2 h",
+        "long": "Plus de 2 h"
+      },
+      "tv": {
+        "short": "Moins de 30 min",
+        "medium": "De 30 à 50 min",
+        "long": "Plus de 50 min"
+      }
+    },
+    "language": "Langue d'origine",
+    "allLanguages": "Toutes les langues",
+    "provider": "Disponible sur",
+    "allProviders": "Toutes les plateformes",
+    "studio": "Studio",
+    "allStudios": "Tous les studios",
+    "network": "Diffuseur",
+    "allNetworks": "Tous les diffuseurs",
+    "empty": "Aucun titre ne correspond à ces choix.",
+    "more": "Afficher plus"
   },
   "seerr": {
     "productionStatus": {

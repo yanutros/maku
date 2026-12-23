@@ -1,6 +1,7 @@
 import type { Genre, Item, Section, SeerrMedia } from "./api";
 import type { PlaybackReport } from "./playbackReport";
 import type { Period } from "./periods";
+import type { BrowseFilters } from "./browse";
 import { reveal } from "./spatial";
 import { device } from "./device";
 import { t } from "./i18n";
@@ -55,6 +56,8 @@ export type View =
   /** `section` : recherche faite depuis une bibliothèque, qui ne montre que ses titres ; absente, partout. */
   | { name: "search"; query: string; section?: SearchSection }
   | { name: "discover" }
+  /** Grille de Découvrir ; `pages` : pages déjà lues, relues au retour d'une fiche. */
+  | { name: "browse"; mediaType: "movie" | "tv"; filters: BrowseFilters; pages?: number }
   | { name: "seerr"; mediaType: "movie" | "tv"; tmdbId: number }
   | { name: "stats" }
   /** Calendrier des sorties (Radarr et Sonarr, par Maku Server). */

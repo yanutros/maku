@@ -90,6 +90,28 @@ pub async fn seerr_slider(state: State<'_, AppState>, slider: Slider, page: u32)
 }
 
 #[tauri::command]
+pub async fn seerr_discover(state: State<'_, AppState>, media_type: String, query: DiscoverQuery, page: u32) -> CmdResult<DiscoverPage> {
+    Ok(state.seerr().await?.discover(&media_type, &query, page).await?)
+}
+
+#[tauri::command]
+pub async fn seerr_discover_genres(state: State<'_, AppState>, media_type: String) -> CmdResult<Vec<DiscoverGenre>> {
+    Ok(state.seerr().await?.discover_genres(&media_type).await?)
+}
+
+/// Studios (films) ou chaînes (séries) de la page Découvrir.
+#[tauri::command]
+pub async fn seerr_discover_companies(state: State<'_, AppState>, media_type: String) -> CmdResult<Vec<Company>> {
+    Ok(state.seerr().await?.discover_companies(&media_type).await?)
+}
+
+/// Plateformes d'un pays, pour le filtre « Disponible sur ».
+#[tauri::command]
+pub async fn seerr_discover_providers(state: State<'_, AppState>, media_type: String, region: String) -> CmdResult<Vec<Company>> {
+    Ok(state.seerr().await?.discover_providers(&media_type, &region).await?)
+}
+
+#[tauri::command]
 pub async fn seerr_recent_requests(state: State<'_, AppState>) -> CmdResult<Vec<SeerrMedia>> {
     Ok(state.seerr().await?.recent_requests().await?)
 }

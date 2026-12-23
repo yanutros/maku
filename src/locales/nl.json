@@ -368,8 +368,65 @@
       "popularMovies": "Populaire films",
       "upcomingMovies": "Binnenkort: films",
       "popularTv": "Populaire series",
-      "upcomingTv": "Binnenkort: series"
-    }
+      "upcomingTv": "Binnenkort: series",
+      "movieGenres": "Films per genre",
+      "studios": "Studio's",
+      "tvGenres": "Series per genre",
+      "networks": "Zenders"
+    },
+    "seeAll": "Alles bekijken",
+    "seeAllOf": "Alles bekijken: {{title}}"
+  },
+  "browse": {
+    "movies": "Films",
+    "shows": "Series",
+    "sortBy": "Sorteren op",
+    "sorts": {
+      "popularity": "Populariteit",
+      "newest": "Nieuwste",
+      "oldest": "Oudste",
+      "rating": "Best beoordeeld",
+      "title": "Titel"
+    },
+    "filters": "Filters",
+    "clear": "Alles wissen",
+    "done": "Sluiten",
+    "hide": "Verberg wat ik heb",
+    "hideHint": "Toon alleen titels die niet op je server staan en nog niet zijn aangevraagd",
+    "genre": "Genre",
+    "allGenres": "Alle genres",
+    "year": "Jaar",
+    "allYears": "Alle jaren",
+    "upcoming": "Binnenkort",
+    "decade": "Jaren {{year}}",
+    "before": "Voor {{year}}",
+    "rating": "Beoordeling",
+    "allRatings": "Alle beoordelingen",
+    "ratingFrom": "{{n}} en hoger",
+    "runtime": "Duur",
+    "allRuntimes": "Elke duur",
+    "runtimes": {
+      "movie": {
+        "short": "Korter dan 1.30 uur",
+        "medium": "1.30 tot 2 uur",
+        "long": "Langer dan 2 uur"
+      },
+      "tv": {
+        "short": "Korter dan 30 min",
+        "medium": "30 tot 50 min",
+        "long": "Langer dan 50 min"
+      }
+    },
+    "language": "Oorspronkelijke taal",
+    "allLanguages": "Alle talen",
+    "provider": "Beschikbaar op",
+    "allProviders": "Alle platforms",
+    "studio": "Studio",
+    "allStudios": "Alle studio's",
+    "network": "Zender",
+    "allNetworks": "Alle zenders",
+    "empty": "Geen enkele titel voldoet aan deze keuzes.",
+    "more": "Meer tonen"
   },
   "seerr": {
     "productionStatus": {

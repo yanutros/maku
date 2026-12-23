@@ -368,8 +368,65 @@
       "popularMovies": "Películas populares",
       "upcomingMovies": "Próximas películas",
       "popularTv": "Series populares",
-      "upcomingTv": "Próximas series"
-    }
+      "upcomingTv": "Próximas series",
+      "movieGenres": "Películas por género",
+      "studios": "Estudios",
+      "tvGenres": "Series por género",
+      "networks": "Cadenas"
+    },
+    "seeAll": "Ver todo",
+    "seeAllOf": "Ver todo: {{title}}"
+  },
+  "browse": {
+    "movies": "Películas",
+    "shows": "Series",
+    "sortBy": "Ordenar por",
+    "sorts": {
+      "popularity": "Popularidad",
+      "newest": "Más recientes",
+      "oldest": "Más antiguas",
+      "rating": "Mejor valoradas",
+      "title": "Título"
+    },
+    "filters": "Filtros",
+    "clear": "Borrar todo",
+    "done": "Cerrar",
+    "hide": "Ocultar lo que tengo",
+    "hideHint": "Mostrar solo los títulos que no están en tu servidor ni se han solicitado",
+    "genre": "Género",
+    "allGenres": "Todos los géneros",
+    "year": "Año",
+    "allYears": "Todos los años",
+    "upcoming": "Próximamente",
+    "decade": "Años {{year}}",
+    "before": "Antes de {{year}}",
+    "rating": "Nota",
+    "allRatings": "Todas las notas",
+    "ratingFrom": "{{n}} o más",
+    "runtime": "Duración",
+    "allRuntimes": "Todas las duraciones",
+    "runtimes": {
+      "movie": {
+        "short": "Menos de 1 h 30",
+        "medium": "De 1 h 30 a 2 h",
+        "long": "Más de 2 h"
+      },
+      "tv": {
+        "short": "Menos de 30 min",
+        "medium": "De 30 a 50 min",
+        "long": "Más de 50 min"
+      }
+    },
+    "language": "Idioma original",
+    "allLanguages": "Todos los idiomas",
+    "provider": "Disponible en",
+    "allProviders": "Todas las plataformas",
+    "studio": "Estudio",
+    "allStudios": "Todos los estudios",
+    "network": "Cadena",
+    "allNetworks": "Todas las cadenas",
+    "empty": "Ningún título coincide con esta selección.",
+    "more": "Mostrar más"
   },
   "seerr": {
     "productionStatus": {

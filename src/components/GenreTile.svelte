@@ -3,14 +3,15 @@
   import { genreHue, genreLabel } from "../lib/genres";
   import { t } from "../lib/i18n";
 
-  let { genre, onclick }: { genre: Genre; onclick: () => void } = $props();
+  // `scene` (Découvrir) : une tuile plus basse, avec l'image d'un titre du genre au lieu d'un éventail d'affiches.
+  let { genre, onclick, scene = false }: { genre: Genre; onclick: () => void; scene?: boolean } = $props();
 
   const hue = $derived(genreHue(genre.title));
   // Trois affiches en éventail, la mieux notée au premier plan.
   const fan = $derived(genre.posters.slice(0, 3));
 </script>
 
-<button class="tile" style:--hue={hue} {onclick} aria-label={t("genreTile.ariaLabel", { genre: genreLabel(genre.title), titles: genre.count ? t("genreTile.titles", { count: genre.count }) : "" })}>
+<button class="tile" class:scene style:--hue={hue} {onclick} aria-label={t("genreTile.ariaLabel", { genre: genreLabel(genre.title), titles: genre.count ? t("genreTile.titles", { count: genre.count }) : "" })}>
   {#if genre.backdrop}<span class="bg" style:background-image={`url("${genre.backdrop}")`}></span>{/if}
   <span class="tint"></span>
   <span class="fan">
@@ -71,6 +72,43 @@
       radial-gradient(120% 90% at 0% 100%, hsl(var(--hue) 70% 12% / 0.95) 0%, transparent 60%),
       linear-gradient(135deg, hsl(var(--hue) 70% 45% / 0.55), hsl(calc(var(--hue) + 40) 70% 20% / 0.6));
     mix-blend-mode: normal;
+  }
+
+  .scene {
+    aspect-ratio: 2 / 1;
+  }
+
+  .scene .bg {
+    inset: 0;
+    filter: saturate(1.1) brightness(0.8);
+    clip-path: none;
+  }
+
+  .scene .label {
+    right: 16px;
+    bottom: 14px;
+    left: 18px;
+    max-width: none;
+  }
+
+  .scene .name {
+    overflow: hidden;
+    font-size: 21px;
+    text-overflow: ellipsis;
+  }
+
+  :global(html.phone) .scene {
+    border-radius: 14px;
+  }
+
+  :global(html.phone) .scene .label {
+    right: 10px;
+    bottom: 10px;
+    left: 12px;
+  }
+
+  :global(html.phone) .scene .name {
+    font-size: 16px;
   }
 
   /* Éventail d'affiches sur la droite, qui s'ouvre au survol. */

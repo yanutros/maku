@@ -8,7 +8,7 @@
   const TABS: { view: View; names: string[]; icon: IconName; label: string }[] = [
     { view: { name: "home" }, names: ["home"], icon: "home", label: t("phone.tabs.home") },
     { view: { name: "libraries" }, names: ["libraries", "section"], icon: "library", label: t("phone.tabs.libraries") },
-    { view: { name: "discover" }, names: ["discover", "seerr"], icon: "compass", label: t("phone.tabs.discover") },
+    { view: { name: "discover" }, names: ["discover", "browse", "seerr"], icon: "compass", label: t("phone.tabs.discover") },
     { view: { name: "stats" }, names: ["stats"], icon: "stats", label: t("phone.tabs.stats") },
     { view: { name: "settings" }, names: ["settings"], icon: "settings", label: t("phone.tabs.settings") },
   ];

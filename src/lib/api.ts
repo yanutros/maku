@@ -499,17 +499,24 @@ export interface SeerrPerson {
   photo: string | null;
 }
 
+/** Genre, studio ou chaîne, avec son identifiant TMDB. */
+export interface SeerrNamed {
+  id: number;
+  name: string;
+}
+
 export interface SeerrDetail extends SeerrMedia {
   tagline: string | null;
   runtime: number | null;
   certification: string | null;
-  genres: string[];
+  genres: SeerrNamed[];
   releaseDate: string | null;
   originalTitle: string | null;
   productionStatus: string | null;
   originalLanguage: string | null;
   countries: string[];
-  studios: string[];
+  /** Studios (films) ou chaînes (séries). */
+  studios: SeerrNamed[];
   budget: number | null;
   revenue: number | null;
   seasons: number | null;
@@ -533,6 +540,38 @@ export interface SeerrDetail extends SeerrMedia {
 }
 
 export type SeerrSlider = "trending" | "popularMovies" | "upcomingMovies" | "popularTv" | "upcomingTv";
+
+export type DiscoverSort = "popularity" | "newest" | "oldest" | "rating" | "title";
+
+/** Tri et filtres d'une grille de Découvrir (lib/browse.ts les prépare). */
+export interface DiscoverQuery {
+  sort: DiscoverSort;
+  genre: number | null;
+  company: number | null;
+  from: string | null;
+  to: string | null;
+  rating: number | null;
+  runtimeMin: number | null;
+  runtimeMax: number | null;
+  language: string | null;
+  provider: number | null;
+  region: string | null;
+}
+
+export interface DiscoverPage {
+  results: SeerrMedia[];
+  total: number;
+  pages: number;
+}
+
+export interface DiscoverGenre extends SeerrNamed {
+  backdrop: string | null;
+}
+
+/** Studio, chaîne ou plateforme, avec son logo. */
+export interface DiscoverCompany extends SeerrNamed {
+  logo: string | null;
+}
 
 export interface SeerrSeason {
   seasonNumber: number;
@@ -1021,6 +1060,10 @@ export const api = {
     invoke<SeerrMedia[]>("seerr_related", { mediaType, tmdbId, relation }),
   seerrPersonCredits: (personId: number) => invoke<SeerrMedia[]>("seerr_person_credits", { personId }),
   seerrSlider: (slider: SeerrSlider, page = 1) => invoke<SeerrMedia[]>("seerr_slider", { slider, page }),
+  seerrDiscover: (mediaType: string, query: DiscoverQuery, page = 1) => invoke<DiscoverPage>("seerr_discover", { mediaType, query, page }),
+  seerrDiscoverGenres: (mediaType: string) => invoke<DiscoverGenre[]>("seerr_discover_genres", { mediaType }),
+  seerrDiscoverCompanies: (mediaType: string) => invoke<DiscoverCompany[]>("seerr_discover_companies", { mediaType }),
+  seerrDiscoverProviders: (mediaType: string, region: string) => invoke<DiscoverCompany[]>("seerr_discover_providers", { mediaType, region }),
   seerrRecentRequests: () => invoke<SeerrMedia[]>("seerr_recent_requests"),
   seerrWatchlist: () => invoke<SeerrMedia[]>("seerr_watchlist"),
   seerrTvSeasons: (tmdbId: number) => invoke<SeerrSeason[]>("seerr_tv_seasons", { tmdbId }),
