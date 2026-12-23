@@ -655,8 +655,6 @@ export interface TracearrDashboard {
   };
   bingeArt: TracearrArt | null;
   firstPlayArt: TracearrArt | null;
-  /** Compte fusionné dans Tracearr : les lectures de tous ses comptes, pas seulement du serveur ouvert. */
-  merged: boolean;
 }
 
 export interface TracearrArt {

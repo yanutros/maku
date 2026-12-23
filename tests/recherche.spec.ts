@@ -207,9 +207,9 @@ test("statistiques : ni retour ni recherche, la page commence en haut", async ({
   await ouvrir(page, info, "stats");
   await expect(page.locator(".hero h1")).toBeVisible();
   await expect(page.locator("main > header")).toBeHidden();
-  const haut = (await page.locator(".hero .eyebrow").boundingBox())!.y;
-  expect(haut).toBeGreaterThan(20);
-  expect(haut).toBeLessThan(50);
+  // Le bonjour est à la hauteur du logo du menu.
+  const milieu = async (s: string) => { const b = (await page.locator(s).first().boundingBox())!; return b.y + b.height / 2; };
+  expect(Math.abs((await milieu(".hero h1")) - (await milieu("aside .wordmark")))).toBeLessThan(4);
   // Ailleurs, la barre revient.
   await menu(page, "Découvrir").click();
   await expect(champ(page)).toBeVisible();

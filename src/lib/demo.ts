@@ -628,7 +628,6 @@ const dashboard: TracearrDashboard = {
   },
   bingeArt: { ratingKey: shows[3].ratingKey, poster: shows[3].poster, backdrop: shows[3].backdrop },
   firstPlayArt: { ratingKey: movies[3].ratingKey, poster: movies[3].poster, backdrop: movies[3].backdrop },
-  merged: false,
 };
 
 // Comptes du serveur dans les statistiques de la démo.
@@ -1543,12 +1542,10 @@ function handle(cmd: string, a: Args): unknown {
       // Le serveur des animés a son propre profil par défaut.
       return { profiles: ARR_PROFILES, rootFolders: folders, activeProfileId: a.serverId === 2 ? 3 : 1, activeDirectory: folders[0].path };
     }
-    // `&fusion` : compte fusionné dans Tracearr (ses lectures de tous ses serveurs).
     case "tracearr_dashboard":
       // `&sansfond` : aucune image pour le fond d'ambiance de la page.
       return {
         ...dashboard,
-        merged: new URLSearchParams(location.search).has("fusion"),
         ...(new URLSearchParams(location.search).has("sansfond") ? { topTitles: dashboard.topTitles.map((x) => ({ ...x, poster: null })), bingeArt: null } : {}),
       };
     case "kavita_configure":

@@ -57,7 +57,7 @@ test("télé : menu déplié, la semaine du calendrier et ses boutons tiennent �
 
 test("télé : Mes statistiques commence en haut de l'écran", async ({ page }, info) => {
   await ouvrir(page, info, "stats");
-  const haut = (await page.locator(".hero .eyebrow").boundingBox())!.y;
+  const haut = (await page.locator(".hero h1").boundingBox())!.y;
   expect(haut).toBeGreaterThanOrEqual(20);
   expect(haut).toBeLessThan(48);
 });

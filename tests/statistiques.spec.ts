@@ -40,17 +40,55 @@ test("statistiques : avec un compte Jellyfin, la connexion à Tracearr passe par
   expect(popups).toEqual([]);
 });
 
-test("statistiques : un compte fusionné dans Tracearr le dit, discrètement ; sinon rien", async ({ page }, info) => {
-  await ouvrir(page, info, "stats&fusion");
-  await expect(page.locator(".top")).toBeVisible();
-  const ligne = page.locator(".hero .merged");
-  await expect(ligne).toHaveText("Lectures de tes comptes fusionnés dans Tracearr");
-  // Plus petite que la phrase du dessus.
-  const taille = (sel: string) => page.locator(sel).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(await taille(".hero .merged")).toBeLessThan(await taille(".hero .lead"));
+test("statistiques : « Tes 30 derniers jours » à côté du bonjour, au-dessus seulement au téléphone", async ({ page }, info) => {
+  await ouvrir(page, info, "stats");
+  const boite = async (s: string) => (await page.locator(s).boundingBox())!;
+  const bonjour = page.locator(".hero h1");
+  await expect(bonjour).toBeVisible();
+  const [h, p] = [await boite(".hero h1"), await boite(".hero .eyebrow")];
+  if (appareil(info) === "telephone") {
+    expect(p.y + p.height).toBeLessThanOrEqual(h.y);
+    expect(Math.abs(p.x - h.x)).toBeLessThan(1);
+    return;
+  }
+  expect(p.x).toBeGreaterThan(h.x + h.width);
+  expect(p.y).toBeGreaterThan(h.y);
+  expect(p.y + p.height).toBeLessThanOrEqual(h.y + h.height);
+  // Un nom interminable : la période passe dessous, rien ne sort de la page.
+  await bonjour.evaluate((e) => (e.textContent = "Bonjour " + "Camille ".repeat(12)));
+  const [h2, p2] = [await boite(".hero h1"), await boite(".hero .eyebrow")];
+  expect(p2.y).toBeGreaterThanOrEqual(h2.y + h2.height - 1);
+  expect(h2.x + h2.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("statistiques : les zones se suivent de près, avec le même espace entre elles", async ({ page }, info) => {
   await ouvrir(page, info, "stats");
   await expect(page.locator(".top")).toBeVisible();
-  await expect(page.locator(".hero .merged")).toHaveCount(0);
+  const boite = async (s: string) => (await page.locator(s).boundingBox())!;
+  const [chiffres, titre1, top, titre2] = [await boite(".kpis"), await boite("h2.section >> nth=0"), await boite(".top"), await boite("h2.section >> nth=1")];
+  for (const espace of [titre1.y - (chiffres.y + chiffres.height), titre2.y - (top.y + top.height)]) {
+    expect(espace).toBeGreaterThanOrEqual(20);
+    expect(espace).toBeLessThanOrEqual(28);
+  }
+});
+
+test("statistiques : le « j » du temps de visionnage est colorié jusqu'en bas", async ({ page }, info) => {
+  await ouvrir(page, info, "stats");
+  const chiffre = page.locator(".total .huge");
+  await expect(chiffre).toHaveText(/j/);
+  // Distance entre le bas de la zone coloriée et le bas de la lettre, mesurée depuis la ligne d'écriture.
+  const reste = await chiffre.evaluate((e) => {
+    const repere = document.createElement("span");
+    repere.style.display = "inline-block";
+    e.append(repere);
+    const ligne = repere.getBoundingClientRect().bottom;
+    repere.remove();
+    const s = getComputedStyle(e);
+    const dessin = document.createElement("canvas").getContext("2d")!;
+    dessin.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return e.getBoundingClientRect().bottom - ligne - dessin.measureText("j").actualBoundingBoxDescent;
+  });
+  expect(reste).toBeGreaterThanOrEqual(1);
 });
 
 test("statistiques : pas de lectures en cours ici (elles sont au tableau de bord de l'administrateur)", async ({ page }, info) => {

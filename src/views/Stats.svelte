@@ -188,12 +188,13 @@
   </div>
   <section class="hero">
     <div class="hero-body">
-      <div class="eyebrow">{t("stats.hero.last30Days")}</div>
-      <h1>{t("stats.hero.hello", { name: data.username ?? "" })}</h1>
+      <div class="greet">
+        <div class="eyebrow">{t("stats.hero.last30Days")}</div>
+        <h1>{t("stats.hero.hello", { name: data.username ?? "" })}</h1>
+      </div>
       <p class="lead">
         {t("stats.hero.lead", { time: formatLongDuration(data.month.watchMs), count: data.month.titles })}
       </p>
-      {#if data.merged}<p class="merged">{t("stats.hero.merged")}</p>{/if}
       <div class="kpis">
         {#each kpis as k (k.label)}
           <div class="kpi">
@@ -339,13 +340,15 @@
   .hero {
     position: relative;
     margin-top: -68px;
-    padding: 120px 40px 36px;
+    /* Rien en bas : l'espace avant la zone suivante est celui de son titre (.section). */
+    padding: 120px 40px 0;
   }
 
   /* Ordinateur : pas de barre du haut sur cette page (voir App.svelte), le bandeau commence en haut. */
   :global(html:not(.tv):not(.phone)) .hero {
     margin-top: 0;
-    padding-top: 26px;
+    /* Le bonjour à la hauteur du logo, dans le menu. */
+    padding-top: 13px;
   }
 
   /* Toute la fenêtre, menu compris, comme dans « En cours de lecture » : le menu translucide flotte par-dessus. */
@@ -403,6 +406,25 @@
     position: relative;
   }
 
+  /* Ordinateur et téléviseur : la période à côté du bonjour, sur la même ligne d'écriture (dessous si le nom est trop
+     long). Au téléphone, trop étroit, elle reste au-dessus. */
+  :global(html:not(.phone)) .greet {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 18px;
+    margin-bottom: 6px;
+  }
+
+  :global(html:not(.phone)) .greet h1 {
+    min-width: 0;
+    margin: 0;
+  }
+
+  :global(html:not(.phone)) .greet .eyebrow {
+    order: 1;
+  }
+
   .eyebrow {
     color: var(--accent);
     font-size: 12px;
@@ -426,18 +448,11 @@
     font-size: 17px;
   }
 
-  /* Compte fusionné dans Tracearr : d'où viennent les chiffres, sans insister. */
-  .merged {
-    margin: 6px 0 0;
-    color: #ffffff8c;
-    font-size: 13px;
-  }
-
   .kpis {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
-    margin-top: 28px;
+    margin-top: 20px;
   }
 
   .kpi {
@@ -504,7 +519,7 @@
     display: flex;
     align-items: baseline;
     gap: 10px;
-    margin: 36px 0 16px;
+    margin: 24px 0 14px;
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -522,7 +537,7 @@
     grid-auto-columns: 210px;
     gap: 8px;
     overflow-x: auto;
-    padding: 6px 4px 16px;
+    padding: 6px 4px 4px;
     margin: -6px -4px 0;
   }
 
@@ -694,6 +709,9 @@
   }
 
   .total .huge {
+    /* Le dégradé ne colore que l'intérieur du bloc : il descend sous la ligne, sinon la queue du « j » est coupée. */
+    margin-bottom: -0.25em;
+    padding-bottom: 0.25em;
     background: linear-gradient(90deg, #fff, #ffd27a);
     background-clip: text;
     -webkit-background-clip: text;
@@ -827,7 +845,7 @@
 
   :global(html.phone) .hero {
     margin-top: 0;
-    padding: 16px 16px 24px;
+    padding: 16px 16px 0;
   }
 
   /* Téléphone : le temps d'écran sur toute la largeur, les deux autres chiffres côte à côte dessous. */
