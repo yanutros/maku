@@ -22,6 +22,41 @@ pub struct Seerr {
     plex_token: Option<String>,
     /// Par le plugin Maku de Jellyfin : pas de session, le plugin agit sous le compte Seerr de l'utilisateur.
     plugin: bool,
+    pace: std::sync::Mutex<Pace>,
+}
+
+/// Rythme des lectures. Un proxy protégé (CrowdSec, règle « http-crawl-non_statics ») bannit pour des heures l'adresse
+/// qui ouvre d'affilée plus de 40 pages de noms différents, moins deux par seconde. Seerr n'ayant qu'une adresse par
+/// titre, Découvrir puis quelques fiches y suffisaient. Maku tient le même compte et attend avant d'y arriver ; la marge
+/// sert à ce qui passe par le même domaine (Tracearr, Kavita, images).
+#[derive(Default)]
+struct Pace {
+    level: f64,
+    last: Option<std::time::Instant>,
+    seen: std::collections::HashSet<String>,
+}
+
+const PACE_BURST: f64 = 30.0;
+const PACE_PER_SECOND: f64 = 2.0;
+
+impl Pace {
+    /// Temps à attendre avant de lire ce chemin.
+    fn wait(&mut self, path: &str, now: std::time::Instant) -> Duration {
+        if let Some(last) = self.last {
+            self.level = (self.level - now.duration_since(last).as_secs_f64() * PACE_PER_SECOND).max(0.0);
+        }
+        self.last = Some(now);
+        if self.level == 0.0 {
+            self.seen.clear();
+        }
+        let name = path.split('?').next().unwrap_or_default().rsplit('/').next().unwrap_or_default();
+        // Le même nom ne compte qu'une fois : les pages d'une grille, un titre revu.
+        if !self.seen.insert(name.to_owned()) {
+            return Duration::ZERO;
+        }
+        self.level += 1.0;
+        Duration::from_secs_f64((self.level - PACE_BURST).max(0.0) / PACE_PER_SECOND)
+    }
 }
 
 #[derive(Deserialize)]
@@ -192,7 +227,7 @@ impl Seerr {
             .timeout(Duration::from_secs(20))
             .redirect(crate::net::same_host())
             .build()?;
-        Ok(Seerr { http, cookies, base, plex_token, plugin })
+        Ok(Seerr { http, cookies, base, plex_token, plugin, pace: Default::default() })
     }
 
     /// Session enregistrée (compte Jellyfin) si elle existe, sinon connexion avec le jeton Plex. Par le plugin Maku de
@@ -324,6 +359,12 @@ impl Seerr {
     /// Envoie une requête et rouvre la session une fois si elle a expiré.
     async fn request(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Response> {
         let mut relogged = false;
+        if method == Method::GET {
+            let wait = self.pace.lock().unwrap().wait(path, std::time::Instant::now());
+            if !wait.is_zero() {
+                tokio::time::sleep(wait).await;
+            }
+        }
         loop {
             let mut rb = self.builder(method.clone(), path);
             if let Some(b) = body {
@@ -608,10 +649,54 @@ pub struct Company {
     pub logo: Option<String>,
 }
 
-/// Studios et chaînes de l'accueil de Seerr, dans le même ordre (identifiants TMDB) ; leurs noms et logos sont lus
-/// auprès de lui.
-const STUDIOS: &[u64] = &[2, 127928, 34, 174, 33, 4, 3, 521, 420, 9993, 41077];
-const NETWORKS: &[u64] = &[213, 2739, 1024, 2552, 453, 49, 4353, 2, 19, 359, 174, 67, 318, 71, 6, 16, 4330, 4, 56, 80, 13, 3353];
+/// Studios et chaînes de l'accueil de Seerr, dans le même ordre : identifiant TMDB, nom et logo, écrits ici comme dans son
+/// code. Les lui demander faisait 33 adresses différentes d'affilée : un proxy protégé (CrowdSec…) y voyait un robot, et
+/// bloquait l'utilisateur.
+type KnownCompany = (u64, &'static str, &'static str);
+const STUDIOS: &[KnownCompany] = &[
+    (2, "Disney", "wdrCwmRnLFJhEoH8GSfymY85KHT"),
+    (127928, "20th Century Studios", "h0rjX5vjW5r8yEnUBStFarjcLT4"),
+    (34, "Sony Pictures", "GagSvqWlyPdkFHMfQ3pNq6ix9P"),
+    (174, "Warner Bros. Pictures", "ky0xOc5OrhzkZ1N6KyUxacfQsCk"),
+    (33, "Universal", "8lvHyhjr8oUKOOy2dKXoALWKdp0"),
+    (4, "Paramount", "fycMZt242LVjagMByZOLUGbCvv3"),
+    (3, "Pixar", "1TjvGVDMYsj6JBxOAkUHpPEwLf7"),
+    (521, "Dreamworks", "kP7t6RwGz2AvvTkvnI1uteEwHet"),
+    (420, "Marvel Studios", "hUzeosd33nzE5MCNsZxCGEKTXaQ"),
+    (9993, "DC", "2Tc1P3Ac8M479naPp1kYT3izLS5"),
+    (41077, "A24", "1ZXsGaFPgrgS6ZZGS37AqD5uU12"),
+];
+const NETWORKS: &[KnownCompany] = &[
+    (213, "Netflix", "wwemzKWzjKYJFfCeiB57q3r4Bcm"),
+    (2739, "Disney+", "gJ8VX6JSu3ciXHuC2dDGAo2lvwM"),
+    (1024, "Prime Video", "ifhbNuuVnlwYy5oXA5VIb2YR8AZ"),
+    (2552, "Apple TV+", "4KAy34EHvRM25Ih8wb82AuGU7zJ"),
+    (453, "Hulu", "pqUTCleNUiTLAVlelGxUgWn1ELh"),
+    (49, "HBO", "tuomPhY2UtuPTqqFnKMVHvSb724"),
+    (4353, "Discovery+", "1D1bS3Dyw4ScYnFWTlBOvJXC3nb"),
+    (2, "ABC", "ndAvF4JLsliGreX87jAc9GdjmJY"),
+    (19, "FOX", "1DSpHrWyOORkL9N2QHX7Adt31mQ"),
+    (359, "Cinemax", "6mSHSquNpfLgDdv6VnOOvC5Uz2h"),
+    (174, "AMC", "pmvRmATOCaDykE6JrVoeYxlFHw3"),
+    (67, "Showtime", "Allse9kbjiP6ExaQrnSpIhkurEi"),
+    (318, "Starz", "8GJjw3HHsAJYwIWKIPBPfqMxlEa"),
+    (71, "The CW", "ge9hzeaU7nMtQ4PjkFlc68dGAJ9"),
+    (6, "NBC", "o3OedEP0f9mfZr33jz2BfXOUK5"),
+    (16, "CBS", "nm8d7P7MJNiBLdgIzUK0gkuEA4r"),
+    (4330, "Paramount+", "fi83B1oztoS47xxcemFdPMhIzK"),
+    (4, "BBC One", "mVn7xESaTNmjBUyUtGNvDQd3CT1"),
+    (56, "Cartoon Network", "c5OC6oVCg6QP4eqzW6XIq17CQjI"),
+    (80, "Adult Swim", "9AKyspxVzywuaMuZ1Bvilu8sXly"),
+    (13, "Nickelodeon", "ikZXxg6GnwpzqiZbRPhJGaZapqB"),
+    (3353, "Peacock", "gIAcGTjKKr0KOHL5s4O36roJ8p7"),
+];
+
+/// Studios (films) ou chaînes (séries) de la page Découvrir, logo blanc (TMDB le recolore) lisible sur fond sombre.
+pub fn discover_companies(media_type: &str) -> Vec<Company> {
+    let known = if media_type == "tv" { NETWORKS } else { STUDIOS };
+    let logo = |path| format!("{TMDB_IMAGES}/w500_filter(duotone,ffffff,bababa)/{path}.png");
+    known.iter().map(|&(id, name, path)| Company { id, name: name.to_owned(), logo: Some(logo(path)) }).collect()
+}
 
 /// Votes demandés quand la note compte : un titre noté 10 par deux personnes passerait sinon devant tous les autres.
 const MIN_VOTES: u32 = 100;
@@ -650,11 +735,6 @@ fn discover_path(movie: bool, q: &DiscoverQuery, page: u32) -> String {
         add("watchRegion", q.region.clone());
     }
     path
-}
-
-/// Logo blanc (TMDB le recolore), lisible sur le fond sombre de Maku.
-fn white_logo(path: Option<&str>) -> Option<String> {
-    image(path, "w500_filter(duotone,ffffff,bababa)").map(|u| u.strip_suffix(".svg").map(|b| format!("{b}.png")).unwrap_or(u))
 }
 
 /// Les genres, studios ou chaînes d'une fiche, sans doublon : TMDB cite parfois deux fois le même.
@@ -923,17 +1003,6 @@ impl Seerr {
                 used.extend(pick.map(str::to_owned));
                 Some(DiscoverGenre { id: g["id"].as_u64()?, name: g["name"].as_str()?.to_owned(), backdrop: image(pick, "w780") })
             })
-            .collect())
-    }
-
-    /// Studios (films) ou chaînes (séries) de l'accueil de Seerr. Celui qui ne répond pas manque, sans faire échouer les autres.
-    pub async fn discover_companies(&self, media_type: &str) -> Result<Vec<Company>> {
-        let (path, ids) = if media_type == "tv" { ("network", NETWORKS) } else { ("studio", STUDIOS) };
-        let answers = futures::future::join_all(ids.iter().map(|id| async move { self.json(&format!("/{path}/{id}")).await })).await;
-        Ok(answers
-            .into_iter()
-            .flatten()
-            .filter_map(|c| Some(Company { id: c["id"].as_u64()?, name: c["name"].as_str()?.to_owned(), logo: white_logo(c["logoPath"].as_str()) }))
             .collect())
     }
 
@@ -1844,12 +1913,6 @@ mod tests {
                         { "id": 2, "name": "B", "displayPriority": 9, "logoPath": "/b.png" },
                         { "id": 1, "name": "A", "displayPriority": 1, "logoPath": null }
                     ])),
-                    // Un studio qui ne répond pas, un autre au logo dessiné en SVG.
-                    "/studio/2" => None,
-                    p if p.starts_with("/studio/") || p.starts_with("/network/") => {
-                        let id: u64 = p.rsplit('/').next().unwrap().parse().unwrap();
-                        Some(json!({ "id": id, "name": format!("Studio {id}"), "logoPath": if id == 34 { json!("/s.svg") } else { Value::Null } }))
-                    }
                     _ => None,
                 };
                 let status = if reply.is_some() { "200 OK" } else { "500 Internal Server Error" };
@@ -1876,14 +1939,51 @@ mod tests {
         let genres = seerr.discover_genres("movie").await.unwrap();
         let images: Vec<_> = genres.iter().map(|g| g.backdrop.as_deref().and_then(|b| b.rsplit('/').next())).collect();
         assert_eq!(images, [Some("a.jpg"), Some("c.jpg"), None]);
-        // Un studio muet manque, les autres gardent leur ordre ; un logo SVG est demandé en PNG.
-        let studios = seerr.discover_companies("movie").await.unwrap();
-        assert_eq!(studios.iter().map(|s| s.id).collect::<Vec<_>>(), &STUDIOS[1..]);
-        assert!(studios[1].logo.as_deref().unwrap().ends_with("/s.png"));
-        assert_eq!(seerr.discover_companies("tv").await.unwrap().len(), NETWORKS.len());
         let providers = seerr.discover_providers("movie", "FR").await.unwrap();
         assert_eq!(providers.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["A", "B"]);
         assert!(seen.lock().unwrap().iter().any(|u| u == "/watchproviders/movies?watchRegion=FR"));
+    }
+
+    #[test]
+    fn rythme_sous_la_limite_des_protections() {
+        let start = std::time::Instant::now();
+        let mut pace = Pace::default();
+        // Une page Découvrir part d'un coup ; au-delà, deux lectures par seconde.
+        for id in 0..30 {
+            assert_eq!(pace.wait(&format!("/movie/{id}?language=fr"), start), Duration::ZERO);
+        }
+        assert_eq!(pace.wait("/tv/900", start), Duration::from_millis(500));
+        assert_eq!(pace.wait("/tv/901", start), Duration::from_secs(1));
+        // Déjà lu : rien de plus à compter.
+        assert_eq!(pace.wait("/movie/3?language=fr", start), Duration::ZERO);
+        // Le compte se vide avec le temps, et les noms déjà lus comptent de nouveau.
+        let later = start + Duration::from_secs(16);
+        for id in 0..30 {
+            assert_eq!(pace.wait(&format!("/movie/{id}"), later), Duration::ZERO);
+        }
+        assert_eq!(pace.wait("/movie/30", later), Duration::from_millis(500));
+    }
+
+    #[tokio::test]
+    async fn lectures_en_rafale_retenues() {
+        let (base, seen) = fake_discover().await;
+        let seerr = Seerr::new(&base, None, None, None).unwrap();
+        let start = std::time::Instant::now();
+        let paths: Vec<String> = (0..32).map(|id| format!("/movie/{id}")).collect();
+        futures::future::join_all(paths.iter().map(|p| seerr.json(p))).await;
+        assert_eq!(seen.lock().unwrap().len(), 32);
+        assert!(start.elapsed() >= Duration::from_millis(900), "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn studios_et_chaines_sans_rien_demander() {
+        for (kind, first, n) in [("movie", 2, 11), ("tv", 213, 22)] {
+            let list = discover_companies(kind);
+            assert_eq!((list.len(), list[0].id), (n, first));
+            let ids: std::collections::HashSet<u64> = list.iter().map(|c| c.id).collect();
+            assert_eq!(ids.len(), n);
+            assert!(list.iter().all(|c| c.logo.as_deref().is_some_and(|l| l.starts_with(TMDB_IMAGES) && l.ends_with(".png"))));
+        }
     }
 
     #[test]

@@ -393,6 +393,9 @@ const seerr: SeerrMedia[] = SEERR_DATA.map(([title, mediaType, status, overview]
 const SEERR_GENRES = ["Action", "Animation", "Aventure", "Comédie", "Crime", "Documentaire", "Drame", "Familial", "Fantastique", "Histoire", "Mystère", "Romance"];
 const COMPANIES = ["Studio Fictif", "Production Imaginaire", "Films du Phare", "Atelier Nord", "Lune Rousse", "Grand Large", "Pellicule 9", "Maison Verte"];
 
+/** Logo carré, bien plus haut que sa carte, comme certains de TMDB. */
+const emblem = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="8"/><path d="M50 22 74 74H26Z" fill="#fff"/></svg>`)}`;
+
 /** Logo blanc inventé, au format de ceux de TMDB. */
 const wordmark = (name: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100"><text x="160" y="64" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="40" fill="#fff">${name.toUpperCase()}</text></svg>`)}`;
@@ -1473,12 +1476,15 @@ function handle(cmd: string, a: Args): unknown {
       return seerr;
     case "seerr_discover":
       ((window as unknown as { __seerrDiscover?: unknown[] }).__seerrDiscover ??= []).push({ mediaType: a.mediaType, page: a.page, ...a.query });
+      // `&toutvu` : cinq cents pages de titres, tous déjà sur le serveur.
+      if (new URLSearchParams(location.search).has("toutvu"))
+        return { results: Array.from({ length: 20 }, (_, i) => ({ ...seerr[0], tmdbId: a.page * 100 + i, status: 5 })), total: 10_000, pages: 500 };
       return discoverPage(a.mediaType, a.query, a.page);
     case "seerr_discover_genres":
       return SEERR_GENRES.map((name, i) => ({ id: i + 1, name, backdrop: scene(`${name} ${a.mediaType}`, 780, 440) }));
     // Le dernier n'a pas de logo : son nom le remplace.
     case "seerr_discover_companies":
-      return COMPANIES.map((name, i) => ({ id: i + 1, name, logo: i === COMPANIES.length - 1 ? null : wordmark(name) }));
+      return COMPANIES.map((name, i) => ({ id: i + 1, name, logo: i === COMPANIES.length - 1 ? null : i === 2 ? emblem : wordmark(name) }));
     case "seerr_discover_providers":
       return ["A", "B", "C"].map((l, i) => ({ id: i + 1, name: `Plateforme ${l}`, logo: logo(l, i * 120) }));
     case "seerr_recent_requests":

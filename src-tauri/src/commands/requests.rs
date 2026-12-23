@@ -101,8 +101,8 @@ pub async fn seerr_discover_genres(state: State<'_, AppState>, media_type: Strin
 
 /// Studios (films) ou chaînes (séries) de la page Découvrir.
 #[tauri::command]
-pub async fn seerr_discover_companies(state: State<'_, AppState>, media_type: String) -> CmdResult<Vec<Company>> {
-    Ok(state.seerr().await?.discover_companies(&media_type).await?)
+pub fn seerr_discover_companies(media_type: String) -> Vec<Company> {
+    seerr::discover_companies(&media_type)
 }
 
 /// Plateformes d'un pays, pour le filtre « Disponible sur ».

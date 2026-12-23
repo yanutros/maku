@@ -50,6 +50,7 @@
   const MAX_PAGES = device.tv ? 40 : 15;
   /** Chaque nouveau choix repart de zéro : une page arrivée pour l'ancien est écartée. */
   let generation = 0;
+  let observer: IntersectionObserver | undefined;
 
   /** La suite est-elle à lire ? Au téléviseur, quelques lignes d'avance ; ailleurs, jusqu'au bas de l'écran. */
   function short(wanted: number): boolean {
@@ -62,8 +63,8 @@
     loading = true;
     const mine = generation;
     const wanted = items.length + 24;
+    let left = Math.max(MAX_PAGES, (view.pages ?? 0) - page);
     try {
-      let left = Math.max(MAX_PAGES, (view.pages ?? 0) - page);
       do {
         const got = await api.seerrDiscover(mediaType, toQuery(mediaType, f), page + 1);
         if (mine !== generation) return;
@@ -79,7 +80,14 @@
     } catch (e) {
       if (mine === generation) error = errorText(e);
     } finally {
-      if (mine === generation) loading = false;
+      if (mine === generation) {
+        loading = false;
+        // Réobservé (sauf limite atteinte : « Afficher plus » prend le relais) : déjà au bas de l'écran pendant la lecture (défilement rapide), il ne se signalait plus.
+        if (left > 0 && sentinel && observer) {
+          observer.unobserve(sentinel);
+          observer.observe(sentinel);
+        }
+      }
     }
   }
 
@@ -109,11 +117,11 @@
 
   onMount(() => {
     loadMore();
-    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: "600px" });
+    observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: "600px" });
     if (sentinel) observer.observe(sentinel);
     return () => {
       generation++;
-      observer.disconnect();
+      observer?.disconnect();
     };
   });
 

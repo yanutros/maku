@@ -84,17 +84,15 @@
   });
 
   onMount(() => {
-    for (const s of SOURCES) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    const titles = SOURCES.map((s) => {
       if (s.kind !== "media") {
         tiles[s.id] = null;
-        s.load().then(
-          (list) => (tiles[s.id] = list),
-          () => (tiles[s.id] = []),
-        );
-        continue;
+        return;
       }
       rows[s.id] = null;
-      s.load().then(
+      return s.load().then(
         (list) => (rows[s.id] = list),
         (e) => {
           rows[s.id] = [];
@@ -102,9 +100,24 @@
           if (s.id === "trending") error = errorText(e);
         },
       );
-    }
-    const timer = setTimeout(() => (late = true), TILES_WAIT);
-    return () => clearTimeout(timer);
+    });
+    // Genres et studios après les titres : Seerr n'est pas assailli à l'ouverture de la page, ni redemandé s'il est
+    // injoignable.
+    Promise.all(titles).then(() => {
+      if (left || error) return;
+      timer = setTimeout(() => (late = true), TILES_WAIT);
+      for (const s of SOURCES) {
+        if (s.kind === "media") continue;
+        s.load().then(
+          (list) => (tiles[s.id] = list),
+          () => (tiles[s.id] = []),
+        );
+      }
+    });
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
   });
 </script>
 

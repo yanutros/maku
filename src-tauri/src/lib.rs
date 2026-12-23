@@ -64,6 +64,7 @@ struct AppState {
     tracearr: tokio::sync::Mutex<Option<Arc<Tracearr>>>,
     /// Le serveur a changé : les sessions Seerr et Tracearr ouvertes sont celles de l'ancien.
     seerr_stale: std::sync::atomic::AtomicBool,
+    seerr_failure: net::SharedFailure,
     tracearr_stale: std::sync::atomic::AtomicBool,
     player: Mutex<Option<PlayerControl>>,
     /// Le compte Plex connecté possède-t-il le serveur en cours ? Dernière réponse de plex.tv.
@@ -297,21 +298,30 @@ impl AppState {
 
     /// Session Seerr ouverte à la demande, puis réutilisée.
     async fn seerr(&self) -> anyhow::Result<Arc<Seerr>> {
+        let asked = std::time::Instant::now();
         let mut slot = self.seerr.lock().await;
         if self.seerr_stale.swap(false, std::sync::atomic::Ordering::Relaxed) {
             *slot = None;
+        } else if let Some(message) = self.seerr_failure.since(asked) {
+            // Les rangées de Découvrir demandent toutes Seerr en même temps : s'il ne répond pas, chacune attendait
+            // son tour pour échouer après 20 s, et la page restait vide plusieurs minutes.
+            return Err(anyhow!(message));
         }
         if let Some(s) = slot.as_ref() {
             return Ok(s.clone());
         }
+        let connected = self.connect_seerr().await.inspect_err(|e| self.seerr_failure.note(e))?;
+        *slot = Some(connected.clone());
+        Ok(connected)
+    }
+
+    async fn connect_seerr(&self) -> anyhow::Result<Arc<Seerr>> {
         let c = self.cfg();
         let url = c.seerr_url.ok_or_else(|| anyhow!(crate::i18n::tr("app.seerrNotConfigured")))?;
         // La session Seerr d'un compte Jellyfin ne sert qu'avec le serveur Jellyfin.
         let cookies = c.seerr_cookies.as_deref().filter(|_| c.server.as_ref().is_some_and(|s| s.is_jellyfin()));
         let relay = self.relay_token(&url).await?;
-        let s = Arc::new(Seerr::connect(&url, c.plex_token.clone(), cookies, relay).await?);
-        *slot = Some(s.clone());
-        Ok(s)
+        Ok(Arc::new(Seerr::connect(&url, c.plex_token.clone(), cookies, relay).await?))
     }
 
     /// Client Tracearr, recréé depuis la configuration (adresse et cookies de session).
@@ -401,6 +411,7 @@ pub fn run() {
                 seerr: tokio::sync::Mutex::new(None),
                 tracearr: tokio::sync::Mutex::new(None),
                 seerr_stale: Default::default(),
+                seerr_failure: Default::default(),
                 tracearr_stale: Default::default(),
                 player: Mutex::new(None),
                 owner: Default::default(),

@@ -209,8 +209,9 @@
     color: #ffffffd0;
     font-size: 12px;
     line-height: 1.4;
-    -webkit-line-clamp: 5;
-    line-clamp: 5;
+    /* Deux lignes : au-delà, la jaquette disparaît sous le texte. Le résumé entier est sur la fiche. */
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
   }
 

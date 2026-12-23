@@ -21,31 +21,75 @@ test.describe("Découvrir : genres, studios et « Tout voir »", () => {
     await expect(page.getByRole("button", { name: "Maison Verte" }).first()).toHaveText("Maison Verte");
   });
 
-  test("« Tout voir », un genre et un studio ouvrent leur grille", async ({ page }, info) => {
+  test("un logo carré tient au milieu de sa carte", async ({ page }, info) => {
+    await ouvrir(page, info, "decouvrir");
+    const carte = page.locator("button[aria-label='Films du Phare']").first();
+    await expect(carte.locator("img")).toBeAttached();
+    const [dessus, dessous, haut] = await carte.evaluate((c) => {
+      const b = c.getBoundingClientRect();
+      const img = c.querySelector("img")!;
+      const i = img.getBoundingClientRect();
+      const s = getComputedStyle(img);
+      return [i.top + parseFloat(s.paddingTop) - b.top, b.bottom - i.bottom + parseFloat(s.paddingBottom), b.height];
+    });
+    expect(dessus).toBeGreaterThan(haut * 0.15);
+    expect(Math.abs(dessus - dessous)).toBeLessThan(3);
+  });
+
+  test("survol d'un titre : deux lignes de résumé au plus", async ({ page }, info) => {
+    test.skip(info.project.name !== "pc");
+    await ouvrir(page, info, "decouvrir");
+    const resume = page.locator(".discover .overview").first();
+    await resume.evaluate((e) => (e.textContent = "Un résumé bien trop long pour une jaquette. ".repeat(8)));
+    const lignes = await resume.evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)));
+    expect(lignes).toBe(2);
+  });
+
+  test("« Tout voir » ouvre toutes les séries", async ({ page }, info) => {
     test.skip(info.project.name === "tv");
     await ouvrir(page, info, "decouvrir");
-    const titre = page.locator(".browse h1");
     await page.getByRole("button", { name: "Tout voir : Séries populaires" }).click();
-    await expect(titre).toHaveText("Séries");
+    await expect(page.locator(".browse h1")).toHaveText("Séries");
     expect(await dernier(page)).toMatchObject({ mediaType: "tv", genre: null, from: null, to: null });
+  });
 
+  test("« Tout voir » des films à venir : à partir d'aujourd'hui", async ({ page }, info) => {
+    test.skip(info.project.name === "tv");
     await ouvrir(page, info, "decouvrir");
     await page.getByRole("button", { name: "Tout voir : Films à venir" }).click();
-    await expect(titre).toHaveText("Films");
+    await expect(page.locator(".browse h1")).toHaveText("Films");
     const venir = await dernier(page);
     expect(venir.from).toMatch(/^\d{4}-\d\d-\d\d$/);
     expect([venir.mediaType, venir.to]).toEqual(["movie", null]);
+  });
 
+  test("un genre ouvre ses titres", async ({ page }, info) => {
+    test.skip(info.project.name === "tv");
     await ouvrir(page, info, "decouvrir");
     await page.locator("section", { has: page.getByRole("heading", { name: "Films par genre" }) }).getByRole("button", { name: /^Aventure/ }).click();
-    await expect(titre).toHaveText("FilmsAventure");
+    await expect(page.locator(".browse h1")).toHaveText("FilmsAventure");
     expect((await dernier(page)).genre).toBe(3);
+  });
 
+  test("un diffuseur ouvre ses titres, compté comme un filtre", async ({ page }, info) => {
+    test.skip(info.project.name === "tv");
     await ouvrir(page, info, "decouvrir");
     await page.locator("section", { has: page.getByRole("heading", { name: "Diffuseurs" }) }).getByRole("button", { name: "Films du Phare" }).click();
-    await expect(titre).toHaveText("Films du Phare");
+    await expect(page.locator(".browse h1")).toHaveText("Films du Phare");
     expect(await dernier(page)).toMatchObject({ mediaType: "tv", company: 3 });
     await expect(filtres(page).locator(".count")).toHaveText("1");
+  });
+
+  test("Seerr injoignable : les genres et les studios ne sont pas demandés", async ({ page }, info) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __demoHooks: object; __tuiles: number };
+      w.__tuiles = 0;
+      const compte = { error: () => (w.__tuiles++, "non") };
+      w.__demoHooks = { seerr_slider: { error: "Seerr injoignable" }, seerr_discover_genres: compte, seerr_discover_companies: compte };
+    });
+    await ouvrir(page, info, "decouvrir");
+    await expect(page.getByText("Seerr injoignable")).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __tuiles: number }).__tuiles)).toBe(0);
   });
 
   test("une fiche mène aux titres du même genre et du même studio", async ({ page }, info) => {
@@ -111,6 +155,37 @@ test.describe("Grille de Découvrir", () => {
       expect(await cartes(page).count()).toBe(46);
     }).toPass();
     expect((await appels(page)).map((a) => a.page)).toEqual([1, 2, 3]);
+  });
+
+  test("arrivé en bas pendant la lecture, la suite se charge quand même", async ({ page }, info) => {
+    test.skip(info.project.name === "tv");
+    await page.addInitScript(() => {
+      (window as unknown as { __demoHooks: object }).__demoHooks = { seerr_discover: { delay: 500 } };
+    });
+    await ouvrir(page, info, "grille");
+    await expect(cartes(page).first()).toBeVisible();
+    // Tenu en bas à chaque image : le repère ne quitte jamais l'écran, comme avec un défilement rapide.
+    await page.evaluate(() => {
+      const bas = () => {
+        const c = document.querySelector(".content")!;
+        c.scrollTop = c.scrollHeight;
+        requestAnimationFrame(bas);
+      };
+      bas();
+    });
+    await expect(cartes(page)).toHaveCount(46);
+  });
+
+  test("tout est déjà là : la recherche s'arrête après 15 pages", async ({ page }, info) => {
+    test.skip(info.project.name === "tv");
+    await ouvrir(page, info, "grille&toutvu");
+    await expect(page.getByRole("button", { name: "Masquer ce que j'ai" })).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("button", { name: "Masquer ce que j'ai" }).click();
+    await expect(page.getByRole("button", { name: "Afficher plus" })).toBeVisible();
+    const lues = (await appels(page)).length;
+    expect(lues).toBeLessThan(40);
+    await page.waitForTimeout(800);
+    expect((await appels(page)).length).toBe(lues);
   });
 
   test("« Masquer ce que j'ai » ne laisse que ce qui est à demander, et s'en souvient", async ({ page }, info) => {

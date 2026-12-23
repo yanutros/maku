@@ -236,6 +236,22 @@ fn is_local_v4(ip: std::net::Ipv4Addr) -> bool {
     ip.is_private() || ip.is_loopback() || ip.is_link_local() || (a == 100 && (64..128).contains(&b))
 }
 
+/// Dernier échec d'une connexion que plusieurs demandes attendaient ensemble : celles déjà en attente le partagent, au
+/// lieu de réessayer (et d'attendre) chacune à son tour. Une demande faite après lui réessaie.
+#[derive(Default)]
+pub struct SharedFailure(std::sync::Mutex<Option<(std::time::Instant, String)>>);
+
+impl SharedFailure {
+    pub fn note(&self, error: &anyhow::Error) {
+        *self.0.lock().unwrap() = Some((std::time::Instant::now(), format!("{error:#}")));
+    }
+
+    /// Le message, si l'échec est arrivé après `asked`.
+    pub fn since(&self, asked: std::time::Instant) -> Option<String> {
+        self.0.lock().unwrap().as_ref().filter(|(at, _)| *at >= asked).map(|(_, message)| message.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -503,5 +519,18 @@ mod tests {
     #[tokio::test]
     async fn github_only_stops_elsewhere() {
         assert!(!redirect(github_only(), "http://127.0.0.1:PORT/", "http://127.0.0.1:9/").await);
+    }
+
+    #[test]
+    fn echec_partage_par_ceux_qui_attendaient() {
+        let failure = SharedFailure::default();
+        let waiting = std::time::Instant::now();
+        assert_eq!(failure.since(waiting), None);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        failure.note(&anyhow::anyhow!("injoignable"));
+        assert_eq!(failure.since(waiting).as_deref(), Some("injoignable"));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        // Demandé après l'échec : on réessaie.
+        assert_eq!(failure.since(std::time::Instant::now()), None);
     }
 }

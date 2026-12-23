@@ -17,6 +17,7 @@
 
 <style>
   .tile {
+    position: relative;
     display: grid;
     place-items: center;
     aspect-ratio: 2 / 1;
@@ -43,9 +44,13 @@
     outline: none;
   }
 
+  /* Placée en absolu : dans la grille, un logo carré ou haut gardait sa hauteur d'origine et sortait de la carte. */
   img {
-    width: 100%;
-    height: 46%;
+    position: absolute;
+    top: 25%;
+    left: 16%;
+    width: 68%;
+    height: 50%;
     object-fit: contain;
   }
 
