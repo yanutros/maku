@@ -1,8 +1,8 @@
 {
-  "version": "0.53.3",
-  "fr": "- Calendrier : la semaine affichée porte un nom (« Cette semaine », « Semaine prochaine »…) au lieu de ses dates.\n- Musique : la pochette d'un album peut être changée depuis n'importe lequel de ses morceaux (administrateur du serveur Plex).",
-  "en": "- Calendar: the week on screen now has a name (\"This week\", \"Next week\"…) instead of its dates.\n- Music: an album's cover can be changed from any of its tracks (Plex server administrator).",
-  "de": "- Kalender: Die angezeigte Woche hat jetzt einen Namen („Diese Woche“, „Nächste Woche“ …) statt ihrer Daten.\n- Musik: Das Cover eines Albums lässt sich über jeden seiner Titel ändern (Administrator des Plex-Servers).",
-  "es": "- Calendario: la semana mostrada tiene ahora un nombre («Esta semana», «Próxima semana»…) en lugar de sus fechas.\n- Música: la portada de un álbum se puede cambiar desde cualquiera de sus canciones (administrador del servidor Plex).",
-  "nl": "- Kalender: de getoonde week heeft nu een naam (\"Deze week\", \"Volgende week\"…) in plaats van datums.\n- Muziek: de hoes van een album kan vanaf elk nummer worden gewijzigd (beheerder van de Plex-server)."
+  "version": "0.54.0",
+  "fr": "- Recherche : sur ordinateur, la barre du haut ne cherche que dans la page ouverte (films, séries, musique, Découvrir, téléchargements). Le menu Rechercher cherche partout.\n- Calendrier, statistiques et réglages : plus de place, sans barre de recherche.\n- Le curseur des champs de recherche n'est plus rogné.",
+  "en": "- Search: on desktop, the top bar now searches only the open page (movies, shows, music, Discover, downloads). The Search menu still searches everywhere.\n- Calendar, statistics and settings: more room, without the search bar.\n- The text cursor in search fields is no longer cut off.",
+  "de": "- Suche: Am Computer sucht die obere Leiste nur noch auf der geöffneten Seite (Filme, Serien, Musik, Entdecken, Downloads). Das Menü „Suchen“ sucht weiterhin überall.\n- Kalender, Statistiken und Einstellungen: mehr Platz, ohne Suchleiste.\n- Der Textcursor in Suchfeldern wird nicht mehr abgeschnitten.",
+  "es": "- Búsqueda: en el ordenador, la barra superior solo busca en la página abierta (películas, series, música, Descubrir, descargas). El menú Buscar sigue buscando en todo.\n- Calendario, estadísticas y ajustes: más espacio, sin barra de búsqueda.\n- El cursor de los campos de búsqueda ya no aparece cortado.",
+  "nl": "- Zoeken: op de computer zoekt de bovenste balk alleen op de geopende pagina (films, series, muziek, Ontdekken, downloads). Het menu Zoeken doorzoekt nog steeds alles.\n- Kalender, statistieken en instellingen: meer ruimte, zonder zoekbalk.\n- De tekstcursor in zoekvelden wordt niet meer afgesneden."
 }
