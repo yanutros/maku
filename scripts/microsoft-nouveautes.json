@@ -1,8 +1,8 @@
 {
-  "version": "0.55.0",
-  "fr": "- Découvrir : « Tout voir » ouvre tous les films ou toutes les séries, avec tri et filtres (genre, année, note, durée, langue, plateforme, studio).\n- Découvrir : rangées par genre, studios et diffuseurs, et « Masquer ce que j'ai ».\n- Films et séries populaires : toutes les langues d'origine.\n- Mes statistiques : page plus dense.",
-  "en": "- Discover: “See all” opens every movie or show, with sorting and filters (genre, year, rating, runtime, language, platform, studio).\n- Discover: rows by genre, studio and network, and “Hide what I have”.\n- Popular movies and shows: every original language.\n- My statistics: a denser page.",
-  "de": "- Entdecken: „Alle anzeigen“ öffnet alle Filme oder Serien, mit Sortierung und Filtern (Genre, Jahr, Bewertung, Laufzeit, Sprache, Plattform, Studio).\n- Entdecken: Reihen nach Genre, Studios und Sendern sowie „Vorhandenes ausblenden“.\n- Beliebte Filme und Serien: alle Originalsprachen.\n- Meine Statistiken: kompaktere Seite.",
-  "es": "- Descubrir: «Ver todo» abre todas las películas o series, con orden y filtros (género, año, nota, duración, idioma, plataforma, estudio).\n- Descubrir: filas por género, estudios y cadenas, y «Ocultar lo que tengo».\n- Películas y series populares: todos los idiomas originales.\n- Mis estadísticas: página más compacta.",
-  "nl": "- Ontdekken: ‘Alles bekijken’ opent alle films of series, met sortering en filters (genre, jaar, beoordeling, duur, taal, platform, studio).\n- Ontdekken: rijen per genre, studio en zender, en ‘Verberg wat ik heb’.\n- Populaire films en series: alle oorspronkelijke talen.\n- Mijn statistieken: compactere pagina."
+  "version": "0.55.1",
+  "fr": "- Lecteur : « Passer l'intro » et « Passer le générique » restent dans le coin en bas à droite quand les commandes s'affichent, au lieu de se décaler vers le milieu de l'écran.",
+  "en": "- Player: “Skip intro” and “Skip credits” stay in the bottom right corner when the controls appear, instead of moving towards the middle of the screen.",
+  "de": "- Player: Die Schaltflächen zum Überspringen von Intro und Abspann bleiben unten rechts, wenn die Bedienelemente erscheinen, statt zur Bildschirmmitte zu rücken.",
+  "es": "- Reproductor: los botones para saltar la introducción y los créditos se quedan en la esquina inferior derecha cuando aparecen los controles, en lugar de desplazarse hacia el centro.",
+  "nl": "- Speler: de knoppen om de intro en de aftiteling over te slaan blijven rechtsonder staan als de bediening verschijnt, in plaats van naar het midden te schuiven."
 }
