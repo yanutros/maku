@@ -9,6 +9,7 @@
   /** `id` : le compte pour le relais ; null, l'administrateur, qui lit avec le compte administrateur de Kavita. */
   let { books, id, name }: { books: BookAccess; id: string | null; name: string } = $props();
 
+  const touch = device.phone || device.mobile;
   const account = $derived(books.account(id));
   const granted = $derived(books.granted(id));
 
@@ -24,10 +25,10 @@
   <h3 class="title">
     <span class="name">{t("settings.users.books")}
     {#if id && books.data}<small>{account ? t("books.access.account", { username: account.username }) : t("books.access.noAccount")}</small>{/if}</span>
-    <!-- Une croix, son nom au survol (écrit au téléphone). Elle garde le compte Kavita et la progression : dit au survol, et une fois fait. -->
+    <!-- Une croix, son nom au survol (écrit au téléphone et à la tablette). Elle garde le compte Kavita et la progression : dit au survol, et une fois fait. -->
     {#if id && granted.length}
-      <button class="btn close-all" class:round={!device.phone} disabled={books.busy} title="{t("books.access.closeAll")}. {t("books.access.keepsProgress")}" aria-label={t("books.access.closeAll")} onclick={() => books.save(id!, name, [])}>
-        <Icon name="x" size={16} />{#if device.phone}{t("books.access.closeAll")}{/if}
+      <button class="btn close-all" class:round={!touch} disabled={books.busy} title="{t("books.access.closeAll")}. {t("books.access.keepsProgress")}" aria-label={t("books.access.closeAll")} onclick={() => books.save(id!, name, [])}>
+        <Icon name="x" size={16} />{#if touch}{t("books.access.closeAll")}{/if}
       </button>
     {/if}
   </h3>

@@ -1,18 +1,21 @@
 <!-- Bandeau d'une rubrique (Réglages, administration), façon Netflix : grande icône dans la couleur du thème, titre et
-     une phrase, et à l'ordinateur les onglets de la page au pied (`tabs`, voir BannerTabs.svelte). -->
+     une phrase, et les onglets de la page au pied (`tabs`, voir BannerTabs.svelte). Au téléphone et à la tablette, plus
+     petit et sans la phrase : la place est pour la page. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { device } from "../lib/device";
   import Icon, { type IconName } from "./Icon.svelte";
 
   let { icon, title, text, aside, tabs }: { icon: IconName; title: string; text: string; aside?: Snippet; tabs?: Snippet } = $props();
+  const compact = device.phone || device.mobile;
 </script>
 
-<header class="banner">
+<header class="banner" class:compact>
   <div class="banner-head">
-    <span class="banner-icon"><Icon name={icon} size={30} /></span>
+    <span class="banner-icon"><Icon name={icon} size={compact ? 22 : 30} /></span>
     <div class="banner-text">
       <h2>{title}</h2>
-      <p>{text}</p>
+      {#if !compact}<p>{text}</p>{/if}
     </div>
     {@render aside?.()}
   </div>
@@ -69,6 +72,37 @@
   /* Une phrase sur deux lignes tient dans la marge du bandeau : d'un onglet à l'autre, sa hauteur ne change pas. */
   .banner-head:not(:last-child) .banner-text {
     margin: -11px 0;
+  }
+
+  .compact {
+    --banner-pad: 20px;
+    margin-bottom: 18px;
+  }
+
+  .compact .banner-head {
+    flex-wrap: nowrap;
+    gap: 14px;
+    min-height: 44px;
+    padding: 14px 0;
+  }
+
+  .compact .banner-head:not(:last-child) {
+    padding-bottom: 2px;
+  }
+
+  .compact .banner-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .compact .banner-text {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .compact h2 {
+    margin: 0;
+    font-size: 20px;
   }
 
   h2 {

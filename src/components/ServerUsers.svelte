@@ -280,9 +280,9 @@
 {/if}
 
 {#snippet removal()}
-  <!-- Une croix, son nom au survol (écrit au téléphone, sans survol) ; la confirmation, elle, s'écrit toujours. -->
+  <!-- Une croix, son nom au survol (écrit au téléphone et à la tablette, sans survol) ; la confirmation, elle, s'écrit toujours. -->
   {@const label = confirmRemove ? t("settings.users.confirmRemove", { name: user!.name }) : t("settings.users.remove")}
-  {@const icon = !device.phone && !confirmRemove}
+  {@const icon = !device.phone && !device.mobile && !confirmRemove}
   <button class="btn" class:round={icon} class:danger={confirmRemove} disabled={busy} title={icon ? label : undefined} aria-label={label} onclick={() => remove(user!)}>
     <Icon name="x" size={16} />
     {#if !icon}{label}{/if}

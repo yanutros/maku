@@ -61,8 +61,10 @@ test.describe("tableau de bord", () => {
     await expect(page.getByRole("tab", { name: "Tableau de bord" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab", { name: "Utilisateurs" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Tâches planifiées" })).toBeVisible();
-    // Le bandeau parle du tableau de bord de ce serveur, pas des statistiques de Plex.
-    await expect(page.getByText("l'activité et les alertes du serveur")).toBeVisible();
+    await expect(page.locator(".banner h2")).toHaveText("Tableau de bord");
+    // Le bandeau parle du tableau de bord de ce serveur, pas des statistiques de Plex (au téléphone, sans phrase).
+    if (appareil(info) === "telephone") await expect(page.locator(".banner p")).toHaveCount(0);
+    else await expect(page.getByText("l'activité et les alertes du serveur")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Débit" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Bibliothèques" })).toHaveCount(0);
 
@@ -161,7 +163,8 @@ test.describe("tableau de bord", () => {
   test("Jellyfin : les tâches planifiées, leur dernière exécution, et en lancer une", async ({ page }, info) => {
     await dashboard(page, info, "&plugin&admin");
     await page.getByRole("tab", { name: "Tâches planifiées" }).click();
-    await expect(page.getByText("Les tâches planifiées du serveur")).toBeVisible();
+    await expect(page.locator(".banner h2")).toHaveText("Tâches planifiées");
+    if (appareil(info) !== "telephone") await expect(page.getByText("Les tâches planifiées du serveur")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Médiathèque" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Maintenance" })).toBeVisible();
     const cache = page.locator(".task", { hasText: "Nettoyer le cache" });

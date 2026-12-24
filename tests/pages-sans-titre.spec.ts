@@ -133,10 +133,10 @@ test("téléphone : le nom de ces pages s'écrit dans l'en-tête, comme « MAKU 
     const loupe = (await page.locator(".phone-header .icon-btn").last().boundingBox())!;
     expect(loupe.x + loupe.width, nom).toBeLessThanOrEqual(page.viewportSize()!.width);
     expect(await marque.evaluate((e) => e.scrollWidth <= e.clientWidth), nom).toBe(true);
-    // Administration : la bande d'onglets ouvre la page, juste sous l'en-tête.
+    // Administration : le bandeau et ses onglets ouvrent la page, juste sous l'en-tête.
     if (onglets.length && (vue as { name: string }).name === "admin") {
       const tete = (await page.locator(".phone-header").boundingBox())!;
-      const bande = (await page.locator(".admin-tabs").boundingBox())!;
+      const bande = (await page.locator(".banner:has(.banner-tabs)").boundingBox())!;
       expect(bande.y - (tete.y + tete.height), nom).toBeLessThan(20);
       expect(bande.y, nom).toBeGreaterThanOrEqual(tete.y + tete.height - 1);
     }

@@ -51,24 +51,79 @@ for (const [vue, pageAdmin, onglets] of [
     test.skip(appareil(info) !== "telephone", "téléphone");
     await ouvrir(page, info, vue);
     await nav(page, `nav.go({ name: "admin", page: arg });`, pageAdmin);
-    const tabs = page.locator(".admin-tabs [role=tab]");
+    const tabs = page.locator(".banner .banner-tabs [role=tab]");
     await expect(tabs.first()).toBeVisible();
     expect(await tabs.count()).toBeGreaterThanOrEqual(onglets);
     // Une seule ligne : tous les onglets à la même hauteur, et aucun libellé sur deux lignes.
     const hauts = await tabs.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(hauts).size, `onglets sur plusieurs lignes : ${hauts}`).toBe(1);
     const hauteurs = await tabs.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
-    expect(Math.max(...hauteurs)).toBeLessThan(48);
-    // La bande va d'un bord de l'écran à l'autre.
-    const bande = (await page.locator(".admin-tabs").boundingBox())!;
-    expect(Math.round(bande.x)).toBe(0);
-    expect(Math.round(bande.x + bande.width)).toBe(page.viewportSize()!.width);
+    expect(Math.max(...hauteurs)).toBeLessThanOrEqual(48);
+    // Dans le bandeau, d'un bord à l'autre, tout en bas ; bandeau bas et sans phrase, la page commence dessous.
+    const [bandeau, bande] = [(await page.locator(".banner").boundingBox())!, (await page.locator(".banner-tabs").boundingBox())!];
+    expect(Math.abs(bande.x - bandeau.x)).toBeLessThan(2);
+    expect(Math.abs(bande.width - bandeau.width)).toBeLessThan(4);
+    expect(Math.abs(bande.y + bande.height - bandeau.y - bandeau.height)).toBeLessThan(2);
+    expect(bandeau.height).toBeLessThan(125);
+    await expect(page.locator(".banner p")).toHaveCount(0);
     // La page, elle, ne défile pas de côté ; un onglet hors de l'écran y revient quand on le choisit.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await tabs.last().click();
     await expect(tabs.last()).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("téléphone : au retour sur le dernier onglet des Demandes, il est ramené à l'écran", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await ouvrir(page, info, "vide&admin");
+  await nav(page, `nav.go({ name: "admin", page: "requests", tab: arg });`, "all");
+  const toutes = page.locator(".banner-tabs [data-tab=all]");
+  await expect(toutes).toHaveAttribute("aria-selected", "true");
+  await expect(toutes).toBeInViewport({ ratio: 1 });
+});
+
+test("téléphone : d'un onglet à l'autre du Dashboard, le bandeau ne bouge pas", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "téléphone");
+  await ouvrir(page, info, "vide&admin");
+  await nav(page, `nav.go({ name: "admin", page: arg });`, "dashboard");
+  await expect(page.locator(".banner h2")).toHaveText("Tableau de bord");
+  const avant = await page.locator(".banner").boundingBox();
+  await page.getByRole("tab", { name: "Utilisateurs" }).click();
+  await expect(page.locator(".banner h2")).toHaveText("Utilisateurs");
+  expect(await page.locator(".banner").boundingBox()).toEqual(avant);
+});
+
+test("téléphone et tablette : les réglages avancés sont un bouton rond sur la ligne du titre", async ({ page }, info) => {
+  test.skip(!["telephone", "pc"].includes(appareil(info)), "écrans tactiles");
+  // `&android` sans être un téléphone : une tablette, tenue debout.
+  if (appareil(info) === "pc") {
+    await page.setViewportSize({ width: 800, height: 1180 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "maxTouchPoints", { get: () => 5 });
+      for (const c of ["width", "height"]) Object.defineProperty(screen, c, { get: () => 800 });
+    });
+  }
+  await ouvrir(page, info, appareil(info) === "pc" ? "vide&admin&android" : "vide&admin");
+  await nav(page, `nav.go({ name: "admin", page: arg });`, "settings");
+  const bouton = page.locator(".banner").getByRole("button", { name: "Afficher les réglages avancés" });
+  await expect(bouton).toHaveAttribute("aria-pressed", "false");
+  const [b, titre, bandeau] = [(await bouton.boundingBox())!, (await page.locator(".banner h2").boundingBox())!, (await page.locator(".banner").boundingBox())!];
+  expect([b.width, b.height]).toEqual([40, 40]);
+  expect(Math.abs(b.y + b.height / 2 - titre.y - titre.height / 2)).toBeLessThan(2);
+  expect(bandeau.height).toBeLessThan(125);
+  await expect(page.locator(".banner p, .banner .switch")).toHaveCount(0);
+  await expect(page.getByText("Nom d'usage")).toBeVisible();
+  await expect(page.getByText("Journal détaillé")).toHaveCount(0);
+  await bouton.click();
+  await expect(bouton).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Journal détaillé")).toBeVisible();
+  // Fiche d'un compte : sans survol, « Retirer l'accès » est écrit.
+  await nav(page, `nav.go({ name: "admin", page: arg });`, "dashboard");
+  await page.getByRole("tab", { name: "Utilisateurs" }).click();
+  await page.locator(".users .user").first().click();
+  await expect(page.getByRole("button", { name: "Retirer l'accès" })).toHaveText("Retirer l'accès");
+});
 
 test("téléphone : le bouton Télécharger a la hauteur des boutons voisins", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "téléchargements : téléphone Android");

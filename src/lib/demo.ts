@@ -1222,6 +1222,7 @@ function handle(cmd: string, a: Args): unknown {
         { id: "logDebug", label: "Envoyer les rapports de crash", summary: "Aide à améliorer le serveur.", kind: "bool", value: "false", default: "false", advanced: false, group: "general", options: [] },
         { id: "PushNotifications", label: "Notifications push", summary: "Autorise le serveur à envoyer des notifications aux appareils mobiles.", kind: "bool", value: "true", default: "false", advanced: false, group: "general", options: [] },
         { id: "ButlerUpdateChannel", label: "Canal de mise à jour", summary: "", kind: "text", value: "16", default: "16", advanced: false, group: "general", options: [["16", "Public"], ["8", "Beta"]] },
+        { id: "LogVerbose", label: "Journal détaillé", summary: "Note plus d'événements dans le journal du serveur.", kind: "bool", value: "false", default: "false", advanced: true, group: "general", options: [] },
         { id: "ManualPortMappingPort", label: "Port public", summary: "Port ouvert sur la box pour l'accès à distance.", kind: "int", value: "32400", default: "32400", advanced: false, group: "network", options: [] },
       ];
     case "plex_stop_session":

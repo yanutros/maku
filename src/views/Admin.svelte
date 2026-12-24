@@ -4,7 +4,7 @@
   import { api, errorText, type Pref } from "../lib/api";
   import { nav } from "../lib/nav.svelte";
   import { t } from "../lib/i18n";
-  import type { IconName } from "../components/Icon.svelte";
+  import Icon, { type IconName } from "../components/Icon.svelte";
   import ServerDashboard from "../components/ServerDashboard.svelte";
   import ServerUsers from "../components/ServerUsers.svelte";
   import JellyfinUsers from "../components/JellyfinUsers.svelte";
@@ -20,9 +20,8 @@
 
   // Catégorie « Admin » du menu (administrateur, sauf au téléviseur) : le Dashboard (tableau de bord du serveur et
   // ses utilisateurs), les Réglages du serveur (une section par rubrique de Plex Web) et les Demandes (Seerr, pour
-  // son administrateur), chacun avec ses sections. La page ne répète pas son nom, déjà dans le menu ; à l'ordinateur ses
-  // sections sont au pied de son bandeau, sans barre du haut (ni retour ni recherche), et au téléphone, une bande
-  // d'onglets au-dessus, sous l'en-tête qui porte son nom.
+  // son administrateur), chacun avec ses sections. La page ne répète pas son nom, déjà dans le menu ; ses sections
+  // sont au pied de son bandeau, sans barre du haut à l'ordinateur (ni retour ni recherche).
   // Jellyfin et Emby : le Dashboard seul (tableau de bord, utilisateurs, tâches planifiées), pour l'administrateur du
   // serveur ; leurs réglages restent dans leur propre interface.
   let { page, initialTab = null }: { page: "dashboard" | "settings" | "requests" | "books"; initialTab?: string | null } = $props();
@@ -102,21 +101,18 @@
   );
 
   /** Bandeau de la section ouverte. */
-  const banner = $derived.by((): { icon: IconName; title: string; text: string } | null => {
+  const banner = $derived.by((): { icon: IconName; title: string; text: string } => {
     if (page === "requests") return { icon: "inbox", title: t(tab === "issues" ? "issues.title" : "admin.requests"), text: t(tab === "issues" ? "issues.banner" : "admin.banner.requests") };
     if (page === "books") return { icon: "book", title: t("admin.books"), text: t("admin.banner.books") };
     if (page === "settings") return { icon: ICONS[tab] ?? "settings", title: GROUPS[tab] ?? "", text: t(`admin.banner.${tab}`) };
     const title = tabs.find((x) => x.id === tab)?.label ?? "";
-    // Téléphone : la liste et la fiche tout de suite, sous les onglets.
-    if (tab === "users") return device.phone ? null : { icon: "user", title, text: t(nav.jellyfinAdmin ? "admin.banner.jellyfinUsers" : "admin.banner.users") };
+    if (tab === "users") return { icon: "user", title, text: t(nav.jellyfinAdmin ? "admin.banner.jellyfinUsers" : "admin.banner.users") };
     if (tab === "tasks") return { icon: "clock", title, text: t("admin.banner.tasks") };
     return { icon: "stats", title, text: t(nav.jellyfinAdmin ? "admin.banner.jellyfinDashboard" : "admin.banner.dashboard") };
   });
 
   function select(id: string) {
     tab = id;
-    // Téléphone : l'onglet choisi reste visible dans la bande.
-    document.querySelector(`.admin-tabs [data-tab="${CSS.escape(id)}"]`)?.scrollIntoView({ inline: "center", block: "nearest" });
     document.querySelector(".content")?.scrollTo({ top: 0 });
     // Retour d'une autre page : on retrouve la même section.
     if (nav.view.name === "admin") nav.view.tab = id;
@@ -127,16 +123,7 @@
   {#if locked}
     <p class="muted">{locked}</p>
   {:else}
-    {#if device.phone && tabs.length}
-      <div class="tabs admin-tabs" role="tablist">
-        {#each tabs as tb (tb.id)}
-          <button role="tab" data-tab={tb.id} aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)}>{tb.label}</button>
-        {/each}
-      </div>
-    {/if}
-    {#if banner}
-      <Banner {...banner} aside={page === "settings" && prefs ? advancedSwitch : undefined} tabs={!device.phone && tabs.length ? sections : undefined} />
-    {/if}
+    <Banner {...banner} aside={page === "settings" && prefs ? advancedSwitch : undefined} tabs={tabs.length ? sections : undefined} />
 
     {#if page === "requests"}
       {#if tab === "issues"}<SeerrIssues />{:else}{#key tab}<SeerrRequests filter={tab as RequestFilter} />{/key}{/if}
@@ -166,10 +153,15 @@
 {#snippet sections()}<BannerTabs {tabs} current={tab} onselect={select} />{/snippet}
 
 {#snippet advancedSwitch()}
-  <label class="adv-toggle">
-    <span>{t("settings.menu.advanced")}</span>
-    <input type="checkbox" class="switch" bind:checked={advanced} />
-  </label>
+  {#if device.phone || device.mobile}
+    <!-- Écran tactile : un bouton rond, plein quand ils sont affichés ; l'interrupteur et son texte prendraient une ligne. -->
+    <button class="btn round" class:primary={advanced} aria-pressed={advanced} aria-label={t("settings.menu.advanced")} title={t("settings.menu.advanced")} onclick={() => (advanced = !advanced)}><Icon name="sliders" size={18} /></button>
+  {:else}
+    <label class="adv-toggle">
+      <span>{t("settings.menu.advanced")}</span>
+      <input type="checkbox" class="switch" bind:checked={advanced} />
+    </label>
+  {/if}
 {/snippet}
 
 <style>
@@ -193,40 +185,6 @@
     height: auto;
     min-height: 0;
     padding-bottom: 28px;
-  }
-
-  /* Téléphone : une seule ligne qui défile au doigt, jusqu'aux bords de l'écran, au lieu d'onglets qui passent à la ligne. */
-  :global(html.phone) .tabs {
-    display: flex;
-    gap: 6px;
-    /* Jusqu'aux deux bords de l'écran, par-dessus la marge de la page. */
-    width: calc(100% + 32px);
-    max-width: none;
-    margin: 0 -16px 18px;
-    padding: 4px 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .tabs button {
-    flex: none;
-    padding: 8px 14px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: none;
-    color: var(--text-dim);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .tabs button.active {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--accent-text);
   }
 
   .adv-toggle {
