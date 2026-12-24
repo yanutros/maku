@@ -215,4 +215,8 @@
     height: clamp(250px, 36vh, 320px);
     margin-top: 0;
   }
+
+  :global(html.mobile:not(.phone, .tv)) .hero-skeleton {
+    height: clamp(300px, 42vh, 380px);
+  }
 </style>

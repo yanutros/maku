@@ -1,6 +1,6 @@
 // Téléphone : la barre d'onglets est une pilule qui flotte sur la page, le mini-lecteur se pose dessus, et la page
 // Bibliothèques range ses entrées en pilules sur deux colonnes.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { appareil, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "menu du téléphone"));
@@ -94,7 +94,12 @@ test("accueil : un bandeau bas, la première rangée visible sans défiler, poin
 });
 
 test("accueil : balayer le bandeau passe au titre suivant ou précédent, en boucle, sans rien ouvrir", async ({ page }, info) => {
-  await ouvrir(page, info, "vide");
+  await balayage(page, info, "vide");
+});
+
+// Le même essai sert au téléphone et à la tablette (qui a son menu et un en-tête transparent).
+async function balayage(page: Page, info: TestInfo, vue: string) {
+  await ouvrir(page, info, vue);
   const points = page.locator(".hero .dots button");
   await expect(points).toHaveCount(5);
   const actif = () => points.evaluateAll((l) => l.findIndex((b) => b.classList.contains("active")));
@@ -108,7 +113,7 @@ test("accueil : balayer le bandeau passe au titre suivant ou précédent, en bou
     await toucher("touchEnd", 1);
   };
   const hero = await boite(page.locator(".hero"));
-  const milieu = { x: hero.x + hero.width / 2, y: hero.y + 60 };
+  const milieu = { x: hero.x + hero.width / 2, y: hero.y + hero.height / 2 };
   // L'heure des minuteries est la vraie : on repart du premier point.
   await points.first().click();
   await balayer(milieu, -120);
@@ -132,6 +137,39 @@ test("accueil : balayer le bandeau passe au titre suivant ou précédent, en bou
   await balayer({ x: milieu.x, y: hero.y + 200 }, -20, -150);
   expect(await actif()).toBe(1);
   await expect.poll(() => page.locator(".content").evaluate((e) => e.scrollTop)).toBeGreaterThan(50);
+}
+
+test("tablette : le bandeau d'accueil est bas aussi, dans les deux sens, et se balaie au doigt", async ({ page }, info) => {
+  for (const [width, height] of [[1280, 800], [800, 1280], [1024, 600]]) {
+    await page.setViewportSize({ width, height });
+    await ouvrir(page, info, "vide&device=tablet");
+    const hero = await boite(page.locator(".hero"));
+    expect(hero.height, `${width}`).toBeLessThanOrEqual(Math.max(300, height * 0.43));
+    await expect(page.locator(".hero .summary")).toBeHidden();
+    // Le texte commence sous la recherche, même avec un grand logo ; les points sont au milieu de la ligne des boutons.
+    await page.locator(".hero h1").evaluate((e) => (e.style.height = "84px"));
+    const [texte, recherche] = [await boite(page.locator(".hero-body")), await boite(page.getByPlaceholder(/Rechercher un film/))];
+    expect(texte.y, `${width}`).toBeGreaterThanOrEqual(recherche.y + recherche.height);
+    const [bouton, points] = [await boite(page.locator(".hero .actions .btn").last()), await boite(page.locator(".hero .dots"))];
+    expect(Math.abs(points.y + points.height / 2 - bouton.y - bouton.height / 2)).toBeLessThan(3);
+    const rangee = await boite(page.getByText("Continuer à regarder"));
+    expect(rangee.y + rangee.height).toBeLessThan(height * 0.7);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await balayage(page, info, "vide&device=tablet");
+});
+
+test("tablette : pas de trait entre le titre d'une rubrique des Réglages et ses onglets, groupés à gauche", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await ouvrir(page, info, "reglages&admin&device=tablet");
+  for (const nom of ["Compte", "Lecteur", "Interface", "Services"]) {
+    await page.getByRole("tab", { name: nom }).click();
+    const barre = page.locator(".banner-tabs");
+    await expect(barre).toBeVisible();
+    expect(await barre.evaluate((e) => getComputedStyle(e).borderTopWidth), nom).toBe("0px");
+    const [a, b] = [await boite(page.getByRole("tab", { name: "Compte" })), await boite(page.getByRole("tab", { name: "Lecteur" }))];
+    expect(b.x - a.x - a.width, nom).toBeLessThan(30);
+  }
 });
 
 test("bandeau d'une bibliothèque : les points ne touchent pas les boutons, même dans sa carte plus étroite", async ({ page }, info) => {

@@ -394,6 +394,34 @@
     --logo-w: min(440px, 90%);
   }
 
+  /* ---------- Tablette : le même bandeau bas, sans résumé, sous l'en-tête transparent ---------- */
+
+  :global(html.mobile:not(.phone, .tv)) .hero {
+    height: clamp(300px, 42vh, 380px);
+  }
+
+  :global(html.mobile:not(.phone, .tv)) .hero-body {
+    bottom: 24px;
+  }
+
+  :global(html.mobile:not(.phone, .tv)) h1 {
+    --logo-h: 84px;
+    font-size: 34px;
+  }
+
+  :global(html.mobile:not(.phone, .tv)) .summary {
+    display: none;
+  }
+
+  :global(html.mobile:not(.phone, .tv)) .actions {
+    margin-top: 16px;
+  }
+
+  /* Au milieu de la ligne des boutons. */
+  :global(html.mobile:not(.phone, .tv)) .dots {
+    bottom: 44px;
+  }
+
   :global(html.phone) h1 {
     --logo-h: 72px;
   }

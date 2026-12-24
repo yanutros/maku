@@ -17,7 +17,7 @@
   });
 </script>
 
-<div class="banner-tabs" class:line={device.phone || device.mobile} role="tablist" bind:this={bar}>
+<div class="banner-tabs" class:scrolls={device.phone || device.mobile} role="tablist" bind:this={bar}>
   {#each tabs as tb (tb.id)}
     <button role="tab" data-tab={tb.id} aria-selected={current === tb.id} onclick={() => onselect(tb.id)}>{tb.label}</button>
   {/each}
@@ -31,7 +31,7 @@
     padding: 0 calc(var(--banner-pad) - 14px);
   }
 
-  .banner-tabs.line {
+  .banner-tabs.scrolls {
     flex-wrap: nowrap;
     /* D'un bord à l'autre du bandeau : plus large que lui sans ses marges (app.css borne les autres barres). */
     max-width: none;
@@ -39,7 +39,7 @@
     scrollbar-width: none;
   }
 
-  .line::-webkit-scrollbar {
+  .scrolls::-webkit-scrollbar {
     display: none;
   }
 
