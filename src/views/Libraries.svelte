@@ -138,7 +138,7 @@
     text-align: center;
   }
 
-  /* Un nom long passe sur deux lignes, au lieu d'être coupé dans la demi-largeur. */
+  /* Un nom long passe sur deux lignes (trois si la police est large), au lieu d'être coupé dans la demi-largeur. */
   .name {
     display: -webkit-box;
     flex: 1;
@@ -147,11 +147,11 @@
     color: var(--text);
     font-size: 13.5px;
     font-weight: 600;
-    line-height: 1.2;
+    line-height: 1.15;
     overflow-wrap: break-word;
     hyphens: auto;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 </style>

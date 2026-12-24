@@ -6,6 +6,8 @@ import { appareil, ouvrir } from "./outils";
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "menu du téléphone"));
 
 const go = (page: Page, vue: unknown) => page.evaluate(async (v) => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go(v), vue);
+/** Une police plus large que celle de Windows, comme sur certains appareils. */
+const policeLarge = (page: Page) => page.addStyleTag({ content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
 const boite = async (l: Locator) => (await l.boundingBox())!;
 const centre = (b: { x: number; width: number }) => b.x + b.width / 2;
 
@@ -70,8 +72,12 @@ test("Bibliothèques : deux colonnes de pilules, un nom long sur deux lignes san
   await expect(page.locator(".library", { hasText: "Demandes" }).locator(".count")).toHaveText("2");
   await page.locator(".library .name").first().evaluate((e) => (e.textContent = "Documentaires et spectacles"));
   const long = page.locator(".library .name").first();
-  expect(await long.evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth)).toBe(true);
-  expect((await boite(entrees.first())).height).toBeLessThan(60);
+  // Avec la police du système, puis avec une police large (celle de Linux, ou agrandie).
+  for (const large of [false, true]) {
+    if (large) await policeLarge(page);
+    expect(await long.evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth), `police large : ${large}`).toBe(true);
+    expect((await boite(entrees.first())).height).toBeLessThan(60);
+  }
 });
 
 test("accueil : un bandeau bas, la première rangée visible sans défiler, points et boutons sur la même ligne", async ({ page }, info) => {
@@ -208,6 +214,7 @@ test("bandeau d'une bibliothèque : les points ne touchent pas les boutons, mêm
   await go(page, { name: "section", key: "1", title: "Films", kind: "movie" });
   const [bouton, points] = [page.locator(".hero .actions .btn").last(), page.locator(".hero .dots")];
   await expect(points).toBeVisible();
+  await policeLarge(page);
   // Le texte entre en glissant : on attend qu'il soit en place.
   await page.waitForTimeout(700);
   expect((await boite(points)).x - (await boite(bouton)).x - 44).toBeGreaterThan(12);

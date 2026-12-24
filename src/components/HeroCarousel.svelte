@@ -397,6 +397,21 @@
     width: 20px;
   }
 
+  /* Petit écran : des points plus serrés, pour rester à l'écart des boutons même avec une police large. */
+  @media (max-width: 379px) {
+    :global(html.phone) .dots {
+      gap: 3px;
+    }
+
+    :global(html.phone) .dots button {
+      width: 7px;
+    }
+
+    :global(html.phone) .dots button.active {
+      width: 16px;
+    }
+  }
+
   /* Logo du titre dans le bandeau. */
   h1 {
     --logo-h: 130px;

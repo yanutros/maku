@@ -220,6 +220,7 @@ select {
   }
 
   /* La liste garde la largeur de son champ (ou de quoi lire ses choix, s'il est étroit), sans toucher le bord. */
+  html.mobile:not(.tv) select::picker(select),
   html.phone select::picker(select) {
     max-width: max(anchor-size(width), 250px);
   }

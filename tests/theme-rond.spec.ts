@@ -82,6 +82,8 @@ for (const [nom, vue, largeur] of [["téléphone", "fiche&device=phone", 360], [
     test.skip(appareil(info) !== (nom === "téléphone" ? "telephone" : "pc"), "un essai par appareil");
     await page.setViewportSize({ width: largeur, height: 800 });
     await ouvrir(page, info, vue);
+    // Une police large : la liste touchait le bord de l'écran sur tablette.
+    await page.addStyleTag({ content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
     const liste = page.locator(".panel.media select").first();
     // Un libellé long, comme en donnent les serveurs.
     await liste.evaluate((el: HTMLSelectElement) => (el.options[1].textContent = "Français (Canada) (Français (Canada) EAC3 5.1 avec Atmos)"));
