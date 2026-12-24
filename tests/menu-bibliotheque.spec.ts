@@ -66,7 +66,18 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     await ouvrir(page, info, "vide&admin&android");
     await expect(ligne(page, "Films")).toHaveCount(1);
     await expect(page.locator(".library .dots")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Réorganiser les bibliothèques" })).toBeVisible();
+    // Pas de stylo non plus : l'ordre se règle dans Réglages › Interface, et le menu suit.
+    await expect(page.locator(".group .customize")).toHaveCount(0);
+    const menu = page.locator("div.library .label");
+    await expect(menu).toHaveText(["Films", "Séries TV", "Musique"]);
+    await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts" as string)).go({ name: "settings", page: "interface" }));
+    await page.getByRole("button", { name: "Descendre Films" }).click();
+    await expect(menu).toHaveText(["Séries TV", "Films", "Musique"]);
+    await page.getByRole("button", { name: "Masquer Musique" }).click();
+    await expect(menu).toHaveText(["Séries TV", "Films"]);
+    // Un seul bouton pour tout remettre, sous la liste.
+    await page.getByRole("button", { name: "Réinitialiser le menu" }).click();
+    await expect(menu).toHaveText(["Films", "Séries TV", "Musique"]);
     await page.locator("button.item", { hasText: "Dashboard" }).click();
     await expect(page.getByRole("button", { name: "Vider la corbeille" })).toHaveCount(3);
   });

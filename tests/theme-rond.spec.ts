@@ -3,7 +3,7 @@ import { appareil, ouvrir } from "./outils";
 
 // Un seul thème de formes : boutons, listes déroulantes, champs d'une ligne et badges sont ronds (pilule ou cercle),
 // jamais un rectangle aux coins à peine arrondis.
-const ROND = ".btn, select, input:not([type=checkbox], [type=radio], [type=range], [type=file], .switch), .badge:not(img), .seg button, .chip, .rb-group button, .rb-chip, aside .item, .tag, .corner";
+const ROND = ".btn, select, input:not([type=checkbox], [type=radio], [type=range], [type=file], .switch), .badge:not(img), .seg button, .chip, .rb-group button, .rb-chip, aside .item, .tag, .corner, .settings .lib";
 
 for (const vue of ["vide&admin", "fiche", "serie", "films", "seerr", "decouvrir", "reglages", "reglages-interface", "demandes-admin&admin", "lecteur-fige", "telechargements"]) {
   test(`Thème rond : ${vue}`, async ({ page }, info) => {

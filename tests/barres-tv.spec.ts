@@ -30,7 +30,8 @@ async function sansChevauchement(page: Page, barre: string) {
     return c;
   });
   expect(plein.fond).toBe(accent);
-  // Le choix en cours reste repérable, sans être plein.
+  // Le choix en cours reste repérable, sans être plein (une fois son fondu fini).
+  await expect.poll(async () => (await style(choisi)).fond).not.toBe(accent);
   const teinte = (await style(choisi)).fond;
   expect(teinte).not.toBe(accent);
   expect(teinte).not.toBe("rgba(0, 0, 0, 0)");

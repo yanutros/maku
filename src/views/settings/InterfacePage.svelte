@@ -26,7 +26,8 @@
     toast(t("settings.interface.menuReset"));
   }
 
-  // Téléviseur : ordre et visibilité des bibliothèques du menu, aux flèches de la télécommande.
+  // Tout sauf l'ordinateur, qui range ses bibliothèques dans son menu : leur ordre et leur visibilité, par des boutons.
+  const listed = device.tv || device.phone || device.mobile;
   let sections = $state<Section[]>([]);
   const libraries = $derived(ordered(sections));
 
@@ -72,7 +73,7 @@
   }
 
   onMount(() => {
-    if (device.tv || device.phone) api.sections().then((s) => (sections = s), () => {});
+    if (listed) api.sections().then((s) => (sections = s), () => {});
   });
 </script>
 
@@ -165,13 +166,15 @@
       </div>
       <input type="checkbox" class="switch" bind:checked={sidebar.collapsed} onchange={saveSidebar} />
     </label>
-    <div class="line">
-      <div class="line-text">
-        <strong>{t("settings.interface.resetMenu")}</strong>
-        <span class="muted small">{t("settings.interface.reorderHint")}</span>
+    {#if !listed}
+      <div class="line">
+        <div class="line-text">
+          <strong>{t("settings.interface.resetMenu")}</strong>
+          <span class="muted small">{t("settings.interface.reorderHint")}</span>
+        </div>
+        <button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button>
       </div>
-      <button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button>
-    </div>
+    {/if}
   {/if}
 </section>
 
@@ -200,8 +203,8 @@
 </section>
 </div>
 
-<!-- Téléviseur et téléphone : pas de menu à réordonner à la souris ; l'ordre et la visibilité se règlent ici. -->
-{#if device.tv || device.phone}
+<!-- Téléviseur, tablette et téléphone : pas de menu à réordonner à la souris ; l'ordre et la visibilité se règlent ici. -->
+{#if listed}
   <div class="tile">
   <h2 class="group-title">{t("settings.interface.libraries")} {#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetMenu")} confirm onclick={resetSidebar} />{/if}</h2>
   <section class="card">

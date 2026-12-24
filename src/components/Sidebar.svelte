@@ -170,16 +170,11 @@
     {#if sections.length}
       <div class="group" class:libraries={!sidebar.collapsed && !device.tv}>
         <span>{t("sidebar.libraries")}</span>
-        <!-- Ordinateur : « Réorganiser » est dans le menu ⋮ ; seule la coche « Terminer » s'affiche, pendant le rangement. -->
-        {#if !sidebar.collapsed && !device.tv && (!pc || sidebar.editing)}
-          <button
-            class="customize"
-            class:on={sidebar.editing}
-            onclick={() => (sidebar.editing = !sidebar.editing)}
-            title={sidebar.editing ? t("sidebar.done") : t("sidebar.reorder")}
-            aria-label={sidebar.editing ? t("sidebar.done") : t("sidebar.reorder")}
-          >
-            <Icon name={sidebar.editing ? "check" : "edit"} size={13} />
+        <!-- Ordinateur : « Réorganiser » est dans le menu ⋮ ; seule la coche « Terminer » s'affiche, pendant le rangement.
+             Tablette, téléphone et télé : l'ordre se règle dans Réglages › Interface. -->
+        {#if pc && !sidebar.collapsed && sidebar.editing}
+          <button class="customize on" onclick={() => (sidebar.editing = false)} title={t("sidebar.done")} aria-label={t("sidebar.done")}>
+            <Icon name="check" size={13} />
           </button>
         {/if}
       </div>
