@@ -57,6 +57,16 @@ pub async fn jellyfin_users(state: State<'_, AppState>) -> CmdResult<Vec<jellyfi
 }
 
 #[tauri::command]
+pub async fn jellyfin_access_folders(state: State<'_, AppState>) -> CmdResult<Vec<jellyfin::admin::AccessFolder>> {
+    Ok(jellyfin(&state)?.access_folders().await?)
+}
+
+#[tauri::command]
+pub async fn jellyfin_user_libraries(state: State<'_, AppState>, user_id: String, all: bool, library_ids: Vec<String>) -> CmdResult<()> {
+    Ok(jellyfin(&state)?.set_libraries(&user_id, all, &library_ids).await?)
+}
+
+#[tauri::command]
 pub async fn jellyfin_user_download(state: State<'_, AppState>, user_id: String, allowed: bool) -> CmdResult<()> {
     Ok(jellyfin(&state)?.set_download(&user_id, allowed).await?)
 }

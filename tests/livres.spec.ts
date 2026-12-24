@@ -1,7 +1,7 @@
 // Kavita (livres, BD, mangas) : connexion dans Services, bibliothèques avec les autres (pas au téléviseur), page
 // d'une série, lecteur d'images (sens de lecture, progression, chapitre suivant) et lecteur de livres EPUB.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir, pageOuverte } from "./outils";
+import { appareil, ouvrir } from "./outils";
 
 const sauvegardes = (page: Page) =>
   page.evaluate(() => (window as unknown as { __kavitaSaved: Record<string, unknown>[] }).__kavitaSaved.map((p) => ({ chapterId: p.chapterId, page: p.page })));
@@ -345,22 +345,23 @@ test("Réglages › Services : connecter Kavita", async ({ page }, info) => {
 
 const accords = (page: Page) => page.evaluate(() => (window as unknown as { __kavitaGrants: { id: string; libraries: number[] }[] }).__kavitaGrants.map((g) => ({ id: g.id, libraries: g.libraries })));
 
-test("Maku Server : Administration › Livres, ouvrir puis retirer des bibliothèques à un utilisateur", async ({ page }, info) => {
+test("Maku Server : Dashboard › Utilisateurs, ouvrir puis retirer des bibliothèques à un utilisateur", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavitarelay&admin");
   // Les bibliothèques du compte arrivent sans rien régler.
   if (appareil(info) !== "telephone") await expect(page.getByRole("navigation").getByRole("button", { name: "Mangas", exact: true })).toBeVisible();
-  // Admin › Livres : dans le menu sur ordinateur, sous les bibliothèques au téléphone.
+  // Avec les comptes du serveur : plus d'entrée « Livres » à part.
   if (appareil(info) === "telephone") {
     await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
-    await page.locator("button.library", { hasText: "Livres" }).click();
+    await expect(page.locator("button.library", { hasText: "Livres" })).toHaveCount(0);
+    await page.locator("button.library", { hasText: "Dashboard" }).click();
   } else {
-    await page.locator("button.item", { hasText: "Livres" }).click();
+    await expect(page.locator("button.item", { hasText: "Livres" })).toHaveCount(0);
+    await page.locator("button.item", { hasText: "Dashboard" }).click();
   }
-  await pageOuverte(page, info, "Livres");
-  // Comme Dashboard › Utilisateurs : la liste des comptes, puis la fiche de celui qu'on choisit.
+  await page.getByRole("tab", { name: "Utilisateurs" }).click();
   const liste = page.locator(".users .list");
-  await expect(liste.getByRole("button", { name: /Hugo.*Aucun accès/ })).toBeVisible();
+  await expect(liste.getByRole("button", { name: /Hugo.*2 bibliothèques$/ })).toBeVisible();
   // Un ancien utilisateur qui a encore un compte, pour pouvoir le lui retirer.
   await expect(liste.getByRole("button", { name: /Ancien ami.*n'est plus sur le serveur/ })).toBeVisible();
   await liste.getByRole("button", { name: /Hugo/ }).click();
@@ -368,16 +369,16 @@ test("Maku Server : Administration › Livres, ouvrir puis retirer des biblioth�
   await expect(page.getByText("Pas encore de compte Kavita")).toBeVisible();
   // Un interrupteur par bibliothèque : le premier allumé crée son compte (au téléphone, la liste est cachée derrière la fiche).
   await hugo.getByRole("checkbox", { name: /Romans/ }).check();
-  await expect(liste.getByRole("button", { name: /Hugo.*1 bibliothèque/, includeHidden: true })).toBeAttached();
+  await expect(liste.getByRole("button", { name: /Hugo.*livres : 1/, includeHidden: true })).toBeAttached();
   await expect.poll(() => accords(page)).toContainEqual({ id: "plex:102", libraries: [2] });
   await expect(page.getByText("Compte Kavita : Hugo.102")).toBeVisible();
   await hugo.getByRole("checkbox", { name: /Mangas/ }).check();
-  await expect(liste.getByRole("button", { name: /Hugo.*2 bibliothèques/, includeHidden: true })).toBeAttached();
+  await expect(liste.getByRole("button", { name: /Hugo.*livres : 2/, includeHidden: true })).toBeAttached();
   await expect.poll(() => accords(page)).toContainEqual({ id: "plex:102", libraries: [1, 2] });
-  // « Retirer l'accès » : plus aucune bibliothèque, le compte reste.
+  // « Tout fermer » : plus aucune bibliothèque, le compte reste.
   if (appareil(info) === "telephone") await page.getByRole("button", { name: "Retour" }).first().click();
   await liste.getByRole("button", { name: /Ancien ami/ }).click();
-  await page.getByRole("button", { name: "Retirer l'accès" }).click();
+  await page.getByRole("button", { name: "Tout fermer" }).click();
   await expect(liste.getByRole("button", { name: /Ancien ami.*Aucun accès/, includeHidden: true })).toBeAttached();
   await expect.poll(() => accords(page)).toContainEqual({ id: "plex:900", libraries: [] });
 });
@@ -408,8 +409,9 @@ test("Maku Server : Kavita fourni, rien à saisir dans les Réglages ; pas d'ong
 test("Maku Server : son Kavita remplace celui saisi à la main", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   // Kavita saisi à la main à l'étape d'avant ; le relais du serveur en propose un : c'est lui qui sert.
-  await ouvrir(page, info, "accueil&kavitamain&kavitarelay&admin");
+  await ouvrir(page, info, "accueil&kavitamain&kavitarelay");
   if (appareil(info) === "telephone") await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+  // Sans l'administration du serveur ouvert, pas de Dashboard : les livres gardent leur entrée à eux.
   await expect(page.getByRole("button", { name: "Livres", exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const nav = await import("/src/lib/nav.svelte.ts");

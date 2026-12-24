@@ -14,7 +14,7 @@ sorties** de Radarr et de Sonarr par l'adresse même du serveur Jellyfin, sans D
   Tracearr (Réglages → Se connecter, et sur le serveur dans Connexions).
 - **Kavita** : chaque utilisateur reçoit **son propre compte Kavita**, avec sa propre progression. Le plugin le crée
   avec la clé d'API de l'administrateur de Kavita, et l'administrateur de Jellyfin choisit qui lit quoi dans Maku,
-  **Admin → Livres**. Les comptes sont retenus dans les réglages du plugin. Les administrateurs de Jellyfin lisent
+  **Dashboard → Utilisateurs**. Les comptes sont retenus dans les réglages du plugin. Les administrateurs de Jellyfin lisent
   avec le compte administrateur de Kavita : leur Maku reçoit cette clé, donc tout administrateur de Jellyfin a la
   main sur Kavita. Les autres utilisateurs ne la reçoivent jamais.
 - **Calendrier des sorties** : avec Radarr, Sonarr ou les deux, tous les utilisateurs du serveur voient dans Maku les

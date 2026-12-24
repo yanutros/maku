@@ -1,15 +1,17 @@
 <script lang="ts">
-  import ErrorCard from "./ErrorCard.svelte";
-  // Utilisateurs du serveur Plex (administrateur), comme « Gérer l'accès à la bibliothèque » de Plex : la liste
-  // des comptes à gauche, la fiche du compte choisi à droite (bibliothèques, autorisations, restrictions).
-  // Chaque changement est envoyé aussitôt à plex.tv (plex_users.rs).
+  // Utilisateurs du serveur Plex (administrateur), comme « Gérer l'accès à la bibliothèque » de Plex : la fiche de
+  // chaque compte (voir Accounts.svelte) montre d'un coup ses bibliothèques, ses livres Kavita, ses autorisations et
+  // ses restrictions. Chaque changement est envoyé aussitôt à plex.tv (plex_users.rs).
   import { onMount } from "svelte";
+  import Accounts, { type Person } from "./Accounts.svelte";
+  import BookGrants from "./BookGrants.svelte";
+  import ErrorCard from "./ErrorCard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import Icon from "./Icon.svelte";
   import { errorText } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { closeOnBack, toast } from "../lib/nav.svelte";
-  import { device } from "../lib/device";
+  import { BookAccess, bookPerson } from "../lib/bookAccess.svelte";
+  import { nav, toast } from "../lib/nav.svelte";
 
   type Library = { id: number; key: string; title: string; kind: string; shared: boolean };
   type User = {
@@ -34,10 +36,7 @@
 
   let users = $state<User[] | null>(null);
   let error = $state<string | null>(null);
-  let selected = $state<number | null>(null);
-  // Téléphone : la fiche d'un utilisateur remplace la liste ; Retour y ramène.
-  $effect(() => (device.phone && selected !== null ? closeOnBack(() => (selected = null)) : undefined));
-  let tab = $state<"libraries" | "permissions" | "restrictions">("libraries");
+  let selected = $state<string | null>(null);
   let busy = $state(false);
   let confirmRemove = $state(false);
   // Invitation : un compte, ses bibliothèques, le droit de télécharger.
@@ -46,13 +45,38 @@
   let inviteLibs = $state<Library[]>([]);
   let inviteSync = $state(false);
 
-  const user = $derived(users?.find((u) => u.shareId === selected) ?? null);
+  // Livres : l'accès au Kavita de Maku Server, connu un peu après l'ouverture de Maku.
+  const books = new BookAccess();
+  $effect(() => void (nav.kavitaAdmin && books.load()));
+  /** Compte pour le relais (identifiant plex.tv) ; aucun si le relais est celui d'un serveur Jellyfin ou Emby. */
+  const bookId = (u: User) => (u.userId && books.data?.members === null ? `plex:${u.userId}` : null);
+  const others = $derived(books.others((users ?? []).map(bookId)));
+
+  const user = $derived(users?.find((u) => String(u.shareId) === selected) ?? null);
+  const other = $derived(others.find((o) => o.id === selected) ?? null);
+  const people = $derived<Person[]>([
+    ...(users ?? []).map((u) => {
+      const count = books.granted(bookId(u)).length;
+      const info = [
+        ...(u.pending ? [t("settings.users.pending")] : []),
+        u.allLibraries ? t("settings.users.allLibraries") : t("settings.users.libraries", { count: u.libraries.filter((l) => l.shared).length }),
+        ...(count ? [t("settings.users.booksCount", { count })] : []),
+        ...(u.home ? ["Plex Home"] : []),
+      ];
+      return { id: String(u.shareId), name: u.name, thumb: u.thumb, info: info.join(" · "), books: count, pending: u.pending };
+    }),
+    ...others.map((o) => bookPerson(books, o)),
+  ]);
+  // Une confirmation commencée ne vaut que pour le compte affiché.
+  $effect(() => {
+    void selected;
+    confirmRemove = false;
+  });
 
   async function load() {
     try {
       users = await invoke<User[]>("plex_users");
       error = null;
-      if (selected === null && users.length && !device.phone) selected = users[0].shareId;
     } catch (e) {
       error = errorText(e);
     }
@@ -80,7 +104,9 @@
       lib.shared = before;
       return toast(t("settings.users.needLibrary"), true);
     }
-    save(() => invoke("plex_user_libraries", { shareId: u.shareId, libraryIds: ids }), () => (lib.shared = before));
+    const all = u.allLibraries;
+    u.allLibraries = false;
+    save(() => invoke("plex_user_libraries", { shareId: u.shareId, libraryIds: ids }), () => ((lib.shared = before), (u.allLibraries = all)));
   }
 
   function permissions(u: User) {
@@ -111,7 +137,7 @@
     await save(async () => {
       await invoke("plex_user_remove", { shareId: u.shareId });
       users = users!.filter((x) => x.shareId !== u.shareId);
-      selected = device.phone ? null : (users[0]?.shareId ?? null);
+      selected = null;
     });
   }
 
@@ -136,12 +162,6 @@
     });
   }
 
-  function choose(u: User) {
-    inviting = false;
-    confirmRemove = false;
-    selected = u.shareId;
-  }
-
   // « contentRating=PG,PG-13|label=Enfants » → « Classifications : PG, PG-13 · Étiquettes : Enfants ».
   function describe(filter: string): string {
     if (!filter) return t("settings.users.noRestriction");
@@ -158,280 +178,118 @@
   }
 
   const kindIcon = (k: string) => (k === "movie" ? "film" : k === "artist" ? "music" : "tv");
-</script>
 
-{#snippet avatar(u: User)}
-  {#if u.thumb}<img class="avatar" src={u.thumb} alt="" />{:else}<span class="avatar ph">{u.name.charAt(0).toUpperCase()}</span>{/if}
-{/snippet}
+  const PERMISSIONS = [
+    { key: "allowSync", label: t("settings.users.allowSync"), hint: t("settings.users.allowSyncHint") },
+    { key: "allowSubtitleAdmin", label: t("settings.users.allowSubtitles"), hint: t("settings.users.allowSubtitlesHint") },
+    { key: "allowChannels", label: t("settings.users.allowChannels"), hint: "" },
+    { key: "allowCameraUpload", label: t("settings.users.allowCamera"), hint: "" },
+  ] as const;
+  const RESTRICTIONS = [
+    { key: "filterMovies", label: t("settings.users.movies") },
+    { key: "filterTelevision", label: t("settings.users.shows") },
+    { key: "filterMusic", label: t("settings.users.music") },
+  ] as const;
+</script>
 
 {#if error}
   <ErrorCard message={error} onretry={() => ((error = null), load())} />
 {:else if !users}
-  <div class="skeleton" style:height="320px"></div>
+  <div class="skeleton" style:flex="1" style:min-height="320px"></div>
 {:else}
-  <div class="users" class:detail-open={device.phone && (user || inviting)}>
-    <div class="list">
-      <div class="list-head">
-        <span class="muted small">{t("settings.users.count", { count: users.length })}</span>
-        <button class="btn" onclick={startInvite}><Icon name="plus" size={16} /> {t("settings.users.invite")}</button>
-      </div>
-      {#each users as u (u.shareId)}
-        <button class="user" class:on={u.shareId === selected} aria-current={u.shareId === selected ? "true" : undefined} onclick={() => choose(u)}>
-          {@render avatar(u)}
-          <span class="who">
-            <strong>{u.name}</strong>
-            <span class="muted small">
-              {u.allLibraries ? t("settings.users.allLibraries") : t("settings.users.libraries", { count: u.libraries.filter((l) => l.shared).length })}
-              {#if u.pending} · {t("settings.users.pending")}{/if}
-              {#if u.home} · Plex Home{/if}
-            </span>
-          </span>
-        </button>
-      {/each}
-    </div>
-
-    <div class="detail">
-      {#if inviting}
-        <div class="head"><strong class="big">{t("settings.users.inviteTitle")}</strong></div>
-        <label>
-          {t("settings.users.who")}
-          <input bind:value={who} placeholder="ami@exemple.fr" autocomplete="off" spellcheck="false" />
-        </label>
-        <div class="lines">
-          {#each inviteLibs as lib (lib.id)}
-            <label class="line">
-              <span class="line-text"><Icon name={kindIcon(lib.kind)} size={16} /> {lib.title}</span>
-              <input type="checkbox" class="switch" bind:checked={lib.shared} />
-            </label>
-          {/each}
-          <label class="line">
-            <span class="line-text">{t("settings.users.allowSync")}</span>
-            <input type="checkbox" class="switch" bind:checked={inviteSync} />
-          </label>
-        </div>
-        <div class="row">
-          <button class="btn primary" disabled={busy || !who.trim()} onclick={sendInvite}>{t("settings.users.send")}</button>
-          <button class="btn" onclick={() => (inviting = false)}>{t("settings.users.cancel")}</button>
-        </div>
-      {:else if user}
-        <div class="head">
-          {#if device.phone}<button class="btn round" onclick={() => (selected = null)} aria-label={t("common.c1.back")}><Icon name="back" size={18} /></button>{/if}
-          {@render avatar(user)}
-          <span class="who">
-            <strong class="big">{user.name}</strong>
-            <span class="muted small">{user.username}{#if user.pending} · {t("settings.users.pending")}{/if}</span>
-          </span>
-        </div>
-        <div class="tabs" role="tablist">
-          {#each [{ id: "libraries", label: t("settings.users.tabLibraries") }, { id: "permissions", label: t("settings.users.tabPermissions") }, { id: "restrictions", label: t("settings.users.tabRestrictions") }] as x (x.id)}
-            <button role="tab" class:on={tab === x.id} aria-selected={tab === x.id} onclick={() => (tab = x.id as typeof tab)}>{x.label}</button>
-          {/each}
-        </div>
-
-        <div class="lines">
-          {#if tab === "libraries"}
+  <Accounts
+    {people}
+    bind:selected
+    bind:inviting
+    withBooks={nav.kavitaAdmin}
+    oninvite={startInvite}
+    subtitle={user ? [user.username, ...(user.pending ? [t("settings.users.pending")] : [])].join(" · ") : other?.gone ? t("books.access.gone") : undefined}
+    actions={user ? removal : undefined}
+  >
+    {#snippet detail()}
+      {#if user}
+        <section>
+          <h3>{t("settings.users.tabLibraries")}</h3>
+          <div class="tiles" role="group" aria-label={t("settings.users.librariesOf", { name: user.name })}>
             {#each user.libraries as lib (lib.id)}
-              <label class="line">
-                <span class="line-text"><Icon name={kindIcon(lib.kind)} size={16} /> {lib.title}</span>
-                <input type="checkbox" class="switch" checked={lib.shared} disabled={busy} onchange={() => toggleLibrary(user!, lib)} />
+              <label class="tile" class:on={lib.shared}>
+                <Icon name={kindIcon(lib.kind)} size={18} />
+                <span class="tile-text">{lib.title}</span>
+                <input type="checkbox" class="switch" checked={lib.shared} disabled={busy} onchange={(e) => ((e.currentTarget.checked = lib.shared), toggleLibrary(user!, lib))} />
               </label>
             {/each}
-          {:else if tab === "permissions"}
-            {#each [{ key: "allowSync", label: t("settings.users.allowSync"), hint: t("settings.users.allowSyncHint") }, { key: "allowSubtitleAdmin", label: t("settings.users.allowSubtitles"), hint: t("settings.users.allowSubtitlesHint") }, { key: "allowChannels", label: t("settings.users.allowChannels"), hint: "" }, { key: "allowCameraUpload", label: t("settings.users.allowCamera"), hint: "" }] as p (p.key)}
+          </div>
+        </section>
+        {#if nav.kavitaAdmin && (bookId(user) || !books.data)}<BookGrants {books} id={bookId(user)} name={user.name} />{/if}
+        <div class="cards">
+          <section>
+            <h3>{t("settings.users.tabPermissions")}</h3>
+            {#each PERMISSIONS as p (p.key)}
               <label class="line">
-                <span class="line-text">
-                  <strong>{p.label}</strong>
-                  {#if p.hint}<span class="muted small">{p.hint}</span>{/if}
-                </span>
-                <input
-                  type="checkbox"
-                  class="switch"
-                  checked={user[p.key as "allowSync"]}
-                  disabled={busy}
-                  onchange={(e) => setPermission(user!, p.key as "allowSync", e.currentTarget.checked)}
-                />
+                <span class="line-text">{p.label}{#if p.hint}<small>{p.hint}</small>{/if}</span>
+                <input type="checkbox" class="switch" checked={user[p.key]} disabled={busy} onchange={(e) => setPermission(user!, p.key, e.currentTarget.checked)} />
               </label>
             {/each}
-          {:else}
-            {#each [{ key: "filterMovies", label: t("settings.users.movies") }, { key: "filterTelevision", label: t("settings.users.shows") }, { key: "filterMusic", label: t("settings.users.music") }] as f (f.key)}
-              {@const value = user[f.key as "filterMovies"]}
+          </section>
+          <section>
+            <h3>{t("settings.users.tabRestrictions")}</h3>
+            {#each RESTRICTIONS as f (f.key)}
               <div class="line">
-                <span class="line-text">
-                  <strong>{f.label}</strong>
-                  <span class="muted small">{describe(value)}</span>
-                </span>
-                {#if value}
-                  <button class="btn" disabled={busy} onclick={() => setPermission(user!, f.key as "filterMovies", "")}>{t("settings.users.clear")}</button>
-                {/if}
+                <span class="line-text">{f.label}<small>{describe(user[f.key])}</small></span>
+                {#if user[f.key]}<button class="btn" disabled={busy} onclick={() => setPermission(user!, f.key, "")}>{t("settings.users.clear")}</button>{/if}
               </div>
             {/each}
             <p class="muted small note">{t("settings.users.restrictionsHint")}</p>
-          {/if}
+          </section>
         </div>
-
-        <div class="row remove">
-          <button class="btn" class:danger={confirmRemove} disabled={busy} onclick={() => remove(user!)}>
-            <Icon name="x" size={16} />
-            {confirmRemove ? t("settings.users.confirmRemove", { name: user.name }) : t("settings.users.remove")}
-          </button>
-        </div>
-      {:else}
-        <p class="muted">{t("settings.users.choose")}</p>
+      {:else if other}
+        <BookGrants {books} id={other.id} name={other.name} />
       {/if}
-    </div>
-  </div>
+    {/snippet}
+    {#snippet invitation()}
+      <label class="field">
+        {t("settings.users.who")}
+        <input bind:value={who} placeholder="ami@exemple.fr" autocomplete="off" spellcheck="false" />
+      </label>
+      <section>
+        <h3>{t("settings.users.tabLibraries")}</h3>
+        <div class="tiles">
+          {#each inviteLibs as lib (lib.id)}
+            <label class="tile" class:on={lib.shared}>
+              <Icon name={kindIcon(lib.kind)} size={18} />
+              <span class="tile-text">{lib.title}</span>
+              <input type="checkbox" class="switch" bind:checked={lib.shared} />
+            </label>
+          {/each}
+        </div>
+      </section>
+      <section>
+        <h3>{t("settings.users.tabPermissions")}</h3>
+        <label class="line">
+          <span class="line-text">{t("settings.users.allowSync")}<small>{t("settings.users.allowSyncHint")}</small></span>
+          <input type="checkbox" class="switch" bind:checked={inviteSync} />
+        </label>
+      </section>
+      <div class="row">
+        <button class="btn primary" disabled={busy || !who.trim()} onclick={sendInvite}>{t("settings.users.send")}</button>
+        <button class="btn" onclick={() => (inviting = false)}>{t("settings.users.cancel")}</button>
+      </div>
+    {/snippet}
+  </Accounts>
 {/if}
 
+{#snippet removal()}
+  <button class="btn" class:danger={confirmRemove} disabled={busy} onclick={() => remove(user!)}>
+    <Icon name="x" size={16} />
+    {confirmRemove ? t("settings.users.confirmRemove", { name: user!.name }) : t("settings.users.remove")}
+  </button>
+{/snippet}
+
 <style>
-  .users {
+  .field {
     display: grid;
-    grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-    gap: 18px;
-    align-items: start;
-  }
-
-  .list {
-    display: grid;
-    gap: 4px;
-  }
-
-  .list-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-
-  .user {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 10px;
-    border: none;
-    border-radius: 12px;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-  }
-
-  .user:hover {
-    background: #ffffff0a;
-  }
-
-  .user.on {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-  }
-
-  .who {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .who strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .avatar {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-
-  .avatar.ph {
-    background: var(--bg-hover);
-    color: var(--text-dim);
-    font-weight: 700;
-  }
-
-  .detail {
-    display: grid;
-    gap: 14px;
-    padding: 18px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: #ffffff05;
-  }
-
-  .head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .head .avatar {
-    width: 52px;
-    height: 52px;
-  }
-
-  .big {
-    font-size: 18px;
-  }
-
-  .tabs {
-    display: flex;
-    flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .tabs button {
-    padding: 6px 14px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: none;
-    color: var(--text-dim);
-    font: inherit;
-    font-weight: 600;
-  }
-
-  .tabs button.on {
-    border-color: transparent;
-    background: var(--accent);
-    color: var(--accent-text);
-  }
-
-  .lines {
-    display: grid;
-  }
-
-  .line {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 0;
-    border-top: 1px solid var(--border);
-    color: var(--text);
-    font-size: 14px;
-  }
-
-  .line:first-child {
-    border-top: none;
-  }
-
-  .line-text {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    min-width: 0;
-  }
-
-  .line-text strong {
-    width: 100%;
-  }
-
-  label {
-    display: grid;
-    gap: 4px;
+    max-width: 520px;
     color: var(--text-dim);
     font-size: 13px;
   }
@@ -442,11 +300,6 @@
     gap: 8px;
   }
 
-  .remove {
-    padding-top: 6px;
-    border-top: 1px solid var(--border);
-  }
-
   .btn.danger {
     border-color: transparent;
     background: var(--danger);
@@ -455,22 +308,5 @@
 
   .note {
     margin: 8px 0 0;
-  }
-
-  /* Téléphone : la liste, puis la fiche du compte choisi à sa place. */
-  :global(html.phone) .users {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  :global(html.phone) .users .detail {
-    display: none;
-  }
-
-  :global(html.phone) .users.detail-open .list {
-    display: none;
-  }
-
-  :global(html.phone) .users.detail-open .detail {
-    display: grid;
   }
 </style>

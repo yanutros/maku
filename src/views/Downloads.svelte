@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fold } from "../lib/fold";
   // Téléchargements de l'appareil (Android) : films, séries et musique, lisibles sans réseau.
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
@@ -25,7 +26,7 @@
   let { search = "" }: { search?: string } = $props();
 
   // Sans les accents ni les majuscules : « épisode » se trouve en tapant « EPISODE ».
-  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  const plain = (s: string) => fold(s).trim();
   const wanted = $derived(plain(search));
   const match = (...texts: (string | null | undefined)[]) => texts.some((x) => x && plain(x).includes(wanted));
 

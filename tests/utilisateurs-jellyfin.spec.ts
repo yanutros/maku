@@ -1,5 +1,5 @@
-// Admin › Utilisateurs d'un serveur Jellyfin ou Emby : chaque compte et son droit de télécharger pour la lecture
-// hors ligne, changé aussitôt sur le serveur.
+// Admin › Utilisateurs d'un serveur Jellyfin ou Emby : la fiche de chaque compte, ses bibliothèques, ses livres et
+// son droit de télécharger pour la lecture hors ligne, changés aussitôt sur le serveur.
 import { expect, type Page, test } from "@playwright/test";
 import { appareil, ouvrir } from "./outils";
 
@@ -19,25 +19,30 @@ async function utilisateurs(page: Page, info: Parameters<typeof ouvrir>[1], opti
 
 const changements = (page: Page) => page.evaluate(() => (window as unknown as { __jellyfinDownloads: unknown[] }).__jellyfinDownloads);
 
+/** Ouvre la fiche d'un compte (au téléphone, elle remplace la liste ; Retour y ramène). */
+async function fiche(page: Page, info: Parameters<typeof ouvrir>[1], nom: string) {
+  const retour = page.locator(".detail .head").getByRole("button", { name: "Retour" });
+  if (appareil(info) === "telephone" && (await retour.isVisible())) await retour.click();
+  await page.locator(".users .list").getByRole("button", { name: new RegExp(nom) }).click();
+  await expect(page.locator(".detail").getByRole("heading", { name: nom })).toBeVisible();
+}
+const telecharger = (page: Page) => page.getByRole("checkbox", { name: /Autoriser les téléchargements/ });
+
 test("Jellyfin : l'administrateur autorise ou non chaque compte à télécharger", async ({ page }, info) => {
   await utilisateurs(page, info);
   await expect(page.getByText("3 comptes")).toBeVisible();
-  // Le bandeau parle des comptes du serveur, pas des amis d'un partage Plex.
-  await expect(page.getByText("Les comptes du serveur, et leur droit de télécharger")).toBeVisible();
-  await expect(page.getByText("Les amis avec qui le serveur est partagé")).toHaveCount(0);
-  await expect(page.locator(".line", { hasText: "Inès" })).toContainText("désactivé");
-  await expect(page.locator(".line", { hasText: "Camille" })).toContainText("Administrateur");
+  await expect(page.locator(".user", { hasText: "Inès" })).toContainText("désactivé");
+  await expect(page.locator(".user", { hasText: "Camille" })).toContainText("Administrateur");
 
-  const leo = page.getByRole("checkbox", { name: "Autoriser les téléchargements : Léo" });
-  const camille = page.getByRole("checkbox", { name: "Autoriser les téléchargements : Camille" });
-  await expect(leo).not.toBeChecked();
-  await expect(camille).toBeChecked();
-
-  await leo.click();
-  await expect(leo).toBeChecked();
+  await fiche(page, info, "Léo");
+  await expect(telecharger(page)).not.toBeChecked();
+  await telecharger(page).click();
+  await expect(telecharger(page)).toBeChecked();
   await expect(page.getByText("Enregistré")).toBeVisible();
-  await camille.click();
-  await expect(camille).not.toBeChecked();
+  await fiche(page, info, "Camille");
+  await expect(telecharger(page)).toBeChecked();
+  await telecharger(page).click();
+  await expect(telecharger(page)).not.toBeChecked();
   expect(await changements(page)).toEqual([
     { userId: "u2", allowed: true },
     { userId: "u1", allowed: false },
@@ -47,24 +52,68 @@ test("Jellyfin : l'administrateur autorise ou non chaque compte à télécharger
   expect(await page.locator(".content").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test("Jellyfin : les bibliothèques d'un compte, une à une ou toutes", async ({ page }, info) => {
+  await utilisateurs(page, info);
+  await fiche(page, info, "Léo");
+  const biblis = page.getByRole("group", { name: "Bibliothèques de Léo" });
+  const toutes = biblis.getByRole("checkbox", { name: /Toutes les bibliothèques/ });
+  await expect(biblis.getByRole("checkbox", { name: "Films" })).toBeChecked();
+  await expect(biblis.getByRole("checkbox", { name: "Musique" })).not.toBeChecked();
+  await biblis.getByRole("checkbox", { name: "Films" }).click();
+  await expect(biblis.getByRole("checkbox", { name: "Films" })).not.toBeChecked();
+  await expect(page.locator(".user", { hasText: "Léo" })).toContainText("1 bibliothèque");
+  await expect(toutes).toBeEnabled();
+  await toutes.click();
+  await expect(biblis.getByRole("checkbox", { name: "Musique" })).toBeChecked();
+  // Tout était ouvert : en fermer une laisse les autres.
+  await expect(toutes).toBeEnabled();
+  await biblis.getByRole("checkbox", { name: "Musique" }).click();
+  await expect(toutes).not.toBeChecked();
+  await expect(biblis.getByRole("checkbox", { name: "Films" })).toBeChecked();
+  expect(await changements(page)).toEqual([
+    { userId: "u2", all: false, libraries: ["f2"] },
+    { userId: "u2", all: true, libraries: ["f1", "f2", "f3"] },
+    { userId: "u2", all: false, libraries: ["f1", "f2"] },
+  ]);
+  // Refusé : l'interrupteur et le résumé reviennent.
+  await page.evaluate(() => ((window as { __refuserDroits?: boolean }).__refuserDroits = true));
+  await biblis.getByRole("checkbox", { name: "Films" }).click();
+  await expect(page.getByText("Le serveur a refusé le changement")).toBeVisible();
+  await expect(biblis.getByRole("checkbox", { name: "Films" })).toBeChecked();
+});
+
+test("Jellyfin : les livres Kavita sont dans la fiche ; l'administrateur n'a rien à régler", async ({ page }, info) => {
+  await utilisateurs(page, info, "&kavitarelay");
+  await fiche(page, info, "Camille");
+  await expect(page.getByText("Lit avec le compte administrateur de Kavita")).toBeVisible();
+  await fiche(page, info, "Léo");
+  const livres = page.getByRole("group", { name: "Bibliothèques Kavita de Léo" });
+  // L'identifiant du relais (« jellyfin:U2 ») est retrouvé, un seul Léo dans la liste.
+  await expect(page.locator(".user", { hasText: "Léo" })).toHaveCount(1);
+  await livres.getByRole("checkbox", { name: /Romans/ }).click();
+  await expect(page.getByText("Compte Kavita : Léo")).toBeVisible();
+  const accords = await page.evaluate(() => (window as unknown as { __kavitaGrants: { id: string; libraries: number[] }[] }).__kavitaGrants.map((g) => [g.id, g.libraries]));
+  expect(accords).toContainEqual(["jellyfin:U2", [2]]);
+});
+
 test("Jellyfin : un changement refusé par le serveur remet l'interrupteur comme avant", async ({ page }, info) => {
   await utilisateurs(page, info, "&droits-hs");
-  const leo = page.getByRole("checkbox", { name: "Autoriser les téléchargements : Léo" });
-  await leo.click();
+  await fiche(page, info, "Léo");
+  await telecharger(page).click();
   await expect(page.getByText("Le serveur a refusé le changement")).toBeVisible();
-  await expect(leo).not.toBeChecked();
-  await expect(leo).toBeEnabled();
+  await expect(telecharger(page)).not.toBeChecked();
+  await expect(telecharger(page)).toBeEnabled();
 });
 
 test("Jellyfin : un refus après un changement accepté revient au dernier état enregistré", async ({ page }, info) => {
   await utilisateurs(page, info);
-  const leo = page.getByRole("checkbox", { name: "Autoriser les téléchargements : Léo" });
-  await leo.click();
+  await fiche(page, info, "Léo");
+  await telecharger(page).click();
   await expect(page.getByText("Enregistré")).toBeVisible();
   await page.evaluate(() => ((window as { __refuserDroits?: boolean }).__refuserDroits = true));
-  await leo.click();
+  await telecharger(page).click();
   await expect(page.getByText("Le serveur a refusé le changement")).toBeVisible();
-  await expect(leo).toBeChecked();
+  await expect(telecharger(page)).toBeChecked();
 });
 
 test("Plex : l'onglet Utilisateurs reste celui des partages Plex", async ({ page }, info) => {
@@ -78,5 +127,4 @@ test("Plex : l'onglet Utilisateurs reste celui des partages Plex", async ({ page
   await page.getByRole("tab", { name: "Utilisateurs" }).click();
   await expect(page.getByRole("button", { name: "Inviter" })).toBeVisible();
   await expect(page.getByText("tableau de bord du serveur")).toHaveCount(0);
-  await expect(page.getByText("Les amis avec qui le serveur est partagé")).toBeVisible();
 });

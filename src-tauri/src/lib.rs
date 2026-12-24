@@ -669,6 +669,8 @@ pub fn run() {
             plex_user_remove,
             plex_user_invite,
             jellyfin_users,
+            jellyfin_access_folders,
+            jellyfin_user_libraries,
             jellyfin_user_download,
             offline_allowed,
             offline_add,

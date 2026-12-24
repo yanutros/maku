@@ -200,7 +200,7 @@
       "administrator": "Beheerder",
       "member": "Gebruiker",
       "disabled": "uitgeschakeld",
-      "jellyfinHint": "De bibliotheken en andere rechten van elk account stel je in op het dashboard van de server.",
+      "jellyfinHint": "De overige rechten van elk account stel je in op het dashboard van de server.",
       "title": "Gebruikers",
       "count_one": "{{count}} account",
       "count_other": "{{count}} accounts",
@@ -233,9 +233,19 @@
       "restrictionsHint": "Beperkingen stel je in detail in via Plex Web; hier kun je ze bekijken en verwijderen.",
       "remove": "Toegang intrekken",
       "confirmRemove": "Bevestigen: toegang van {{name}} intrekken",
-      "choose": "Kies een account uit de lijst.",
       "saved": "Opgeslagen",
-      "needLibrary": "Er is minstens één bibliotheek nodig."
+      "needLibrary": "Er is minstens één bibliotheek nodig.",
+      "search": "Account zoeken",
+      "filterAll": "Alle",
+      "filterBooks": "Met boeken",
+      "filterPending": "Uitnodigingen",
+      "noMatch": "Geen account gevonden.",
+      "books": "Boeken (Kavita)",
+      "booksOwner": "Leest met het beheerdersaccount van Kavita, dat alles opent.",
+      "allLibrariesHint": "Ook toekomstige",
+      "librariesOf": "Bibliotheken van {{name}}",
+      "searchShort": "Zoeken",
+      "booksCount": "boeken: {{count}}"
     },
     "ratings": {
       "title": "Beoordelingen van films en series",
@@ -1451,8 +1461,6 @@
       "extras": "Trailers, extra's en online inhoud bij films.",
       "butler": "Nachtelijk serveronderhoud: back-ups, opschonen en analyses.",
       "dashboard": "Wat er nu speelt, bandbreedte, topgebruikers, geschiedenis en de meest afgespeelde titels.",
-      "users": "De vrienden met wie de server gedeeld wordt: hun bibliotheken, rechten en beperkingen.",
-      "jellyfinUsers": "De accounts van de server, en hun recht om te downloaden om offline te kijken.",
       "requests": "De verzoeken van alle gebruikers: goedkeuren, afwijzen, profiel of map vóór goedkeuring corrigeren, verwijderen.",
       "books": "De Kavita-bibliotheken (boeken, strips, manga) die voor iedereen openstaan. De eerste bibliotheek die je voor iemand opent, maakt een Kavita-account aan met een eigen leesvoortgang; alles sluiten trekt de toegang in, het account blijft.",
       "jellyfinDashboard": "Wat er nu wordt afgespeeld, de activiteit en meldingen van de server, zijn mappen en titels, en zijn onderhoud: vernieuwen, herstarten, afsluiten.",
@@ -1745,8 +1753,6 @@
     "spreadDouble": "Dubbel",
     "access": {
       "none": "Geen toegang",
-      "count_one": "{{count}} bibliotheek",
-      "count_other": "{{count}} bibliotheken",
       "gone": "staat niet meer op de server",
       "noUsers": "Geen andere gebruikers op deze server.",
       "saved": "Bibliotheken van {{name}} opgeslagen",
@@ -1754,7 +1760,8 @@
       "account": "Kavita-account: {{username}}",
       "noAccount": "Nog geen Kavita-account: het wordt aangemaakt bij de eerste geopende bibliotheek",
       "libraries": "Kavita-bibliotheken van {{name}}",
-      "keepsProgress": "Het Kavita-account en de voortgang blijven bewaard, mocht de persoon terugkomen."
+      "keepsProgress": "Het Kavita-account en de voortgang blijven bewaard, mocht de persoon terugkomen.",
+      "closeAll": "Alles sluiten"
     },
     "font": "Lettertype",
     "fontBook": "Dat van het boek",

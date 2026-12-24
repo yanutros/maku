@@ -265,8 +265,8 @@
         {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
       </button>
     {/if}
-    <!-- Kavita par Maku Server : qui lit quoi (propriétaire du serveur, quel qu'il soit). -->
-    {#if nav.kavitaAdmin && !device.tv}
+    <!-- Kavita par Maku Server : qui lit quoi se règle dans le Dashboard, avec les comptes ; à part seulement sans lui. -->
+    {#if nav.kavitaAdmin && !nav.admin && !nav.jellyfinAdmin && !device.tv}
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "books"}
               aria-current={nav.view.name === "admin" && nav.view.page === "books" ? "page" : undefined} onclick={() => open({ name: "admin", page: "books" })} title={t("admin.books")}>
         <Icon name="book" /> <span class="label">{t("admin.books")}</span>

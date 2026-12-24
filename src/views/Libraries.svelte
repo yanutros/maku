@@ -73,7 +73,7 @@
           <Icon name="chevronRight" size={18} />
         </button>
       {/if}
-      {#if nav.kavitaAdmin}
+      {#if nav.kavitaAdmin && !nav.admin && !nav.jellyfinAdmin}
         <button class="library" onclick={() => go({ name: "admin", page: "books" })}>
           <span class="icon"><Icon name="book" size={22} /></span>
           <span class="name">{t("admin.books")}</span>

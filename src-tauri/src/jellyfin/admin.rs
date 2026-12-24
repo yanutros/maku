@@ -9,7 +9,7 @@ use reqwest::{Method, StatusCode};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{iso_ms, str_of, JellyfinServer};
+use super::{iso_ms, plain_id, str_of, JellyfinServer};
 use crate::plex_admin::{LibraryAction, LibrarySettings, ServerFolder, ServerSession};
 
 /// Un dossier du serveur et la place sur le disque qui le porte (inconnue chez Emby et avant Jellyfin 10.11).
@@ -21,6 +21,43 @@ pub struct ServerPath {
     pub path: String,
     pub used_bytes: Option<u64>,
     pub free_bytes: Option<u64>,
+}
+
+/// Une bibliothèque dont l'accès se règle par compte.
+#[derive(Serialize, Debug, PartialEq, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AccessFolder {
+    /// Identifiant comparable (`plain_id`) à ceux de `ServerUser::libraries`.
+    pub id: String,
+    pub title: String,
+    /// Type de Jellyfin (« movies », « tvshows », « music »…) ; Emby ne le dit pas ici.
+    pub kind: Option<String>,
+    /// Tel que le serveur l'attend dans la politique du compte.
+    #[serde(skip)]
+    raw: String,
+}
+
+/// La politique d'un compte, ses bibliothèques changées, tout le reste gardé tel quel (comme le tableau de bord de
+/// Jellyfin). Une bibliothèque ouverte que le serveur ne liste pas (cachée) reste ouverte.
+fn with_libraries(policy: &Value, folders: &[AccessFolder], all: bool, ids: &[String]) -> Option<Value> {
+    let mut policy = policy.clone();
+    let p = policy.as_object_mut()?;
+    let mut enabled: Vec<Value> = Vec::new();
+    if !all {
+        enabled.extend(folders.iter().filter(|f| ids.contains(&f.id)).map(|f| Value::from(f.raw.clone())));
+        // Tout était ouvert : la liste d'alors ne servait pas, elle ne dit rien.
+        if p.get("EnableAllFolders").and_then(Value::as_bool) == Some(false) {
+            let old = p.get("EnabledFolders").and_then(Value::as_array).cloned().unwrap_or_default();
+            enabled.extend(old.into_iter().filter(|o| o.as_str().is_some_and(|o| !folders.iter().any(|f| f.id == plain_id(o)))));
+        }
+    }
+    p.insert("EnableAllFolders".into(), all.into());
+    p.insert("EnabledFolders".into(), enabled.into());
+    // Ancien réglage de Jellyfin, que son tableau de bord vide aussi.
+    if let Some(blocked) = p.get_mut("BlockedMediaFolders") {
+        *blocked = Value::Null;
+    }
+    Some(policy)
 }
 
 /// Nombre de titres de tout le serveur (`/Items/Counts`).
@@ -140,6 +177,39 @@ impl JellyfinServer {
                 Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
             }
         }
+    }
+
+    /// Bibliothèques dont l'accès se règle par compte. Emby a sa propre liste, avec le `Guid` que veut la politique
+    /// d'un compte (`Id` y est un simple numéro, qu'elle ignore) ; Jellyfin ne la connaît pas et répond 404.
+    pub async fn access_folders(&self) -> Result<Vec<AccessFolder>> {
+        let resp = self.send(Method::GET, "/Library/SelectableMediaFolders").send().await?;
+        let (list, key) = if resp.status() == StatusCode::NOT_FOUND {
+            (self.admin_call(Method::GET, "/Library/MediaFolders?IsHidden=false", None).await?["Items"].take(), "Id")
+        } else {
+            (resp.error_for_status()?.json::<Value>().await?, "Guid")
+        };
+        Ok(list
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|f| f["IsUserAccessConfigurable"].as_bool() != Some(false))
+            .filter_map(|f| {
+                let raw = str_of(&f[key])?;
+                Some(AccessFolder { id: plain_id(&raw), title: str_of(&f["Name"])?, kind: str_of(&f["CollectionType"]), raw })
+            })
+            .collect())
+    }
+
+    /// Ouvre à un compte toutes les bibliothèques, ou celles de `ids` seulement. Le serveur remplace toute la
+    /// politique du compte : elle est relue, seules ses bibliothèques changent.
+    pub async fn set_libraries(&self, user_id: &str, all: bool, ids: &[String]) -> Result<()> {
+        if user_id.is_empty() || !user_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            bail!(crate::i18n::tr("users.unknown"));
+        }
+        let folders = self.access_folders().await?;
+        let user = self.admin_call(Method::GET, &format!("/Users/{user_id}"), None).await?;
+        let policy = with_libraries(&user["Policy"], &folders, all, ids).ok_or_else(|| anyhow!(crate::i18n::tr("users.unknown")))?;
+        self.admin_call(Method::POST, &format!("/Users/{user_id}/Policy"), Some(&policy)).await.map(|_| ())
     }
 
     /// Le compte connecté administre-t-il le serveur ? (`Policy.IsAdministrator`.)
@@ -460,6 +530,60 @@ mod tests {
 
     /// Faux Jellyfin (ou Emby) : `routes` donne, pour le début d'une adresse, le statut et la réponse. Garde les
     /// demandes reçues avec leur corps.
+    /// Politique envoyée au serveur pour `u2`, et adresses lues.
+    async fn access(emby: bool, policy: Value, all: bool, ids: &[&str]) -> (Value, Vec<String>) {
+        let mut routes = vec![
+            ("/Users/u2/Policy", 204, Value::Null),
+            ("/Users/u2", 200, serde_json::json!({ "Policy": policy })),
+            ("/Library/MediaFolders", 200, serde_json::json!({ "Items": [
+                { "Id": "aa11", "Name": "Films", "CollectionType": "movies" }, { "Id": "bb22", "Name": "Séries" } ] })),
+        ];
+        if emby {
+            routes.push(("/Library/SelectableMediaFolders", 200, serde_json::json!([
+                { "Id": "3", "Guid": "AA-11", "Name": "Films" }, { "Id": "4", "Guid": "BB-22", "Name": "Séries" },
+                { "Id": "5", "Guid": "CC-33", "Name": "Fixe", "IsUserAccessConfigurable": false } ])));
+        }
+        let (server, seen) = fake(routes).await;
+        let ids: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+        server.set_libraries("u2", all, &ids).await.unwrap();
+        let seen = seen.lock().unwrap();
+        let sent = seen.iter().find(|(l, _)| l == "POST /Users/u2/Policy").unwrap();
+        (serde_json::from_str(&sent.1).unwrap(), seen.iter().map(|(l, _)| l.clone()).collect())
+    }
+
+    #[tokio::test]
+    async fn bibliotheques_d_un_compte() {
+        // Jellyfin : tout était ouvert, une seule reste. Le reste de la politique est renvoyé tel quel, la liste
+        // d'avant (sans effet alors) est oubliée.
+        let before = serde_json::json!({ "EnableAllFolders": true, "EnabledFolders": ["vieux"], "BlockedMediaFolders": ["x"], "MaxParentalRating": 12 });
+        let (sent, _) = access(false, before, false, &["aa11", "inconnue"]).await;
+        assert_eq!(sent, serde_json::json!({ "EnableAllFolders": false, "EnabledFolders": ["aa11"], "BlockedMediaFolders": null, "MaxParentalRating": 12 }));
+        // Une bibliothèque ouverte mais cachée le reste ; « Séries » se ferme.
+        let before = serde_json::json!({ "EnableAllFolders": false, "EnabledFolders": ["bb22", "cachee"] });
+        let (sent, _) = access(false, before, false, &["aa11"]).await;
+        assert_eq!(sent["EnabledFolders"], serde_json::json!(["aa11", "cachee"]));
+        // Toutes, y compris les prochaines.
+        let (sent, _) = access(false, serde_json::json!({ "EnableAllFolders": false, "EnabledFolders": ["bb22"] }), true, &[]).await;
+        assert_eq!(sent, serde_json::json!({ "EnableAllFolders": true, "EnabledFolders": [] }));
+        // Emby : le Guid, tel qu'il l'écrit, jamais le numéro.
+        let before = serde_json::json!({ "EnableAllFolders": true, "EnabledFolders": [], "ExcludedSubFolders": ["s"] });
+        let (sent, seen) = access(true, before, false, &["bb22", "cc33"]).await;
+        assert_eq!(sent, serde_json::json!({ "EnableAllFolders": false, "EnabledFolders": ["BB-22"], "ExcludedSubFolders": ["s"] }));
+        assert!(!seen.iter().any(|l| l.contains("/Library/MediaFolders")));
+    }
+
+    #[tokio::test]
+    async fn bibliotheques_d_un_compte_refus() {
+        // Liste d'Emby en panne : rien n'est écrit, surtout pas des numéros lus ailleurs.
+        let (server, seen) = fake(vec![("/Library/SelectableMediaFolders", 500, Value::Null), ("/", 200, serde_json::json!({ "Items": [], "Policy": {} }))]).await;
+        assert!(server.set_libraries("u2", false, &[]).await.is_err());
+        assert!(server.set_libraries("../x", false, &[]).await.is_err());
+        // Compte sans politique lisible : rien non plus.
+        let (muet, vu) = fake(vec![("/Library/MediaFolders", 200, serde_json::json!({ "Items": [] })), ("/Users/u2", 200, serde_json::json!({}))]).await;
+        assert!(muet.set_libraries("u2", true, &[]).await.is_err());
+        assert!(!seen.lock().unwrap().iter().chain(vu.lock().unwrap().iter()).any(|(l, _)| l.starts_with("POST")));
+    }
+
     async fn fake(routes: Vec<(&'static str, u16, Value)>) -> (JellyfinServer, Seen) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -12,7 +12,7 @@
   import ServerPrefs from "../components/ServerPrefs.svelte";
   import SeerrRequests from "../components/SeerrRequests.svelte";
   import SeerrIssues from "../components/SeerrIssues.svelte";
-  import BookAccess from "../components/BookAccess.svelte";
+  import BookUsers from "../components/BookUsers.svelte";
   import type { RequestFilter } from "../lib/api";
   import { inTopbar } from "../lib/topbar.svelte";
 
@@ -102,7 +102,7 @@
   }
 </script>
 
-<div class="page">
+<div class="page" class:fill={(page === "dashboard" && tab === "users") || page === "books"}>
   <!-- Pas de barre vide pour une page sans sections (Livres). -->
   {#if tabs.length}
     <div class="tabs admin-tabs" role="tablist" use:inTopbar>
@@ -137,29 +137,38 @@
           <p>{t("admin.banner.books")}</p>
         </div>
       </header>
-      <BookAccess />
+      <BookUsers />
     {/if}
   {:else if page === "dashboard" && nav.jellyfinAdmin}
     <!-- Jellyfin et Emby : tableau de bord du serveur, ses comptes et ses tâches planifiées. -->
-    <header class="banner">
-      <span class="banner-icon"><Icon name={tab === "users" ? "user" : tab === "tasks" ? "clock" : "stats"} size={30} /></span>
-      <div class="banner-text">
-        <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
-        <p>{t(tab === "users" ? "admin.banner.jellyfinUsers" : tab === "tasks" ? "admin.banner.tasks" : "admin.banner.jellyfinDashboard")}</p>
-      </div>
-    </header>
-    {#if tab === "users"}<JellyfinUsers />{:else if tab === "tasks"}<JellyfinTasks />{:else}<ServerDashboard />{/if}
+    {#if tab === "users"}
+      <!-- Sans bandeau : toute la hauteur est pour la liste et la fiche. -->
+      <JellyfinUsers />
+    {:else}
+      <header class="banner">
+        <span class="banner-icon"><Icon name={tab === "tasks" ? "clock" : "stats"} size={30} /></span>
+        <div class="banner-text">
+          <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
+          <p>{t(tab === "tasks" ? "admin.banner.tasks" : "admin.banner.jellyfinDashboard")}</p>
+        </div>
+      </header>
+      {#if tab === "tasks"}<JellyfinTasks />{:else}<ServerDashboard />{/if}
+    {/if}
   {:else if !nav.admin}
     <p class="muted">{t("settings.menu.locked")}</p>
   {:else if page === "dashboard"}
-    <header class="banner">
-      <span class="banner-icon"><Icon name={tab === "users" ? "user" : "stats"} size={30} /></span>
-      <div class="banner-text">
-        <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
-        <p>{t(tab !== "users" ? "admin.banner.dashboard" : "admin.banner.users")}</p>
-      </div>
-    </header>
-    {#if tab !== "users"}<ServerDashboard />{:else}<ServerUsers />{/if}
+    {#if tab === "users"}
+      <ServerUsers />
+    {:else}
+      <header class="banner">
+        <span class="banner-icon"><Icon name="stats" size={30} /></span>
+        <div class="banner-text">
+          <h2>{tabs.find((x) => x.id === tab)?.label ?? ""}</h2>
+          <p>{t("admin.banner.dashboard")}</p>
+        </div>
+      </header>
+      <ServerDashboard />
+    {/if}
   {:else if prefsError}
     <ErrorCard message={prefsError} onretry={loadPrefs} />
   {:else if !prefs}
@@ -182,6 +191,30 @@
 </div>
 
 <style>
+  /* Comptes : la page tient dans la fenêtre, la liste et la fiche défilent chacune de leur côté. Une fenêtre trop basse
+     défile en entier. */
+  .page.fill {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 600px;
+    padding-bottom: 20px;
+  }
+
+  .page.fill .banner {
+    flex: none;
+    margin-bottom: 18px;
+    padding: 18px 24px;
+  }
+
+  :global(html.phone) .page.fill {
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding-bottom: 28px;
+  }
+
   /* La barre de sections des bibliothèques (Recommandé, Bibliothèque, Collections…). */
   .tabs {
     display: flex;

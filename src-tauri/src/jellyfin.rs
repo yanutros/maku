@@ -425,6 +425,15 @@ pub struct ServerUser {
     pub admin: bool,
     pub disabled: bool,
     pub can_download: bool,
+    /// Toutes les bibliothèques, y compris celles ajoutées plus tard (`EnableAllFolders`).
+    pub all_libraries: bool,
+    /// Bibliothèques ouvertes une à une, comme `AccessFolder::id` (voir `jellyfin/admin.rs`).
+    pub libraries: Vec<String>,
+}
+
+/// Identifiant comparable : Jellyfin et Emby l'écrivent avec ou sans tirets, en majuscules ou non.
+fn plain_id(id: &str) -> String {
+    id.replace('-', "").to_lowercase()
 }
 
 fn server_user(u: &Value, base: &str) -> ServerUser {
@@ -436,6 +445,8 @@ fn server_user(u: &Value, base: &str) -> ServerUser {
         admin: policy["IsAdministrator"].as_bool().unwrap_or(false),
         disabled: policy["IsDisabled"].as_bool().unwrap_or(false),
         can_download: policy["EnableContentDownloading"].as_bool().unwrap_or(false),
+        all_libraries: policy["EnableAllFolders"].as_bool().unwrap_or(false),
+        libraries: policy["EnabledFolders"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(plain_id)).collect(),
         id,
     }
 }
@@ -1692,7 +1703,8 @@ mod tests {
     #[test]
     fn utilisateurs_et_droit_de_telecharger() {
         let u = serde_json::json!({ "Id": "abc123", "Name": "Invité", "PrimaryImageTag": "t1",
-            "Policy": { "IsAdministrator": false, "IsDisabled": true, "EnableContentDownloading": true } });
+            "Policy": { "IsAdministrator": false, "IsDisabled": true, "EnableContentDownloading": true,
+                "EnableAllFolders": false, "EnabledFolders": ["0A1B-2C"] } });
         assert_eq!(
             server_user(&u, "http://serveur"),
             ServerUser {
@@ -1702,6 +1714,8 @@ mod tests {
                 admin: false,
                 disabled: true,
                 can_download: true,
+                all_libraries: false,
+                libraries: vec!["0a1b2c".into()],
             }
         );
         // Sans politique connue : ni administrateur, ni droit de télécharger.

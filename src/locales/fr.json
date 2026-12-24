@@ -200,7 +200,7 @@
       "administrator": "Administrateur",
       "member": "Utilisateur",
       "disabled": "désactivé",
-      "jellyfinHint": "Les bibliothèques et les autres droits de chaque compte se règlent dans le tableau de bord du serveur.",
+      "jellyfinHint": "Les autres droits de chaque compte se règlent dans le tableau de bord du serveur.",
       "title": "Utilisateurs",
       "count_one": "{{count}} compte",
       "count_other": "{{count}} comptes",
@@ -233,9 +233,19 @@
       "restrictionsHint": "Les restrictions se règlent en détail dans Plex Web ; ici, on peut les voir et les retirer.",
       "remove": "Retirer l'accès",
       "confirmRemove": "Confirmer : retirer l'accès de {{name}}",
-      "choose": "Choisis un compte dans la liste.",
       "saved": "Enregistré",
-      "needLibrary": "Il faut au moins une bibliothèque."
+      "needLibrary": "Il faut au moins une bibliothèque.",
+      "search": "Chercher un compte",
+      "filterAll": "Tous",
+      "filterBooks": "Avec livres",
+      "filterPending": "Invitations",
+      "noMatch": "Aucun compte ne correspond.",
+      "books": "Livres (Kavita)",
+      "booksOwner": "Lit avec le compte administrateur de Kavita, qui ouvre tout.",
+      "allLibrariesHint": "Y compris les prochaines",
+      "librariesOf": "Bibliothèques de {{name}}",
+      "searchShort": "Chercher",
+      "booksCount": "livres : {{count}}"
     },
     "ratings": {
       "title": "Notes des films et séries",
@@ -1451,8 +1461,6 @@
       "extras": "Les bandes-annonces, bonus et contenus en ligne proposés avec les films.",
       "butler": "L'entretien nocturne du serveur : sauvegardes, nettoyage et analyses.",
       "dashboard": "Ce qui se lit en ce moment, le débit, les plus gros consommateurs, l'historique et les titres les plus lus.",
-      "users": "Les amis avec qui le serveur est partagé : leurs bibliothèques, leurs droits et leurs restrictions.",
-      "jellyfinUsers": "Les comptes du serveur, et leur droit de télécharger pour regarder sans réseau.",
       "requests": "Les demandes de tous les utilisateurs : les valider, les refuser, corriger leur profil ou leur dossier avant validation, les supprimer.",
       "books": "Les bibliothèques Kavita (livres, BD, mangas) ouvertes à chacun. La première bibliothèque ouverte à quelqu'un lui crée un compte Kavita, avec sa propre progression ; tout fermer lui retire l'accès, en gardant son compte.",
       "jellyfinDashboard": "Ce qui se lit en ce moment, l'activité et les alertes du serveur, ses dossiers et ses titres, et son entretien : actualiser, redémarrer, éteindre.",
@@ -1745,8 +1753,6 @@
     "spreadDouble": "Double",
     "access": {
       "none": "Aucun accès",
-      "count_one": "{{count}} bibliothèque",
-      "count_other": "{{count}} bibliothèques",
       "gone": "n'est plus sur le serveur",
       "noUsers": "Aucun autre utilisateur sur ce serveur.",
       "saved": "Bibliothèques de {{name}} enregistrées",
@@ -1754,7 +1760,8 @@
       "account": "Compte Kavita : {{username}}",
       "noAccount": "Pas encore de compte Kavita : il sera créé à la première bibliothèque ouverte",
       "libraries": "Bibliothèques Kavita de {{name}}",
-      "keepsProgress": "Son compte Kavita et sa progression restent, s'il revient."
+      "keepsProgress": "Son compte Kavita et sa progression restent, s'il revient.",
+      "closeAll": "Tout fermer"
     },
     "font": "Police",
     "fontBook": "Celle du livre",

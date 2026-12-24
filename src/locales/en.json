@@ -200,7 +200,7 @@
       "administrator": "Administrator",
       "member": "User",
       "disabled": "disabled",
-      "jellyfinHint": "Each account's libraries and other permissions are set in the server's dashboard.",
+      "jellyfinHint": "Each account's other rights are set in the server's own dashboard.",
       "title": "Users",
       "count_one": "{{count}} account",
       "count_other": "{{count}} accounts",
@@ -233,9 +233,19 @@
       "restrictionsHint": "Restrictions are set in detail in Plex Web; here you can view and remove them.",
       "remove": "Remove access",
       "confirmRemove": "Confirm: remove {{name}}'s access",
-      "choose": "Pick an account from the list.",
       "saved": "Saved",
-      "needLibrary": "At least one library is required."
+      "needLibrary": "At least one library is required.",
+      "search": "Find an account",
+      "filterAll": "All",
+      "filterBooks": "With books",
+      "filterPending": "Invitations",
+      "noMatch": "No matching account.",
+      "books": "Books (Kavita)",
+      "booksOwner": "Reads with Kavita's administrator account, which opens everything.",
+      "allLibrariesHint": "Including future ones",
+      "librariesOf": "{{name}}'s libraries",
+      "searchShort": "Search",
+      "booksCount": "books: {{count}}"
     },
     "ratings": {
       "title": "Movie and show ratings",
@@ -1451,8 +1461,6 @@
       "extras": "Trailers, extras and online content offered with movies.",
       "butler": "Nightly server maintenance: backups, cleanup and analysis.",
       "dashboard": "What's playing right now, bandwidth, top users, history and the most played titles.",
-      "users": "The friends the server is shared with: their libraries, permissions and restrictions.",
-      "jellyfinUsers": "The server's accounts, and their right to download for watching offline.",
       "requests": "Everyone's requests: approve them, decline them, fix their profile or folder before approval, delete them.",
       "books": "The Kavita libraries (books, comics, manga) open to each user. The first library opened to someone creates a Kavita account for them, with their own progress; closing them all removes access but keeps the account.",
       "jellyfinDashboard": "What's playing right now, the server's activity and alerts, its folders and titles, and its upkeep: refresh, restart, shut down.",
@@ -1745,8 +1753,6 @@
     "spreadDouble": "Double",
     "access": {
       "none": "No access",
-      "count_one": "{{count}} library",
-      "count_other": "{{count}} libraries",
       "gone": "is no longer on the server",
       "noUsers": "No other user on this server.",
       "saved": "{{name}}'s libraries saved",
@@ -1754,7 +1760,8 @@
       "account": "Kavita account: {{username}}",
       "noAccount": "No Kavita account yet: it will be created with the first library opened",
       "libraries": "{{name}}'s Kavita libraries",
-      "keepsProgress": "Their Kavita account and progress stay, should they come back."
+      "keepsProgress": "Their Kavita account and progress stay, should they come back.",
+      "closeAll": "Close all"
     },
     "font": "Font",
     "fontBook": "The book's own",

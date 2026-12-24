@@ -112,9 +112,8 @@ compte Kavita**, avec sa propre progression de lecture, et l'administrateur choi
 
 1. Dans Kavita, connecté avec le compte administrateur : **Paramètres → Clés d'authentification**, créez une clé.
 2. Donnez au relais `KAVITA_URL`, cette clé (`KAVITA_KEY`) et un volume pour `/data`, puis redémarrez-le.
-3. Dans Maku, le propriétaire du serveur (Plex, Jellyfin ou Emby) trouve **Livres** dans la catégorie Admin, mis en
-   page comme Dashboard → Utilisateurs : la liste des utilisateurs du serveur, puis, pour chacun, un interrupteur par
-   bibliothèque Kavita.
+3. Dans Maku, le propriétaire du serveur (Plex, Jellyfin ou Emby) ouvre **Dashboard → Utilisateurs**, dans la
+   catégorie Admin : la fiche de chaque compte a un interrupteur par bibliothèque Kavita.
    - La première bibliothèque ouverte crée le compte Kavita de l'utilisateur (un nom tiré du sien, un mot de passe tiré
      au hasard que personne n'a besoin de connaître, une clé d'API pour Maku).
    - **Retirer l'accès** (ou tout fermer) lui retire ses bibliothèques ; son compte et sa progression restent, s'il

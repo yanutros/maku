@@ -874,6 +874,11 @@ const kavitaGrants: { id: string; name: string; username: string; libraries: num
   { id: "plex:900", name: "Ancien ami", username: "Ancien-ami.900", libraries: [1] },
 ];
 (window as unknown as { __kavitaGrants: unknown }).__kavitaGrants = kavitaGrants;
+/** Jellyfin et Emby : le relais donne leurs utilisateurs, sauf l'administrateur ; Maku a déjà ceux de Plex. */
+const relayMembers = () => {
+  const q = new URLSearchParams(location.search);
+  return q.has("plugin") || q.has("emby") ? jellyfinUsers.filter((u) => !u.admin).map((u) => ({ id: `jellyfin:${u.id.toUpperCase()}`, name: u.name })) : null;
+};
 /** `&kavitamain&kavitarelay` : un Kavita saisi à la main, puis le relais du serveur qui en propose un (il le remplace). */
 let relayTaken = false;
 /** Kavita connecté depuis Réglages › Services pendant la démo. */
@@ -890,9 +895,9 @@ const DEMO_BLOCKED = "https://serveur-demo.invalid:32400";
 
 /** Comptes d'un serveur Jellyfin de démonstration, et les droits de télécharger changés (les tests les relisent). */
 const jellyfinUsers = [
-  { id: "u1", name: "Camille", thumb: null, admin: true, disabled: false, canDownload: true },
-  { id: "u2", name: "Léo", thumb: null, admin: false, disabled: false, canDownload: false },
-  { id: "u3", name: "Inès", thumb: null, admin: false, disabled: true, canDownload: false },
+  { id: "u1", name: "Camille", thumb: null, admin: true, disabled: false, canDownload: true, allLibraries: true, libraries: [] as string[] },
+  { id: "u2", name: "Léo", thumb: null, admin: false, disabled: false, canDownload: false, allLibraries: false, libraries: ["f1", "f2"] },
+  { id: "u3", name: "Inès", thumb: null, admin: false, disabled: true, canDownload: false, allLibraries: false, libraries: [] },
 ];
 const jellyfinDownloadChanges: Record<string, unknown>[] = [];
 (window as unknown as { __jellyfinDownloads: unknown }).__jellyfinDownloads = jellyfinDownloadChanges;
@@ -1075,7 +1080,13 @@ function handle(cmd: string, a: Args): unknown {
       return SECTIONS.map((x, i) => ({ id: i + 1, key: x.key, title: x.title, kind: x.kind, shared: true }));
     // Admin › Utilisateurs d'un serveur Jellyfin (`&plugin&admin`) ; `&droits-hs` (ou `__refuserDroits`) : le serveur refuse le changement.
     case "jellyfin_users":
-      return jellyfinUsers;
+      return jellyfinUsers.map((u) => ({ ...u }));
+    case "jellyfin_access_folders":
+      return SECTIONS.map((x, i) => ({ id: `f${i + 1}`, title: x.title, kind: ({ movie: "movies", show: "tvshows", artist: "music" } as Record<string, string>)[x.kind] ?? null }));
+    case "jellyfin_user_libraries":
+      if ((window as { __refuserDroits?: boolean }).__refuserDroits) throw new Error("Le serveur a refusé le changement");
+      jellyfinDownloadChanges.push({ userId: a.userId, all: a.all, libraries: a.libraryIds });
+      return null;
     // Tableau de bord d'un serveur Jellyfin ou Emby (administrateur).
     case "jellyfin_server_overview": {
       const emby = new URLSearchParams(location.search).has("emby");
@@ -1630,7 +1641,7 @@ function handle(cmd: string, a: Args): unknown {
       return { admin: true, changed };
     }
     case "kavita_admin":
-      return { libraries: kavitaLibraries.map((l) => ({ id: l.id, name: l.name, type: l.kind === "manga" ? 0 : 2 })), users: kavitaGrants, members: null };
+      return { libraries: kavitaLibraries.map((l) => ({ id: l.id, name: l.name, type: l.kind === "manga" ? 0 : 2 })), users: kavitaGrants.map((g) => ({ ...g })), members: relayMembers() };
     case "kavita_admin_set": {
       const libraries = [...(a.libraries as number[])].sort((x, y) => x - y);
       let grant = kavitaGrants.find((g) => g.id === a.id);
