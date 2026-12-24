@@ -58,7 +58,7 @@
       "seerrIntroJellyfin": "Anfragen laufen in deinem Namen über dein Jellyfin-Konto (oder deine Seerr-E-Mail, wenn Seerr mit Plex verbunden ist). Das Passwort wird nur einmal verwendet: Nur die Sitzung wird gespeichert.",
       "connectWithJellyfin": "Mit Jellyfin anmelden",
       "relayTitle": "Lokaler Maku Server erkannt",
-      "relayFound": "Maku Server gefunden unter {{url}}: Seerr und Tracearr laufen über ihn, ohne im Internet erreichbar zu sein.",
+      "relayFound": "Maku Server gefunden: Seerr und Tracearr laufen über ihn, ohne im Internet erreichbar zu sein.",
       "pluginTitle": "Maku-Plugin erkannt",
       "pluginFound": "Das Maku-Plugin deines Jellyfin-Servers leitet Seerr und Tracearr weiter, ohne sie im Internet freizugeben.",
       "seerrIntroPlugin": "Über das Maku-Plugin deines Jellyfin-Servers: Anfragen laufen über dein Seerr-Konto, ohne Passworteingabe.",

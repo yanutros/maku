@@ -3,6 +3,7 @@
   import ErrorCard from "../../components/ErrorCard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import QrCode from "../../components/QrCode.svelte";
+  import ActionButton from "./ActionButton.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
   import { lyricsPrefs, setLyricsEnabled } from "../../lib/lyrics.svelte";
@@ -90,7 +91,6 @@
   }
 </script>
 
-<h1 class="title">{t("settings.menu.player")}</h1>
 <section class="card list">
   {#if passthroughAvailable}
     <!-- Android : son envoyé tel quel à l'ampli, ou décodé sur l'appareil. -->
@@ -120,7 +120,7 @@
       </div>
       <div class="row grow-row">
         <input class="grow" bind:value={mpvPath} placeholder="C:\Program Files\mpv\mpv.exe" />
-        <button class="btn" onclick={saveMpv}>{t("settings.player.save")}</button>
+        <ActionButton icon="check" label={t("settings.player.save")} onclick={saveMpv} />
       </div>
     </div>
   {/if}
@@ -177,8 +177,8 @@
         <strong>{t("settings.player.diag")}</strong>
         <span class="muted small">{t("settings.player.diagHint")}</span>
       </div>
-      <div class="row">
-        {#if !device.tv}<button class="btn" onclick={diagShare}>{t("settings.player.diagShare")}</button>{/if}
+      <div class="row icons">
+        {#if !device.tv}<ActionButton icon="share" label={t("settings.player.diagShare")} onclick={diagShare} />{/if}
         {#if !device.phone}<QrButton open={qr === "diag"} onclick={() => toggleQr("diag")} />{/if}
       </div>
     </div>

@@ -23,7 +23,8 @@ test("désactivé tant qu'on ne l'a pas demandé, puis activé depuis le compte"
   expect(await demandes(page, "unified_set")).toEqual([{ enabled: true }]);
   // Le choix entre Plex et Jellyfin n'a plus de sens ici ; le serveur du compte devient le « principal ».
   await expect(page.getByText("Serveurs de médias")).toHaveCount(0);
-  await expect(page.locator(".chip", { hasText: "Serveur principal :" })).toBeVisible();
+  // Au téléphone, une icône et son nom : le libellé prendrait la place des boutons.
+  await expect(page.locator(".chip")).toHaveText(appareil(info) === "telephone" ? "Maison" : "Serveur principal : Maison");
 
   await carte(page).locator(".top .switch").click();
   await expect(serveurs(page)).toHaveCount(0);
@@ -156,7 +157,10 @@ test("l'accueil a son ordre par défaut, et garde celui qu'on choisit sans touch
   await page.waitForLoadState("networkidle");
   expect((await reglages())[4]).toBe("- Ajouts récents · Musique");
   // « Rétablir l'accueil » revient à l'ordre du mode unifié.
-  await page.getByRole("button", { name: "Rétablir l'accueil" }).click();
+  const retablir = page.getByRole("button", { name: "Rétablir l'accueil" });
+  await retablir.click();
+  // Au téléphone, c'est une icône : un second toucher confirme.
+  if (appareil(info) === "telephone") await retablir.click();
   expect(await reglages()).toEqual(defaut);
 });
 

@@ -35,6 +35,9 @@
     saveHome(next);
   }
 
+
+  /** `reset` : le bouton de remise à zéro, sous la liste (au téléphone, il est à côté du titre). */
+  let { reset = true }: { reset?: boolean } = $props();
 </script>
 
 <div class="rows">
@@ -54,7 +57,7 @@
     </div>
   {/each}
 </div>
-<div><button class="btn" onclick={resetHome}>{t("settings.interface.resetHome")}</button></div>
+{#if reset}<div><button class="btn" onclick={resetHome}>{t("settings.interface.resetHome")}</button></div>{/if}
 
 <style>
   .rows {

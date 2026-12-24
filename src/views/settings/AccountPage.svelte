@@ -7,6 +7,7 @@
   import QrCode from "../../components/QrCode.svelte";
   import KofiLogo from "../../components/KofiLogo.svelte";
   import Icon from "../../components/Icon.svelte";
+  import ActionButton from "./ActionButton.svelte";
   import QrButton from "./QrButton.svelte";
   import UnifiedSettings from "./UnifiedSettings.svelte";
   import { revealQr } from "./qr";
@@ -106,7 +107,6 @@
   });
 </script>
 
-<h1 class="title">{t("settings.menu.account")}</h1>
 <!-- En-tête du profil, aux couleurs du thème : photo, nom, badges, et le serveur en cours. -->
 <section class="card hero">
   <div class="hero-row">
@@ -121,12 +121,13 @@
     </div>
   </div>
   <div class="hero-actions">
-    <span class="chip"><Icon name="server" size={16} /> {t(session.unified ? "settings.unified.mainServer" : "settings.account.server")} <strong>{session.serverName}</strong></span>
+    <!-- Téléphone : tout sur une ligne ; l'icône dit que c'est le serveur. -->
+    <span class="chip"><Icon name="server" size={16} /> {#if !device.phone}{t(session.unified ? "settings.unified.mainServer" : "settings.account.server")}{/if} <strong>{session.serverName}</strong></span>
     {#if device.phone && homeUsers.length > 1}
-      <button class="btn" onclick={() => (nav.profiles = true)}><Icon name="user" size={16} /> {t("sidebar.switchUser")}</button>
+      <ActionButton icon="user" label={t("sidebar.switchUser")} onclick={() => (nav.profiles = true)} />
     {/if}
-    <button class="btn" onclick={changeServer}>{t("settings.account.changeServer")}</button>
-    <button class="btn" onclick={logout}><Icon name="logout" size={16} /> {t("settings.account.logout")}</button>
+    <ActionButton icon="repeat" label={t("settings.account.changeServer")} confirm onclick={changeServer} />
+    <ActionButton icon="logout" iconed label={t("settings.account.logout")} confirm onclick={logout} />
   </div>
   {@render tabs?.()}
 </section>
@@ -164,17 +165,11 @@
   <UnifiedSettings {session} {onChange} />
   <div class="line">
     <div class="line-text"><strong>{t("settings.account.version", { version })}</strong></div>
-    <div class="row">
+    <div class="row icons">
       {#if !session.store}
-        <button class="btn" disabled={update.checking} onclick={checkUpdates}>
-          <Icon name="restart" size={16} />
-          {update.checking ? t("settings.account.checking") : t("settings.account.checkUpdates")}
-        </button>
+        <ActionButton icon="restart" iconed busy={update.checking} label={update.checking ? t("settings.account.checking") : t("settings.account.checkUpdates")} onclick={checkUpdates} />
       {/if}
-      <button class="btn" disabled={update.checking} onclick={openNotes}>
-        <Icon name="library" size={16} />
-        {t("settings.account.releaseNotes")}
-      </button>
+      <ActionButton icon="library" iconed disabled={update.checking} label={t("settings.account.releaseNotes")} onclick={openNotes} />
     </div>
   </div>
   <!-- Ko-fi : pas dans les versions des magasins, dont les règles interdisent les dons par un lien externe.
@@ -188,7 +183,7 @@
       {#if device.tv}
         <QrButton open={qr === "kofi"} onclick={() => toggleQr("kofi")} />
       {:else}
-        <button class="btn kofi-btn" onclick={() => invoke("open_url", { url: KOFI }).catch((e) => toast(errorText(e), true))}>{t("settings.account.supportButton")}</button>
+        <ActionButton icon="heart" filled class="kofi-btn" label={t("settings.account.supportButton")} onclick={() => invoke("open_url", { url: KOFI }).catch((e) => toast(errorText(e), true))} />
       {/if}
     </div>
     {#if qr === "kofi"}

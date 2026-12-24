@@ -3,6 +3,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
+  import { device } from "../../lib/device";
+  import ActionButton from "./ActionButton.svelte";
   import Icon from "../../components/Icon.svelte";
   import { api, errorText, type Session, type UnifiedServer, type UnifiedStatus } from "../../lib/api";
   import { scopeChanged, toast } from "../../lib/nav.svelte";
@@ -104,10 +106,8 @@
     <div class="unified">
       <div class="head">
         <span class="muted small">{t("settings.unified.orderHint")}</span>
-        <button class="btn" disabled={checking} onclick={check}>
-          <Icon name="restart" size={16} />
-          {checking ? t("settings.unified.checking") : t("settings.unified.check")}
-        </button>
+        <ActionButton icon="restart" iconed busy={checking} label={checking ? t("settings.unified.checking") : t("settings.unified.check")} onclick={check} />
+        {#if device.phone && !adding}<ActionButton icon="plus" label={t("settings.unified.add")} onclick={() => (adding = true)} />{/if}
       </div>
       <ol>
         {#each servers as s, i (s.key)}
@@ -154,7 +154,7 @@
             <button class="btn primary" disabled={busy || !url.trim() || !username}>{t("settings.unified.connect")}</button>
           </div>
         </form>
-      {:else}
+      {:else if !device.phone}
         <button class="btn add" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {t("settings.unified.add")}</button>
       {/if}
     </div>
@@ -198,6 +198,16 @@
 
   .head span {
     flex: 1 1 240px;
+  }
+
+  :global(html.phone) .head {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  :global(html.phone) .head span {
+    flex: 1;
+    min-width: 0;
   }
 
   ol {

@@ -4,6 +4,8 @@
   import TrackSelect from "../../components/TrackSelect.svelte";
   import RatingLogo from "../../components/RatingLogo.svelte";
   import HomeEditor from "../../components/HomeEditor.svelte";
+  import { resetHome } from "../../lib/homeRows.svelte";
+  import ActionButton from "./ActionButton.svelte";
   import Icon from "../../components/Icon.svelte";
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
@@ -74,7 +76,6 @@
   });
 </script>
 
-<h1 class="title">{t("settings.menu.interface")}</h1>
 <section class="card list">
   <div class="line">
     <div class="line-text"><strong>{t("settings.interface.color")}</strong></div>
@@ -192,17 +193,17 @@
 </div>
 
 <div class="tile">
-<h2 class="group-title">{t("settings.interface.home")}</h2>
+<h2 class="group-title">{t("settings.interface.home")} {#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetHome")} confirm onclick={resetHome} />{/if}</h2>
 <section class="card">
   <p class="muted">{t("settings.interface.homeHint")}</p>
-  <HomeEditor />
+  <HomeEditor reset={!device.phone} />
 </section>
 </div>
 
 <!-- Téléviseur et téléphone : pas de menu à réordonner à la souris ; l'ordre et la visibilité se règlent ici. -->
 {#if device.tv || device.phone}
   <div class="tile">
-  <h2 class="group-title">{t("settings.interface.libraries")}</h2>
+  <h2 class="group-title">{t("settings.interface.libraries")} {#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetMenu")} confirm onclick={resetSidebar} />{/if}</h2>
   <section class="card">
     <div class="libs">
       {#each libraries as s, i (s.key)}
@@ -222,7 +223,7 @@
         </div>
       {/each}
     </div>
-    <div><button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button></div>
+    {#if !device.phone}<div><button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button></div>{/if}
   </section>
   </div>
 {/if}

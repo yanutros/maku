@@ -145,6 +145,79 @@ test("bandeau d'une bibliothèque : les points ne touchent pas les boutons, mêm
   expect((await boite(points)).x - (await boite(bouton)).x - 44).toBeGreaterThan(12);
 });
 
+test("Réglages : le nom de la rubrique n'est écrit que dans son onglet, la page commence juste dessous", async ({ page }, info) => {
+  await ouvrir(page, info, "reglages");
+  for (const nom of ["Lecteur", "Interface", "Services", "Compte"]) {
+    const onglet = page.locator(".settings .menu button", { hasText: nom });
+    await onglet.click();
+    await expect(onglet).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".settings").getByText(nom, { exact: true }), nom).toHaveCount(1);
+    const [menu, contenu] = [await boite(page.locator(".settings .menu")), await boite(page.locator(".settings .panel > :visible").first())];
+    const ecart = contenu.y - menu.y - menu.height;
+    expect(ecart, nom).toBeGreaterThanOrEqual(8);
+    expect(ecart, nom).toBeLessThanOrEqual(24);
+  }
+});
+
+test("Réglages : rien ne dépasse d'une carte ni de l'écran, et les boutons d'action sont des icônes rondes nommées", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const vue of ["reglages&admin&relay&kavita", "reglages&emby&admin"]) {
+    await ouvrir(page, info, vue);
+    for (const nom of ["Compte", "Lecteur", "Interface", "Services"]) {
+      await page.locator(".settings .menu button", { hasText: nom }).click();
+      await expect(page.locator(".settings .card").first()).toBeVisible();
+      const dehors = await page.locator(".settings .card *").evaluateAll((els) =>
+        els.filter((e) => {
+          const [r, c] = [e.getBoundingClientRect(), e.closest(".card")!.getBoundingClientRect()];
+          return r.width && !e.closest("svg") && (r.right > c.right + 1 || c.right > innerWidth);
+        }).map((e) => e.className || e.tagName));
+      expect(dehors, `${vue} ${nom}`).toEqual([]);
+      const sansNom = await page.locator(".settings .btn.round").evaluateAll((els) => els.filter((e) => !(e.getAttribute("aria-label") || e.getAttribute("title"))).length);
+      expect(sansNom, `${vue} ${nom}`).toBe(0);
+    }
+  }
+});
+
+test("Réglages : le serveur, son changement et la déconnexion sur une ligne ; chaque champ avec son bouton", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await ouvrir(page, info, "reglages&admin");
+  const milieu = async (l: Locator) => { const b = await boite(l); return b.y + b.height / 2; };
+  const ligne = async (a: Locator, b: Locator) => expect(Math.abs((await milieu(a)) - (await milieu(b)))).toBeLessThan(4);
+  const bouton = (name: string) => page.locator(".settings").getByRole("button", { name, exact: true });
+  await ligne(page.locator(".settings .chip"), bouton("Changer de serveur"));
+  await ligne(page.locator(".settings .chip"), bouton("Se déconnecter"));
+  await ligne(page.getByText(/^Maku .*/).locator("visible=true").last(), page.getByText(/^Maku .*/).locator("visible=true").last());
+  await ligne(bouton("Rechercher les mises à jour"), bouton("Notes de version"));
+  await page.locator(".settings .menu button", { hasText: "Services" }).click();
+  await ligne(page.getByPlaceholder("MAKU-INVITE:…"), bouton("Appliquer"));
+  for (const [champ, nom] of [["Adresse de Seerr", "Se connecter avec Plex"], ["Clé d'API TMDB", "Enregistrer"]]) {
+    const carte = page.locator(".settings .tile", { has: page.getByRole("button", { name: nom, exact: true }) }).filter({ has: page.getByLabel(champ) }).first();
+    await ligne(carte.getByLabel(champ), carte.getByRole("button", { name: nom, exact: true }));
+  }
+});
+
+test("Réglages : la déconnexion demande un second toucher, sur son texte, puis se referme seule", async ({ page }, info) => {
+  await ouvrir(page, info, "reglages&admin");
+  await page.evaluate(() => {
+    const w = window as unknown as { __cmd: string[]; __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } };
+    w.__cmd = [];
+    const vrai = w.__TAURI_INTERNALS__.invoke;
+    w.__TAURI_INTERNALS__.invoke = (c, a) => { w.__cmd.push(c); return c === "logout" ? Promise.resolve(null) : vrai(c, a); };
+  });
+  const sortie = () => page.evaluate(() => (window as unknown as { __cmd: string[] }).__cmd.filter((c) => /logout/.test(c)).length);
+  const bouton = page.locator(".settings").getByRole("button", { name: "Se déconnecter" });
+  await expect(bouton).toHaveText("");
+  await bouton.click();
+  await expect(bouton).toHaveText("Se déconnecter");
+  expect(await sortie()).toBe(0);
+  // Laissé là, il redevient une icône.
+  await expect(bouton).toHaveText("", { timeout: 6000 });
+  expect(await sortie()).toBe(0);
+  await bouton.click();
+  await bouton.click();
+  await expect.poll(sortie).toBe(1);
+});
+
 test("musique : ses onglets se partagent la pilule avec l'accueil", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   const cases = page.locator("nav.tabs button");

@@ -204,8 +204,7 @@
   gap: 0;
 }
 
-.settings.desk .menu,
-.settings.desk h1.title {
+.settings.desk .menu {
   display: none;
 }
 
@@ -377,11 +376,6 @@
   font-size: 13px;
 }
 
-.settings h1.title {
-  margin: 4px 0 18px;
-  font-size: 30px;
-}
-
 .settings .card {
   display: grid;
   gap: 12px;
@@ -396,9 +390,15 @@
 
 .settings .card p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.settings label:where(.card > *, .invite-fields > *, .account > *) {
+/* Le dernier champ d'une carte et ses boutons : l'un sous l'autre, sauf au téléphone (plus bas). */
+.settings .field-row {
+  display: contents;
+}
+
+.settings label:where(.card > *, .field-row > *, .invite-fields > *, .account > *) {
   display: grid;
   gap: 4px;
   color: var(--text-dim);
@@ -488,11 +488,6 @@ html.tv .settings {
   gap: 0;
   /* Menu déplié, la page glisse vers la droite : elle se resserre d'autant, pour ne rien rogner. */
   padding-right: calc(40px + var(--menu-shift, 0px));
-}
-
-/* Le nom de la rubrique est déjà dans son onglet. */
-html.tv .settings h1.title {
-  display: none;
 }
 
 /* Pastilles de thème et de fond : le contour colle à la case, pour ne pas toucher le liseré de la pastille choisie. */
@@ -747,7 +742,6 @@ html.phone .settings .locked {
 }
 
 
-html.phone .settings .invite,
 .settings .link {
   padding: 0;
   border: none;
@@ -774,4 +768,130 @@ html.phone .settings .invite-fields {
    (la largeur minimale du texte ne laissait pas de place à l'interrupteur à côté d'une pastille de site). */
 html.phone .settings .line:has(> .switch) .line-text {
   min-width: 0;
+}
+
+/* Téléphone : les actions sont des icônes rondes (ActionButton.svelte), sur la ligne de ce qu'elles règlent. */
+html.phone .settings :is(.hero-actions, .field-row, .field-row > .row, .line-body.row, .row.icons, .grow-row) {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+html.phone .settings .field-row {
+  align-items: flex-end;
+}
+
+html.phone .settings .field-row > .row {
+  flex: none;
+}
+
+/* Un contenu large (champ, code, adresse) se replie dans sa carte, au lieu de l'élargir au-delà de l'écran. */
+html.phone .settings :is(.panel, .tile, .card, .line-stack) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html.phone .settings :is(.field-row > label, .row > .grow) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Le nom du serveur prend la place que laissent les boutons, et se coupe s'il est trop long. */
+html.phone .settings .chip {
+  flex: 1;
+  min-width: 0;
+}
+
+html.phone .settings .chip svg {
+  flex: none;
+}
+
+html.phone .settings .chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.phone .settings .line:has(> :is(.btn.round, .row.icons, .themes)) {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+html.phone .settings .line:has(> :is(.btn.round, .row.icons, .themes)) > .line-text {
+  min-width: 0;
+}
+
+/* Une liste de choix : à droite du titre, l'explication dessous sur toute la largeur. */
+html.phone .settings .line:has(> :is(.field-slot, .pick)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+}
+
+html.phone .settings .line:has(> :is(.field-slot, .pick)) > .line-text {
+  display: contents;
+}
+
+html.phone .settings .line:has(> :is(.field-slot, .pick)) .line-text > .muted {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+html.phone .settings .line > :is(.field-slot, .pick) {
+  grid-row: 1;
+  grid-column: 2;
+  width: auto;
+}
+
+html.phone .settings .line > :is(.field-slot, .pick) > select {
+  width: 100%;
+  min-width: 0;
+}
+
+html.phone .settings .seg button {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+html.phone .settings .grow-row {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+html.phone .settings .themes {
+  grid-template-columns: repeat(5, 40px);
+  gap: 4px;
+}
+
+html.phone .settings .swatch {
+  width: 32px;
+  height: 32px;
+}
+
+/* Remettre à zéro : à droite du titre du groupe. */
+html.phone .settings .group-title > .btn {
+  margin: -10px 0 -10px auto;
+}
+
+/* Le QR code au milieu, puis le code et ses deux boutons sur une ligne. */
+html.phone .settings .invite {
+  flex-direction: column;
+  gap: 16px;
+}
+
+html.phone .settings .invite-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+html.phone .settings .invite-code {
+  flex: 1;
+  min-width: 0;
+  border-radius: 999px;
+}
+
+html.phone .settings .invite-side .row {
+  flex: none;
+  flex-wrap: nowrap;
 }

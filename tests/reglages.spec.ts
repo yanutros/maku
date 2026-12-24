@@ -101,7 +101,9 @@ test("services : le relais Maku Server trouvé a son panneau, comme Seerr et Tra
   else await page.getByRole("tab", { name: "Services" }).click();
   const titre = page.locator("h2.group-title", { hasText: "Maku Server local détecté" });
   await expect(titre).toContainText("Connecté");
-  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Maku Server trouvé sur http://serveur.local:32700");
+  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Maku Server trouvé : Seerr et Tracearr passent par lui");
+  // Son adresse n'est pas écrite : trop longue pour un téléphone, et inutile ici.
+  await expect(page.locator(".settings")).not.toContainText("serveur.local");
 });
 
 test("services : le plugin Maku de Jellyfin a son panneau, et Seerr s'y connecte sans mot de passe", async ({ page }, info) => {

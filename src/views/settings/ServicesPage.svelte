@@ -7,6 +7,7 @@
   import QrCode from "../../components/QrCode.svelte";
   import PasswordInput from "../../components/PasswordInput.svelte";
   import Icon from "../../components/Icon.svelte";
+  import ActionButton from "./ActionButton.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
   import { applyInvite, decodeInvite, encodeInvite, readQrImage, signInInvite, type Invite, type InviteStatus } from "../../lib/invite";
@@ -111,6 +112,8 @@
 
   // Seerr par le plugin Maku de Jellyfin : le plugin agit sous le compte Seerr de l'utilisateur, sans mot de passe.
   const viaPlugin = $derived(!!relay?.plugin && !!seerrUrl && seerrUrl.startsWith(relay.url));
+  /** Seerr demande le compte Jellyfin ou Emby, sauf par le plugin, qui le connaît déjà. */
+  const seerrAccount = $derived(session.serverKind === "jellyfin" && !viaPlugin);
 
   async function saveSeerr() {
     seerrBusy = true;
@@ -364,7 +367,6 @@
   });
 </script>
 
-<h1 class="title">{t("settings.menu.services")}</h1>
 <section class="card list">
   <div class="line">
     <div class="line-text">
@@ -374,10 +376,7 @@
       </span>
     </div>
     {#if device.phone}
-      <label class="btn primary" class:disabled={applying?.step === "running"}>
-        <Icon name="image" size={18} /> {t("settings.invite.pickPhoto")}
-        <input type="file" accept="image/*" hidden onchange={onInviteImage} />
-      </label>
+      <!-- La photo se choisit à côté du code, plus bas. -->
     {:else if device.mobile}
       <QrButton open={qr === "invite"} onclick={() => toggleQr("invite")} />
     {:else}
@@ -399,9 +398,13 @@
   {:else}
     <div class="line-body row">
       <input class="grow" bind:value={pasted} placeholder="MAKU-INVITE:…" spellcheck="false" />
-      <button class="btn primary" disabled={!pasted.trim() || applying?.step === "running"} onclick={() => runInvite(pasted, false)}>
-        {t("settings.invite.apply")}
-      </button>
+      {#if device.phone}
+        <label class="btn round" class:disabled={applying?.step === "running"} title={t("settings.invite.pickPhoto")}>
+          <Icon name="image" size={18} />
+          <input type="file" accept="image/*" hidden aria-label={t("settings.invite.pickPhoto")} onchange={onInviteImage} />
+        </label>
+      {/if}
+      <ActionButton icon="check" primary disabled={!pasted.trim() || applying?.step === "running"} label={t("settings.invite.apply")} onclick={() => runInvite(pasted, false)} />
     </div>
   {/if}
   {#if pending}
@@ -460,7 +463,7 @@
   <div class="tile">
     <h2 class="group-title">{relay?.plugin ? t("settings.services.pluginTitle") : t("settings.services.relayTitle")} <span class="ok">● {t("settings.services.connected")}</span></h2>
     <section class="card">
-      <p class="muted">{relay?.plugin ? t("settings.services.pluginFound") : t("settings.services.relayFound", { url: relayFound })}</p>
+      <p class="muted">{relay?.plugin ? t("settings.services.pluginFound") : t("settings.services.relayFound")}</p>
     </section>
   </div>
 {/if}
@@ -477,23 +480,35 @@
           ? t("settings.services.seerrIntroJellyfin")
           : t("settings.services.seerrIntro")}
   </p>
-  <label>{t("settings.services.seerrAddress")} <input bind:value={seerrUrl} placeholder="https://seerr.mondomaine.fr" /></label>
-  {#if session.serverKind === "jellyfin" && !viaPlugin}
+  <!-- `field-row` : au téléphone, le bouton rond est à droite du dernier champ. -->
+  {#snippet seerrAddress()}<label>{t("settings.services.seerrAddress")} <input bind:value={seerrUrl} placeholder="https://seerr.mondomaine.fr" /></label>{/snippet}
+  {#if seerrAccount}
+    {@render seerrAddress()}
     <label>{t("login.username")} <input bind:value={seerrUser} autocomplete="username" spellcheck="false" /></label>
-    <label>{t("login.password")} <PasswordInput bind:value={seerrPassword} /></label>
   {/if}
-  <div>
-    <button class="btn primary" disabled={seerrBusy} onclick={saveSeerr}>
-      {seerrBusy
-        ? t("settings.services.connecting")
-        : viaPlugin
-          ? t("settings.services.connectViaPlugin")
-          : emby
-            ? t("settings.services.connectWithEmby")
-            : session.serverKind === "jellyfin"
-              ? t("settings.services.connectWithJellyfin")
-              : t("settings.services.connectWithPlex")}
-    </button>
+  <div class="field-row">
+    {#if seerrAccount}
+      <label>{t("login.password")} <PasswordInput bind:value={seerrPassword} /></label>
+    {:else}
+      {@render seerrAddress()}
+    {/if}
+    <div class="row">
+      <ActionButton
+        icon="link"
+        primary
+        busy={seerrBusy}
+        label={seerrBusy
+          ? t("settings.services.connecting")
+          : viaPlugin
+            ? t("settings.services.connectViaPlugin")
+            : emby
+              ? t("settings.services.connectWithEmby")
+              : session.serverKind === "jellyfin"
+                ? t("settings.services.connectWithJellyfin")
+                : t("settings.services.connectWithPlex")}
+        onclick={saveSeerr}
+      />
+    </div>
   </div>
   {#if seerrError}<ErrorCard message={seerrError} />{/if}
 </section>
@@ -505,24 +520,35 @@
   <p class="muted">
     {emby ? t("settings.services.tracearrIntroEmby") : session.serverKind === "jellyfin" ? t("settings.services.tracearrIntroJellyfin") : t("settings.services.tracearrIntro")}
   </p>
-  <label>{t("settings.services.tracearrAddress")} <input bind:value={tracearrUrl} placeholder="https://tracearr.mondomaine.fr" /></label>
+  {#snippet tracearrAddress()}<label>{t("settings.services.tracearrAddress")} <input bind:value={tracearrUrl} placeholder="https://tracearr.mondomaine.fr" /></label>{/snippet}
   {#if emby}
+    {@render tracearrAddress()}
     <label>{t("login.username")} <input bind:value={tracearrUser} autocomplete="username" spellcheck="false" data-tracearr-user /></label>
-    <label>{t("login.password")} <PasswordInput bind:value={tracearrPassword} /></label>
   {/if}
-  <div class="row">
-    <button class="btn primary" disabled={tracearrBusy} onclick={connectTracearr}>
-      {tracearrBusy
-        ? session.serverKind === "jellyfin" ? t("settings.services.connecting") : t("settings.services.waitingBrowser")
-        : emby
-          ? t("settings.services.connectWithEmby")
-          : session.serverKind === "jellyfin"
-            ? t("settings.services.connectWithJellyfin")
-            : t("settings.services.connectWithPlex")}
-    </button>
-    {#if session.tracearrConnected}
-      <button class="btn" onclick={disconnectTracearr}>{t("settings.services.logout")}</button>
+  <div class="field-row">
+    {#if emby}
+      <label>{t("login.password")} <PasswordInput bind:value={tracearrPassword} /></label>
+    {:else}
+      {@render tracearrAddress()}
     {/if}
+    <div class="row">
+      <ActionButton
+        icon="link"
+        primary
+        busy={tracearrBusy}
+        label={tracearrBusy
+          ? session.serverKind === "jellyfin" ? t("settings.services.connecting") : t("settings.services.waitingBrowser")
+          : emby
+            ? t("settings.services.connectWithEmby")
+            : session.serverKind === "jellyfin"
+              ? t("settings.services.connectWithJellyfin")
+              : t("settings.services.connectWithPlex")}
+        onclick={connectTracearr}
+      />
+      {#if session.tracearrConnected}
+        <ActionButton icon="unlink" label={t("settings.services.logout")} confirm onclick={disconnectTracearr} />
+      {/if}
+    </div>
   </div>
   {#if tracearrError}<ErrorCard message={tracearrError} />{/if}
 </section>
@@ -538,16 +564,17 @@
   <p class="relay-note">{t("settings.kavita.relay")}</p>
   {:else}
   <label>{t("settings.kavita.address")} <input bind:value={kavitaUrl} placeholder="http://kavita.lan:5000" /></label>
-  <label>{t("settings.kavita.key")} <PasswordInput bind:value={kavitaKey} /></label>
-  <p class="muted small">{t("settings.kavita.keyHint")}</p>
-  <div class="row">
-    <button class="btn primary" disabled={kavitaBusy || !kavitaUrl.trim() || !kavitaKey.trim()} onclick={() => connectKavita()}>
-      {kavitaBusy ? t("settings.services.connecting") : t("settings.kavita.connect")}
-    </button>
-    {#if session.kavitaUrl}
-      <button class="btn" disabled={kavitaBusy} onclick={() => connectKavita(true)}>{t("settings.services.logout")}</button>
-    {/if}
+  <div class="field-row">
+    <label>{t("settings.kavita.key")} <PasswordInput bind:value={kavitaKey} /></label>
+    {#if !device.phone}<p class="muted small">{t("settings.kavita.keyHint")}</p>{/if}
+    <div class="row">
+      <ActionButton icon="link" primary busy={kavitaBusy} disabled={!kavitaUrl.trim() || !kavitaKey.trim()} label={kavitaBusy ? t("settings.services.connecting") : t("settings.kavita.connect")} onclick={() => connectKavita()} />
+      {#if session.kavitaUrl}
+        <ActionButton icon="unlink" disabled={kavitaBusy} label={t("settings.services.logout")} confirm onclick={() => connectKavita(true)} />
+      {/if}
+    </div>
   </div>
+  {#if device.phone}<p class="muted small">{t("settings.kavita.keyHint")}</p>{/if}
   {#if kavitaError}<ErrorCard message={kavitaError} />{/if}
   {/if}
   {#if session.kavitaUrl}
@@ -583,17 +610,17 @@
       </div>
     {/if}
   {/if}
-  <label>
-    {t("settings.tmdb.key")}
-    <input bind:value={tmdbKey} placeholder={session.tmdb ? "••••••••••••" : ""} spellcheck="false" autocomplete="off" />
-  </label>
-  <div class="row">
-    <button class="btn primary" disabled={tmdbBusy || !tmdbKey.trim()} onclick={() => saveTmdb()}>
-      {tmdbBusy ? t("settings.services.connecting") : t("settings.tmdb.save")}
-    </button>
-    {#if session.tmdb}
-      <button class="btn" disabled={tmdbBusy} onclick={() => saveTmdb(true)}>{t("settings.tmdb.remove")}</button>
-    {/if}
+  <div class="field-row">
+    <label>
+      {t("settings.tmdb.key")}
+      <input bind:value={tmdbKey} placeholder={session.tmdb ? "••••••••••••" : ""} spellcheck="false" autocomplete="off" />
+    </label>
+    <div class="row">
+      <ActionButton icon="check" primary busy={tmdbBusy} disabled={!tmdbKey.trim()} label={tmdbBusy ? t("settings.services.connecting") : t("settings.tmdb.save")} onclick={() => saveTmdb()} />
+      {#if session.tmdb}
+        <ActionButton icon="trash" disabled={tmdbBusy} label={t("settings.tmdb.remove")} confirm onclick={() => saveTmdb(true)} />
+      {/if}
+    </div>
   </div>
   {#if tmdbError}<ErrorCard message={tmdbError} />{/if}
 </section>
@@ -618,8 +645,8 @@
           <code class="invite-code">{inviteCode}</code>
           {#if !device.tv}
             <div class="row">
-              <button class="btn" onclick={copyInviteCode}><Icon name="copy" size={16} /> {t("settings.invite.copyCode")}</button>
-              <button class="btn" onclick={copyInviteImage}><Icon name="image" size={16} /> {canShareImage ? t("settings.invite.shareImage") : t("settings.invite.copyImage")}</button>
+              <ActionButton icon="copy" iconed label={t("settings.invite.copyCode")} onclick={copyInviteCode} />
+              <ActionButton icon={canShareImage && device.phone ? "share" : "image"} iconed label={canShareImage ? t("settings.invite.shareImage") : t("settings.invite.copyImage")} onclick={copyInviteImage} />
             </div>
           {/if}
         </div>
