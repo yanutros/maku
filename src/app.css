@@ -421,6 +421,8 @@ html.tv .img > :focus {
 /* Téléphone : place de la barre d'onglets flottante (PhoneTabs), marges comprises, en bas de l'écran. */
 html.phone {
   --phone-tabs: calc(var(--safe-bottom) + 74px);
+  /* Hauteur de l'en-tête du téléphone (App.svelte) : sous la barre d'état, ses boutons de 42 px et leur marge. */
+  --phone-header: max(56px, calc(var(--safe-top) + 54px));
 }
 
 /* Téléphone : marges et titres resserrés, grilles de trois affiches. */

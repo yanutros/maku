@@ -79,10 +79,13 @@ test("accueil : un bandeau bas, la première rangée visible sans défiler, poin
     await page.setViewportSize({ width, height });
     await ouvrir(page, info, "vide");
     const hero = await boite(page.locator(".hero"));
-    expect(hero.height, `${height}`).toBeLessThanOrEqual(height * 0.4);
+    // L'image commence en haut de l'écran, sous l'en-tête ; sans lui, elle reste basse.
+    const entete = await boite(page.locator(".phone-header"));
+    expect([hero.y, entete.y]).toEqual([0, 0]);
+    expect(hero.height - entete.height, `${height}`).toBeLessThanOrEqual(height * 0.4);
     // Tout le texte tient dans le bandeau, sous l'en-tête.
     const texte = await boite(page.locator(".hero-body"));
-    expect(texte.y).toBeGreaterThan(hero.y);
+    expect(texte.y).toBeGreaterThan(entete.y + entete.height);
     await expect(page.locator(".hero .summary")).toBeHidden();
     const [bouton, points] = [await boite(page.locator(".hero .actions .btn").last()), await boite(page.locator(".hero .dots"))];
     expect(points.x - bouton.x - bouton.width).toBeGreaterThan(20);
@@ -91,6 +94,33 @@ test("accueil : un bandeau bas, la première rangée visible sans défiler, poin
     const rangee = await boite(page.getByText("Continuer à regarder"));
     expect(rangee.y + rangee.height + 100, `${height}`).toBeLessThan((await boite(page.locator("nav.tabs"))).y);
   }
+});
+
+test("accueil : l'en-tête laisse voir l'image, puis redevient plein quand le texte l'atteint", async ({ page }, info) => {
+  await ouvrir(page, info, "vide");
+  // Une barre d'état, comme sur un vrai téléphone : l'image passe aussi dessous.
+  await page.evaluate(() => document.documentElement.style.setProperty("--inset-top", "36px"));
+  const entete = page.locator(".phone-header");
+  const fond = () => entete.evaluate((e) => getComputedStyle(e).backgroundColor);
+  const clair = "rgba(0, 0, 0, 0)";
+  await expect.poll(fond).toBe(clair);
+  const hauteur = (await boite(entete)).height;
+  expect(hauteur).toBeGreaterThan(80);
+  // Le bandeau réserve exactement la hauteur de l'en-tête.
+  expect(await page.evaluate(() => { const d = document.createElement("i"); d.style.cssText = "position:fixed;height:var(--phone-header)"; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; })).toBe(hauteur);
+  const defiler = (y: number) => page.locator("main > .content").evaluate((e, y) => e.scrollTo(0, y), y);
+  await defiler(30);
+  await page.waitForTimeout(300);
+  expect(await fond()).toBe(clair);
+  await defiler(400);
+  await expect.poll(fond).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+  await expect.poll(() => entete.evaluate((e) => getComputedStyle(e, "::after").opacity)).toBe("1");
+  await defiler(0);
+  await expect.poll(fond).toBe(clair);
+  // Ailleurs, l'en-tête garde sa place au-dessus de la page.
+  await page.locator("nav.tabs").getByRole("button", { name: "Découvrir" }).click();
+  await expect.poll(fond).not.toBe(clair);
+  expect((await boite(page.locator("main > .content"))).y).toBe(hauteur);
 });
 
 test("accueil : balayer le bandeau passe au titre suivant ou précédent, en boucle, sans rien ouvrir", async ({ page }, info) => {

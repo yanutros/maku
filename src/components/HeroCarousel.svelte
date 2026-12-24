@@ -343,7 +343,7 @@
     }
   }
 
-  /* ---------- Téléphone : bandeau à la largeur de l'écran, sous l'en-tête opaque ---------- */
+  /* ---------- Téléphone : bandeau à la largeur de l'écran, sous l'en-tête ---------- */
 
   /* Un petit écran garde la place pour les rangées : bandeau bas, sans résumé (il est sur la fiche), les points sur
      la ligne des boutons. */
@@ -351,8 +351,17 @@
     height: clamp(250px, 36vh, 320px);
   }
 
+  /* Accueil : la même place dans la page, plus celle de l'en-tête, posé sur l'image assombrie en haut. */
   :global(html.phone) .hero.bleed {
+    height: calc(clamp(250px, 36vh, 320px) + var(--phone-header));
     margin-top: 0;
+  }
+
+  :global(html.phone) .hero.bleed .shade {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 70%, transparent), transparent calc(var(--phone-header) + 40px)),
+      linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 30%, color-mix(in srgb, var(--bg) 25%, transparent) 65%, transparent 100%),
+      linear-gradient(0deg, var(--bg) 0%, transparent 45%);
   }
 
   :global(html.phone) .hero-body {

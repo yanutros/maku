@@ -72,6 +72,13 @@
   let sections = $state<Section[]>([]);
   let query = $state("");
   let content = $state<HTMLElement>();
+  /** Téléphone : le texte du bandeau de l'accueil arrive sous l'en-tête, posé sur l'image : il redevient plein. */
+  let scrolled = $state(false);
+  function onPhoneScroll() {
+    const text = content?.querySelector(".hero.bleed .hero-body");
+    const bar = document.querySelector(".phone-header");
+    scrolled = !!text && !!bar && text.getBoundingClientRect().top < bar.getBoundingClientRect().bottom + 12;
+  }
   // Barre du haut : la page ouverte y pose ses outils et ses onglets (voir inTopbar). Quand tout ne tient pas sur
   // la ligne de la recherche, les outils passent dessous (« tight »), puis les onglets aussi (« stack ») ; la page
   // commence alors sous la barre, dont la hauteur est mesurée.
@@ -454,7 +461,7 @@
       {#if device.phone}
         <!-- Téléphone : en-tête compact (logo et recherche), sous la barre d'état. -->
         <!-- Le nom est au milieu de l'écran : les deux côtés (retour, loupe) ont la même largeur, même vides. -->
-        <header class="phone-header" class:searching={nav.view.name === "search"} class:clear={nav.view.name === "stats"}>
+        <header class="phone-header" class:searching={nav.view.name === "search"} class:clear={nav.view.name === "stats"} class:scrolled>
           <span class="side">
             {#if !TAB_VIEWS.includes(nav.view.name) && nav.history.length}
               <button class="icon-btn" onclick={back} aria-label={t("common.c1.back")}><Icon name="back" /></button>
@@ -506,7 +513,7 @@
         {/if}
       </header>
       {/if}
-      <div class="content" class:headless={!device.phone && (bookLibrary || emptyHeader)} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content}>
+      <div class="content" class:headless={!device.phone && (bookLibrary || emptyHeader)} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content} onscroll={device.phone ? onPhoneScroll : undefined}>
         {#key nav.view}
           {#if nav.view.name === "home"}
             <Home {sections} />
@@ -754,6 +761,36 @@
   /* Statistiques : le fond coloré de la page passe derrière l'en-tête, comme derrière le menu de l'ordinateur. */
   .phone-header.clear {
     background: none;
+  }
+
+  /* Accueil : l'image du bandeau monte sous l'en-tête, jusqu'en haut de l'écran. Quand le texte du bandeau
+     l'atteint, il redevient plein, d'un bord fondu : la page passerait derrière le logo. Sans bandeau (hors ligne…), il garde sa place. */
+  main:has(:global(.content > :is(.hero.bleed, .hero-skeleton))) > .phone-header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    transition: background-color 0.2s;
+  }
+
+  main:has(:global(.content > :is(.hero.bleed, .hero-skeleton))) > .phone-header:not(.scrolled) {
+    background-color: transparent;
+  }
+
+  main:has(:global(.content > :is(.hero.bleed, .hero-skeleton))) > .phone-header::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 24px;
+    background: linear-gradient(var(--bg), transparent);
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  main:has(:global(.content > :is(.hero.bleed, .hero-skeleton))) > .phone-header:not(.scrolled)::after {
+    opacity: 0;
   }
 
   /* Page de recherche : le retour, puis le champ sur toute la place. */
