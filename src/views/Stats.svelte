@@ -186,15 +186,16 @@
   <div class="backdrop" aria-hidden="true">
     {#if ambient}<div class="ambient" style:background-image={`url("${ambient}")`}></div>{/if}
   </div>
+  <!-- Téléphone : l'en-tête laisse voir ce fond ; la page qui défile s'y éteint peu à peu au lieu d'être coupée net. -->
+  {#if ambient && device.phone}
+    <div class="backdrop-fade-top" aria-hidden="true"><div class="ambient" style:background-image={`url("${ambient}")`}></div></div>
+  {/if}
   <section class="hero">
     <div class="hero-body">
       <div class="greet">
-        <div class="eyebrow">{t("stats.hero.last30Days")}</div>
         <h1>{t("stats.hero.hello", { name: data.username ?? "" })}</h1>
+        <div class="eyebrow">{t("stats.hero.last30Days")}</div>
       </div>
-      <p class="lead">
-        {t("stats.hero.lead", { time: formatLongDuration(data.month.watchMs), count: data.month.titles })}
-      </p>
       <div class="kpis">
         {#each kpis as k (k.label)}
           <div class="kpi">
@@ -398,31 +399,30 @@
     display: block;
   }
 
-  .backdrop-fade .ambient {
+  .backdrop-fade .ambient,
+  .backdrop-fade-top .ambient {
     position: fixed;
+  }
+
+  /* La même chose en haut, au téléphone, sous l'en-tête transparent. */
+  .backdrop-fade-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 24px;
+    margin-bottom: -24px;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to top, transparent, #000);
+    mask-image: linear-gradient(to top, transparent, #000);
   }
 
   .hero-body {
     position: relative;
   }
 
-  /* Ordinateur et téléviseur : la période à côté du bonjour, sur la même ligne d'écriture (dessous si le nom est trop
-     long). Au téléphone, trop étroit, elle reste au-dessus. */
-  :global(html:not(.phone)) .greet {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 18px;
-    margin-bottom: 6px;
-  }
-
-  :global(html:not(.phone)) .greet h1 {
-    min-width: 0;
-    margin: 0;
-  }
-
-  :global(html:not(.phone)) .greet .eyebrow {
-    order: 1;
+  /* Au téléphone, le bonjour et sa période sont au milieu de l'écran. */
+  :global(html.phone) .greet {
+    text-align: center;
   }
 
   .eyebrow {
@@ -434,18 +434,11 @@
   }
 
   h1 {
-    margin: 6px 0 6px;
+    margin: 0 0 6px;
     font-size: 46px;
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.05;
-  }
-
-  .lead {
-    margin: 0;
-    max-width: 640px;
-    color: #ffffffc8;
-    font-size: 17px;
   }
 
   .kpis {

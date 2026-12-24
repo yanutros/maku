@@ -733,9 +733,7 @@
     },
     "hero": {
       "last30Days": "Deine letzten 30 Tage",
-      "hello": "Hallo {{name}}",
-      "lead_one": "{{time}} Bildschirmzeit, {{count}} Titel entdeckt oder wieder angesehen.",
-      "lead_other": "{{time}} Bildschirmzeit, {{count}} Titel entdeckt oder wieder angesehen."
+      "hello": "Hallo {{name}}"
     },
     "top": {
       "title": "Deine Top 10",

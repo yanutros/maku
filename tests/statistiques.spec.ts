@@ -40,25 +40,57 @@ test("statistiques : avec un compte Jellyfin, la connexion à Tracearr passe par
   expect(popups).toEqual([]);
 });
 
-test("statistiques : « Tes 30 derniers jours » à côté du bonjour, au-dessus seulement au téléphone", async ({ page }, info) => {
+test("statistiques : « Tes 30 derniers jours » sous le bonjour, sans phrase qui répète les chiffres ; centrés au téléphone", async ({ page }, info) => {
   await ouvrir(page, info, "stats");
   const boite = async (s: string) => (await page.locator(s).boundingBox())!;
   const bonjour = page.locator(".hero h1");
   await expect(bonjour).toBeVisible();
-  const [h, p] = [await boite(".hero h1"), await boite(".hero .eyebrow")];
+  await expect(page.locator(".hero-body > *")).toHaveCount(2);
+  /** Le texte lui-même, et non son bloc, qui prend toute la largeur. */
+  const texte = (s: string) =>
+    page.locator(s).evaluate((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      const b = r.getBoundingClientRect();
+      return { gauche: b.left, milieu: b.left + b.width / 2 };
+    });
+  const [h, p, k] = [await boite(".hero h1"), await boite(".hero .eyebrow"), await boite(".kpis")];
+  expect(p.y).toBeGreaterThanOrEqual(h.y + h.height);
+  expect(p.y - h.y - h.height).toBeLessThan(12);
+  expect(k.y).toBeGreaterThan(p.y + p.height);
+  const [th, tp] = [await texte(".hero h1"), await texte(".hero .eyebrow")];
   if (appareil(info) === "telephone") {
-    expect(p.y + p.height).toBeLessThanOrEqual(h.y);
-    expect(Math.abs(p.x - h.x)).toBeLessThan(1);
-    return;
+    const milieu = page.viewportSize()!.width / 2;
+    for (const t of [th, tp]) expect(Math.abs(t.milieu - milieu)).toBeLessThan(3);
+  } else {
+    expect(Math.abs(th.gauche - k.x)).toBeLessThan(6);
+    expect(Math.abs(tp.gauche - k.x)).toBeLessThan(6);
   }
-  expect(p.x).toBeGreaterThan(h.x + h.width);
-  expect(p.y).toBeGreaterThan(h.y);
-  expect(p.y + p.height).toBeLessThanOrEqual(h.y + h.height);
-  // Un nom interminable : la période passe dessous, rien ne sort de la page.
+  // Un nom interminable passe à la ligne, rien ne sort de la page.
   await bonjour.evaluate((e) => (e.textContent = "Bonjour " + "Camille ".repeat(12)));
-  const [h2, p2] = [await boite(".hero h1"), await boite(".hero .eyebrow")];
-  expect(p2.y).toBeGreaterThanOrEqual(h2.y + h2.height - 1);
+  const h2 = await boite(".hero h1");
   expect(h2.x + h2.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("statistiques au téléphone : le fond coloré passe derrière l'en-tête, et la page qui défile s'y éteint sans coupure", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "propre au téléphone");
+  await ouvrir(page, info, "stats");
+  const entete = page.locator(".phone-header");
+  const fond = () => entete.evaluate((e) => getComputedStyle(e).backgroundColor);
+  await expect(page.locator(".hero h1")).toBeVisible();
+  expect(await fond()).toBe("rgba(0, 0, 0, 0)");
+  // Le fond commence en haut de l'écran, sous l'en-tête.
+  expect((await page.locator(".backdrop").boundingBox())!.y).toBeLessThanOrEqual(0);
+  await page.locator("main > .content").evaluate((e) => e.scrollTo(0, 300));
+  const tete = (await entete.boundingBox())!;
+  const fondu = page.locator(".backdrop-fade-top");
+  await expect.poll(async () => Math.abs((await fondu.boundingBox())!.y - tete.y - tete.height)).toBeLessThan(1);
+  // Sa copie du fond est au même endroit que l'original : on ne la voit pas.
+  expect(await fondu.locator(".ambient").boundingBox()).toEqual(await page.locator(".backdrop .ambient").boundingBox());
+  expect(await fondu.evaluate((e) => getComputedStyle(e).maskImage)).toContain("linear-gradient");
+  // Les autres pages gardent leur en-tête plein.
+  await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts" as string)).go({ name: "settings" }));
+  await expect.poll(fond).not.toBe("rgba(0, 0, 0, 0)");
 });
 
 test("statistiques : les zones se suivent de près, avec le même espace entre elles", async ({ page }, info) => {

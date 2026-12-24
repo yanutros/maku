@@ -290,10 +290,10 @@ test("téléphone : dans les stats, le temps d'écran sur toute la largeur et le
   expect(cartes[1].y).toBeGreaterThanOrEqual(cartes[0].b);
   expect(cartes[1].r).toBeLessThan(cartes[2].x);
   expect(cartes[2].r).toBe(grille.r);
-  // Cartes resserrées : 10 px entre elles, 20 px sous la phrase d'accueil, chiffres de 32 px à 16 px du bord.
+  // Cartes resserrées : 10 px entre elles, 20 px sous la période, chiffres de 32 px à 16 px du bord.
   expect(cartes[2].x - cartes[1].r).toBe(10);
   expect(cartes[1].y - cartes[0].b).toBe(10);
-  const [phrase] = await boites(page.locator(".hero-body .lead"));
+  const [phrase] = await boites(page.locator(".hero-body .eyebrow"));
   expect(grille.y - phrase.b).toBe(20);
   const [chiffre] = await boites(page.locator(".kpi-value").first());
   const [haut] = await boites(page.locator(".kpi-top").first());

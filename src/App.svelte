@@ -454,7 +454,7 @@
       {#if device.phone}
         <!-- Téléphone : en-tête compact (logo et recherche), sous la barre d'état. -->
         <!-- Le nom est au milieu de l'écran : les deux côtés (retour, loupe) ont la même largeur, même vides. -->
-        <header class="phone-header" class:searching={nav.view.name === "search"}>
+        <header class="phone-header" class:searching={nav.view.name === "search"} class:clear={nav.view.name === "stats"}>
           <span class="side">
             {#if !TAB_VIEWS.includes(nav.view.name) && nav.history.length}
               <button class="icon-btn" onclick={back} aria-label={t("common.c1.back")}><Icon name="back" /></button>
@@ -749,6 +749,11 @@
     min-height: 56px;
     padding: calc(var(--safe-top) + 6px) 12px 6px;
     background: var(--bg);
+  }
+
+  /* Statistiques : le fond coloré de la page passe derrière l'en-tête, comme derrière le menu de l'ordinateur. */
+  .phone-header.clear {
+    background: none;
   }
 
   /* Page de recherche : le retour, puis le champ sur toute la place. */

@@ -733,9 +733,7 @@
     },
     "hero": {
       "last30Days": "Je afgelopen 30 dagen",
-      "hello": "Hallo {{name}}",
-      "lead_one": "{{time}} schermtijd, {{count}} titel ontdekt of opnieuw bekeken.",
-      "lead_other": "{{time}} schermtijd, {{count}} titels ontdekt of opnieuw bekeken."
+      "hello": "Hallo {{name}}"
     },
     "top": {
       "title": "Je top 10",
