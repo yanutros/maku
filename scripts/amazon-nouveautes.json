@@ -1,8 +1,8 @@
 {
-  "version": "0.55.1",
-  "fr": "- Lecteur : « Passer l'intro » et « Passer le générique » restent dans le coin en bas à droite quand les commandes s'affichent, au lieu de se décaler vers le milieu de l'écran.",
-  "en": "- Player: “Skip intro” and “Skip credits” stay in the bottom right corner when the controls appear, instead of moving towards the middle of the screen.",
-  "de": "- Player: Die Schaltflächen zum Überspringen von Intro und Abspann bleiben unten rechts, wenn die Bedienelemente erscheinen, statt zur Bildschirmmitte zu rücken.",
-  "es": "- Reproductor: los botones para saltar la introducción y los créditos se quedan en la esquina inferior derecha cuando aparecen los controles, en lugar de desplazarse hacia el centro.",
-  "nl": "- Speler: de knoppen om de intro en de aftiteling over te slaan blijven rechtsonder staan als de bediening verschijnt, in plaats van naar het midden te schuiven."
+  "version": "0.56.0",
+  "fr": "- Utilisateurs : une fiche par compte, avec ses bibliothèques, ses livres Kavita et ses droits, une recherche et des filtres.\n- Jellyfin et Emby : choisissez les bibliothèques de chaque compte dans Maku.\n- Administration et Réglages sur ordinateur : les onglets sont dans le bandeau de la page.",
+  "en": "- Users: one page per account, with its libraries, Kavita books and permissions, plus search and filters.\n- Jellyfin and Emby: choose each account's libraries in Maku.\n- Administration and Settings on desktop: the tabs are now in the page banner.",
+  "de": "- Benutzer: eine Seite pro Konto mit Bibliotheken, Kavita-Büchern und Rechten, dazu Suche und Filter.\n- Jellyfin und Emby: Wähle die Bibliotheken jedes Kontos in Maku.\n- Verwaltung und Einstellungen am Computer: Die Tabs sind jetzt im Banner der Seite.",
+  "es": "- Usuarios: una ficha por cuenta, con sus bibliotecas, sus libros de Kavita y sus permisos, además de búsqueda y filtros.\n- Jellyfin y Emby: elige las bibliotecas de cada cuenta en Maku.\n- Administración y Ajustes en el ordenador: las pestañas están en el banner de la página.",
+  "nl": "- Gebruikers: één pagina per account, met bibliotheken, Kavita-boeken en rechten, plus zoeken en filters.\n- Jellyfin en Emby: kies de bibliotheken van elk account in Maku.\n- Beheer en Instellingen op de computer: de tabbladen staan nu in de banner van de pagina."
 }
