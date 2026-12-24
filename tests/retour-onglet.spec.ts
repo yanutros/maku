@@ -51,5 +51,6 @@ test("réglages : au retour de Mes statistiques, la rubrique Services est toujou
   // Mes statistiques est une rubrique du téléphone, sans flèche dans l'en-tête : le retour est celui de l'appareil.
   await page.goBack();
   await expect(page.locator("h2.group-title", { hasText: "Tracearr" })).toBeVisible();
-  await expect(services).toHaveClass(/active/);
+  if (appareil(info) === "telephone") await expect(services).toHaveClass(/active/);
+  else await expect(services).toHaveAttribute("aria-selected", "true");
 });

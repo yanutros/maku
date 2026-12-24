@@ -66,6 +66,11 @@
     min-width: 260px;
   }
 
+  /* Une phrase sur deux lignes tient dans la marge du bandeau : d'un onglet à l'autre, sa hauteur ne change pas. */
+  .banner-head:not(:last-child) .banner-text {
+    margin: -11px 0;
+  }
+
   h2 {
     margin: 0 0 4px;
     font-size: 26px;

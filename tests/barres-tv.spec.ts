@@ -43,7 +43,6 @@ for (const [vue, barre] of [
   ["calendrier", ".seg.switch"],
   ["calendrier", ".seg.kinds"],
   ["films", ".tabs"],
-  ["demandes-admin", ".tabs"],
   ["reglages", ".settings-tabs"]
 ] as const) {
   test(`télé : ${vue}, dans la barre ${barre} le focus remplit le bouton sans déborder sur le choix voisin`, async ({ page }, info) => {

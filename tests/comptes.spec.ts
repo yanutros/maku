@@ -136,11 +136,13 @@ test("livres : « Fermer tous les livres » est dans l'en-tête, sans rien déca
 
 test("ordinateur : d'un onglet à l'autre du Dashboard, le bandeau et les onglets ne bougent pas", async ({ page }, info) => {
   test.skip(appareil(info) === "telephone", "ordinateur");
-  await page.setViewportSize({ width: 1400, height: 900 });
-  for (const [options, phrase] of [
-    ["", "Les amis avec qui le serveur est partagé : leurs bibliothèques et leurs droits."],
-    ["&plugin", "Les comptes du serveur : leurs bibliothèques et leurs droits."],
-  ]) {
+  // Fenêtre étroite : la phrase du tableau de bord de Jellyfin passe sur deux lignes, celle des utilisateurs non.
+  for (const [width, options, phrase] of [
+    [1400, "", "Les amis avec qui le serveur est partagé : leurs bibliothèques et leurs droits."],
+    [1400, "&plugin", "Les comptes du serveur : leurs bibliothèques et leurs droits."],
+    [1180, "&plugin", "Les comptes du serveur : leurs bibliothèques et leurs droits."],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
     await comptes(page, info, options);
     await expect(page.locator(".banner h2")).toHaveText("Utilisateurs");
     await expect(page.locator(".banner p")).toHaveText(phrase);
@@ -149,7 +151,11 @@ test("ordinateur : d'un onglet à l'autre du Dashboard, le bandeau et les onglet
     const utilisateurs = await places();
     await page.getByRole("tab", { name: "Tableau de bord" }).click();
     await expect(page.locator(".banner h2")).toHaveText("Tableau de bord");
+    if (width < 1400) expect((await page.locator(".banner p").boundingBox())!.height).toBeGreaterThan(30);
     expect(await places()).toEqual(utilisateurs);
+    // La phrase ne touche pas les onglets.
+    const bas = await page.locator(".banner p").evaluate((e) => e.getBoundingClientRect().bottom);
+    expect(bas).toBeLessThanOrEqual((await onglets.boundingBox())!.y);
     // Rien ne sépare les onglets du reste du bandeau.
     expect(await onglets.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
   }
