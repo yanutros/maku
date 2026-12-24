@@ -329,12 +329,6 @@
     margin-left: auto;
   }
 
-  /* « Retirer l'accès » et « Tout fermer » (BookGrants.svelte), l'un sous l'autre : la même taille. */
-  :global(html:not(.phone)) .actions > :global(.btn),
-  :global(html:not(.phone)) .body :global(.close-all) {
-    min-width: 184px;
-  }
-
   .body {
     display: flex;
     flex: 1;

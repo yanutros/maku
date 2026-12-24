@@ -375,10 +375,10 @@ test("Maku Server : Dashboard › Utilisateurs, ouvrir puis retirer des biblioth
   await hugo.getByRole("checkbox", { name: /Mangas/ }).check();
   await expect(liste.getByRole("button", { name: /Hugo.*livres : 2/, includeHidden: true })).toBeAttached();
   await expect.poll(() => accords(page)).toContainEqual({ id: "plex:102", libraries: [1, 2] });
-  // « Tout fermer » : plus aucune bibliothèque, le compte reste.
+  // « Fermer tous les livres » : plus aucune bibliothèque, le compte reste.
   if (appareil(info) === "telephone") await page.getByRole("button", { name: "Retour" }).first().click();
   await liste.getByRole("button", { name: /Ancien ami/ }).click();
-  await page.getByRole("button", { name: "Tout fermer" }).click();
+  await page.getByRole("button", { name: "Fermer tous les livres" }).click();
   await expect(liste.getByRole("button", { name: /Ancien ami.*Aucun accès/, includeHidden: true })).toBeAttached();
   await expect.poll(() => accords(page)).toContainEqual({ id: "plex:900", libraries: [] });
 });

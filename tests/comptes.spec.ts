@@ -84,12 +84,16 @@ test("téléphone : la fiche remplace la liste, Retour y ramène", async ({ page
   await expect(page.locator(".users .side")).toBeVisible();
 });
 
-test("livres : « Tout fermer » est dans l'en-tête, sans rien décaler ; les bibliothèques sont des pilules", async ({ page }, info) => {
+test("livres : « Fermer tous les livres » est dans l'en-tête, sans rien décaler ; les bibliothèques sont des pilules", async ({ page }, info) => {
   await comptes(page, info);
   await page.locator(".user", { hasText: "Hugo" }).click();
   const livres = page.locator("section", { hasText: "Livres (Kavita)" });
   const tuile = livres.locator(".tile").first();
-  const tout = livres.getByRole("button", { name: "Tout fermer" });
+  // Le titre seul, comme pour les bibliothèques du serveur, au milieu comme son icône.
+  await expect(livres.locator(".tile")).toHaveText(["Mangas", "Romans", "BD"]);
+  const milieu = async (sel: string) => { const r = (await tuile.locator(sel).boundingBox())!; return r.y + r.height / 2; };
+  expect(Math.abs((await milieu(".tile-text")) - (await milieu("svg")))).toBeLessThan(1);
+  const tout = livres.getByRole("button", { name: "Fermer tous les livres" });
   await expect(tout).toHaveCount(0);
   await livres.getByRole("checkbox", { name: /Mangas/ }).click();
   await expect(tout).toBeVisible();
@@ -98,11 +102,19 @@ test("livres : « Tout fermer » est dans l'en-tête, sans rien décaler ; les b
   expect(b.y + b.height).toBeLessThanOrEqual(t.y);
   expect(Math.abs(b.x + b.width - (s.x + s.width))).toBeLessThan(2);
   if (appareil(info) !== "telephone") {
-    // La même taille que « Retirer l'accès », juste au-dessus, au même bord ; aucun trait sous l'en-tête de la fiche.
-    const retirer = (await page.getByRole("button", { name: "Retirer l'accès" }).boundingBox())!;
-    expect([b.width, b.height, b.x].map(Math.round)).toEqual([retirer.width, retirer.height, retirer.x].map(Math.round));
-    const texte = (e: Element) => { const s = getComputedStyle(e); return [s.fontSize, s.fontWeight, s.letterSpacing]; };
-    expect(await tout.evaluate(texte)).toEqual(await page.getByRole("button", { name: "Retirer l'accès" }).evaluate(texte));
+    // Comme « Retirer l'accès » juste au-dessus : une croix ronde, sans texte, qui dit au survol ce qu'elle fait.
+    const retirer = page.getByRole("button", { name: "Retirer l'accès" });
+    const r = (await retirer.boundingBox())!;
+    expect([b.width, b.height, b.x].map(Math.round)).toEqual([40, 40, Math.round(r.x)]);
+    expect([r.width, r.height].map(Math.round)).toEqual([40, 40]);
+    for (const [bouton, dit] of [[retirer, /^Retirer l'accès$/], [tout, /^Fermer tous les livres\. Son compte Kavita/]] as const) {
+      await expect(bouton).toHaveText("");
+      await expect(bouton).toHaveAttribute("title", dit);
+    }
+    // Un clic ne retire rien : la confirmation s'écrit en toutes lettres.
+    await retirer.click();
+    await expect(page.locator(".detail > .head .btn")).toHaveText("Confirmer : retirer l'accès de Hugo");
+    // Aucun trait sous l'en-tête de la fiche.
     await expect(page.locator(".detail > .head")).toHaveCSS("border-bottom-width", "0px");
     const haut = t.y;
     await tout.click();
@@ -111,7 +123,9 @@ test("livres : « Tout fermer » est dans l'en-tête, sans rien décaler ; les b
     expect(Math.abs((await tuile.boundingBox())!.y - haut)).toBeLessThan(1);
   }
   else {
-    // À côté du titre, pas seul sur sa ligne.
+    // Pas de survol au téléphone : le nom est écrit. À côté du titre, pas seul sur sa ligne.
+    await expect(tout).toHaveText("Fermer tous les livres");
+    await expect(page.locator(".detail > .head .btn").last()).toHaveText("Retirer l'accès");
     const nom = (await livres.getByText("Livres (Kavita)").boundingBox())!;
     expect(b.y).toBeLessThan(nom.y + nom.height);
   }

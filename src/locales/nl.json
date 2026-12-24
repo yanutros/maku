@@ -1763,7 +1763,7 @@
       "noAccount": "Nog geen Kavita-account: het wordt aangemaakt bij de eerste geopende bibliotheek",
       "libraries": "Kavita-bibliotheken van {{name}}",
       "keepsProgress": "Het Kavita-account en de voortgang blijven bewaard, mocht de persoon terugkomen.",
-      "closeAll": "Alles sluiten"
+      "closeAll": "Alle boeken sluiten"
     },
     "font": "Lettertype",
     "fontBook": "Dat van het boek",

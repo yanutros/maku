@@ -9,6 +9,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import Icon from "./Icon.svelte";
   import { errorText } from "../lib/api";
+  import { device } from "../lib/device";
   import { t } from "../lib/i18n";
   import { BookAccess, bookPerson } from "../lib/bookAccess.svelte";
   import { nav, toast } from "../lib/nav.svelte";
@@ -279,9 +280,12 @@
 {/if}
 
 {#snippet removal()}
-  <button class="btn" class:danger={confirmRemove} disabled={busy} onclick={() => remove(user!)}>
+  <!-- Une croix, son nom au survol (écrit au téléphone, sans survol) ; la confirmation, elle, s'écrit toujours. -->
+  {@const label = confirmRemove ? t("settings.users.confirmRemove", { name: user!.name }) : t("settings.users.remove")}
+  {@const icon = !device.phone && !confirmRemove}
+  <button class="btn" class:round={icon} class:danger={confirmRemove} disabled={busy} title={icon ? label : undefined} aria-label={label} onclick={() => remove(user!)}>
     <Icon name="x" size={16} />
-    {confirmRemove ? t("settings.users.confirmRemove", { name: user!.name }) : t("settings.users.remove")}
+    {#if !icon}{label}{/if}
   </button>
 {/snippet}
 

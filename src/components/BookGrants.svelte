@@ -1,6 +1,7 @@
 <script lang="ts">
   // Fiche d'un compte : ses bibliothèques Kavita, un interrupteur chacune (voir bookAccess.svelte.ts).
   import type { BookAccess } from "../lib/bookAccess.svelte";
+  import { device } from "../lib/device";
   import { t } from "../lib/i18n";
   import ErrorCard from "./ErrorCard.svelte";
   import Icon from "./Icon.svelte";
@@ -10,8 +11,6 @@
 
   const account = $derived(books.account(id));
   const granted = $derived(books.granted(id));
-  /** Type de bibliothèque Kavita (LibraryType) : son libellé. */
-  const kindOf = (type: number) => t(`books.kind.${type === 0 ? "manga" : type === 2 || type === 4 ? "book" : "comic"}`);
 
   /** Refusé par le serveur, l'interrupteur revient comme avant. */
   async function toggle(box: HTMLInputElement, library: number) {
@@ -25,9 +24,11 @@
   <h3 class="title">
     <span class="name">{t("settings.users.books")}
     {#if id && books.data}<small>{account ? t("books.access.account", { username: account.username }) : t("books.access.noAccount")}</small>{/if}</span>
-    <!-- Tout fermer garde le compte Kavita et la progression : dit au survol, et une fois fait. -->
+    <!-- Une croix, son nom au survol (écrit au téléphone). Elle garde le compte Kavita et la progression : dit au survol, et une fois fait. -->
     {#if id && granted.length}
-      <button class="btn close-all" disabled={books.busy} title={t("books.access.keepsProgress")} onclick={() => books.save(id!, name, [])}><Icon name="x" size={16} /> {t("books.access.closeAll")}</button>
+      <button class="btn close-all" class:round={!device.phone} disabled={books.busy} title="{t("books.access.closeAll")}. {t("books.access.keepsProgress")}" aria-label={t("books.access.closeAll")} onclick={() => books.save(id!, name, [])}>
+        <Icon name="x" size={16} />{#if device.phone}{t("books.access.closeAll")}{/if}
+      </button>
     {/if}
   </h3>
   {#if books.error}
@@ -41,7 +42,7 @@
       {#each books.data.libraries as lib (lib.id)}
         <label class="tile" class:on={granted.includes(lib.id)}>
           <Icon name="book" size={18} />
-          <span class="tile-text">{lib.name}<small>{kindOf(lib.type)}</small></span>
+          <span class="tile-text">{lib.name}</span>
           <input type="checkbox" class="switch" checked={granted.includes(lib.id)} disabled={books.busy} onchange={(e) => toggle(e.currentTarget, lib.id)} />
         </label>
       {/each}

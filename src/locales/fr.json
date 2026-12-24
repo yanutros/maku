@@ -1763,7 +1763,7 @@
       "noAccount": "Pas encore de compte Kavita : il sera créé à la première bibliothèque ouverte",
       "libraries": "Bibliothèques Kavita de {{name}}",
       "keepsProgress": "Son compte Kavita et sa progression restent, s'il revient.",
-      "closeAll": "Tout fermer"
+      "closeAll": "Fermer tous les livres"
     },
     "font": "Police",
     "fontBook": "Celle du livre",
