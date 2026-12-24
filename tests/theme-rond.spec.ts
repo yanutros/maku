@@ -49,7 +49,6 @@ test("Thème rond : la flèche d'une liste déroulante tient à l'intérieur de 
 
 test("Thème rond : la liste ouverte d'un déroulant est un cadre arrondi, aux lignes en pilule", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "la télé a ses propres listes");
-  test.skip(appareil(info) === "telephone", "le téléphone garde le sélecteur du système");
   await ouvrir(page, info, "reglages-interface");
   test.skip(!(await page.evaluate(() => CSS.supports("appearance: base-select"))), "ce moteur garde la liste du système");
   const liste = page.locator("select").first();
@@ -75,6 +74,52 @@ test("Thème rond : la liste ouverte d'un déroulant est un cadre arrondi, aux l
   // Et la liste fonctionne toujours : un clic choisit.
   await choix.nth(2).click();
   await expect(liste).toHaveValue(await choix.nth(2).getAttribute("value") ?? "");
+});
+
+// Android ouvrait sa propre fenêtre grise au milieu de l'écran, sur téléphone.
+for (const [nom, vue, largeur] of [["téléphone", "fiche&device=phone", 360], ["tablette", "fiche&device=tablet", 1280]] as const) {
+  test(`Thème rond : pistes d'une fiche sur ${nom}, la liste s'ouvre dans la page, entière, et Retour la referme`, async ({ page }, info) => {
+    test.skip(appareil(info) !== (nom === "téléphone" ? "telephone" : "pc"), "un essai par appareil");
+    await page.setViewportSize({ width: largeur, height: 800 });
+    await ouvrir(page, info, vue);
+    const liste = page.locator(".panel.media select").first();
+    // Un libellé long, comme en donnent les serveurs.
+    await liste.evaluate((el: HTMLSelectElement) => (el.options[1].textContent = "Français (Canada) (Français (Canada) EAC3 5.1 avec Atmos)"));
+    const avant = await liste.inputValue();
+    await liste.scrollIntoViewIfNeeded();
+    await liste.click();
+    const choix = liste.locator("option");
+    await expect(choix.first()).toBeVisible();
+    for (const c of await choix.all()) {
+      const b = (await c.boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.x).toBeGreaterThan(8);
+      expect(b.x + b.width).toBeLessThan(largeur - 8);
+      expect(await c.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await page.goBack();
+    await expect(page.locator("select:open")).toHaveCount(0);
+    // Toujours sur la fiche, et rien n'a été choisi.
+    await expect(liste).toBeVisible();
+    await expect(liste).toHaveValue(avant);
+    await liste.click();
+    await choix.nth(1).click();
+    await expect(liste).not.toHaveValue(avant);
+  });
+}
+
+test("Thème rond : au téléphone, la liste d'un réglage à droite ne touche pas le bord", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "propre au téléphone");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await ouvrir(page, info, "reglages");
+  await page.locator(".settings .menu button", { hasText: "Lecteur" }).click();
+  const liste = page.getByRole("combobox", { name: "Sous-titres" });
+  await liste.click();
+  const premier = liste.locator("option").first();
+  await expect(premier).toBeVisible();
+  const [champ, b] = [(await liste.boundingBox())!, (await premier.boundingBox())!];
+  expect(b.x + b.width).toBeLessThanOrEqual(champ.x + champ.width);
+  expect(b.x).toBeGreaterThan(8);
 });
 
 test("Thème rond : fermée, une liste déroulante au libellé trop long reste sur une ligne", async ({ page }, info) => {

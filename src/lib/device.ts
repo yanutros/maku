@@ -53,7 +53,10 @@ export async function detectDevice() {
   // (onglets en bas, rangées d'affiches). `?device=phone` l'impose (essais dans un navigateur).
   const forced = params.get("device") === "phone";
   device.phone = forced || (device.mobile && !device.tv && Math.min(screen.width, screen.height) < 600);
-  if (forced) device.touch = true;
+  // `?device=tablet` : une tablette, ni téléphone ni télé.
+  const tablet = params.get("device") === "tablet";
+  if (tablet) Object.assign(device, { mobile: true, phone: false, tv: false });
+  if (forced || tablet) device.touch = true;
   const root = document.documentElement;
   // Barres d'état et de navigation d'Android, que l'interface ne doit pas recouvrir.
   const [top, bottom] = (android?.insets?.() ?? "0,0").split(",").map(Number);

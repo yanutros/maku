@@ -137,7 +137,7 @@ L'interface se recharge à chaque modification et le backend Rust est recompilé
 serveur, avec une bibliothèque fictive et des visuels générés. Vues disponibles : `accueil`, `films`,
 `categories`, `series`, `serie`, `fiche`, `lecteur`, `decouvrir`, `grille`, `seerr`, `musique`, `ecoute`, `stats`, `reglages`,
 `reglages-interface`, `demandes-admin` (avec `&admin` : Admin › Demandes), `telechargements` (la page Téléchargements d'un téléphone Android, avec une playlist, deux saisons et un film ; avec `&ordinateur` : celle d'un ordinateur, lue par mpv) et `vide` (l'accueil sans musique en cours). C'est ce mode qui produit les captures de cette page et du
-site. `?device=phone` ou `?device=tv` imposent l'interface du téléphone ou du téléviseur dans le navigateur.
+site. `?device=phone`, `?device=tablet` ou `?device=tv` imposent l'interface du téléphone, de la tablette ou du téléviseur dans le navigateur.
 
 **Le site.** Il est dans [`docs/`](docs/) et publié par GitHub Pages : des pages HTML statiques (`index.html`, une page par
 fonctionnalité, `installer.html`, `configurer.html`, `faq.html`) qui partagent [`docs/assets/site.css`](docs/assets/site.css).

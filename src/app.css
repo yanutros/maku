@@ -156,28 +156,28 @@ select {
 }
 
 /* Liste ouverte : un cadre arrondi et des lignes en pilule, comme les menus de Maku, à la place du rectangle du
-   système. Là où le moteur ne sait pas le faire (Safari, Linux), et sur téléphone où le système a son propre
-   sélecteur, la liste reste celle du système. */
+   système, sur ordinateur, tablette et téléphone. Là où le moteur ne sait pas le faire (Safari et Linux d'avant, un
+   vieil Android), la liste reste celle du système. */
 @supports (appearance: base-select) {
-  html:not(.phone) select,
-  html:not(.phone) select::picker(select) {
+  select,
+  select::picker(select) {
     appearance: base-select;
   }
 
-  html:not(.phone) select::picker-icon {
+  select::picker-icon {
     display: none;
   }
 
   /* Fermée, la liste tient sur une ligne : un libellé trop long est coupé avant la flèche, comme avec la liste du
      système (sans cela il passait sur deux lignes et grossissait le champ, ou glissait sous la flèche). */
-  html:not(.phone) select {
+  select {
     display: inline-block;
     overflow: clip;
     overflow-clip-margin: content-box;
     white-space: nowrap;
   }
 
-  html:not(.phone) select::picker(select) {
+  select::picker(select) {
     margin: 6px 0;
     padding: 6px;
     border: 1px solid #ffffff1a;
@@ -190,7 +190,7 @@ select {
     max-width: min(560px, 92vw);
   }
 
-  html:not(.phone) select option {
+  select option {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -202,21 +202,39 @@ select {
     cursor: pointer;
   }
 
-  html:not(.phone) select option::checkmark {
+  select option::checkmark {
     display: none;
   }
 
-  html:not(.phone) select option:hover,
-  html:not(.phone) select option:focus-visible {
+  select option:hover,
+  select option:focus-visible {
     background: #ffffff14;
     color: var(--text);
     outline: none;
   }
 
-  html:not(.phone) select option:checked {
+  select option:checked {
     background: color-mix(in srgb, var(--accent) 20%, transparent);
     color: var(--text);
     font-weight: 600;
+  }
+
+  /* La liste garde la largeur de son champ (ou de quoi lire ses choix, s'il est étroit), sans toucher le bord. */
+  html.phone select::picker(select) {
+    max-width: max(anchor-size(width), 250px);
+  }
+
+  /* Réglages : le champ est à droite de sa ligne, sa liste s'étend vers la gauche. */
+  html.phone .settings select::picker(select) {
+    position-area: block-end span-inline-start;
+  }
+
+  /* Au doigt : des lignes assez hautes, et un libellé long (une piste, sa langue, son format) écrit en entier. */
+  html.mobile:not(.tv) select option,
+  html.phone select option {
+    padding: 12px 16px;
+    border-radius: 22px;
+    white-space: normal;
   }
 }
 

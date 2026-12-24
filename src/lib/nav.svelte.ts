@@ -294,6 +294,18 @@ export function onBack(handler: () => boolean) {
   };
 }
 
+// Une liste déroulante ouverte (dessinée par la page, voir `app.css`) : Retour la referme sans rien choisir. Le
+// navigateur n'a pas de commande pour cela ; ouvrir un autre calque du même genre ferme le précédent.
+onBack(() => {
+  if (!globalThis.CSS?.supports("selector(select:open)") || !document.querySelector("select:open")) return false;
+  const calque = document.createElement("div");
+  calque.popover = "auto";
+  document.body.append(calque);
+  calque.showPopover();
+  calque.remove();
+  return true;
+});
+
 const scopeListeners = new Set<() => void>();
 
 /**
