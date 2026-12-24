@@ -721,10 +721,10 @@
   /* ---------- Téléphone : mini-lecteur (pochette, titre, précédent / lecture / suivant) ---------- */
 
   /* Téléphone : la carte flotte sur la page (sans rangée ni fond à elle), comme Spotify : la marge négative
-     la remonte de toute sa hauteur au-dessus des onglets. */
+     la remonte de toute sa hauteur, au-dessus des onglets (--phone-tabs, app.css), eux aussi flottants. */
   :global(html.phone) .dock {
-    margin-top: -76px;
-    padding: 6px 8px;
+    margin-top: calc(-64px - var(--phone-tabs));
+    padding: 0 12px var(--phone-tabs);
     pointer-events: none;
   }
 
@@ -738,18 +738,21 @@
     display: none;
   }
 
-  /* La lueur de la pochette suit les coins de la carte du téléphone (14 px, pas les 22 px de l'ordinateur) :
+  /* La lueur de la pochette suit les coins de la carte du téléphone (une pilule, pas les 22 px de l'ordinateur) :
      sinon ses coins restaient sans couleur et le bord de la carte paraissait incomplet. */
   :global(html.phone) .ambient {
-    clip-path: inset(60px round 13px);
+    clip-path: inset(60px round 31px);
   }
 
   :global(html.phone) .bar {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px;
+    box-sizing: border-box;
+    max-width: 480px;
     height: 64px;
-    padding: 0 6px 0 8px;
-    border-radius: 14px;
+    margin: 0 auto;
+    padding: 0 10px 0 8px;
+    border-radius: 999px;
   }
 
   :global(html.phone) .extras,
@@ -763,7 +766,7 @@
   :global(html.phone) .cover {
     width: 46px;
     height: 46px;
-    border-radius: 9px;
+    border-radius: 50%;
   }
 
   /* Lecture, suivant et arrêt : même cercle, même couleur, comme sur ordinateur. */
@@ -783,9 +786,9 @@
      (on avance dans le morceau depuis le lecteur plein écran, en touchant la pochette). */
   :global(html.phone) .scrub {
     position: absolute;
-    right: 10px;
+    right: 32px;
     bottom: 0;
-    left: 10px;
+    left: 32px;
     display: block;
     pointer-events: none;
   }

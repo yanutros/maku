@@ -91,13 +91,13 @@
   /* Téléphone : en bas, sur toute la largeur, au-dessus des onglets (et du mini-lecteur). */
   :global(html.phone) .toasts {
     right: 12px;
-    bottom: calc(var(--safe-bottom) + 76px);
+    bottom: calc(var(--phone-tabs) + 6px);
     left: 12px;
     width: auto;
   }
 
   :global(html.phone) .toasts.raised {
-    bottom: calc(var(--safe-bottom) + 148px);
+    bottom: calc(var(--phone-tabs) + 78px);
   }
 
   /* Téléviseur : un peu plus loin des bords de l'écran. */

@@ -793,13 +793,34 @@
     color: var(--text);
   }
 
+  /* La fin de la page reste au-dessus des onglets, qui flottent sur elle. */
   .shell.phone .content {
     padding-top: 0;
+    padding-bottom: var(--phone-tabs);
+    scroll-padding-bottom: var(--phone-tabs);
   }
 
   /* Téléphone : le mini-lecteur flotte sur le bas de la page (voir MusicBar) ; la fin de la page reste au-dessus de lui. */
   .app.listening .shell.phone .content {
-    padding-bottom: 80px;
+    padding-bottom: calc(var(--phone-tabs) + 72px);
+    scroll-padding-bottom: calc(var(--phone-tabs) + 72px);
+  }
+
+  /* Elle s'éteint peu à peu derrière eux : sans ce fondu, ses textes se liraient autour des pilules. */
+  .shell.phone main::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    height: calc(var(--phone-tabs) + 16px);
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 88%, transparent) 60%, var(--bg));
+    pointer-events: none;
+  }
+
+  .app.listening .shell.phone main::after {
+    height: calc(var(--phone-tabs) + 88px);
   }
 
   /* Masqué mais conservé pendant la lecture, pour retrouver la page au retour. */

@@ -400,6 +400,11 @@ html.tv .img > :focus {
   outline: none;
 }
 
+/* Téléphone : place de la barre d'onglets flottante (PhoneTabs), marges comprises, en bas de l'écran. */
+html.phone {
+  --phone-tabs: calc(var(--safe-bottom) + 74px);
+}
+
 /* Téléphone : marges et titres resserrés, grilles de trois affiches. */
 html.phone .page {
   padding: 4px 16px 28px;

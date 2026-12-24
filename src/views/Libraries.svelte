@@ -7,7 +7,7 @@
   import { t } from "../lib/i18n";
   import Icon, { type IconName } from "../components/Icon.svelte";
 
-  /** Onglet « Bibliothèques » du téléphone : les bibliothèques du serveur, dans l'ordre du menu. */
+  /** Onglet « Bibliothèques » du téléphone : les bibliothèques du serveur, dans l'ordre du menu, en pilules sur deux colonnes. */
   let { sections }: { sections: Section[] } = $props();
 
   const list = $derived(ordered(sections).filter((s) => !sidebar.hidden.includes(s.key)));
@@ -26,24 +26,21 @@
     <!-- Téléphone Android : les téléchargements, lisibles hors ligne. -->
     {#if showDownloads()}
       <button class="library" onclick={() => go({ name: "downloads" })}>
-        <span class="icon"><Icon name="download" size={22} /></span>
+        <span class="icon"><Icon name="download" size={19} /></span>
         <span class="name">{t("offline.title")}</span>
-        <Icon name="chevronRight" size={18} />
       </button>
     {/if}
     <!-- Calendrier des sorties, quand le Maku Server du serveur le propose. -->
     {#if nav.calendar}
       <button class="library" onclick={() => go({ name: "calendar" })}>
-        <span class="icon"><Icon name="calendar" size={22} /></span>
+        <span class="icon"><Icon name="calendar" size={19} /></span>
         <span class="name">{t("sidebar.calendar")}</span>
-        <Icon name="chevronRight" size={18} />
       </button>
     {/if}
     {#each list as s (s.key)}
       <button class="library" onclick={() => go({ name: "section", key: s.key, title: s.title, kind: s.kind })}>
-        <span class="icon"><Icon name={icon(s.kind)} size={22} /></span>
+        <span class="icon"><Icon name={icon(s.kind)} size={19} /></span>
         <span class="name">{s.title}</span>
-        <Icon name="chevronRight" size={18} />
       </button>
     {/each}
   </div>
@@ -53,31 +50,29 @@
     <div class="list">
       {#if nav.admin || nav.jellyfinAdmin}
       <button class="library" onclick={() => go({ name: "admin", page: "dashboard" })}>
-        <span class="icon"><Icon name="server" size={22} /></span>
+        <span class="icon"><Icon name="server" size={19} /></span>
         <span class="name">{t("admin.dashboard")}</span>
-        <Icon name="chevronRight" size={18} />
       </button>
       {/if}
       {#if nav.admin}
       <button class="library" onclick={() => go({ name: "admin", page: "settings" })}>
-        <span class="icon"><Icon name="sliders" size={22} /></span>
+        <span class="icon"><Icon name="sliders" size={19} /></span>
         <span class="name">{t("admin.serverSettings")}</span>
-        <Icon name="chevronRight" size={18} />
       </button>
       {/if}
       {#if nav.seerrManager}
         <button class="library" onclick={() => go({ name: "admin", page: "requests" })}>
-          <span class="icon"><Icon name="inbox" size={22} /></span>
+          <span class="icon">
+            <Icon name="inbox" size={19} />
+            {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
+          </span>
           <span class="name">{t("admin.requests")}</span>
-          {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
-          <Icon name="chevronRight" size={18} />
         </button>
       {/if}
       {#if nav.kavitaAdmin && !nav.admin && !nav.jellyfinAdmin}
         <button class="library" onclick={() => go({ name: "admin", page: "books" })}>
-          <span class="icon"><Icon name="book" size={22} /></span>
+          <span class="icon"><Icon name="book" size={19} /></span>
           <span class="name">{t("admin.books")}</span>
-          <Icon name="chevronRight" size={18} />
         </button>
       {/if}
     </div>
@@ -96,36 +91,44 @@
 
   .list {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
   .library {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
+    gap: 8px;
+    min-height: 52px;
+    padding: 5px 8px 5px 7px;
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: 999px;
     background: var(--bg-elev);
     color: var(--text-dim);
     text-align: left;
   }
 
   .icon {
+    position: relative;
     display: grid;
+    flex: none;
     place-items: center;
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--accent) 16%, transparent);
     color: var(--accent);
   }
 
-  /* Demandes Seerr en attente. */
+  /* Demandes Seerr en attente : sur le coin de l'icône, pour laisser la place au nom. */
   .count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    box-sizing: border-box;
     min-width: 20px;
     height: 20px;
-    padding: 0 6px;
+    padding: 0 5px;
     border-radius: 10px;
     background: var(--accent);
     color: var(--accent-text);
@@ -135,14 +138,20 @@
     text-align: center;
   }
 
+  /* Un nom long passe sur deux lignes, au lieu d'être coupé dans la demi-largeur. */
   .name {
+    display: -webkit-box;
     flex: 1;
     min-width: 0;
     overflow: hidden;
     color: var(--text);
-    font-size: 16px;
+    font-size: 13.5px;
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 </style>
