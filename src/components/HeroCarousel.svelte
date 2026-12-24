@@ -38,12 +38,47 @@
     clearInterval(timer);
     timer = setInterval(() => {
       // Animations réduites : le bandeau ne change plus tout seul.
-      if (!hovering && !reducedMotion() && slides.length > 1) slide = (slide + 1) % slides.length;
+      if (hovering || reducedMotion() || slides.length < 2) return;
+      entry = -16;
+      slide = (slide + 1) % slides.length;
     }, SLIDE_MS);
   }
 
   function show(i: number) {
+    entry = -16;
     slide = i;
+    restart();
+  }
+
+  /** Balayage au doigt en cours : d'où il part, et de combien le texte a suivi. */
+  let from: { id: number; x: number; y: number } | null = null;
+  let drag = $state(0);
+  /** Côté d'où entre le texte : la droite pour le suivant balayé, sinon la gauche. */
+  let entry = $state(-16);
+
+  function touchDown(e: PointerEvent) {
+    if (e.pointerType !== "touch" || !e.isPrimary || slides.length < 2) return;
+    from = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    clearInterval(timer);
+  }
+
+  function touchMove(e: PointerEvent) {
+    if (from?.id !== e.pointerId) return;
+    const dx = e.clientX - from.x;
+    if (drag || (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - from.y))) drag = dx;
+  }
+
+  // Lâché assez loin : la diapositive suivante (vers la gauche) ou la précédente, en boucle. Un défilement de la page
+  // annule le geste (`touch-action: pan-y`) et ne change rien.
+  function touchUp(e: PointerEvent) {
+    if (from?.id !== e.pointerId) return;
+    const dx = e.type === "pointerup" ? drag : 0;
+    from = null;
+    drag = 0;
+    if (Math.abs(dx) > 40) {
+      entry = dx < 0 ? 40 : -40;
+      slide = (slide + (dx < 0 ? 1 : slides.length - 1)) % slides.length;
+    }
     restart();
   }
 
@@ -63,6 +98,10 @@
     class="hero"
     class:bleed
     aria-label={t("hero.featured")}
+    onpointerdown={touchDown}
+    onpointermove={touchMove}
+    onpointerup={touchUp}
+    onpointercancel={touchUp}
     onmouseenter={() => (hovering = true)}
     onmouseleave={() => {
       hovering = false;
@@ -78,7 +117,7 @@
     {/each}
     <div class="shade"></div>
     {#key featured.ratingKey}
-      <div class="hero-body">
+      <div class="hero-body" style:--entry="{entry}px" style:translate={drag ? `${drag * 0.6}px` : null} style:opacity={drag ? Math.max(0.3, 1 - Math.abs(drag) / 300) : null}>
         {#if eyebrow?.(featured)}<div class="eyebrow">{eyebrow(featured)}</div>{/if}
         <h1><TitleLogo logo={featured.logo} guid={featured.logoGuid} title={featured.showTitle ?? featured.title} /></h1>
         <div class="meta">
@@ -127,6 +166,8 @@
 <style>
   .hero {
     position: relative;
+    /* Balayé de côté, il change de titre ; de haut en bas, la page défile. */
+    touch-action: pan-y;
     height: min(52vh, 460px);
     overflow: hidden;
     border-radius: var(--radius-lg);
@@ -183,7 +224,7 @@
   @keyframes slide-in {
     from {
       opacity: 0;
-      transform: translateX(-16px);
+      transform: translateX(var(--entry));
     }
   }
 
@@ -304,8 +345,10 @@
 
   /* ---------- Téléphone : bandeau à la largeur de l'écran, sous l'en-tête opaque ---------- */
 
+  /* Un petit écran garde la place pour les rangées : bandeau bas, sans résumé (il est sur la fiche), les points sur
+     la ligne des boutons. */
   :global(html.phone) .hero {
-    height: min(58vh, 500px);
+    height: clamp(250px, 36vh, 320px);
   }
 
   :global(html.phone) .hero.bleed {
@@ -314,7 +357,7 @@
 
   :global(html.phone) .hero-body {
     right: 16px;
-    bottom: 44px;
+    bottom: 14px;
     left: 16px;
     max-width: none;
   }
@@ -324,18 +367,25 @@
   }
 
   :global(html.phone) .summary {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    font-size: 13px;
+    display: none;
   }
 
   :global(html.phone) .actions {
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
   :global(html.phone) .dots {
     right: 16px;
-    bottom: 18px;
+    bottom: 34px;
+    gap: 4px;
+  }
+
+  :global(html.phone) .dots button {
+    width: 10px;
+  }
+
+  :global(html.phone) .dots button.active {
+    width: 20px;
   }
 
   /* Logo du titre dans le bandeau. */
@@ -345,6 +395,6 @@
   }
 
   :global(html.phone) h1 {
-    --logo-h: 84px;
+    --logo-h: 72px;
   }
 </style>

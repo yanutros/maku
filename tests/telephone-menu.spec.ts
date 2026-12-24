@@ -74,6 +74,77 @@ test("Bibliothèques : deux colonnes de pilules, un nom long sur deux lignes san
   expect((await boite(entrees.first())).height).toBeLessThan(60);
 });
 
+test("accueil : un bandeau bas, la première rangée visible sans défiler, points et boutons sur la même ligne", async ({ page }, info) => {
+  for (const [width, height] of [[360, 640], [360, 740], [412, 915]]) {
+    await page.setViewportSize({ width, height });
+    await ouvrir(page, info, "vide");
+    const hero = await boite(page.locator(".hero"));
+    expect(hero.height, `${height}`).toBeLessThanOrEqual(height * 0.4);
+    // Tout le texte tient dans le bandeau, sous l'en-tête.
+    const texte = await boite(page.locator(".hero-body"));
+    expect(texte.y).toBeGreaterThan(hero.y);
+    await expect(page.locator(".hero .summary")).toBeHidden();
+    const [bouton, points] = [await boite(page.locator(".hero .actions .btn").last()), await boite(page.locator(".hero .dots"))];
+    expect(points.x - bouton.x - bouton.width).toBeGreaterThan(20);
+    expect(Math.abs(points.y + points.height / 2 - bouton.y - bouton.height / 2)).toBeLessThan(3);
+    // La première rangée se montre au-dessus des onglets.
+    const rangee = await boite(page.getByText("Continuer à regarder"));
+    expect(rangee.y + rangee.height + 100, `${height}`).toBeLessThan((await boite(page.locator("nav.tabs"))).y);
+  }
+});
+
+test("accueil : balayer le bandeau passe au titre suivant ou précédent, en boucle, sans rien ouvrir", async ({ page }, info) => {
+  await ouvrir(page, info, "vide");
+  const points = page.locator(".hero .dots button");
+  await expect(points).toHaveCount(5);
+  const actif = () => points.evaluateAll((l) => l.findIndex((b) => b.classList.contains("active")));
+  const cdp = await page.context().newCDPSession(page);
+  // De vrais touchers : le navigateur choisit lui-même entre le geste et le défilement.
+  const balayer = async (depart: { x: number; y: number }, dx: number, dy = 0) => {
+    const toucher = (type: "touchStart" | "touchMove" | "touchEnd", k: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: depart.x + dx * k, y: depart.y + dy * k }] });
+    await toucher("touchStart", 0);
+    for (let i = 1; i <= 8; i++) await toucher("touchMove", i / 8);
+    await toucher("touchEnd", 1);
+  };
+  const hero = await boite(page.locator(".hero"));
+  const milieu = { x: hero.x + hero.width / 2, y: hero.y + 60 };
+  // L'heure des minuteries est la vraie : on repart du premier point.
+  await points.first().click();
+  await balayer(milieu, -120);
+  expect(await actif()).toBe(1);
+  await balayer(milieu, 120);
+  expect(await actif()).toBe(0);
+  await balayer(milieu, 120);
+  expect(await actif(), "avant le premier : le dernier").toBe(4);
+  await balayer(milieu, -120);
+  expect(await actif(), "après le dernier : le premier").toBe(0);
+  // Trop court : rien ne change, et le texte reprend sa place.
+  await balayer(milieu, -25);
+  expect(await actif()).toBe(0);
+  expect(await page.locator(".hero-body").evaluate((e) => e.style.translate)).toBe("");
+  // Parti d'un bouton, le balayage change de titre sans ouvrir la fiche.
+  const bouton = await boite(page.locator(".hero .actions .btn").last());
+  await balayer({ x: bouton.x + 22, y: bouton.y + 22 }, -120);
+  expect(await actif()).toBe(1);
+  await expect(page.locator(".hero")).toBeVisible();
+  // De bas en haut, c'est la page qui défile.
+  await balayer({ x: milieu.x, y: hero.y + 200 }, -20, -150);
+  expect(await actif()).toBe(1);
+  await expect.poll(() => page.locator(".content").evaluate((e) => e.scrollTop)).toBeGreaterThan(50);
+});
+
+test("bandeau d'une bibliothèque : les points ne touchent pas les boutons, même dans sa carte plus étroite", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await ouvrir(page, info, "vide");
+  await go(page, { name: "section", key: "1", title: "Films", kind: "movie" });
+  const [bouton, points] = [page.locator(".hero .actions .btn").last(), page.locator(".hero .dots")];
+  await expect(points).toBeVisible();
+  // Le texte entre en glissant : on attend qu'il soit en place.
+  await page.waitForTimeout(700);
+  expect((await boite(points)).x - (await boite(bouton)).x - 44).toBeGreaterThan(12);
+});
+
 test("musique : ses onglets se partagent la pilule avec l'accueil", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   const cases = page.locator("nav.tabs button");

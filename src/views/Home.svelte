@@ -211,7 +211,8 @@
   }
 
   :global(html.phone) .hero-skeleton {
-    height: 40vh;
+    /* La hauteur du bandeau (HeroCarousel) : les rangées ne bougent pas quand il arrive. */
+    height: clamp(250px, 36vh, 320px);
     margin-top: 0;
   }
 </style>
