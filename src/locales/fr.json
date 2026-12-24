@@ -1461,6 +1461,8 @@
       "extras": "Les bandes-annonces, bonus et contenus en ligne proposés avec les films.",
       "butler": "L'entretien nocturne du serveur : sauvegardes, nettoyage et analyses.",
       "dashboard": "Ce qui se lit en ce moment, le débit, les plus gros consommateurs, l'historique et les titres les plus lus.",
+      "users": "Les amis avec qui le serveur est partagé : leurs bibliothèques et leurs droits.",
+      "jellyfinUsers": "Les comptes du serveur : leurs bibliothèques et leurs droits.",
       "requests": "Les demandes de tous les utilisateurs : les valider, les refuser, corriger leur profil ou leur dossier avant validation, les supprimer.",
       "books": "Les bibliothèques Kavita (livres, BD, mangas) ouvertes à chacun. La première bibliothèque ouverte à quelqu'un lui crée un compte Kavita, avec sa propre progression ; tout fermer lui retire l'accès, en gardant son compte.",
       "jellyfinDashboard": "Ce qui se lit en ce moment, l'activité et les alertes du serveur, ses dossiers et ses titres, et son entretien : actualiser, redémarrer, éteindre.",

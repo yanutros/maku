@@ -1,8 +1,9 @@
 <script lang="ts">
   import { nav } from "../lib/nav.svelte";
-  import { inTopbar } from "../lib/topbar.svelte";
   import "./settings/settings.css";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import Banner from "../components/Banner.svelte";
+  import BannerTabs from "../components/BannerTabs.svelte";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import AccountPage from "./settings/AccountPage.svelte";
   import PlayerPage from "./settings/PlayerPage.svelte";
@@ -25,7 +26,8 @@
   const asked = memo?.current ?? initialPage;
   let page = $state(asked && !SERVER_PAGES.includes(asked) ? asked : "account");
 
-  // Ordinateur et téléviseur : les rubriques en onglets sous le titre, le contenu sur toute la largeur. Téléphone : une
+  // Ordinateur : les rubriques au pied du bandeau de la page (du profil, pour le Compte), sans barre du haut.
+  // Téléviseur : en onglets au-dessus de la page, le contenu sur toute la largeur. Téléphone : une
   // bande de rubriques qui défile au doigt.
   const desk = !device.tv && !device.phone;
   const SECTIONS: { id: string; label: string; icon: IconName }[] = [
@@ -41,6 +43,14 @@
     page = id;
     if (memo) memo.current = id;
     document.querySelector(".content")?.scrollTo({ top: 0 });
+  }
+
+  /** Le bandeau du Compte est un autre que celui des autres rubriques : au clavier, la sélection y suit l'onglet. */
+  async function chooseTab(id: string) {
+    const keyboard = !!document.activeElement?.closest(".banner-tabs");
+    choosePage(id);
+    await tick();
+    if (keyboard) document.querySelector<HTMLElement>('.banner-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
   }
 
   // Téléviseur : la rubrique s'ouvre au passage des flèches sur ses onglets (comme ceux des bibliothèques).
@@ -69,32 +79,31 @@
   </button>
 {/snippet}
 
+{#snippet tabs()}<BannerTabs tabs={SECTIONS} current={page} onselect={chooseTab} />{/snippet}
+
 <div class="page settings" class:desk>
-  <!-- Ordinateur et téléviseur : les rubriques dans la barre de sections des bibliothèques (Recommandé, Bibliothèque…),
-       sous le titre. Sur téléviseur, gauche et droite passent d'une rubrique à l'autre, qui s'affiche au passage ;
-       bas entre dans la page, haut revient à l'onglet de la rubrique ouverte. -->
-  {#if desk || device.tv}
-    <!-- Sans le nom de la page, déjà dans le menu. Ordinateur : les rubriques montent dans la barre du haut,
-         sans retour ni recherche (`inTopbar`, sans effet au téléviseur, qui n'a pas cette barre). -->
+  <!-- Téléviseur : gauche et droite passent d'une rubrique à l'autre, qui s'affiche au passage ; bas entre dans la page,
+       haut revient à l'onglet de la rubrique ouverte. Sans le nom de la page, déjà dans le menu. -->
+  {#if device.tv}
     <div class="desk-head">
-      <div class="tabs settings-tabs" role="tablist" data-nav-zone={device.tv ? "settings-rail" : undefined} use:inTopbar>
+      <div class="tabs settings-tabs" role="tablist" data-nav-zone="settings-rail">
         {#each SECTIONS as sec (sec.id)}
           <button
             role="tab"
             aria-selected={page === sec.id}
             class:active={page === sec.id}
-            data-nav-current={device.tv && page === sec.id ? "" : undefined}
-            data-nav-default={device.tv && page === sec.id ? "" : undefined}
+            data-nav-current={page === sec.id ? "" : undefined}
+            data-nav-default={page === sec.id ? "" : undefined}
             onclick={() => choosePage(sec.id)}
-            onfocus={() => device.tv && previewPage(sec.id)}
+            onfocus={() => previewPage(sec.id)}
           >
-            {#if device.tv}<Icon name={sec.icon} size={20} />{/if}
+            <Icon name={sec.icon} size={20} />
             {sec.label}
           </button>
         {/each}
       </div>
     </div>
-  {:else}
+  {:else if device.phone}
     <!-- Téléphone : la bande des rubriques. -->
     <nav class="menu">
       {#each SECTIONS as sec (sec.id)}{@render link(sec.id, sec.label, sec.icon)}{/each}
@@ -103,14 +112,17 @@
 
   <!-- `data-nav-lines` : haut / bas passent par chaque ligne, dans l'ordre (télécommande). -->
   <div class="panel" class:solo={page === "account" || page === "player"} data-nav-zone="settings-panel" data-nav-lines>
+    {#if desk && page !== "account"}
+      <Banner icon={SECTIONS.find((s) => s.id === page)?.icon ?? "settings"} title={t(`settings.menu.${page}`)} text={t(`settings.banner.${page}`)} {tabs} />
+    {/if}
     {#if page === "account"}
-      <AccountPage {session} {onChange} />
+      <AccountPage {session} {onChange} tabs={desk ? tabs : undefined} />
     {:else if page === "player"}
-      <PlayerPage {session} {onChange} {desk} />
+      <PlayerPage {session} {onChange} />
     {:else if page === "interface"}
-      <InterfacePage {desk} />
+      <InterfacePage />
     {:else if page === "services"}
-      <ServicesPage {session} {onChange} {desk} {relay} />
+      <ServicesPage {session} {onChange} {relay} />
     {/if}
   </div>
 </div>

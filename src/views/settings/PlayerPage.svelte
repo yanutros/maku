@@ -3,7 +3,6 @@
   import ErrorCard from "../../components/ErrorCard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import QrCode from "../../components/QrCode.svelte";
-  import Banner from "./Banner.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
   import { lyricsPrefs, setLyricsEnabled } from "../../lib/lyrics.svelte";
@@ -16,7 +15,7 @@
   import TrackSelect from "../../components/TrackSelect.svelte";
   import { SERVER, TRACK_LANGUAGES, audioLanguage, languageName, setAudioLanguage, setSubtitlePreference, subtitlePreference } from "../../lib/trackPrefs";
 
-  let { session, onChange, desk }: { session: Session; onChange: () => void; desk: boolean } = $props();
+  let { session, onChange }: { session: Session; onChange: () => void } = $props();
 
   /** QR code déplié sous sa ligne : un seul à la fois. */
   let qr = $state<string | null>(null);
@@ -92,7 +91,6 @@
 </script>
 
 <h1 class="title">{t("settings.menu.player")}</h1>
-{#if desk}<Banner icon="play" title={t("settings.menu.player")} text={t("settings.banner.player")} />{/if}
 <section class="card list">
   {#if passthroughAvailable}
     <!-- Android : son envoyé tel quel à l'ampli, ou décodé sur l'appareil. -->

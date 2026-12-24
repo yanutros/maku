@@ -27,7 +27,7 @@
     {#if id && books.data}<small>{account ? t("books.access.account", { username: account.username }) : t("books.access.noAccount")}</small>{/if}</span>
     <!-- Tout fermer garde le compte Kavita et la progression : dit au survol, et une fois fait. -->
     {#if id && granted.length}
-      <button class="btn close-all" disabled={books.busy} title={t("books.access.keepsProgress")} onclick={() => books.save(id!, name, [])}><Icon name="x" size={14} /> {t("books.access.closeAll")}</button>
+      <button class="btn close-all" disabled={books.busy} title={t("books.access.keepsProgress")} onclick={() => books.save(id!, name, [])}><Icon name="x" size={16} /> {t("books.access.closeAll")}</button>
     {/if}
   </h3>
   {#if books.error}
@@ -54,7 +54,7 @@
   .title {
     flex-wrap: nowrap;
     align-items: center;
-    min-height: 36px;
+    min-height: 40px;
     margin-bottom: 8px;
   }
 
@@ -71,9 +71,8 @@
   .close-all {
     flex: none;
     margin-left: auto;
-    height: 36px;
-    min-height: 0;
-    padding: 0 14px;
-    font-size: 13px;
+    /* Pas celle du titre où il se trouve. */
+    font-size: 14px;
+    letter-spacing: normal;
   }
 </style>

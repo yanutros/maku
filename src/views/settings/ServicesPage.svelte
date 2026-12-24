@@ -7,7 +7,6 @@
   import QrCode from "../../components/QrCode.svelte";
   import PasswordInput from "../../components/PasswordInput.svelte";
   import Icon from "../../components/Icon.svelte";
-  import Banner from "./Banner.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
   import { applyInvite, decodeInvite, encodeInvite, readQrImage, signInInvite, type Invite, type InviteStatus } from "../../lib/invite";
@@ -19,7 +18,7 @@
   import { t } from "../../lib/i18n";
 
   /** `relay` : le Maku Server trouvé sur le réseau à l'ouverture des réglages (voir Settings.svelte). */
-  let { session, onChange, desk, relay }: { session: Session; onChange: () => unknown; desk: boolean; relay: RelayFound | null } = $props();
+  let { session, onChange, relay }: { session: Session; onChange: () => unknown; relay: RelayFound | null } = $props();
 
   /** QR code déplié sous sa ligne : un seul à la fois. */
   let qr = $state<string | null>(null);
@@ -366,7 +365,6 @@
 </script>
 
 <h1 class="title">{t("settings.menu.services")}</h1>
-{#if desk}<Banner icon="compass" title={t("settings.menu.services")} text={t("settings.banner.services")} />{/if}
 <section class="card list">
   <div class="line">
     <div class="line-text">

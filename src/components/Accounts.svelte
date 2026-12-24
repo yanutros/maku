@@ -310,8 +310,7 @@
     flex: none;
     align-items: center;
     gap: 14px;
-    padding: 18px 22px;
-    border-bottom: 1px solid var(--border);
+    padding: 18px 22px 8px;
   }
 
   .head .avatar {
@@ -330,14 +329,22 @@
     margin-left: auto;
   }
 
+  /* « Retirer l'accès » et « Tout fermer » (BookGrants.svelte), l'un sous l'autre : la même taille. */
+  :global(html:not(.phone)) .actions > :global(.btn),
+  :global(html:not(.phone)) .body :global(.close-all) {
+    min-width: 184px;
+  }
+
   .body {
     display: flex;
     flex: 1;
     flex-direction: column;
     gap: 24px;
     min-height: 0;
-    padding: 20px 22px 22px;
+    padding: 14px 22px 22px;
     overflow-y: auto;
+    /* Rien ne la sépare de l'en-tête : en défilant, elle s'y fond au lieu d'être coupée net. */
+    mask-image: linear-gradient(transparent, #000 14px);
   }
 
   /* Contenu de la fiche, donné par la page. */

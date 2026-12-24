@@ -1,5 +1,6 @@
 <!-- Réglages → Compte : profil, serveur, connexion automatique (Plex Home), version et soutien. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
@@ -15,7 +16,8 @@
   import { checkForUpdate, showReleaseNotes, update } from "../../lib/update.svelte";
   import { t } from "../../lib/i18n";
 
-  let { session, onChange }: { session: Session; onChange: () => void } = $props();
+  /** `tabs` : les rubriques des Réglages, au pied du profil (ordinateur). */
+  let { session, onChange, tabs }: { session: Session; onChange: () => void; tabs?: Snippet } = $props();
 
   /** QR code déplié sous sa ligne : un seul à la fois. */
   let qr = $state<string | null>(null);
@@ -126,6 +128,7 @@
     <button class="btn" onclick={changeServer}>{t("settings.account.changeServer")}</button>
     <button class="btn" onclick={logout}><Icon name="logout" size={16} /> {t("settings.account.logout")}</button>
   </div>
+  {@render tabs?.()}
 </section>
 
 <section class="card list">

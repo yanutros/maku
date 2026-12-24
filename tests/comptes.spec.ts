@@ -18,7 +18,6 @@ test("ordinateur : la fiche va jusqu'en bas de la fenêtre, la liste et elle dé
     await comptes(page, info);
     const [liste, fiche] = [(await page.locator(".users .side").boundingBox())!, (await page.locator(".users .detail").boundingBox())!];
     expect(height - (fiche.y + fiche.height)).toBeLessThan(30);
-    expect(fiche.y).toBeLessThan(90);
     expect(Math.abs(liste.height - fiche.height)).toBeLessThan(1);
     // La page elle-même ne défile pas.
     expect(await page.locator("main > .content").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
@@ -99,6 +98,12 @@ test("livres : « Tout fermer » est dans l'en-tête, sans rien décaler ; les b
   expect(b.y + b.height).toBeLessThanOrEqual(t.y);
   expect(Math.abs(b.x + b.width - (s.x + s.width))).toBeLessThan(2);
   if (appareil(info) !== "telephone") {
+    // La même taille que « Retirer l'accès », juste au-dessus, au même bord ; aucun trait sous l'en-tête de la fiche.
+    const retirer = (await page.getByRole("button", { name: "Retirer l'accès" }).boundingBox())!;
+    expect([b.width, b.height, b.x].map(Math.round)).toEqual([retirer.width, retirer.height, retirer.x].map(Math.round));
+    const texte = (e: Element) => { const s = getComputedStyle(e); return [s.fontSize, s.fontWeight, s.letterSpacing]; };
+    expect(await tout.evaluate(texte)).toEqual(await page.getByRole("button", { name: "Retirer l'accès" }).evaluate(texte));
+    await expect(page.locator(".detail > .head")).toHaveCSS("border-bottom-width", "0px");
     const haut = t.y;
     await tout.click();
     await expect(tout).toHaveCount(0);
@@ -113,4 +118,25 @@ test("livres : « Tout fermer » est dans l'en-tête, sans rien décaler ; les b
   // Entièrement arrondies, comme les boutons.
   for (const e of await page.locator(".detail .tile").all())
     expect(await e.evaluate((x) => parseFloat(getComputedStyle(x).borderTopLeftRadius) >= x.getBoundingClientRect().height / 2)).toBe(true);
+});
+
+test("ordinateur : d'un onglet à l'autre du Dashboard, le bandeau et les onglets ne bougent pas", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "ordinateur");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  for (const [options, phrase] of [
+    ["", "Les amis avec qui le serveur est partagé : leurs bibliothèques et leurs droits."],
+    ["&plugin", "Les comptes du serveur : leurs bibliothèques et leurs droits."],
+  ]) {
+    await comptes(page, info, options);
+    await expect(page.locator(".banner h2")).toHaveText("Utilisateurs");
+    await expect(page.locator(".banner p")).toHaveText(phrase);
+    const onglets = page.locator(".banner-tabs");
+    const places = async () => [await page.locator(".banner").boundingBox(), await onglets.boundingBox(), await page.locator(".banner-icon").boundingBox(), (await page.locator(".page > :nth-child(2)").boundingBox())!.y];
+    const utilisateurs = await places();
+    await page.getByRole("tab", { name: "Tableau de bord" }).click();
+    await expect(page.locator(".banner h2")).toHaveText("Tableau de bord");
+    expect(await places()).toEqual(utilisateurs);
+    // Rien ne sépare les onglets du reste du bandeau.
+    expect(await onglets.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+  }
 });

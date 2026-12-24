@@ -1461,6 +1461,8 @@
       "extras": "Trailers, extra's en online inhoud bij films.",
       "butler": "Nachtelijk serveronderhoud: back-ups, opschonen en analyses.",
       "dashboard": "Wat er nu speelt, bandbreedte, topgebruikers, geschiedenis en de meest afgespeelde titels.",
+      "users": "De vrienden met wie je de server deelt: hun bibliotheken en rechten.",
+      "jellyfinUsers": "De accounts van de server: hun bibliotheken en rechten.",
       "requests": "De verzoeken van alle gebruikers: goedkeuren, afwijzen, profiel of map vóór goedkeuring corrigeren, verwijderen.",
       "books": "De Kavita-bibliotheken (boeken, strips, manga) die voor iedereen openstaan. De eerste bibliotheek die je voor iemand opent, maakt een Kavita-account aan met een eigen leesvoortgang; alles sluiten trekt de toegang in, het account blijft.",
       "jellyfinDashboard": "Wat er nu wordt afgespeeld, de activiteit en meldingen van de server, zijn mappen en titels, en zijn onderhoud: vernieuwen, herstarten, afsluiten.",

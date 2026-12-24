@@ -5,7 +5,6 @@
   import RatingLogo from "../../components/RatingLogo.svelte";
   import HomeEditor from "../../components/HomeEditor.svelte";
   import Icon from "../../components/Icon.svelte";
-  import Banner from "./Banner.svelte";
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
   import { api, type Section } from "../../lib/api";
@@ -15,7 +14,6 @@
   import { applyBackground, applyTheme, BACKGROUND_COLORS, BACKGROUNDS, savedBackground, savedTheme, THEME_COLORS, THEMES, type Background, type Theme } from "../../lib/theme";
   import { LANGUAGES, savedLanguage, setLanguage, t } from "../../lib/i18n";
 
-  let { desk }: { desk: boolean } = $props();
 
   function resetSidebar() {
     sidebar.order = [];
@@ -77,7 +75,6 @@
 </script>
 
 <h1 class="title">{t("settings.menu.interface")}</h1>
-{#if desk}<Banner icon="menu" title={t("settings.menu.interface")} text={t("settings.banner.interface")} />{/if}
 <section class="card list">
   <div class="line">
     <div class="line-text"><strong>{t("settings.interface.color")}</strong></div>

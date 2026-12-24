@@ -1,22 +1,10 @@
 // Découvrir, Dashboard, Réglages serveur, Demandes, Livres (administration), Réglages, Statistiques : la page ne
-// répète pas son nom, déjà dans le menu. À l'ordinateur ses onglets montent dans la barre du haut, comme ceux des
-// bibliothèques, sans retour ni recherche (sauf Découvrir, où l'on cherche) ; au téléphone son nom s'écrit dans l'en-tête, à la place de « MAKU ».
+// répète pas son nom, déjà dans le menu. À l'ordinateur ses onglets sont au pied de son bandeau, sans barre du haut
+// (sauf Découvrir, où l'on cherche) ; au téléphone son nom s'écrit dans l'en-tête, à la place de « MAKU ».
 import { expect, test, type Page } from "@playwright/test";
 import { appareil, ouvrir } from "./outils";
 
 const go = (page: Page, vue: unknown) => page.evaluate(async (v) => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go(v), vue);
-
-/** Allure d'une barre d'onglets : son cadre, son onglet ouvert et un onglet fermé. */
-const allure = (page: Page) =>
-  page.locator("main > header .tabs").evaluate((barre) => {
-    const lire = (e: Element | null, cles: string[]) => (e ? cles.map((c) => getComputedStyle(e).getPropertyValue(c)).join(" | ") : "absent");
-    const bouton = ["height", "padding", "border-radius", "font-size", "font-weight", "color", "background-color"];
-    return [
-      lire(barre, ["height", "padding", "gap", "border", "border-radius", "background-color", "backdrop-filter", "margin"]),
-      lire(barre.querySelector("[aria-selected=true]"), bouton),
-      lire(barre.querySelector("[aria-selected=false]"), bouton),
-    ];
-  });
 
 const PAGES = [
   { nom: "Dashboard", vue: { name: "admin", page: "dashboard" }, onglets: ["Tableau de bord", "Utilisateurs"] },
@@ -28,62 +16,55 @@ const PAGES = [
   { nom: "Mes statistiques", vue: { name: "stats" }, onglets: [] },
 ] as const;
 
-test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont dans la barre du haut", async ({ page }, info) => {
+/** Les onglets au pied de leur bandeau, le trait de l'onglet ouvert compris. */
+const cale = async (page: Page, nom: string) => {
+  const ecarts = await page.locator("main > .content .banner-tabs").evaluate((barre) => {
+    const bandeau = barre.closest(".banner, .hero")!.getBoundingClientRect();
+    const b = barre.getBoundingClientRect();
+    const ouvert = barre.querySelector("[aria-selected=true]")!;
+    return { bas: bandeau.bottom - b.bottom, gauche: b.left - bandeau.left, droite: bandeau.right - b.right, trait: b.bottom - ouvert.getBoundingClientRect().bottom, couleur: getComputedStyle(ouvert, "::after").backgroundColor !== getComputedStyle(barre.querySelector("[aria-selected=false]")!, "::after").backgroundColor };
+  });
+  expect(Math.max(Math.abs(ecarts.bas), Math.abs(ecarts.gauche), Math.abs(ecarts.droite), Math.abs(ecarts.trait)), `${nom} ${JSON.stringify(ecarts)}`).toBeLessThan(2.1);
+  await expect.poll(() => page.locator("main > .content .banner-tabs [aria-selected=true]").evaluate((e) => getComputedStyle(e, "::after").backgroundColor), { message: nom }).toBe("rgb(229, 160, 13)");
+};
+
+test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont au pied du bandeau", async ({ page }, info) => {
   const a = appareil(info);
   test.skip(a !== "pc" && a !== "safari", "barre du haut : ordinateur");
   // Sept pages à la suite : plus de 30 s dans Safari quand la machine est chargée.
   test.slow();
-  // Assez large pour les cinq onglets des Demandes avec la police, plus large, des machines de test Linux : sur une
-  // fenêtre étroite, les onglets passent sous la recherche (c'est voulu, voir App.svelte).
   await page.setViewportSize({ width: 1400, height: 800 });
-  // L'allure de référence : les onglets d'une bibliothèque de films.
-  await ouvrir(page, info, "films");
-  await expect(page.locator("main > header .tabs")).toHaveCount(1);
-  const reference = await allure(page);
-
   await ouvrir(page, info, "demandes-admin&admin");
   for (const { nom, vue, onglets } of PAGES) {
     await go(page, vue);
-    // (Le pointeur quitte la barre : un onglet survolé change de couleur.)
-    await page.mouse.move(600, 500);
     await expect(page.locator("main > .content .page")).toBeVisible();
     // Ni grand titre de page, ni titre qui reprend le nom tout en haut.
     await expect(page.locator("main > .content .page-title"), nom).toHaveCount(0);
-    const barre = page.locator("main > header .tabs");
+    // Rien dans la barre du haut, pas même un cadre vide.
+    await expect(page.locator("main > header .tabs, #topbar-slot > *"), nom).toHaveCount(0);
     // Le retour et la recherche : dans Découvrir seulement.
     const cherche = nom === "Découvrir" ? 1 : 0;
     await expect(page.locator("main > header .search"), nom).toHaveCount(cherche);
     await expect(page.locator("main > header").getByRole("button", { name: "Retour", includeHidden: true }), nom).toHaveCount(cherche);
+    // Une barre vide s'efface : la page commence en haut de la fenêtre.
+    await expect(page.locator("main > .content")).not.toHaveClass(/tabbed/);
+    if (cherche) await expect(page.locator("main > header")).toBeVisible();
+    else await expect(page.locator("main > header")).toBeHidden();
+    const premier = page.locator("main > .content .page > *:visible").first();
+    if (onglets.length || nom === "Livres") expect((await premier.boundingBox())!.y, nom).toBeLessThan(40);
+    const barre = page.locator("main > .content .banner-tabs");
     if (!onglets.length) {
-      // Pas d'onglets : rien dans la barre du haut, pas même un cadre vide, et la page garde sa place.
       await expect(barre, nom).toHaveCount(0);
-      await expect(page.locator("#topbar-slot > *"), nom).toHaveCount(0);
-      await expect(page.locator("main > .content")).not.toHaveClass(/tabbed/);
-      // Une barre vide s'efface : la page commence en haut de la fenêtre.
-      if (cherche) await expect(page.locator("main > header")).toBeVisible();
-      else await expect(page.locator("main > header")).toBeHidden();
-      if (nom === "Livres") expect((await page.locator("main > .content .page > *:visible").first().boundingBox())!.y).toBeLessThan(40);
       continue;
     }
     await expect(barre, nom).toHaveCount(1);
     await expect(barre.locator("[role=tab]")).toHaveText([...onglets]);
-    // Plus aucune barre d'onglets dans la page elle-même.
-    await expect(page.locator("main > .content .page > .tabs, main > .content .desk-head .tabs"), nom).toHaveCount(0);
-    // À la hauteur qu'aurait la recherche, leur bord droit sur celui du contenu (40 px de marge).
-    const mesures = async () => ({
-      o: (await barre.boundingBox())!,
-      p: (await page.locator("main > .content .page").boundingBox())!,
-    });
-    await expect.poll(async () => { const { o } = await mesures(); return Math.abs(o.y - 14) + Math.abs(o.height - 40); }, { message: nom }).toBeLessThan(1);
-    const { o, p } = await mesures();
-    expect(Math.abs(o.x + o.width - (p.x + p.width - 40)), nom).toBeLessThan(1);
-    // La même allure que les onglets des bibliothèques.
-    expect(await allure(page), nom).toEqual(reference);
-    // La page commence juste sous la barre.
-    await expect.poll(async () => Math.round((await page.locator("main > .content .page > *:visible").first().boundingBox())!.y), { message: nom }).toBe(76);
+    // D'un bord à l'autre du bandeau (ou du profil), tout en bas ; le trait sous l'onglet ouvert n'est pas rogné.
+    await cale(page, nom);
     // Un onglet s'ouvre toujours d'un clic.
     await barre.locator("[role=tab]").nth(1).click();
     await expect(barre.locator("[role=tab]").nth(1)).toHaveAttribute("aria-selected", "true");
+    await cale(page, nom);
   }
 
   // Découvrir : la première rangée monte à la place du titre.
@@ -94,14 +75,32 @@ test("ordinateur : ces pages ne répètent pas leur nom, leurs onglets sont dans
   expect(y).toBeGreaterThanOrEqual(72);
   expect(y).toBeLessThan(90);
 
-  // Fenêtre étroite : les sept onglets d'un serveur complet tiennent dans la page, sans la recouvrir.
-  await page.setViewportSize({ width: 900, height: 700 });
-  await go(page, { name: "settings" });
-  const barre = page.locator("main > header .tabs");
+  // Fenêtre étroite : les sept onglets d'un serveur complet passent à la ligne, dans le bandeau.
+  await page.setViewportSize({ width: 800, height: 700 });
+  await go(page, { name: "admin", page: "settings" });
+  const barre = page.locator("main > .content .banner-tabs");
   await expect(barre).toHaveCount(1);
-  await expect.poll(async () => { const b = (await barre.boundingBox())!; return b.x + b.width; }).toBeLessThanOrEqual(900 - 40 + 1);
-  const tete = (await page.locator("main > header").boundingBox())!;
-  await expect.poll(async () => (await page.locator("main > .content .page > *:visible").first().boundingBox())!.y).toBeGreaterThanOrEqual(tete.y + tete.height - 14 + 8);
+  const bord = (await barre.boundingBox())!;
+  for (const o of await barre.locator("[role=tab]").all()) { const b = (await o.boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(bord.x + bord.width); }
+  expect(await page.locator("main > .content").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("ordinateur : au clavier, la sélection reste sur les onglets quand le bandeau change", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "ordinateur");
+  await ouvrir(page, info, "reglages&admin");
+  const onglet = (name: string) => page.locator(".banner-tabs").getByRole("tab", { name });
+  // Les onglets ne bougent pas de côté d'un bandeau à l'autre.
+  const x = async () => (await onglet("Compte").boundingBox())!.x;
+  const avant = await x();
+  await onglet("Lecteur").focus();
+  await page.keyboard.press("Enter");
+  await expect(onglet("Lecteur")).toHaveAttribute("aria-selected", "true");
+  await expect(onglet("Lecteur")).toBeFocused();
+  expect(Math.abs((await x()) - avant)).toBeLessThan(1);
+  await onglet("Compte").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".hero")).toBeVisible();
+  await expect(onglet("Compte")).toBeFocused();
 });
 
 test("ordinateur : l'historique des lectures garde son retour vers le tableau de bord, sans recherche", async ({ page }, info) => {
@@ -111,7 +110,7 @@ test("ordinateur : l'historique des lectures garde son retour vers le tableau de
   await go(page, { name: "history", period: "month" });
   await expect(page.locator("main > header .search")).toHaveCount(0);
   await page.locator("main > header").getByRole("button", { name: "Retour" }).click();
-  await expect(page.locator("main > header .tabs [role=tab]").first()).toHaveText("Tableau de bord");
+  await expect(page.locator(".banner-tabs [role=tab]").first()).toHaveText("Tableau de bord");
 });
 
 test("téléphone : le nom de ces pages s'écrit dans l'en-tête, comme « MAKU », et plus dans la page", async ({ page }, info) => {
