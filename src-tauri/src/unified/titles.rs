@@ -13,6 +13,7 @@ use super::merge::{carry_state, Twin};
 use super::{no_reply, Source, TitleSource, Unified, OTHERS_PAGE};
 use crate::i18n::tr;
 use crate::plex::{Adjacent, Item, ItemDetail, Marker, MediaInfo, PlayInfo, Previews, QueueTrack, SmartCollection, TrailerSource, WebStream};
+use crate::plex_admin::{EditInfo, ImageChoice};
 
 impl Unified {
     // ---------- Copies ----------
@@ -279,6 +280,31 @@ impl Unified {
     pub async fn create_playlist(&self, id: &str, title: &str) -> Result<()> {
         let (s, raw) = self.source_of(id)?;
         s.server.create_playlist(&raw, title).await
+    }
+
+    pub async fn playlist_info(&self, playlist: &str) -> Result<EditInfo> {
+        let (s, raw) = self.source_of(playlist)?;
+        s.server.playlist_info(&raw).await
+    }
+
+    pub async fn edit_playlist(&self, playlist: &str, title: Option<&str>, summary: Option<&str>) -> Result<()> {
+        let (s, raw) = self.source_of(playlist)?;
+        s.server.edit_playlist(&raw, title, summary).await
+    }
+
+    pub async fn playlist_covers(&self, playlist: &str) -> Result<Vec<ImageChoice>> {
+        let (s, raw) = self.source_of(playlist)?;
+        s.server.playlist_covers(&raw).await
+    }
+
+    pub async fn set_playlist_cover(&self, playlist: &str, url: &str) -> Result<()> {
+        let (s, raw) = self.source_of(playlist)?;
+        s.server.set_playlist_cover(&raw, url).await
+    }
+
+    pub async fn upload_playlist_cover(&self, playlist: &str, bytes: &[u8]) -> Result<()> {
+        let (s, raw) = self.source_of(playlist)?;
+        s.server.upload_playlist_cover(&raw, bytes).await
     }
 
     pub async fn collection_choices(&self, id: &str) -> Result<Vec<Item>> {

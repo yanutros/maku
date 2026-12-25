@@ -99,6 +99,16 @@ pub async fn plex_images(state: State<'_, AppState>, rating_key: String, kind: S
 /// envoyée comme affiche ou fond d'écran (administrateur). JPEG, PNG ou WebP, 25 Mo au plus.
 #[tauri::command]
 pub async fn plex_upload_image(state: State<'_, AppState>, rating_key: String, kind: String, data: Option<String>, path: Option<String>) -> CmdResult<()> {
+    let bytes = read_image(data, path)?;
+    let (plex, key) = state.admin_title(&rating_key).await?;
+    plex.upload_image(&key, &kind, bytes).await?;
+    title_changed(&state, &rating_key);
+    state.remote_logos.lock().unwrap().clear();
+    Ok(())
+}
+
+/// Le contenu d'une image envoyée par l'interface (`data`, en base64) ou déposée sur la fenêtre (`path`).
+pub(crate) fn read_image(data: Option<String>, path: Option<String>) -> anyhow::Result<Vec<u8>> {
     use base64::Engine;
     let bytes = match (data, path) {
         (Some(b64), _) => base64::engine::general_purpose::STANDARD
@@ -107,24 +117,20 @@ pub async fn plex_upload_image(state: State<'_, AppState>, rating_key: String, k
         (None, Some(p)) => {
             let meta = std::fs::metadata(&p).map_err(|_| anyhow::anyhow!(i18n::tr("admin.badImage")))?;
             if meta.len() > 25 * 1024 * 1024 {
-                return Err(anyhow::anyhow!(i18n::tr("admin.badImage")).into());
+                return Err(anyhow::anyhow!(i18n::tr("admin.badImage")));
             }
             std::fs::read(&p).map_err(|_| anyhow::anyhow!(i18n::tr("admin.badImage")))?
         }
-        _ => return Err(anyhow::anyhow!(i18n::tr("admin.badImage")).into()),
+        _ => return Err(anyhow::anyhow!(i18n::tr("admin.badImage"))),
     };
     // Une vraie image, d'après ses premiers octets (et pas n'importe quel fichier déposé).
     let image = bytes.starts_with(&[0xFF, 0xD8, 0xFF])
         || bytes.starts_with(b"\x89PNG")
         || (bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP");
     if !image || bytes.len() > 25 * 1024 * 1024 {
-        return Err(anyhow::anyhow!(i18n::tr("admin.badImage")).into());
+        return Err(anyhow::anyhow!(i18n::tr("admin.badImage")));
     }
-    let (plex, key) = state.admin_title(&rating_key).await?;
-    plex.upload_image(&key, &kind, bytes).await?;
-    title_changed(&state, &rating_key);
-    state.remote_logos.lock().unwrap().clear();
-    Ok(())
+    Ok(bytes)
 }
 
 #[tauri::command]

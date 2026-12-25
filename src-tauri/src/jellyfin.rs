@@ -13,6 +13,7 @@ use crate::plex::{FilterField, FilterValue, LetterCount, Marker, PRODUCT, Sectio
 
 /// Administration du serveur (catégorie Admin du compte administrateur).
 pub mod admin;
+mod playlist_edit;
 
 /// En-tête d'authentification de Jellyfin : l'application, l'appareil et, une fois connecté, le jeton.
 pub(crate) fn authorization(client_id: &str, token: Option<&str>) -> String {

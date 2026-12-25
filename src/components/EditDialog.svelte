@@ -10,8 +10,10 @@
   import { albumCoverChanged } from "../lib/player.svelte";
   import { device } from "../lib/device";
 
-  // Fenêtre « Modifier » d'un film, d'une série, d'un épisode ou d'un élément musical.
+  // Fenêtre « Modifier » d'un film, d'une série, d'un épisode, d'un élément musical ou d'une playlist.
   const item = nav.editing!;
+  // Une playlist appartient au compte qui l'a faite : titre, résumé et pochette, sans verrou (aucun agent n'y touche).
+  const playlist = item.kind === "playlist";
 
   type Tab = "general" | "genres" | ImageKind;
   const isImages = (tab: Tab): tab is ImageKind => tab === "posters" || tab === "arts" || tab === "clearLogos";
@@ -26,7 +28,7 @@
   let saving = $state(false);
   let error = $state<string | null>(null);
 
-  const isMusicItem = $derived(["artist", "album", "track"].includes(item.kind));
+  const isMusicItem = $derived(["artist", "album", "track", "playlist"].includes(item.kind));
   // Un morceau montre la pochette de son album : c'est elle qu'on change. Plex accepte aussi une image pour le morceau
   // seul, mais ne la montre nulle part.
   const albumCover = item.kind === "track" && !!item.albumKey;
@@ -35,8 +37,10 @@
     [
       { id: "general" as Tab, label: t("editDialog.tabs.general"), icon: "edit" as const },
       ...(info?.genres ? [{ id: "genres" as Tab, label: t("editDialog.tabs.genres"), icon: "tag" as const }] : []),
-      { id: "posters" as Tab, label: isMusicItem ? t("editDialog.tabs.cover") : t("editDialog.tabs.poster"), icon: "image" as const },
-      ...(item.kind !== "track" ? [{ id: "arts" as Tab, label: t("editDialog.tabs.background"), icon: "image" as const }] : []),
+      ...(!playlist || info?.images
+        ? [{ id: "posters" as Tab, label: isMusicItem ? t("editDialog.tabs.cover") : t("editDialog.tabs.poster"), icon: "image" as const }]
+        : []),
+      ...(item.kind !== "track" && !playlist ? [{ id: "arts" as Tab, label: t("editDialog.tabs.background"), icon: "image" as const }] : []),
       ...(item.kind === "movie" || item.kind === "show" ? [{ id: "clearLogos" as Tab, label: t("editDialog.tabs.logo"), icon: "image" as const }] : []),
     ],
   );
@@ -72,7 +76,7 @@
   async function loadImages(kind: ImageKind) {
     if (images[kind]) return;
     try {
-      images[kind] = await api.images(imageOwner, kind);
+      images[kind] = await (playlist ? api.playlistCovers(imageOwner) : api.images(imageOwner, kind));
     } catch (e) {
       error = errorText(e);
       images[kind] = [];
@@ -81,7 +85,7 @@
 
   async function chooseImage(kind: ImageKind, key: string) {
     try {
-      await api.setImage(imageOwner, kind, key);
+      await (playlist ? api.setPlaylistCover(imageOwner, key) : api.setImage(imageOwner, kind, key));
       changed(kind);
       // Image d'un morceau : copiée chez Plex, elle devient une nouvelle pochette de l'album ; la liste est relue.
       if (key.startsWith("track:")) {
@@ -105,7 +109,7 @@
     const kind = tab;
     uploading = true;
     try {
-      await api.uploadImage(imageOwner, kind, file);
+      await (playlist ? api.uploadPlaylistCover(imageOwner, file) : api.uploadImage(imageOwner, kind, file));
       changed(kind);
       images[kind] = null;
       await loadImages(kind);
@@ -165,10 +169,13 @@
     error = null;
     try {
       const changes = info.fields
-        .filter((f) => values[f.name] !== f.value || locks[f.name] !== f.locked)
+        .filter((f) => values[f.name] !== f.value || (!playlist && locks[f.name] !== f.locked))
         .map((f) => ({ name: f.name, value: values[f.name], locked: locks[f.name] }));
       const genresChanged = info.genres !== null && genres.join("\n") !== info.genres.join("\n");
-      await api.edit(item.ratingKey, changes, genresChanged ? genres : null);
+      if (playlist) {
+        const now = (name: string) => changes.find((c) => c.name === name)?.value ?? null;
+        await api.editPlaylist(item.ratingKey, now("title"), now("summary"));
+      } else await api.edit(item.ratingKey, changes, genresChanged ? genres : null);
       toast(t("editDialog.saved"));
       imageChanged = true;
       close();
@@ -185,7 +192,7 @@
 
   onMount(async () => {
     try {
-      const i = await api.editInfo(item.ratingKey);
+      const i = await (playlist ? api.playlistInfo(item.ratingKey) : api.editInfo(item.ratingKey));
       info = i;
       values = Object.fromEntries(i.fields.map((f) => [f.name, f.value]));
       locks = Object.fromEntries(i.fields.map((f) => [f.name, f.locked]));
@@ -222,8 +229,8 @@
           {#each info.fields as f (f.name)}
             <div class="field">
               <label for="f-{f.name}">{f.label}</label>
-              <div class="input-row" class:long={f.input === "long"}>
-                <button
+              <div class="input-row" class:long={f.input === "long"} class:free={playlist}>
+                {#if !playlist}<button
                   class="lock"
                   class:on={locks[f.name]}
                   onclick={() => (locks[f.name] = !locks[f.name])}
@@ -231,7 +238,7 @@
                   aria-label={locks[f.name] ? t("editDialog.unlock") : t("editDialog.lock")}
                 >
                   <Icon name={locks[f.name] ? "lock" : "unlock"} size={15} />
-                </button>
+                </button>{/if}
                 {#if f.input === "long"}
                   <textarea id="f-{f.name}" rows="6" value={values[f.name]} oninput={(e) => onInput(f.name, e.currentTarget.value)}></textarea>
                 {:else}
@@ -278,7 +285,8 @@
                 <span>{t("editDialog.uploading")}</span>
               {:else}
                 <button class="link" onclick={() => picker?.click()}>{t("editDialog.chooseImage")}</button>
-                <span>{t("editDialog.orDrop")}</span>
+                <!-- Téléphone, tablette : rien ne s'y glisse. -->
+                {#if !device.phone && !device.mobile}<span>{t("editDialog.orDrop")}</span>{/if}
               {/if}
               <input bind:this={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={(e) => (uploadFile(e.currentTarget.files?.[0]), (e.currentTarget.value = ""))} />
             </div>
@@ -445,6 +453,11 @@
   .input-row textarea {
     flex: 1;
     min-width: 0;
+  }
+
+  /* Le cadenas forme leur bout gauche. */
+  .input-row:not(.free) input,
+  .input-row:not(.free) textarea {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
   }
@@ -657,5 +670,34 @@
 
   footer .hint {
     margin-right: auto;
+  }
+
+  /* Téléphone : les catégories au-dessus, en une ligne qui défile ; les champs et les images ont toute la largeur. */
+  @media (max-width: 640px) {
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .tabs {
+      flex-direction: row;
+      overflow-x: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+
+    .tabs button {
+      flex: none;
+    }
+
+    /* La consigne a sa ligne, au-dessus des boutons. */
+    footer {
+      flex-wrap: wrap;
+    }
+
+    footer .hint {
+      flex-basis: 100%;
+    }
   }
 </style>

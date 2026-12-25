@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, errorText, isMusic } from "../lib/api";
   import { go, nav, reload, toast } from "../lib/nav.svelte";
-  import { manages, onPlex } from "../lib/unified";
+  import { editable, manages, onPlex } from "../lib/unified";
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
   import { canDownload, downloadItem, downloadMusic, offline, removeDownload, type Quality } from "../lib/offline.svelte";
   import Icon from "./Icon.svelte";
@@ -12,7 +12,7 @@
   import { reportable, reportItem } from "../lib/issues";
 
   // Menu « ⋮ » d'une jaquette ou d'un titre : actions de lecture, file d'attente et playlists (musique),
-  // puis gestion (administrateur seulement : modifier, actualiser, analyser).
+  // puis gestion (administrateur seulement : modifier, actualiser, analyser ; une playlist : modifier, par chacun).
   // Le menu se ferme avant que l'action ne s'exécute : on garde donc le contenu visé à part.
   const menu = $derived(nav.menu!);
   let item = $state(nav.menu!.item);
@@ -20,7 +20,6 @@
     if (nav.menu) item = nav.menu.item;
   });
   const music = $derived(isMusic(item.kind));
-  const editable = $derived(item.kind !== "playlist");
 
   let el = $state<HTMLElement>();
   // Hauteur du menu, relue chaque fois qu'elle change : il s'allonge après son ouverture, quand la liste de
@@ -211,9 +210,11 @@
       <Icon name="chevronRight" size={16} /> {t("cardMenu.openDetails")}
     </button>
   {/if}
-  {#if manages(item) && editable}
+  {#if editable(item)}
     <div class="sep"></div>
     <button role="menuitem" onclick={edit}><Icon name="edit" size={16} /> {t("cardMenu.edit")}</button>
+  {/if}
+  {#if manages(item) && item.kind !== "playlist"}
     {#if item.kind === "movie" || item.kind === "show"}
       <button role="menuitem" onclick={() => ((nav.collectionFor = item), close())}>
         <Icon name="library" size={16} /> {t("collection.addTo")}

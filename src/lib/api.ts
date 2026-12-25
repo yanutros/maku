@@ -721,6 +721,8 @@ export interface EditInfo {
   fields: EditField[];
   genres: string[] | null;
   genresLocked: boolean;
+  /** Le compte connecté peut aussi changer ses images. */
+  images: boolean;
 }
 
 /** Images modifiables d'un titre : affiches, fonds d'écran, logos. */
@@ -976,6 +978,14 @@ export const api = {
   moveInPlaylist: (playlist: string, entry: string, after: string | null, index: number) =>
     invoke<void>("move_in_playlist", { playlist, entry, after, index }),
   createPlaylist: (ratingKey: string, title: string) => invoke<void>("create_playlist", { ratingKey, title }),
+  /** « Modifier » une playlist : ce que le compte connecté peut y changer (elle n'est pas réservée à l'administrateur). */
+  playlistInfo: (playlist: string) => invoke<EditInfo>("playlist_info", { playlist }),
+  /** `null` : ne change pas. */
+  editPlaylist: (playlist: string, title: string | null, summary: string | null) => invoke<void>("edit_playlist", { playlist, title, summary }),
+  playlistCovers: (playlist: string) => invoke<ImageChoice[]>("playlist_covers", { playlist }),
+  setPlaylistCover: (playlist: string, url: string) => invoke<void>("set_playlist_cover", { playlist, url }),
+  uploadPlaylistCover: (playlist: string, file: { data?: string; path?: string }) =>
+    invoke<void>("upload_playlist_cover", { playlist, data: file.data ?? null, path: file.path ?? null }),
   allocineRatings: (imdbId: string, show: boolean) => invoke<SiteRating[]>("allocine_ratings", { imdbId, show }),
   playbackLink: (ratingKey: string) => invoke<PlaybackLink>("playback_link", { ratingKey }),
   mediaInfo: (ratingKey: string) => invoke<MediaInfo>("media_info", { ratingKey }),

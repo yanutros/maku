@@ -79,7 +79,7 @@ test("ordinateur : la playlist garde ses colonnes Titre, Album et durée", async
 // Fiches d'une playlist, d'un album et d'un artiste : au téléphone, tous les boutons tiennent sur une ligne. « Lire »
 // garde son nom ; les autres ne montrent que leur icône, à la taille du bouton « ⋮ ».
 for (const [onglet, options, noms] of [
-  ["Playlists", "musique&android", ["Lire", "Aléatoire", "Télécharger", "Plus d'actions"]],
+  ["Playlists", "musique&android", ["Lire", "Aléatoire", "Télécharger", "Modifier les informations", "Plus d'actions"]],
   ["Albums", "musique&android&admin", ["Lire", "Aléatoire", "Télécharger", "Modifier les informations", "Plus d'actions"]],
   ["Artistes", "musique&admin", ["Lire", "Aléatoire", "Radio", "Modifier les informations", "Plus d'actions"]],
 ] as const) {
@@ -129,14 +129,26 @@ for (const [onglet, options, noms] of [
   });
 }
 
-test("ordinateur : les boutons d'une fiche de musique gardent leur nom, et la colonne Album son en-tête", async ({ page }, info) => {
+test("ordinateur et télé : « Lire » garde son nom, les autres boutons sont ronds, à icône seule", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "vérifié plus haut");
+  await ouvrir(page, info, appareil(info) === "tv" ? "musique" : "musique&ordinateur");
+  // À la télé, la lecture en plein écran est posée devant la page.
+  await page.evaluate(async () => {
+    (await import("/src/lib/player.svelte.ts")).player.expanded = false;
+    const { api } = await import("/src/lib/api.ts");
+    (await import("/src/lib/nav.svelte.ts")).go({ name: "item", ratingKey: (await api.playlists("3"))[0].ratingKey });
+  });
+  await expect(page.locator(".actions > .btn.primary")).toHaveText("Lire");
+  const ronds = page.locator(".actions .btn:not(.primary)");
+  await expect(ronds.first()).toHaveAccessibleName("Aléatoire");
+  await expect(page.locator(".actions").getByRole("button", { name: "Modifier les informations" })).toBeVisible();
+  if (appareil(info) !== "tv") await expect(page.locator(".actions").getByRole("button", { name: "Télécharger" })).toBeVisible();
+  for (const b of await ronds.evaluateAll((els) => els.map((e) => ({ w: (e as HTMLElement).offsetWidth, h: (e as HTMLElement).offsetHeight, rayon: getComputedStyle(e).borderRadius, texte: (e as HTMLElement).innerText.trim(), bulle: (e as HTMLElement).title }))))
+    expect(b).toEqual({ w: 44, h: 44, rayon: "50%", texte: "", bulle: expect.stringMatching(/./) });
+});
+
+test("ordinateur : la colonne Album son en-tête", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "ordinateur");
-  await ouvrir(page, info, "musique&admin");
-  await page.getByRole("tab", { name: "Bibliothèque" }).click();
-  await page.getByRole("tab", { name: "Albums" }).click();
-  await page.locator("[data-key] .meta").first().click();
-  await expect(page.locator(".actions .btn", { hasText: "Aléatoire" })).toBeVisible();
-  await expect(page.locator(".actions .btn", { hasText: "Modifier" })).toBeVisible();
   // Playlist : l'en-tête « Album » est au-dessus de sa colonne, dans l'écriture des autres en-têtes.
   await ouvrir(page, info, "musique");
   await playlist(page);

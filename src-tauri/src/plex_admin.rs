@@ -80,6 +80,7 @@ fn fields_for(kind: &str) -> &'static [(&'static str, &'static str, &'static str
             ("contentRating", "contentRating", "text"),
             ("summary", "summary", "long"),
         ],
+        "playlist" => &[("title", "title", "text"), ("summary", "summary", "long")],
         _ => &[],
     }
 }
@@ -131,6 +132,8 @@ pub struct EditInfo {
     /// `None` quand ce type d'élément n'a pas de genres.
     pub genres: Option<Vec<String>>,
     pub genres_locked: bool,
+    /// Ses images peuvent être changées par ce compte.
+    pub images: bool,
 }
 
 #[derive(Deserialize)]
@@ -573,7 +576,54 @@ impl PlexServer {
             kind,
             fields,
             genres,
+            images: true,
         })
+    }
+
+    // ---------- « Modifier » une playlist : elle appartient au compte qui l'a faite, administrateur ou non ----------
+
+    /// Une vraie playlist, et rien d'autre : ces fonctions sont ouvertes à tous les comptes.
+    async fn only_playlist(&self, id: &str) -> Result<()> {
+        if !digits(id) {
+            bail!(crate::i18n::tr_with("admin.notFound", &[("id", id)]));
+        }
+        if self.metadata_value(id).await?.1["type"].as_str() != Some("playlist") {
+            bail!(crate::i18n::tr("admin.notEditable"));
+        }
+        Ok(())
+    }
+
+    pub async fn playlist_info(&self, playlist: &str) -> Result<EditInfo> {
+        self.only_playlist(playlist).await?;
+        self.edit_info(playlist).await
+    }
+
+    /// Titre et résumé (`None` : ne change pas). Une playlist n'est dans aucune bibliothèque : elle a sa propre adresse.
+    pub async fn edit_playlist(&self, playlist: &str, title: Option<&str>, summary: Option<&str>) -> Result<()> {
+        let query: Vec<String> = [("title", title), ("summary", summary)]
+            .into_iter()
+            .filter_map(|(name, v)| Some(format!("{name}={}", urlencoding::encode(v?))))
+            .collect();
+        if query.is_empty() {
+            return Ok(());
+        }
+        self.only_playlist(playlist).await?;
+        self.send(Method::PUT, &format!("/playlists/{playlist}?{}", query.join("&"))).await
+    }
+
+    pub async fn playlist_covers(&self, playlist: &str) -> Result<Vec<ImageChoice>> {
+        self.only_playlist(playlist).await?;
+        self.images(playlist, "posters").await
+    }
+
+    pub async fn set_playlist_cover(&self, playlist: &str, url: &str) -> Result<()> {
+        self.only_playlist(playlist).await?;
+        self.set_image(playlist, "posters", url).await
+    }
+
+    pub async fn upload_playlist_cover(&self, playlist: &str, bytes: &[u8]) -> Result<()> {
+        self.only_playlist(playlist).await?;
+        self.upload_image(playlist, "posters", bytes.to_vec()).await
     }
 
     /// Enregistre les champs modifiés (et leur verrou) puis, s'il y a lieu, la liste des genres.
@@ -1147,6 +1197,66 @@ mod tests {
         let server = PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
         let players: Vec<String> = server.sessions().await.unwrap().into_iter().map(|s| s.player).collect();
         assert_eq!(players, ["Fire TV · AFTKA · Maku", "Android · Maku", "Salon · Plex for LG"]);
+    }
+
+    /// Modifier une playlist Plex : par son adresse à elle (aucune bibliothèque), seulement ce qui change, et rien pour
+    /// un identifiant qui n'est pas celui d'une playlist.
+    #[tokio::test]
+    async fn modifier_une_playlist() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                let items = match line.as_str() {
+                    "GET /library/metadata/9" => r#"{"ratingKey":"9","type":"playlist","title":"Matin","summary":"Doux"}"#,
+                    "GET /library/metadata/5" => r#"{"ratingKey":"5","type":"movie","title":"Phare"}"#,
+                    "GET /library/metadata/9/posters" => r#"{"key":"/a","thumb":"/a","selected":true},{"key":"/b","thumb":"/b"}"#,
+                    _ => "",
+                };
+                if !line.starts_with("GET") {
+                    log.lock().unwrap().push(line);
+                }
+                let body = format!(r#"{{"MediaContainer":{{"Metadata":[{items}]}}}}"#);
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let info = server.playlist_info("9").await.unwrap();
+        let fields: Vec<_> = info.fields.iter().map(|f| (f.name.as_str(), f.value.as_str())).collect();
+        assert_eq!(fields, [("title", "Matin"), ("summary", "Doux")]);
+        assert!(info.images && info.genres.is_none());
+        let covers = server.playlist_covers("9").await.unwrap();
+        assert_eq!(covers.iter().map(|c| (c.key.as_str(), c.selected)).collect::<Vec<_>>(), [("/a", true), ("/b", false)]);
+
+        server.edit_playlist("9", Some("Été & soir"), None).await.unwrap();
+        server.edit_playlist("9", None, Some("")).await.unwrap();
+        server.edit_playlist("9", None, None).await.unwrap();
+        server.set_playlist_cover("9", "/b").await.unwrap();
+        server.upload_playlist_cover("9", b"\x89PNG").await.unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [
+                "PUT /playlists/9?title=%C3%89t%C3%A9%20%26%20soir",
+                "PUT /playlists/9?summary=",
+                "PUT /library/metadata/9/poster?url=%2Fb",
+                "POST /library/metadata/9/posters",
+            ]
+        );
+        for id in ["5", "", "9/../5", "9?x"] {
+            assert!(server.playlist_info(id).await.is_err());
+            assert!(server.edit_playlist(id, Some("x"), None).await.is_err());
+            assert!(server.playlist_covers(id).await.is_err());
+            assert!(server.set_playlist_cover(id, "/b").await.is_err());
+            assert!(server.upload_playlist_cover(id, b"\x89PNG").await.is_err());
+        }
+        assert_eq!(seen.lock().unwrap().len(), 4);
     }
 
     #[test]

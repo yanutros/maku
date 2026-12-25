@@ -434,6 +434,23 @@ async fn une_playlist_recoit_la_copie_de_son_serveur() {
     assert!(!friend.asked("PUT"));
 }
 
+/// Modifier une playlist : chez le serveur qui l'a, et lui seul.
+#[tokio::test]
+async fn une_playlist_se_modifie_chez_son_serveur() {
+    let sheet = || list(vec![json!({ "ratingKey": "40", "type": "playlist", "title": "Favoris" })]);
+    let home = Fake::start(vec![("/library/metadata/40", sheet()), ("/playlists/40", list(vec![]))]).await;
+    let friend = Fake::start(vec![("/library/metadata/40", sheet()), ("/playlists/40", list(vec![]))]).await;
+    let u = unified(vec![home.plex("maison"), friend.plex("ami")]);
+    let playlist = id("ami", "40");
+    assert_eq!(u.playlist_info(&playlist).await.unwrap().title, "Favoris");
+    u.edit_playlist(&playlist, Some("Soir"), None).await.unwrap();
+    u.set_playlist_cover(&playlist, "/b").await.unwrap();
+    u.upload_playlist_cover(&playlist, b"\x89PNG").await.unwrap();
+    u.playlist_covers(&playlist).await.unwrap();
+    assert!(friend.asked("PUT /playlists/40?title=Soir") && friend.asked("PUT /library/metadata/40/poster?url=%2Fb") && friend.asked("POST /library/metadata/40/posters"));
+    assert!(home.seen.lock().unwrap().is_empty());
+}
+
 /// Une collection intelligente est montrée comme une autre : ses règles ne se modifient que sans ce mode.
 #[tokio::test]
 async fn une_collection_intelligente_ne_se_modifie_pas_ici() {

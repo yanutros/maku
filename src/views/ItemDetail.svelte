@@ -752,11 +752,11 @@
           {/if}
           <!-- Hors ligne (ordinateur, téléphone, tablette) : film ou épisode, saison ou série, un bouton rond en dernier. -->
           {#if canDownload() && view.playable && (view.kind === "movie" || view.kind === "episode")}
-            <DownloadButton item={view} round />
+            <DownloadButton item={view} />
           {:else if canDownload() && item.kind === "season" && children.length}
-            <DownloadButton {item} episodes={children} round />
+            <DownloadButton {item} episodes={children} />
           {:else if canDownload() && item.kind === "show" && children.length}
-            <DownloadButton {item} loadEpisodes={showEpisodes} round />
+            <DownloadButton {item} loadEpisodes={showEpisodes} />
           {/if}
           </div>
         </div>

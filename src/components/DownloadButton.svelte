@@ -1,7 +1,7 @@
 <script lang="ts">
   // Bouton « Télécharger » des fiches (ordinateur, téléphone, tablette) : un film ou un épisode, une saison, une série
   // (qualité au choix), un album ou une playlist. Il montre ensuite l'avancement, puis « Téléchargé ».
-  // Film, saison et série : un bouton rond, après les autres ; album et playlist : un bouton avec son texte.
+  // Partout un bouton rond, à la taille de ses voisins.
   // Une saison ou une série entamée propose de ne télécharger que les épisodes pas encore vus.
   import { untrack } from "svelte";
   import type { Item } from "../lib/api";
@@ -26,7 +26,6 @@
     episodes = null,
     loadEpisodes = null,
     music = false,
-    round = false,
   }: {
     item: Item;
     /** Saison : ses épisodes. */
@@ -34,7 +33,6 @@
     /** Série : ses épisodes, demandés au serveur à l'ouverture du choix. */
     loadEpisodes?: (() => Promise<Item[]>) | null;
     music?: boolean;
-    round?: boolean;
   } = $props();
 
   let open = $state(false);
@@ -145,21 +143,14 @@
   );
 </script>
 
-<div class="download" class:round>
-  {#if round}
-    <button class="btn round big" class:on={phase === "done"} disabled={busy} onclick={click} aria-expanded={open} title={label} aria-label={label}>
-      <Icon name={phase === "done" ? "checkCircle" : "download"} size={19} />
-      <!-- Avancement autour du bouton, pendant le téléchargement. -->
-      {#if phase === "active"}
-        <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" pathLength="100" stroke-dasharray="{percent} 100" /></svg>
-      {/if}
-    </button>
-  {:else}
-    <button class="btn big" class:on={phase === "done"} disabled={busy} onclick={click} aria-expanded={open}>
-      <Icon name={phase === "done" ? "checkCircle" : "download"} size={18} />
-      {label}
-    </button>
-  {/if}
+<div class="download round">
+  <button class="btn round big" class:on={phase === "done"} disabled={busy} onclick={click} aria-expanded={open} title={label} aria-label={label}>
+    <Icon name={phase === "done" ? "checkCircle" : "download"} size={19} />
+    <!-- Avancement autour du bouton, pendant le téléchargement. -->
+    {#if phase === "active"}
+      <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" pathLength="100" stroke-dasharray="{percent} 100" /></svg>
+    {/if}
+  </button>
   {#if open}
     <!-- Choix sous le bouton ; un appui ailleurs le referme. -->
     <button class="scrim" aria-label={t("common.c1.close")} onclick={() => (open = false)}></button>
@@ -201,14 +192,6 @@
   }
 
   /* La taille des boutons voisins (« Lire », « Aléatoire »…) : chaque fiche donne la sienne, 44 px à défaut. */
-  .download:not(.round) > .btn {
-    flex: 1;
-    justify-content: center;
-    height: var(--action-height, 44px);
-    padding: 0 22px;
-    white-space: nowrap;
-  }
-
   .round > .btn {
     position: relative;
     width: var(--action-height, 44px);

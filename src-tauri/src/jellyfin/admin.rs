@@ -163,12 +163,15 @@ fn has_user(entry: &Value) -> bool {
 
 impl JellyfinServer {
     /// Demande d'administration : un refus du serveur (compte qui n'est pas administrateur) est dit comme tel.
-    async fn admin_call(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value> {
+    pub(super) async fn admin_call(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value> {
         let mut req = self.send(method, path);
         if let Some(b) = body {
             req = req.json(b);
         }
-        let resp = req.send().await?;
+        Self::admin_answer(req.send().await?).await
+    }
+
+    pub(super) async fn admin_answer(resp: reqwest::Response) -> Result<Value> {
         match resp.status() {
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(crate::i18n::tr("admin.forbidden")),
             s if !s.is_success() => bail!(crate::i18n::tr_with("jellyfin.serverReplied", &[("status", &s.to_string())])),

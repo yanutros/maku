@@ -5,6 +5,7 @@
 use anyhow::{anyhow, Result};
 
 use crate::jellyfin::JellyfinServer;
+use crate::plex_admin::{EditInfo, ImageChoice};
 use crate::unified::Unified;
 use crate::plex::{Adjacent, FilterValue, Genre, LetterCount, SectionFilters, SmartCollection, Hub, Item, ItemDetail, Marker, MediaInfo, Page, PlayInfo, PlexServer, Previews, QueueTrack, Section, TrailerSource, WebStream};
 
@@ -89,6 +90,11 @@ common! {
         fn remove_from_playlist(&self, playlist: &str, entry: &str) -> ();
         fn move_in_playlist(&self, playlist: &str, entry: &str, after: Option<&str>, index: usize) -> ();
         fn create_playlist(&self, rating_key: &str, title: &str) -> ();
+        fn playlist_info(&self, playlist: &str) -> EditInfo;
+        fn edit_playlist(&self, playlist: &str, title: Option<&str>, summary: Option<&str>) -> ();
+        fn playlist_covers(&self, playlist: &str) -> Vec<ImageChoice>;
+        fn set_playlist_cover(&self, playlist: &str, url: &str) -> ();
+        fn upload_playlist_cover(&self, playlist: &str, bytes: &[u8]) -> ();
         fn media_info(&self, rating_key: &str) -> MediaInfo;
         fn playback_link(&self, rating_key: &str) -> crate::net::Link;
         fn previews(&self, rating_key: &str, media: Option<usize>) -> Option<Previews>;

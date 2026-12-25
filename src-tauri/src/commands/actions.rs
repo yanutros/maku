@@ -93,3 +93,38 @@ pub async fn create_playlist(state: State<'_, AppState>, rating_key: String, tit
     }
     Ok(state.server()?.create_playlist(&rating_key, title).await?)
 }
+
+/// « Modifier » une playlist : ce que le compte connecté peut y changer. Une playlist appartient à qui l'a faite, pas à
+/// l'administrateur : le serveur juge lui-même du droit de chacun.
+#[tauri::command]
+pub async fn playlist_info(state: State<'_, AppState>, playlist: String) -> CmdResult<plex_admin::EditInfo> {
+    Ok(state.server()?.playlist_info(&playlist).await?)
+}
+
+/// Titre et résumé d'une playlist ; absents : inchangés.
+#[tauri::command]
+pub async fn edit_playlist(state: State<'_, AppState>, playlist: String, title: Option<String>, summary: Option<String>) -> CmdResult<()> {
+    let title = title.as_deref().map(str::trim);
+    if title == Some("") {
+        return Err(anyhow!(crate::i18n::tr("playlist.noTitle")).into());
+    }
+    Ok(state.server()?.edit_playlist(&playlist, title, summary.as_deref()).await?)
+}
+
+#[tauri::command]
+pub async fn playlist_covers(state: State<'_, AppState>, playlist: String) -> CmdResult<Vec<plex_admin::ImageChoice>> {
+    Ok(state.server()?.playlist_covers(&playlist).await?)
+}
+
+/// Pochette d'une playlist : une image proposée, ou l'adresse d'une image du web.
+#[tauri::command]
+pub async fn set_playlist_cover(state: State<'_, AppState>, playlist: String, url: String) -> CmdResult<()> {
+    Ok(state.server()?.set_playlist_cover(&playlist, &url).await?)
+}
+
+/// Pochette d'une playlist : une image de l'appareil (`data`, en base64) ou déposée sur la fenêtre (`path`).
+#[tauri::command]
+pub async fn upload_playlist_cover(state: State<'_, AppState>, playlist: String, data: Option<String>, path: Option<String>) -> CmdResult<()> {
+    let bytes = read_image(data, path)?;
+    Ok(state.server()?.upload_playlist_cover(&playlist, &bytes).await?)
+}

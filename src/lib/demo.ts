@@ -1432,8 +1432,40 @@ function handle(cmd: string, a: Args): unknown {
         fields: [field("title", "Titre", "text", it?.title ?? ""), field("summary", "Résumé", "long", it?.summary ?? "")],
         genres: it?.genres ?? [],
         genresLocked: false,
+        images: true,
       };
     }
+    // « Modifier » une playlist ; `&membre` : un compte qui ne peut que la renommer (Jellyfin, sans l'administrer).
+    case "playlist_info": {
+      const it = playlists.find((p) => p.ratingKey === a.playlist)!;
+      const member = new URLSearchParams(location.search).has("membre");
+      const field = (name: string, label: string, input: string, value: string) => ({ name, label, input, value, locked: false });
+      return {
+        ratingKey: a.playlist,
+        kind: "playlist",
+        title: it.title,
+        fields: [field("title", "Titre", "text", it.title), ...(member ? [] : [field("summary", "Résumé", "long", it.summary ?? "")])],
+        genres: null,
+        genresLocked: false,
+        images: !member,
+      };
+    }
+    case "edit_playlist": {
+      const it = playlists.find((p) => p.ratingKey === a.playlist)!;
+      if (a.title !== null) it.title = a.title;
+      if (a.summary !== null) it.summary = a.summary;
+      return null;
+    }
+    case "playlist_covers": {
+      const now = playlists.find((p) => p.ratingKey === a.playlist)!.poster!;
+      return [...new Set([now, demoLogo("#4af", "AUTRE POCHETTE")])].map((p) => ({ key: p, preview: p, selected: p === now, provider: null }));
+    }
+    case "set_playlist_cover":
+      playlists.find((p) => p.ratingKey === a.playlist)!.poster = String(a.url);
+      return null;
+    case "upload_playlist_cover":
+      playlists.find((p) => p.ratingKey === a.playlist)!.poster = `data:image/png;base64,${a.data}`;
+      return null;
     case "plex_images":
       // Pochettes d'un album : deux au choix, celle du moment et une autre.
       if (a.kind === "posters" && albums.some((x) => x.ratingKey === a.ratingKey)) {

@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import { api, errorText, formatClock, formatDuration, type Item, type ItemDetail } from "../lib/api";
   import { closeOnBack, go, nav, toast } from "../lib/nav.svelte";
-  import { manages, onPlex } from "../lib/unified";
+  import { editable, onPlex } from "../lib/unified";
   import { current, player, playMusic } from "../lib/player.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import Icon from "../components/Icon.svelte";
@@ -216,40 +216,40 @@
         {#each item.genres.slice(0, 3) as g}<span class="genre">{g}</span>{/each}
       </div>
       {#if stars && item.kind !== "playlist"}<div class="rating"><Stars {item} size={18} /></div>{/if}
-      <!-- Téléphone : tout sur une ligne. « Lire » garde son nom et prend la place libre ; les autres boutons ne
-           montrent que leur icône (`.lbl` masqué), à la taille du bouton « ⋮ ». -->
+      <!-- Tout sur une ligne : « Lire » garde son nom (au téléphone, il prend la place libre) ; les autres boutons
+           sont ronds et ne montrent que leur icône, comme « ⋮ ». -->
       <div class="actions">
         <button class="btn primary big" onclick={() => start()}>
           <Icon name="play" size={18} filled /> {t("music.detail.play")}
         </button>
         {#if item.kind !== "track"}
-          <button class="btn big icon" onclick={() => start({ shuffle: true })} title={t("music.detail.shuffle")} aria-label={t("music.detail.shuffle")}>
-            <Icon name="shuffle" size={18} /> <span class="lbl">{t("music.detail.shuffle")}</span>
+          <button class="btn round big" onclick={() => start({ shuffle: true })} title={t("music.detail.shuffle")} aria-label={t("music.detail.shuffle")}>
+            <Icon name="shuffle" size={18} />
           </button>
         {/if}
         <!-- Radio : ses titres mêlés à ceux d'artistes proches, choisis par le serveur. -->
         {#if isArtist}
-          <button class="btn big icon" onclick={() => start({ radio: true })} title={t("music.detail.radio")} aria-label={t("music.detail.radio")}>
-            <Icon name="radio" size={18} /> <span class="lbl">{t("music.detail.radio")}</span>
+          <button class="btn round big" onclick={() => start({ radio: true })} title={t("music.detail.radio")} aria-label={t("music.detail.radio")}>
+            <Icon name="radio" size={18} />
           </button>
         {/if}
         <!-- Android : l'album ou la playlist, à écouter hors ligne. -->
         {#if canDownload() && !mix && (item.kind === "album" || item.kind === "playlist")}
-          <DownloadButton {item} music round={device.phone} />
+          <DownloadButton {item} music />
         {/if}
-        {#if manages(item) && item.kind !== "playlist"}
-          <button class="btn big icon" onclick={() => (nav.editing = item)} title={t("music.detail.editInfo")} aria-label={t("music.detail.editInfo")}>
-            <Icon name="edit" size={18} /> <span class="lbl">{t("music.detail.edit")}</span>
+        {#if editable(item)}
+          <button class="btn round big" onclick={() => (nav.editing = item)} title={t("music.detail.editInfo")} aria-label={t("music.detail.editInfo")}>
+            <Icon name="edit" size={18} />
           </button>
         {/if}
         <!-- File d'attente, playlist, et pour l'administrateur : actualiser, analyser. -->
         {#if mix}
-          <button class="btn big icon" onclick={() => (removeMix(mix!.id), back())} title={t("mix.forget")} aria-label={t("mix.forget")}>
-            <Icon name="x" size={18} /> <span class="lbl">{t("mix.forget")}</span>
+          <button class="btn round big" onclick={() => (removeMix(mix!.id), back())} title={t("mix.forget")} aria-label={t("mix.forget")}>
+            <Icon name="x" size={18} />
           </button>
         {/if}
         {#if !mix}
-          <button class="btn big round-more" onclick={(e) => openMenu(e, item)} aria-label={t("trackGrid.moreActions")} title={t("trackGrid.moreActions")}>
+          <button class="btn round big round-more" onclick={(e) => openMenu(e, item)} aria-label={t("trackGrid.moreActions")} title={t("trackGrid.moreActions")}>
             <Icon name="more" size={20} />
           </button>
         {/if}
@@ -501,6 +501,12 @@
     padding: 0 22px;
   }
 
+  .btn.round.big {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+
   .summary {
     display: -webkit-box;
     margin: 18px 0 0;
@@ -518,10 +524,6 @@
 
   .rating {
     margin-top: 10px;
-  }
-
-  .round-more {
-    padding: 0 12px;
   }
 
   /* Une ligne : le titre (bouton), sa note et son menu. */
@@ -920,8 +922,7 @@
     font-size: 26px;
   }
 
-  /* Une seule ligne : « Lire » prend la place libre, les autres boutons sont des carrés de 44 px à icône seule,
-     comme « ⋮ ». */
+  /* Une seule ligne : « Lire » prend la place laissée par les boutons ronds. */
   :global(html.phone) .actions {
     gap: 8px;
   }
@@ -930,20 +931,6 @@
     flex: 1 1 0;
     min-width: 0;
     padding: 0 12px;
-  }
-
-  :global(html.phone) .lbl {
-    display: none;
-  }
-
-  :global(html.phone) .actions > .btn.icon,
-  :global(html.phone) .actions > .btn.round-more,
-  :global(html.phone) .actions > :global(.download .btn) {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border-radius: 50%;
   }
 
   :global(html.phone) .actions > :global(.download) {
