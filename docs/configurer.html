@@ -151,6 +151,7 @@
       <p>Le mot de passe sert une seule fois et n'est jamais enregistré. Sur la télé et la tablette, vous pouvez le saisir sur le téléphone, dans la page où vous avez donné l'invitation. <strong>Plus tard</strong> garde les adresses : il vous restera à vous connecter dans Réglages → Services.</p>
 
       <h2 id="maku-server">Maku Server : Seerr et Tracearr sans les exposer</h2>
+      <p>À la première connexion d'un administrateur, Maku cherche Maku Server (ou, avec Jellyfin, le <a href="#plugin-jellyfin">plugin Maku</a>) sur son serveur. S'il le trouve, il ouvre <strong>Réglages → Interface</strong> et dit ce qui est relié et ce qui reste à connecter ; sinon, il propose ce guide.</p>
       <p><strong>Maku Server</strong> est un petit relais que l'administrateur installe à côté de son serveur Plex, Jellyfin ou Emby. Seerr, Tracearr et Kavita restent sur le réseau local : seul le relais est joignable, sur un seul port (32700), et il ne laisse passer que les utilisateurs du serveur. Il ne transmet que leur API, jamais leurs pages d'administration. Pour Kavita, il donne en plus à chacun son propre compte (voir <a href="#kavita-partage">Partager Kavita</a>).</p>
       <h3>L'installer avec Docker</h3>
       <pre><code># docker-compose.yml

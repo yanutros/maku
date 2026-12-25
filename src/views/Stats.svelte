@@ -1,5 +1,6 @@
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
+  import ServiceSetup from "../components/ServiceSetup.svelte";
   import { reloadView } from "../lib/nav.svelte";
   import { onDestroy, untrack } from "svelte";
   import { api, errorText, formatLongDuration, tracearrLogin, type Session, type TracearrDashboard } from "../lib/api";
@@ -162,10 +163,7 @@
 {#if !session.tracearrUrl || needsLogin || (error && !data) || !data}
   <div class="page">
     {#if !session.tracearrUrl}
-      <div class="empty">
-        <p>{t("stats.noUrl")}</p>
-        <button class="btn primary" onclick={() => go({ name: "settings", page: "services" })}>{t("stats.openSettings")}</button>
-      </div>
+      <ServiceSetup service="tracearr" {session} />
     {:else if needsLogin}
       <div class="empty">
         <p>{nav.serverKind === "jellyfin" ? t("stats.loginPromptJellyfin") : t("stats.loginPrompt")}</p>

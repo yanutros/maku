@@ -8,6 +8,8 @@
   import AccountPage from "./settings/AccountPage.svelte";
   import PlayerPage from "./settings/PlayerPage.svelte";
   import InterfacePage from "./settings/InterfacePage.svelte";
+  import WelcomeCard from "./settings/WelcomeCard.svelte";
+  import { setup } from "../lib/setup.svelte";
   import ServicesPage from "./settings/ServicesPage.svelte";
   import { api, type RelayFound, type Session } from "../lib/api";
   import { device } from "../lib/device";
@@ -120,6 +122,7 @@
     {:else if page === "player"}
       <PlayerPage {session} {onChange} />
     {:else if page === "interface"}
+      {#if setup.welcome === "ready"}<WelcomeCard {session} />{/if}
       <InterfacePage />
     {:else if page === "services"}
       <ServicesPage {session} {onChange} {relay} />

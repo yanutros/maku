@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { api, type Section, type Session } from "./lib/api";
   import { diag } from "./lib/player/bridge";
   import { serverChecker, setServerLost } from "./lib/serverCheck";
   import { setServerRoute } from "./lib/imageRescue";
-  import { back, go, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot, type SearchSection } from "./lib/nav.svelte";
+  import { back, go, goTop, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot, type SearchSection } from "./lib/nav.svelte";
   import { topbar } from "./lib/topbar.svelte";
   import { checkSeerrManager } from "./lib/seerrAdmin.svelte";
   import { player, stop } from "./lib/player.svelte";
@@ -34,6 +34,9 @@
   import { checkOfflineAllowed, loadOffline, offlineAvailable, showDownloads, syncOffline } from "./lib/offline.svelte";
   import { ambient } from "./lib/ambient.svelte";
   import RequestDialog from "./components/RequestDialog.svelte";
+  import ServiceSetup from "./components/ServiceSetup.svelte";
+  import WelcomeGuide from "./components/WelcomeGuide.svelte";
+  import { isAdmin, markWelcomed, setup, wasWelcomed } from "./lib/setup.svelte";
   import ReportDialog from "./components/ReportDialog.svelte";
   import PlayerOverlay from "./components/PlayerOverlay.svelte";
   import MusicBar from "./components/MusicBar.svelte";
@@ -144,6 +147,29 @@
     nav.jellyfinAdmin = admin && nav.serverKind === "jellyfin";
   }
 
+  /** Un serveur vient d'être choisi : son administrateur sera accueilli (voir plus bas). */
+  function connected() {
+    setup.fresh = true;
+    return refresh();
+  }
+
+  // Premier passage d'un administrateur sur ce serveur : Maku Server ou le plugin y est, Maku ouvre Réglages ›
+  // Interface, avec ce qui est relié ; ni l'un ni l'autre, et rien de relié à la main : le guide d'installation. Parti
+  // ailleurs entre-temps, il n'est pas dérangé.
+  $effect(() => {
+    if (!setup.fresh || setup.relay === undefined || !session?.serverName || session.unified || !isAdmin()) return;
+    const { seerrUrl, tracearrUrl, serverId } = session;
+    const found = !!setup.relay;
+    untrack(() => {
+      setup.fresh = false;
+      if (wasWelcomed(serverId ?? "") || !["home", "settings"].includes(nav.view.name) || player.active) return;
+      if (!found && (seerrUrl || tracearrUrl)) return;
+      markWelcomed(serverId ?? "");
+      setup.welcome = found ? "ready" : "guide";
+      if (found) goTop({ name: "settings", page: "interface" });
+    });
+  });
+
   async function refresh() {
     session = await api.session();
     setServerRoute(session.serverRoute);
@@ -155,6 +181,8 @@
     if (serverId !== nav.serverId) {
       const first = nav.serverId === "";
       nav.serverId = serverId;
+      setup.relay = undefined;
+      setup.welcome = null;
       if (!first) scopeChanged();
     }
     // Bibliothèques et droit d'administration : demandés tout de suite, en même temps que les profils du compte, au
@@ -196,13 +224,15 @@
       checkSeerrManager(!!session.seerrUrl);
       // Seerr ou Tracearr sans adresse : le relais Maku Server du serveur, s'il y en a un, les fournit.
       if (!session.seerrUrl || !session.tracearrUrl) {
-        api.relayDiscover().then(async (r) => {
+        api.relayDiscover().catch(() => null).then(async (r) => {
+          if (nav.serverId !== serverId) return;
           if (r?.applied) {
             session = await api.session();
             checkSeerrManager(!!session.seerrUrl);
           }
-        }, () => {});
-      }
+          setup.relay = r;
+        });
+      } else setup.fresh = false;
       // Calendrier des sorties : son entrée n'apparaît que si le Maku Server du serveur le propose (Radarr, Sonarr).
       // La plage demandée est celle que la page affichera : elle s'ouvrira sans attendre.
       const shown = calendarRange(device.phone ? "month" : "week", new Date());
@@ -310,6 +340,7 @@
     else if (nav.matching) nav.matching = null;
     else if (nav.requesting) nav.requesting = null;
     else if (nav.reporting) nav.reporting = null;
+    else if (setup.welcome === "guide") setup.welcome = null;
     // Téléviseur : le QR code de la connexion à Tracearr.
     else if (nav.authUrl) nav.authUrl = null;
     else if (player.active && player.video) stop();
@@ -400,7 +431,7 @@
   const searched = $derived.by((): SearchSection | null => {
     const v = nav.view;
     if (v.name === "section" && v.kind !== "book") return { key: v.key, title: v.title, kind: v.kind };
-    if (v.name === "discover" || v.name === "browse") return { key: "seerr", title: t("discover.title"), kind: "seerr" };
+    if (session?.seerrUrl && (v.name === "discover" || v.name === "browse")) return { key: "seerr", title: t("discover.title"), kind: "seerr" };
     return (v.name === "search" && v.section) || null;
   });
   const searchHint = $derived.by(() => {
@@ -433,7 +464,7 @@
 {#if !session}
   <div class="center muted">{t("common.c1.loading")}</div>
 {:else if !session.loggedIn}
-  <Login onDone={refresh} />
+  <Login onDone={connected} />
 {:else if choosingProfile || nav.profiles}
   <!-- Nouveau profil : on repart de l'accueil, avec ses bibliothèques et ses droits. -->
   <ProfilePicker
@@ -451,7 +482,7 @@
     }}
   />
 {:else if !session.serverName}
-  <ServerPicker onDone={refresh} />
+  <ServerPicker onDone={connected} />
 {:else}
   <div class="app" class:listening>
   <!-- Téléviseur : fond flouté de la page (musique, statistiques), derrière le menu translucide. -->
@@ -554,9 +585,9 @@
           {:else if nav.view.name === "person"}
             <Person id={nav.view.id} name={nav.view.personName} photo={nav.view.photo} seerr={nav.view.seerr ?? false} />
           {:else if nav.view.name === "search"}
-            <Search query={nav.view.query} section={nav.view.section} />
+            <Search query={nav.view.query} section={nav.view.section} hasSeerr={!!session.seerrUrl} />
           {:else if nav.view.name === "discover"}
-            <Discover />
+            {#if session.seerrUrl}<Discover />{:else}<div class="page"><ServiceSetup service="seerr" {session} /></div>{/if}
           {:else if nav.view.name === "browse"}
             <Browse view={nav.view} />
           {:else if nav.view.name === "seerr"}
@@ -647,6 +678,10 @@
 
 {#if nav.reporting}
   <ReportDialog />
+{/if}
+
+{#if setup.welcome === "guide" && session?.serverName}
+  <WelcomeGuide serverName={session.serverName} />
 {/if}
 
 <!-- Téléviseur : la validation Tracearr se fait sur le téléphone, depuis ce QR code. -->

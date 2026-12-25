@@ -11,9 +11,9 @@
   import { t } from "../lib/i18n";
 
   /** `section` : la bibliothèque où l'on cherche, ou Seerr seul (depuis Découvrir) ; absente, partout. */
-  let { query, section }: { query: string; section?: SearchSection } = $props();
-  // Seerr ne connaît que les films et les séries.
-  const askSeerr = $derived(section?.kind !== "artist");
+  let { query, section, hasSeerr }: { query: string; section?: SearchSection; hasSeerr: boolean } = $props();
+  // Seerr ne connaît que les films et les séries. Pas encore relié : rien de lui, ni message d'erreur.
+  const askSeerr = $derived(hasSeerr && section?.kind !== "artist");
   const seerrOnly = $derived(section?.kind === "seerr");
 
   let plex = $state<Item[] | null>(null);

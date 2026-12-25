@@ -713,8 +713,6 @@
   },
   "stats": {
     "title": "My stats",
-    "noUrl": "Enter your Tracearr address in Settings to see your stats.",
-    "openSettings": "Open Settings",
     "loginPrompt": "Sign in to Tracearr with your Plex account. Your browser will open to approve access.",
     "waitingBrowser": "Waiting for approval in the browser…",
     "loginWithPlex": "Sign in with Plex",
@@ -765,6 +763,53 @@
     "loginPromptJellyfin": "Sign in to Tracearr with your Jellyfin account: Maku approves the access by itself.",
     "loginWithJellyfin": "Sign in with Jellyfin",
     "connecting": "Signing in…"
+  },
+  "setup": {
+    "relay": "Maku Server",
+    "plugin": "the Maku plugin for Jellyfin",
+    "searching": "Maku is checking what your server offers…",
+    "guide": "Open the guide",
+    "haveAddress": "I already have the address",
+    "later": "Later",
+    "scan": "Scan this code with your phone to read the guide.",
+    "seerr": {
+      "title": "Request movies and shows",
+      "text": "Browse what's trending and request a title missing from your server in one tap."
+    },
+    "tracearr": {
+      "title": "Your viewing statistics",
+      "text": "Your screen time, your top 10, your favorite genres."
+    },
+    "user": {
+      "text": "Your server doesn't offer this in Maku yet. Ask its administrator for an invitation: it connects {{service}} for you.",
+      "button": "I have an invitation"
+    },
+    "signin": {
+      "text": "Your server offers {{service}}: all that's left is to sign in.",
+      "button": "Sign in"
+    },
+    "add": {
+      "text": "Maku found {{tool}} on your server, but {{service}} isn't connected to it yet. The guide explains how to add it."
+    },
+    "install": {
+      "text": "You manage this server: with {{tool}}, all your users get {{service}}, without exposing it to the Internet. The guide explains how to install it."
+    },
+    "welcome": {
+      "title": "Get more out of Maku",
+      "text": "You manage {{server}}. Your movies and shows are ready; Maku can also give you and your users:",
+      "missing": "This requires {{tool}}, which Maku didn't find on your server. The guide explains how to install it."
+    },
+    "ready": {
+      "title": "Your server is ready for Maku",
+      "text": "Maku found {{tool}} on your server. Choose your colors, language and home screen here.",
+      "requests": "Requests",
+      "stats": "Statistics",
+      "on": "Connected",
+      "signin": "Sign in needed",
+      "off": "Not connected yet",
+      "finish": "Finish connecting",
+      "done": "Done"
+    }
   },
   "calendar": {
     "title": "Calendar",

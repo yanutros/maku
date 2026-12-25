@@ -713,8 +713,6 @@
   },
   "stats": {
     "title": "Mijn statistieken",
-    "noUrl": "Vul je Tracearr-adres in bij Instellingen om je statistieken te zien.",
-    "openSettings": "Instellingen openen",
     "loginPrompt": "Log in bij Tracearr met je Plex-account. Je browser opent om de toegang te bevestigen.",
     "waitingBrowser": "Wachten op bevestiging in de browser…",
     "loginWithPlex": "Inloggen met Plex",
@@ -765,6 +763,53 @@
     "loginPromptJellyfin": "Meld je aan bij Tracearr met je Jellyfin-account: Maku keurt de toegang zelf goed.",
     "loginWithJellyfin": "Aanmelden met Jellyfin",
     "connecting": "Bezig met aanmelden…"
+  },
+  "setup": {
+    "relay": "Maku Server",
+    "plugin": "de Maku-plug-in voor Jellyfin",
+    "searching": "Maku kijkt wat je server aanbiedt…",
+    "guide": "Handleiding openen",
+    "haveAddress": "Ik heb het adres al",
+    "later": "Later",
+    "scan": "Scan deze code met je telefoon om de handleiding te lezen.",
+    "seerr": {
+      "title": "Vraag films en series aan",
+      "text": "Bekijk wat populair is en vraag met één tik een titel aan die op je server ontbreekt."
+    },
+    "tracearr": {
+      "title": "Je kijkstatistieken",
+      "text": "Je tijd voor het scherm, je top 10, je favoriete genres."
+    },
+    "user": {
+      "text": "Je server biedt dit nog niet aan in Maku. Vraag de beheerder om een uitnodiging: die koppelt {{service}} vanzelf.",
+      "button": "Ik heb een uitnodiging"
+    },
+    "signin": {
+      "text": "Je server biedt {{service}} aan: je hoeft alleen nog in te loggen.",
+      "button": "Inloggen"
+    },
+    "add": {
+      "text": "Maku heeft {{tool}} op je server gevonden, maar {{service}} is daar nog niet gekoppeld. De handleiding legt uit hoe dat moet."
+    },
+    "install": {
+      "text": "Jij beheert deze server: met {{tool}} krijgen al je gebruikers {{service}}, zonder het aan het internet bloot te stellen. De handleiding legt de installatie uit."
+    },
+    "welcome": {
+      "title": "Haal meer uit Maku",
+      "text": "Jij beheert {{server}}. Je films en series staan klaar; Maku kan jou en je gebruikers ook dit bieden:",
+      "missing": "Daarvoor heb je {{tool}} nodig, en Maku heeft dat niet op je server gevonden. De handleiding legt de installatie uit."
+    },
+    "ready": {
+      "title": "Je server is klaar voor Maku",
+      "text": "Maku heeft {{tool}} op je server gevonden. Kies hier je kleuren, je taal en je startpagina.",
+      "requests": "Aanvragen",
+      "stats": "Statistieken",
+      "on": "Verbonden",
+      "signin": "Nog inloggen",
+      "off": "Nog niet gekoppeld",
+      "finish": "Verbinding voltooien",
+      "done": "Klaar"
+    }
   },
   "calendar": {
     "title": "Kalender",

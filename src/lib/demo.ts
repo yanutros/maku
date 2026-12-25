@@ -941,8 +941,13 @@ const demoReleases = [
 /** Adresses de Seerr et de Tracearr données pendant la démo (invitation, Réglages › Services). */
 let invitedSeerr: { url: string | null; pending: string | null } = { url: null, pending: null };
 let invitedTracearr: string | null = null;
+/** `&sansservices` : ni Seerr ni Tracearr. `&premier` : la connexion aboutit, comme la première fois. */
+const demoHas = (name: string) => new URLSearchParams(location.search).has(name);
+let demoEntered: "plex" | "jellyfin" | "emby" | null = null;
+
 function demoSeerr() {
   const plugin = new URLSearchParams(location.search).has("plugin");
+  if (demoHas("sansservices")) return { seerrUrl: invitedSeerr.url, seerrPending: invitedSeerr.pending };
   return { seerrUrl: invitedSeerr.url ?? (plugin ? "http://jellyfin.local:8096/Maku/seerr" : "https://seerr.exemple.fr"), seerrPending: invitedSeerr.pending };
 }
 
@@ -971,7 +976,7 @@ function handle(cmd: string, a: Args): unknown {
       const kept = new URLSearchParams(location.search).has("souvenir");
       return {
         lastKind: new URLSearchParams(location.search).get("dernier"),
-        loggedIn: !new URLSearchParams(location.search).has("deconnecte"),
+        loggedIn: !demoHas("deconnecte") || !!demoEntered,
         ...(kept
           ? {
               plexRemembered: true,
@@ -988,8 +993,10 @@ function handle(cmd: string, a: Args): unknown {
         ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
         ...demoSeerr(),
         mpvPath: null,
-        tracearrUrl: invitedTracearr ?? "https://tracearr.exemple.fr",
-        tracearrConnected: !new URLSearchParams(location.search).has("tracearrlogin") || tracearrLoggedIn,
+        ...(demoEntered === "jellyfin" ? { serverKind: "jellyfin", serverBrand: "Jellyfin", serverId: "jellyfin:demo" } : {}),
+        ...(demoEntered === "emby" ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
+        tracearrUrl: invitedTracearr ?? (demoHas("sansservices") ? null : "https://tracearr.exemple.fr"),
+        tracearrConnected: !demoHas("sansservices") && !new URLSearchParams(location.search).has("tracearrlogin") || tracearrLoggedIn,
         kavitaUrl:
           kavitaUrl ??
           (new URLSearchParams(location.search).has("kavitarelay") && (relayTaken || !new URLSearchParams(location.search).has("kavitamain"))
@@ -1085,7 +1092,15 @@ function handle(cmd: string, a: Args): unknown {
       else watchlist.delete(a.guid);
       return null;
     // `?demo=…&relay` : un relais Maku Server trouvé à côté du serveur (Réglages › Services).
+    case "resume_plex":
+      if (demoHas("premier")) demoEntered = "plex";
+      return null;
+    case "resume_jellyfin":
+      if (demoHas("premier")) demoEntered = a.emby ? "emby" : "jellyfin";
+      return null;
     case "relay_discover":
+      // `&relaisvide` : Maku Server est là, sans Seerr ni Tracearr.
+      if (demoHas("relaisvide")) return { url: "http://serveur.local:32700", seerr: false, tracearr: false, applied: false };
       if (new URLSearchParams(location.search).has("plugin")) return { url: "http://jellyfin.local:8096/Maku", seerr: true, tracearr: true, plugin: true, applied: false };
       return new URLSearchParams(location.search).has("relay")
         ? { url: "http://serveur.local:32700", seerr: true, tracearr: true, applied: false }

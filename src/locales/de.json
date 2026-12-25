@@ -713,8 +713,6 @@
   },
   "stats": {
     "title": "Meine Statistiken",
-    "noUrl": "Gib in den Einstellungen deine Tracearr-Adresse ein, um deine Statistiken zu sehen.",
-    "openSettings": "Einstellungen öffnen",
     "loginPrompt": "Melde dich mit deinem Plex-Konto bei Tracearr an. Dein Browser öffnet sich, um den Zugriff zu bestätigen.",
     "waitingBrowser": "Warte auf Bestätigung im Browser…",
     "loginWithPlex": "Mit Plex anmelden",
@@ -765,6 +763,53 @@
     "loginPromptJellyfin": "Melde dich mit deinem Jellyfin-Konto bei Tracearr an: Maku bestätigt den Zugriff selbst.",
     "loginWithJellyfin": "Mit Jellyfin anmelden",
     "connecting": "Anmeldung…"
+  },
+  "setup": {
+    "relay": "Maku Server",
+    "plugin": "das Maku-Plugin für Jellyfin",
+    "searching": "Maku prüft, was dein Server anbietet…",
+    "guide": "Anleitung öffnen",
+    "haveAddress": "Ich habe die Adresse schon",
+    "later": "Später",
+    "scan": "Scanne diesen Code mit deinem Handy, um die Anleitung zu lesen.",
+    "seerr": {
+      "title": "Filme und Serien anfragen",
+      "text": "Entdecke Trends und frage mit einem Tipp einen Titel an, der auf deinem Server fehlt."
+    },
+    "tracearr": {
+      "title": "Deine Sehstatistiken",
+      "text": "Deine Zeit vor dem Bildschirm, deine Top 10, deine Lieblingsgenres."
+    },
+    "user": {
+      "text": "Dein Server bietet das in Maku noch nicht an. Bitte den Administrator um eine Einladung: Sie verbindet {{service}} von selbst.",
+      "button": "Ich habe eine Einladung"
+    },
+    "signin": {
+      "text": "Dein Server bietet {{service}} an: Du musst dich nur noch anmelden.",
+      "button": "Anmelden"
+    },
+    "add": {
+      "text": "Maku hat {{tool}} auf deinem Server gefunden, aber {{service}} ist dort noch nicht verbunden. Die Anleitung erklärt, wie es geht."
+    },
+    "install": {
+      "text": "Du verwaltest diesen Server. {{service}} für alle deine Benutzer, ohne es ins Internet zu stellen: Dafür gibt es {{tool}}. Die Anleitung erklärt die Installation."
+    },
+    "welcome": {
+      "title": "Mach mehr aus Maku",
+      "text": "Du verwaltest {{server}}. Deine Filme und Serien sind bereit; Maku kann dir und deinen Benutzern auch das bieten:",
+      "missing": "Dafür brauchst du Folgendes, das Maku auf deinem Server nicht gefunden hat: {{tool}}. Die Anleitung erklärt die Installation."
+    },
+    "ready": {
+      "title": "Dein Server ist bereit für Maku",
+      "text": "Maku hat {{tool}} auf deinem Server gefunden. Wähle hier deine Farben, deine Sprache und deine Startseite.",
+      "requests": "Anfragen",
+      "stats": "Statistiken",
+      "on": "Verbunden",
+      "signin": "Anmeldung nötig",
+      "off": "Noch nicht verbunden",
+      "finish": "Verbindung abschließen",
+      "done": "Fertig"
+    }
   },
   "calendar": {
     "title": "Kalender",
