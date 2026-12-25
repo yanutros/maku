@@ -36,6 +36,79 @@ test("les bibliothèques Kavita rejoignent les autres, sauf au téléviseur", as
   expect(rangees).not.toContain("lib:kavita:1");
 });
 
+for (const forme of ["telephone", "tablette"] as const) {
+  test(`${forme} : une bibliothèque Kavita se range et se masque dans les Réglages, comme les autres`, async ({ page }, info) => {
+    test.skip(appareil(info) !== (forme === "tablette" ? "pc" : "telephone"), "une fois par forme");
+    await ouvrir(page, info, `reglages-interface&kavita${forme === "tablette" ? "&device=tablet" : ""}`);
+    const noms = page.locator(".libs .lib-name");
+    // À la suite de celles du serveur vidéo, avec leur icône de livre.
+    await expect(noms.filter({ hasText: /^BD$/ })).toBeVisible();
+    expect((await noms.allTextContents()).slice(-3)).toEqual(["Mangas", "Romans", "BD"]);
+    const mangas = page.locator(".libs .lib").filter({ has: page.getByText("Mangas", { exact: true }) });
+    const films = page.locator(".libs .lib").first();
+    expect(await mangas.locator("svg").first().innerHTML()).not.toBe(await films.locator("svg").first().innerHTML());
+
+    await page.getByRole("button", { name: "Masquer Mangas" }).click();
+    await expect(page.getByRole("button", { name: "Afficher Mangas" })).toBeVisible();
+    await page.getByRole("button", { name: "Monter BD" }).click();
+    expect((await noms.allTextContents()).slice(-3)).toEqual(["Mangas", "BD", "Romans"]);
+
+    // Le menu (l'onglet Bibliothèques au téléphone) suit : Mangas n'y est plus, BD passe avant Romans.
+    if (forme === "telephone") await page.locator("nav.tabs button").nth(1).click();
+    const menu = forme === "telephone" ? page.locator(".page .list").first() : page.locator("aside nav");
+    await expect(menu.getByText("Romans", { exact: true })).toBeAttached();
+    await expect(menu.getByText("Mangas", { exact: true })).toHaveCount(0);
+    const textes = (await menu.locator("button").allTextContents()).map((s) => s.trim());
+    expect(textes.indexOf("BD")).toBe(textes.indexOf("Romans") - 1);
+  });
+}
+
+test("ordinateur : une bibliothèque Kavita se masque depuis son bouton ⋮, et se remet dans le menu", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "le bouton ⋮ est celui de l'ordinateur");
+  await ouvrir(page, info, "accueil&kavita");
+  const menu = page.getByRole("navigation");
+  const mangas = menu.getByRole("button", { name: "Mangas", exact: true });
+  await mangas.hover();
+  await menu.getByRole("button", { name: "Actions pour Mangas" }).click();
+  await page.getByRole("menuitem", { name: "Masquer du menu" }).click();
+  await expect(mangas).toHaveCount(0);
+  await menu.getByRole("button", { name: "Plus (1)" }).click();
+  await mangas.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Remettre dans le menu" }).click();
+  await expect(menu.getByRole("button", { name: /^Plus/ })).toHaveCount(0);
+  await expect(mangas).toBeVisible();
+});
+
+test("téléphone : Kavita déconnecté, ses bibliothèques quittent la liste des Réglages", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "la liste du téléphone");
+  await ouvrir(page, info, "reglages");
+  const aller = (rubrique: string) =>
+    page.evaluate(async (p) => (await import("/src/lib/nav.svelte.ts")).go({ name: "settings", page: p } as never), rubrique);
+  const mangas = page.locator(".libs .lib-name").filter({ hasText: "Mangas" });
+  await aller("services");
+  await page.getByLabel("Adresse de Kavita").fill("http://kavita.lan:5000");
+  await page.getByLabel("Clé d'API Kavita").fill("une-cle-de-test");
+  await page.getByRole("button", { name: "Connecter Kavita" }).click();
+  await expect(page.getByText("Kavita connecté")).toBeVisible();
+  await aller("interface");
+  await expect(mangas).toHaveCount(1);
+  await aller("services");
+  // Au téléphone, une icône : un premier appui montre son texte, le second déconnecte.
+  const quitter = page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Se déconnecter" });
+  await quitter.click();
+  await quitter.click();
+  await expect(page.getByText("Kavita déconnecté")).toBeVisible();
+  await aller("interface");
+  await expect(mangas).toHaveCount(0);
+});
+
+test("téléviseur : pas de Kavita non plus dans la liste des bibliothèques des Réglages", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "le téléviseur n'a pas les livres");
+  await ouvrir(page, info, "reglages-interface&kavita");
+  await expect(page.locator(".libs .lib").first()).toBeAttached();
+  await expect(page.locator(".libs .lib-name").filter({ hasText: "Mangas" })).toHaveCount(0);
+});
+
 /** Ouvre la série de mangas entamée à sa page de reprise (la 6e). */
 async function ouvrirManga(page: Page, info: TestInfo) {
   await ouvrir(page, info, "accueil&kavita");

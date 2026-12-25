@@ -11,6 +11,7 @@
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
   import { api, type Section } from "../../lib/api";
   import { nav, toast } from "../../lib/nav.svelte";
+  import { knownBookSections } from "../../lib/books.svelte";
   import { ordered, saveSidebar, sidebar } from "../../lib/sidebar.svelte";
   import { device } from "../../lib/device";
   import { applyBackground, applyTheme, BACKGROUND_COLORS, BACKGROUNDS, savedBackground, savedTheme, THEME_COLORS, THEMES, type Background, type Theme } from "../../lib/theme";
@@ -29,7 +30,8 @@
   // Tout sauf l'ordinateur, qui range ses bibliothèques dans son menu : leur ordre et leur visibilité, par des boutons.
   const listed = device.tv || device.phone || device.mobile;
   let sections = $state<Section[]>([]);
-  const libraries = $derived(ordered(sections));
+  // Celles de Kavita aussi, à la suite du serveur vidéo comme dans le menu (aucune au téléviseur).
+  const libraries = $derived(ordered([...sections, ...knownBookSections()]));
 
   async function moveLibrary(key: string, delta: number) {
     const keys = libraries.map((s) => s.key);
@@ -212,7 +214,7 @@
       {#each libraries as s, i (s.key)}
         {@const off = sidebar.hidden.includes(s.key)}
         <div class="lib" class:off>
-          <Icon name={s.kind === "movie" ? "film" : s.kind === "artist" ? "music" : "tv"} />
+          <Icon name={s.kind === "movie" ? "film" : s.kind === "artist" ? "music" : s.kind === "book" ? "book" : "tv"} />
           <span class="lib-name">{s.title}</span>
           <button class="btn round" data-lib={s.key} data-dir="-1" disabled={i === 0} onclick={() => moveLibrary(s.key, -1)} aria-label={t("settings.interface.moveUp", { title: s.title })}>
             <Icon name="chevronUp" size={18} />

@@ -176,7 +176,7 @@
         bookSections().then((extra) => {
           if (extra.length && sections === base) sections = [...base, ...extra];
         });
-      }
+      } else books.libraries = [];
       // Serveur joignable : la progression jouée hors ligne lui est renvoyée, les téléchargements reprennent.
       if (sections.length) {
         checkOfflineAllowed();
@@ -211,6 +211,7 @@
           if (!r?.changed && (r || !had)) return;
           session = await api.session();
           const base = sections.filter((s) => s.kind !== "book");
+          if (!session.kavitaUrl) books.libraries = [];
           sections = session.kavitaUrl ? [...base, ...(await bookSections())] : base;
         }, () => {});
       }

@@ -38,8 +38,11 @@ export async function bookSections(): Promise<Section[]> {
   } catch {
     books.libraries = [];
   }
-  return books.libraries.map((l) => ({ key: bookKey(l.id), title: l.name, kind: "book" }));
+  return knownBookSections();
 }
+
+/** Les mêmes, telles que déjà lues : la liste des Réglages montre ainsi exactement celles du menu. */
+export const knownBookSections = (): Section[] => books.libraries.map((l) => ({ key: bookKey(l.id), title: l.name, kind: "book" }));
 
 export const libraryKind = (id: number) => books.libraries.find((l) => l.id === id)?.kind ?? "comic";
 
