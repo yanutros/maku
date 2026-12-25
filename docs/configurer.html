@@ -219,6 +219,13 @@ volumes:
         <li>Pour Kavita : son adresse et la <strong>clé d'API de son compte administrateur</strong> (dans Kavita : Paramètres → Clés d'authentification). Qui lit quoi se règle ensuite dans Maku, <strong>Dashboard → Utilisateurs</strong> (voir <a href="#kavita-partage">Partager Kavita</a>).</li>
         <li>Pour le <a href="demandes.html#calendrier">calendrier des sorties</a> : l'adresse et la <strong>clé d'API</strong> de Radarr, de Sonarr ou des deux (<strong>Settings → General</strong>). Il apparaît alors chez tous les utilisateurs du serveur. Les clés restent dans Jellyfin : Maku ne reçoit que la liste des sorties.</li>
       </ol>
+      <h3 id="plugin-mise-a-jour">Mettre à jour le plugin</h3>
+      <p>C'est Jellyfin qui s'en charge, à son démarrage puis toutes les 24 heures. Mais une nouvelle version n'est active qu'après un <strong>redémarrage de Jellyfin</strong>. S'il manque Kavita, Radarr ou Sonarr dans les réglages du plugin, c'est qu'il n'est pas à jour :</p>
+      <ol class="steps">
+        <li>Dans Jellyfin, vérifiez que le dépôt ci-dessus est toujours dans <strong>Gérer les dépôts</strong>. Sans lui, Jellyfin ne voit pas les nouvelles versions.</li>
+        <li>Dans <strong>Extensions</strong>, ouvrez la fiche de <strong>Maku</strong> et installez la version la plus récente. Ou lancez <strong>Mettre à jour les extensions</strong> dans les tâches planifiées.</li>
+        <li>Redémarrez Jellyfin, puis rouvrez les réglages du plugin. Vos réglages sont gardés.</li>
+      </ol>
       <h3>Côté Maku</h3>
       <p>Rien à faire : connecté à ce serveur Jellyfin, Maku trouve le plugin tout seul, sur le réseau de la maison comme depuis Internet. Réglages → Services affiche « Plugin Maku détecté », et Seerr se connecte sans identifiant ni mot de passe. Pour Tracearr, <strong>Se connecter avec Jellyfin</strong> suffit.</p>
 
