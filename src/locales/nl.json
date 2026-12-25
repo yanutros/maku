@@ -94,7 +94,7 @@
       "stepTracearr": "Statistieken (Tracearr): {{status}}",
       "authorizeOnPhone": "autoriseren op de telefoon",
       "setupTitle": "Stel Maku in voor je gebruikers",
-      "setupIntro": "Vul deze adressen één keer in: je uitnodiging stelt ze bij hen in.",
+      "setupIntro": "Vul de adressen één keer in: je uitnodiging doet de rest.",
       "stepAddresses": "De adressen van je server",
       "stepShare": "Je uitnodiging om te delen",
       "shareHint": "Te plakken in hun Instellingen › Diensten.",
@@ -284,7 +284,7 @@
     "unified": {
       "title": "Verenigde modus",
       "hint": "Al je servers samen, zonder dubbele titels.",
-      "orderHint": "Speelt af vanaf de eerste server die reageert.",
+      "orderHint": "De eerste server die reageert, speelt af.",
       "check": "Controleren",
       "checking": "Controleren…",
       "preferred": "Voorkeur",

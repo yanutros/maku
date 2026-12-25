@@ -94,7 +94,7 @@
       "stepTracearr": "Statistics (Tracearr): {{status}}",
       "authorizeOnPhone": "to be authorised on the phone",
       "setupTitle": "Set up Maku for your users",
-      "setupIntro": "Fill in these addresses once: your invite sets them up for everyone.",
+      "setupIntro": "Fill in the addresses once: your invite does the rest.",
       "stepAddresses": "Your server's addresses",
       "stepShare": "Your invite to share",
       "shareHint": "To paste in their Settings › Services.",
