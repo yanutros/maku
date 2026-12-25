@@ -55,7 +55,11 @@
 
     <article class="prose">
       <h2 id="plex">Se connecter à Plex</h2>
-      <p>Au premier lancement, Maku vous demande votre service : Plex, Jellyfin ou Emby.</p>
+      <p>Au premier lancement, Maku vous demande votre service : Plex, Jellyfin ou Emby. Ensuite, le dernier serveur utilisé est mis en avant, à ses couleurs.</p>
+      <div class="shots">
+        <img src="screenshots/connexion.png" alt="L'écran de connexion sur ordinateur : Plex, Jellyfin et Emby devant un mur d'affiches, le dernier serveur utilisé mis en avant" width="1600" height="1000">
+        <img class="phone" src="screenshots/telephone-connexion.png" alt="L'écran de connexion sur téléphone" width="412" height="839">
+      </div>
       <ol class="steps">
         <li>Choisissez <strong>Plex</strong>, puis <strong>Se connecter avec Plex</strong> : votre navigateur s'ouvre, validez le code affiché.</li>
         <li>Choisissez votre serveur, présenté comme un profil avec la photo de son propriétaire. Maku teste ses adresses en même temps et garde la meilleure (locale, distante, puis relais) dès qu'elle répond, sans attendre les autres, et la revérifie à chaque lancement et à chaque changement de réseau. Une adresse n'est retenue que si c'est bien votre serveur qui y répond : sur un autre réseau, la même adresse locale peut être celle d'une autre machine, qui ne reçoit alors rien de votre compte.</li>
@@ -152,6 +156,9 @@
 
       <h2 id="maku-server">Maku Server : Seerr et Tracearr sans les exposer</h2>
       <p>À la première connexion d'un administrateur, Maku cherche Maku Server (ou, avec Jellyfin, le <a href="#plugin-jellyfin">plugin Maku</a>) sur son serveur. S'il le trouve, il ouvre <strong>Réglages → Interface</strong> et dit ce qui est relié et ce qui reste à connecter ; sinon, il propose ce guide. Maku Server est déjà installé, mais à une autre adresse que celle du serveur (autre machine, autre port, proxy inverse) ? Appuyez sur <strong>Maku Server est déjà installé</strong> et donnez son adresse : Maku vérifie que c'est bien celui de votre serveur, puis remplit Seerr et Tracearr.</p>
+      <div class="shots">
+        <img loading="lazy" src="screenshots/premiers-pas.png" alt="La page Découvrir d'un administrateur, sans Seerr : à quoi elle sert, le guide et « Maku Server est déjà installé »" width="1600" height="1000">
+      </div>
       <p><strong>Maku Server</strong> est un petit relais que l'administrateur installe à côté de son serveur Plex, Jellyfin ou Emby. Seerr, Tracearr et Kavita restent sur le réseau local : seul le relais est joignable, sur un seul port (32700), et il ne laisse passer que les utilisateurs du serveur. Il ne transmet que leur API, jamais leurs pages d'administration. Pour Kavita, il donne en plus à chacun son propre compte (voir <a href="#kavita-partage">Partager Kavita</a>).</p>
       <h3>L'installer avec Docker</h3>
       <pre><code># docker-compose.yml
