@@ -7,8 +7,12 @@
   import { guideUrl, openGuide, setup, usesPlugin } from "../lib/setup.svelte";
   import Icon from "./Icon.svelte";
   import QrCode from "./QrCode.svelte";
+  import RelayForm from "./RelayForm.svelte";
 
-  let { serverName }: { serverName: string } = $props();
+  /** `onlinked` : Maku Server vient d'être relié, à l'adresse donnée ici. */
+  let { serverName, onlinked }: { serverName: string; onlinked: () => unknown } = $props();
+
+  let typing = $state(false);
 
   const tool = $derived(t(usesPlugin() ? "setup.plugin" : "setup.relay"));
   const close = () => (setup.welcome = null);
@@ -30,21 +34,25 @@
       <li><span class="badge"><Icon name="compass" size={20} /></span><span><strong>{t("setup.seerr.title")}</strong><small>Seerr</small></span></li>
       <li><span class="badge"><Icon name="stats" size={20} /></span><span><strong>{t("setup.tracearr.title")}</strong><small>Tracearr</small></span></li>
     </ul>
-    <p>{t("setup.welcome.missing", { tool })}</p>
-    {#if device.tv}
-      <div class="qr"><QrCode text={guideUrl()} size={170} /><p class="muted">{t("setup.scan")}</p></div>
-    {/if}
-    <div class="actions">
-      {#if !device.tv}
-        <button class="btn primary" {@attach focus} onclick={() => (openGuide(), close())}><Icon name="external" size={18} /> {t("setup.guide")}</button>
-      {/if}
-      <button class="btn" onclick={settings}>{t("setup.haveAddress")}</button>
+    {#if typing}
+      <RelayForm onback={() => (typing = false)} ondone={onlinked} onother={settings} />
+    {:else}
+      <p>{t("setup.welcome.missing", { tool })}</p>
       {#if device.tv}
-        <button class="btn primary" {@attach focus} onclick={close}>{t("setup.later")}</button>
-      {:else}
-        <button class="btn" onclick={close}>{t("setup.later")}</button>
+        <div class="qr"><QrCode text={guideUrl()} size={170} /><p class="muted">{t("setup.scan")}</p></div>
       {/if}
-    </div>
+      <div class="actions">
+        {#if !device.tv}
+          <button class="btn primary" {@attach focus} onclick={() => (openGuide(), close())}><Icon name="external" size={18} /> {t("setup.guide")}</button>
+        {/if}
+        <button class="btn" onclick={() => (typing = true)}>{t("setup.installed")}</button>
+        {#if device.tv}
+          <button class="btn primary" {@attach focus} onclick={close}>{t("setup.later")}</button>
+        {:else}
+          <button class="btn" onclick={close}>{t("setup.later")}</button>
+        {/if}
+      </div>
+    {/if}
   </div>
 </div>
 

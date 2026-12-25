@@ -1098,6 +1098,18 @@ function handle(cmd: string, a: Args): unknown {
     case "resume_jellyfin":
       if (demoHas("premier")) demoEntered = a.emby ? "emby" : "jellyfin";
       return null;
+    // « Maku Server est déjà installé » : `maku.exemple.fr` est le bon, `autre.exemple.fr` celui d'un autre serveur.
+    case "relay_use": {
+      const url = String(a.url);
+      if (url.includes("autre")) throw new Error("Un Maku Server répond à cette adresse, mais il est relié à un autre serveur que Maison.");
+      if (!url.includes("maku.exemple.fr")) throw new Error("Aucun Maku Server ne répond à cette adresse. Vérifie-la, et qu'il est bien démarré.");
+      const base = "https://maku.exemple.fr";
+      const plex = demoEntered ? demoEntered === "plex" : !demoHas("jellyfin") && !demoHas("emby");
+      if (plex) invitedSeerr.url = `${base}/seerr`;
+      else invitedSeerr.pending = `${base}/seerr`;
+      invitedTracearr = `${base}/tracearr`;
+      return { url: base, seerr: true, tracearr: true, plugin: false, applied: true };
+    }
     case "relay_discover":
       // `&relaisvide` : Maku Server est là, sans Seerr ni Tracearr.
       if (demoHas("relaisvide")) return { url: "http://serveur.local:32700", seerr: false, tracearr: false, applied: false };

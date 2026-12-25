@@ -255,6 +255,62 @@ pub async fn discover(http: &Client, server: &SavedServer, pinned: Option<&str>)
     None
 }
 
+/// Pourquoi l'adresse donnée à la main n'est pas retenue.
+#[derive(Debug, PartialEq)]
+pub enum Missing {
+    /// Aucun relais n'y répond.
+    Nobody,
+    /// Un relais y répond, mais il est celui d'un autre serveur.
+    OtherServer,
+}
+
+/// Le relais à l'adresse saisie par l'administrateur (autre machine, autre port, proxy inverse) : `discover` ne peut pas
+/// la deviner. Il doit être celui de ce serveur ; aucun jeton ne part avant cette vérification. La clé retenue avant ne
+/// compte pas : l'utilisateur désigne lui-même le relais, peut-être réinstallé (comme `forget_relay_key`).
+pub async fn locate(http: &Client, typed: &str, server: &SavedServer) -> Result<Found, Missing> {
+    let mut missing = Missing::Nobody;
+    for base in typed_candidates(typed) {
+        let Some(seen) = info(http, &base).await else { continue };
+        let pin = match trust(&seen, &base, server, None) {
+            Trust::Yes => None,
+            Trust::Pin(key) => Some(key),
+            Trust::No => {
+                missing = Missing::OtherServer;
+                continue;
+            }
+        };
+        return Ok(Found { base, info: seen.info, pin });
+    }
+    Err(missing)
+}
+
+/// Ce que veut dire l'adresse saisie : telle quelle, puis au port par défaut si elle n'en a pas. Sans « https:// » ni
+/// « http:// », en `https` ; en clair aussi, mais seulement sur le réseau local. Une adresse de Seerr ou de Tracearr par
+/// le relais (« …/seerr ») convient.
+fn typed_candidates(typed: &str) -> Vec<String> {
+    let typed = typed.trim().trim_end_matches('/');
+    let bases: Vec<String> = if typed.contains("://") {
+        vec![typed.to_owned()]
+    } else {
+        let host = Url::parse(&format!("https://{typed}")).ok().and_then(|u| u.host_str().map(str::to_owned)).unwrap_or_default();
+        let schemes: &[&str] = if crate::net::local_host(&host) { &["https", "http"] } else { &["https"] };
+        schemes.iter().map(|s| format!("{s}://{typed}")).collect()
+    };
+    let mut out = Vec::new();
+    for base in &bases {
+        let base = relay_base(base).unwrap_or(base).trim_end_matches('/');
+        let Ok(url) = Url::parse(base) else { continue };
+        if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+            continue;
+        }
+        out.push(base.to_owned());
+        if url.port().is_none() && url.path() == "/" {
+            out.push(format!("{base}:{PORT}"));
+        }
+    }
+    out
+}
+
 /// Adresses où chercher Maku Server : la machine du serveur, à son port par défaut. En `https` d'abord : l'adresse
 /// retenue est celle où partiront ensuite les jetons. En clair seulement sur le réseau local (un relais sans proxy
 /// inverse, chez soi) : ailleurs, quiconque est sur le chemin n'aurait qu'à laisser échouer le `https` et répondre
@@ -413,6 +469,32 @@ mod tests {
             }
         });
         base
+    }
+
+    #[test]
+    fn adresse_du_relais_saisie_a_la_main() {
+        assert_eq!(typed_candidates(" https://maku.exemple.fr/ "), ["https://maku.exemple.fr", "https://maku.exemple.fr:32700"]);
+        assert_eq!(typed_candidates("https://maku.exemple.fr:8443/relais"), ["https://maku.exemple.fr:8443/relais"]);
+        assert_eq!(typed_candidates("https://maku.exemple.fr/seerr"), ["https://maku.exemple.fr", "https://maku.exemple.fr:32700"]);
+        // Sans protocole : jamais en clair hors du réseau local.
+        assert_eq!(typed_candidates("maku.exemple.fr"), ["https://maku.exemple.fr", "https://maku.exemple.fr:32700"]);
+        assert_eq!(typed_candidates("192.168.1.20:32700"), ["https://192.168.1.20:32700", "http://192.168.1.20:32700"]);
+        assert!(typed_candidates("").is_empty());
+        assert!(typed_candidates("ftp://maku.exemple.fr").is_empty());
+    }
+
+    #[tokio::test]
+    async fn relais_designe_par_l_administrateur() {
+        let http = Client::new();
+        let plex = server("", "http://10.0.0.2:32400");
+        let base = fake_relay(Some([7; 32])).await;
+        let found = locate(&http, &format!("{base}/seerr"), &plex).await.ok().unwrap();
+        assert_eq!(found.base, base);
+        assert!(found.info.seerr && found.pin.is_some());
+        // Celui d'un autre serveur, ou personne.
+        let other = SavedServer { machine_id: "autre".into(), ..plex.clone() };
+        assert_eq!(locate(&http, &base, &other).await.err(), Some(Missing::OtherServer));
+        assert_eq!(locate(&http, "http://127.0.0.1:9", &plex).await.err(), Some(Missing::Nobody));
     }
 
     #[tokio::test]

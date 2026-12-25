@@ -1,5 +1,7 @@
 {
   "app": {
+    "relayNobody": "Aucun Maku Server ne répond à cette adresse. Vérifie-la, et qu'il est bien démarré.",
+    "relayOther": "Un Maku Server répond à cette adresse, mais il est relié à un autre serveur que {{server}}.",
     "relayUntrusted": "Un relais répond à cette adresse, mais Maku ne le reconnaît pas comme celui de ce serveur : le jeton ne lui a pas été envoyé. S'il vient d'être réinstallé, retirez puis remettez son adresse dans Réglages › Services.",
     "noServer": "Aucun serveur Plex sélectionné",
     "seerrNotConfigured": "Seerr n'est pas configuré (voir Réglages)",

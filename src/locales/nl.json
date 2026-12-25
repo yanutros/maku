@@ -770,6 +770,12 @@
     "searching": "Maku kijkt wat je server aanbiedt…",
     "guide": "Handleiding openen",
     "haveAddress": "Ik heb het adres al",
+    "installed": "Maku Server is al geïnstalleerd",
+    "address": "Adres van Maku Server",
+    "addressHint": "Het adres dat je via internet gebruikt, of dat van de machine. Maku regelt Seerr en Tracearr.",
+    "link": "Koppelen",
+    "back": "Terug",
+    "otherAddress": "Ik heb alleen het adres van Seerr of Tracearr",
     "later": "Later",
     "scan": "Scan deze code met je telefoon om de handleiding te lezen.",
     "seerr": {

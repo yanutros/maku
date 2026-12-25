@@ -163,7 +163,7 @@
 {#if !session.tracearrUrl || needsLogin || (error && !data) || !data}
   <div class="page">
     {#if !session.tracearrUrl}
-      <ServiceSetup service="tracearr" {session} />
+      <ServiceSetup service="tracearr" {session} {onChange} />
     {:else if needsLogin}
       <div class="empty">
         <p>{nav.serverKind === "jellyfin" ? t("stats.loginPromptJellyfin") : t("stats.loginPrompt")}</p>

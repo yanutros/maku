@@ -1,6 +1,6 @@
 // Premiers pas : sans Seerr ni Tracearr, Découvrir et les Statistiques expliquent quoi faire au lieu d'une erreur ;
 // l'administrateur est accueilli à sa première connexion, selon ce que Maku trouve sur son serveur.
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { appareil, ouvrir, retour } from "./outils";
 
 const page_ = async (page: Page, info: TestInfo, nom: "Découvrir" | "Mes statistiques", options: string) => {
@@ -14,13 +14,13 @@ const page_ = async (page: Page, info: TestInfo, nom: "Découvrir" | "Mes statis
   } else await bouton.click();
 };
 
-/** Première connexion : le compte Plex gardé, depuis l'écran de connexion. */
-async function connexion(page: Page, info: TestInfo, options = "") {
+/** Première connexion : un compte gardé (Plex, sinon `serveur`), depuis l'écran de connexion. */
+async function connexion(page: Page, info: TestInfo, options = "", serveur = "plex") {
   const device = { tv: "&device=tv", telephone: "&device=phone" }[appareil(info) as string] ?? "";
   await page.goto(`/?demo=vide&sansservices&deconnecte&souvenir&premier${options}${device}`);
-  const plex = page.locator(".server-btn.plex");
-  await plex.waitFor({ timeout: 20_000 });
-  await plex.focus();
+  const bouton = page.locator(`.server-btn.${serveur}`);
+  await bouton.waitFor({ timeout: 20_000 });
+  await bouton.focus();
   await page.keyboard.press("Enter");
   await page.locator("main").waitFor();
 }
@@ -41,7 +41,7 @@ test("sans Tracearr, un administrateur est orienté vers le guide", async ({ pag
   await page_(page, info, "Mes statistiques", "&admin");
   const bloc = page.locator('.setup[data-step="install"]');
   await expect(bloc).toContainText("Maku Server");
-  await expect(bloc.getByRole("button", { name: "J'ai déjà l'adresse" })).toBeVisible();
+  await expect(bloc.getByRole("button", { name: "Maku Server est déjà installé" })).toBeVisible();
   // Au téléviseur, sans navigateur : un QR code.
   const tv = appareil(info) === "tv";
   await expect(bloc.locator("svg.qr")).toHaveCount(tv ? 1 : 0);
@@ -92,6 +92,69 @@ test("première connexion d'un administrateur, rien trouvé : le guide, une seul
   await connexion(page, info, "&admin");
   await page.waitForTimeout(800);
   await expect(fenetre).toHaveCount(0);
+});
+
+/** L'adresse de Maku Server, saisie puis envoyée. À la télé, le champ s'ouvre avec OK. */
+async function adresse(page: Page, info: TestInfo, url: string) {
+  const champ = page.getByLabel("Adresse de Maku Server");
+  await champ.focus();
+  if (appareil(info) === "tv") await page.keyboard.press("Enter");
+  await champ.fill(url);
+  await page.getByRole("button", { name: "Relier" }).click();
+}
+
+/** Au clavier : à la télé, la page se décale quand le menu se replie, un clic tomberait à côté. */
+async function dejaInstalle(page: Page) {
+  await page.getByRole("button", { name: "Maku Server est déjà installé" }).focus();
+  await page.keyboard.press("Enter");
+}
+
+test("Maku Server déjà installé ailleurs : son adresse suffit", async ({ page }, info) => {
+  await connexion(page, info, "&admin");
+  const fenetre = page.getByRole("dialog", { name: "Va plus loin avec Maku" });
+  await fenetre.getByRole("button", { name: "Maku Server est déjà installé" }).click();
+  await adresse(page, info, "https://rien.exemple.fr");
+  await expect(fenetre).toContainText("Aucun Maku Server ne répond à cette adresse");
+  await adresse(page, info, "https://autre.exemple.fr");
+  await expect(fenetre).toContainText("relié à un autre serveur");
+  await adresse(page, info, "maku.exemple.fr");
+  await expect(fenetre).toHaveCount(0);
+  // La suite est celle d'un relais trouvé tout seul : Réglages, Interface, avec Seerr relié.
+  await expect(page.locator(".welcome li").first()).toContainText("Connecté");
+  await expect(page.locator(".welcome li").last()).toContainText("À connecter");
+});
+
+test("avec Emby, l'adresse donnée reste connue et Seerr attend la connexion", async ({ page }, info) => {
+  await connexion(page, info, "&admin", "emby");
+  await dejaInstalle(page);
+  await adresse(page, info, "https://maku.exemple.fr");
+  await expect(page.locator(".welcome")).toBeVisible();
+  // Maku cherche de nouveau à l'adresse du serveur, sans rien y trouver : l'adresse donnée compte toujours.
+  await page.waitForTimeout(600);
+  await expect(page.locator(".welcome li").first()).toContainText("À connecter");
+});
+
+test("depuis Découvrir, l'adresse de Maku Server ouvre la page", async ({ page }, info) => {
+  await page_(page, info, "Découvrir", "&admin");
+  await dejaInstalle(page);
+  // Tout est centré sous le titre : boutons et lien compris.
+  const milieu = (l: Locator) => l.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.x + b.width / 2; });
+  const titre = await milieu(page.locator(".setup h1, .setup h2").first());
+  for (const bloc of [".actions", ".other", "form p"]) expect(Math.abs((await milieu(page.locator(`.setup ${bloc}`).first())) - titre)).toBeLessThan(3);
+  // Le lien s'éclaire quand on le vise (au clavier ou à la télécommande, quand il est sélectionné).
+  const lien = page.getByRole("button", { name: "Je n'ai que l'adresse" });
+  const couleur = () => lien.evaluate((e) => getComputedStyle(e).color);
+  const repos = await couleur();
+  if (["tv", "telephone"].includes(appareil(info))) await page.keyboard.press("ArrowDown").then(() => lien.focus());
+  else await lien.hover();
+  await expect.poll(couleur).not.toBe(repos);
+  await adresse(page, info, "https://maku.exemple.fr");
+  await expect(page.locator(".setup")).toHaveCount(0);
+  // Avec Jellyfin, il reste à se connecter à Seerr.
+  await page_(page, info, "Découvrir", "&admin&jellyfin");
+  await dejaInstalle(page);
+  await adresse(page, info, "https://maku.exemple.fr");
+  await expect(page.locator('.setup[data-step="signin"]')).toBeVisible();
 });
 
 test("première connexion d'un simple utilisateur : l'accueil, sans fenêtre", async ({ page }, info) => {

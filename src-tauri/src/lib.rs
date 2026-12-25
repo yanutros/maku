@@ -624,6 +624,7 @@ pub fn run() {
             seerr_arr_options,
             tracearr_configure,
             relay_discover,
+            relay_use,
             calendar,
             tmdb_configure,
             tracearr_start_login,

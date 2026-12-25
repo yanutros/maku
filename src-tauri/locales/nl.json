@@ -1,5 +1,7 @@
 {
   "app": {
+    "relayNobody": "Er reageert geen Maku Server op dit adres. Controleer het adres en of hij draait.",
+    "relayOther": "Er reageert een Maku Server op dit adres, maar die hoort bij een andere server dan {{server}}.",
     "relayUntrusted": "Op dit adres antwoordt een relay, maar Maku herkent die niet als de relay van deze server: het token is er niet naartoe gestuurd. Is de relay net opnieuw geïnstalleerd, verwijder dan het adres in Instellingen › Services en vul het opnieuw in.",
     "noServer": "Geen Plex-server geselecteerd",
     "seerrNotConfigured": "Seerr is niet ingesteld (zie Instellingen)",

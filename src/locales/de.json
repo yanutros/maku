@@ -770,6 +770,12 @@
     "searching": "Maku prüft, was dein Server anbietet…",
     "guide": "Anleitung öffnen",
     "haveAddress": "Ich habe die Adresse schon",
+    "installed": "Maku Server ist schon installiert",
+    "address": "Adresse von Maku Server",
+    "addressHint": "Die aus dem Internet oder die seines Rechners. Maku kümmert sich um Seerr und Tracearr.",
+    "link": "Verbinden",
+    "back": "Zurück",
+    "otherAddress": "Ich habe nur die Adresse von Seerr oder Tracearr",
     "later": "Später",
     "scan": "Scanne diesen Code mit deinem Handy, um die Anleitung zu lesen.",
     "seerr": {

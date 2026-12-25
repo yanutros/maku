@@ -1097,6 +1097,8 @@ export const api = {
   tracearrConfigure: (url: string) => invoke<void>("tracearr_configure", { url }),
   /** Relais Maku Server sur la machine du serveur : il remplit les adresses de Seerr et Tracearr qui manquent. */
   relayDiscover: () => invoke<RelayFound | null>("relay_discover"),
+  /** « Maku Server est déjà installé » : le relais à l'adresse donnée, s'il est bien celui de ce serveur. */
+  relayUse: (url: string) => invoke<RelayFound>("relay_use", { url }),
   tmdbConfigure: (key: string) => invoke<void>("tmdb_configure", { key }),
   // Kavita : livres, BD et mangas (kavita.rs).
   kavitaConfigure: (url: string, key: string) => invoke<string | null>("kavita_configure", { url, key }),

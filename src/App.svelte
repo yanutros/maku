@@ -149,8 +149,17 @@
 
   /** Un serveur vient d'être choisi : son administrateur sera accueilli (voir plus bas). */
   function connected() {
+    // Ce qui a été trouvé pour le serveur d'avant ne dit rien du nouveau : c'est lui qui serait accueilli.
+    setup.relay = undefined;
     setup.fresh = true;
     return refresh();
+  }
+
+  /** Maku Server relié depuis la fenêtre d'accueil : la même suite que s'il avait été trouvé tout seul. */
+  async function linked() {
+    await refresh();
+    setup.welcome = "ready";
+    goTop({ name: "settings", page: "interface" });
   }
 
   // Premier passage d'un administrateur sur ce serveur : Maku Server ou le plugin y est, Maku ouvre Réglages ›
@@ -230,7 +239,8 @@
             session = await api.session();
             checkSeerrManager(!!session.seerrUrl);
           }
-          setup.relay = r;
+          // Rien à l'adresse du serveur : celui que l'administrateur a désigné lui-même reste.
+          setup.relay = r ?? setup.relay ?? null;
         });
       } else setup.fresh = false;
       // Calendrier des sorties : son entrée n'apparaît que si le Maku Server du serveur le propose (Radarr, Sonarr).
@@ -587,7 +597,7 @@
           {:else if nav.view.name === "search"}
             <Search query={nav.view.query} section={nav.view.section} hasSeerr={!!session.seerrUrl} />
           {:else if nav.view.name === "discover"}
-            {#if session.seerrUrl}<Discover />{:else}<div class="page"><ServiceSetup service="seerr" {session} /></div>{/if}
+            {#if session.seerrUrl}<Discover />{:else}<div class="page"><ServiceSetup service="seerr" {session} onChange={refresh} /></div>{/if}
           {:else if nav.view.name === "browse"}
             <Browse view={nav.view} />
           {:else if nav.view.name === "seerr"}
@@ -681,7 +691,7 @@
 {/if}
 
 {#if setup.welcome === "guide" && session?.serverName}
-  <WelcomeGuide serverName={session.serverName} />
+  <WelcomeGuide serverName={session.serverName} onlinked={linked} />
 {/if}
 
 <!-- Téléviseur : la validation Tracearr se fait sur le téléphone, depuis ce QR code. -->

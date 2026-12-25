@@ -8,8 +8,12 @@
   import { guideUrl, openGuide, serviceState, usesPlugin, type Service } from "../lib/setup.svelte";
   import Icon from "./Icon.svelte";
   import QrCode from "./QrCode.svelte";
+  import RelayForm from "./RelayForm.svelte";
 
-  let { service, session }: { service: Service; session: Session } = $props();
+  let { service, session, onChange }: { service: Service; session: Session; onChange: () => unknown } = $props();
+
+  /** L'administrateur donne l'adresse de Maku Server. */
+  let typing = $state(false);
 
   const step = $derived(serviceState(service, session));
   const guided = $derived(step === "add" || step === "install");
@@ -23,6 +27,8 @@
   <p>{t(`setup.${service}.text`)}</p>
   {#if step === "search"}
     <p class="state muted">{t("setup.searching")}</p>
+  {:else if typing && step === "install"}
+    <RelayForm centered onback={() => (typing = false)} ondone={onChange} onother={settings} />
   {:else}
     <p class="state">{t(`setup.${step}.text`, names)}</p>
     {#if guided && device.tv}
@@ -33,7 +39,9 @@
     <div class="actions">
       {#if guided}
         {#if !device.tv}<button class="btn primary" onclick={openGuide}><Icon name="external" size={18} /> {t("setup.guide")}</button>{/if}
-        <button class="btn" data-nav-default={device.tv ? "" : undefined} onclick={settings}>{t("setup.haveAddress")}</button>
+        <button class="btn" data-nav-default={device.tv ? "" : undefined} onclick={() => (step === "install" ? (typing = true) : settings())}>
+          {t(step === "install" ? "setup.installed" : "setup.haveAddress")}
+        </button>
       {:else}
         <button class="btn primary" data-nav-default onclick={settings}>{t(`setup.${step}.button`)}</button>
       {/if}
