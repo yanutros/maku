@@ -223,6 +223,7 @@ pub async fn plex_logout(state: State<'_, AppState>) -> CmdResult<()> {
     state.update_cfg(|c| {
         c.plex_token = None;
         c.server = None;
+        c.last_kind = None;
         c.unified = Default::default();
         c.jellyfin_saved = None;
         c.jellyfin_saved_at = None;
@@ -247,10 +248,7 @@ pub async fn plex_switch_account(state: State<'_, AppState>) -> CmdResult<()> {
     state.update_cfg(|c| {
         c.plex_token = None;
         c.unified.plex.clear();
-        match c.server.take() {
-            Some(s) if s.is_jellyfin() => remember_saved(c, s),
-            _ => {}
-        }
+        leave_server(c);
     })?;
     state.choosing.store(false, std::sync::atomic::Ordering::Relaxed);
     Ok(())
@@ -260,11 +258,7 @@ pub async fn plex_switch_account(state: State<'_, AppState>) -> CmdResult<()> {
 #[tauri::command]
 pub async fn plex_forget_server(state: State<'_, AppState>) -> CmdResult<()> {
     *state.seerr.lock().await = None;
-    state.update_cfg(|c| {
-        if let Some(s) = c.server.take().filter(|s| s.is_jellyfin()) {
-            remember_saved(c, s);
-        }
-    })?;
+    state.update_cfg(leave_server)?;
     // Plex seulement : directement la liste de ses serveurs, sans écran de choix.
     let plex_only = server_kinds(&state.cfg()) == "plex";
     state.choosing.store(!plex_only, std::sync::atomic::Ordering::Relaxed);

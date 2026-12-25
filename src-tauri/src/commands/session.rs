@@ -10,6 +10,8 @@ pub(crate) struct Session {
     plex_remembered: bool,
     jellyfin_remembered: Option<RememberedServer>,
     emby_remembered: Option<RememberedServer>,
+    /// Type du dernier serveur quitté : « plex », « jellyfin » ou « emby ».
+    last_kind: Option<String>,
     /// « plex », « jellyfin » ou « both ».
     server_kinds: String,
     /// « plex » ou « jellyfin » (Emby compris : même API).
@@ -87,6 +89,15 @@ pub(crate) fn remember_saved(c: &mut Config, s: SavedServer) {
     }
 }
 
+/// Quitte le serveur en cours, en retenant son type ; une connexion Jellyfin ou Emby est gardée pour y revenir.
+pub(crate) fn leave_server(c: &mut Config) {
+    let Some(s) = c.server.take() else { return };
+    c.last_kind = Some(if s.is_jellyfin() { s.kind.clone() } else { "plex".into() });
+    if s.is_jellyfin() {
+        remember_saved(c, s);
+    }
+}
+
 /// Serveurs utilisés. Sans choix enregistré : d'après les connexions gardées.
 pub(crate) fn server_kinds(c: &Config) -> String {
     c.server_kinds.clone().unwrap_or_else(|| {
@@ -125,6 +136,7 @@ pub fn get_session(state: State<'_, AppState>) -> Session {
         logged_in: !choosing && (c.plex_token.is_some() || c.server.as_ref().is_some_and(|s| s.is_jellyfin())),
         plex_remembered: c.plex_token.is_some(),
         server_kinds: server_kinds(&c),
+        last_kind: c.last_kind.clone(),
         jellyfin_remembered: remembered_jellyfin(&c).map(|s| RememberedServer { emby: false, name: s.name, url: s.uri }),
         emby_remembered: remembered_emby(&c).map(|s| RememberedServer { emby: true, name: s.name, url: s.uri }),
         server_kind: if c.server.as_ref().is_some_and(|s| s.is_jellyfin()) { "jellyfin" } else { "plex" },
@@ -170,4 +182,28 @@ pub fn set_mpv_path(state: State<'_, AppState>, path: Option<String>) -> CmdResu
     }
     state.update_cfg(|c| c.mpv_path = path)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn server(kind: &str) -> SavedServer {
+        SavedServer { name: "s".into(), machine_id: "m".into(), uri: "http://h".into(), token: "t".into(), kind: kind.into(), user_id: None }
+    }
+
+    #[test]
+    fn le_dernier_serveur_quitte_est_retenu() {
+        for (kind, last) in [("", "plex"), ("jellyfin", "jellyfin"), ("emby", "emby")] {
+            let mut c = Config { server: Some(server(kind)), ..Default::default() };
+            leave_server(&mut c);
+            assert_eq!(c.last_kind.as_deref(), Some(last));
+            assert!(c.server.is_none());
+            assert_eq!(remembered_jellyfin(&c).is_some(), kind == "jellyfin");
+            assert_eq!(remembered_emby(&c).is_some(), kind == "emby");
+            // Rien à quitter : le dernier reste le même.
+            leave_server(&mut c);
+            assert_eq!(c.last_kind.as_deref(), Some(last));
+        }
+    }
 }

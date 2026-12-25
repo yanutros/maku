@@ -310,7 +310,8 @@
     }
   },
   "login": {
-    "tagline": "Dein Client für Plex, Jellyfin und Emby, mit integrierten Seerr-Anfragen.",
+    "tagline": "Deine Filme, deine Serien, deine Musik.",
+    "welcome": "Willkommen bei Maku",
     "goTo": "Öffne auf deinem Handy oder Computer",
     "enterCode": "und gib diesen Code ein:",
     "autoConnect": "Du wirst automatisch angemeldet, sobald der Code bestätigt ist.",
@@ -321,7 +322,6 @@
     "useCode": "Code verwenden",
     "signIn": "Mit Plex anmelden",
     "withCode": "Mit Code ({{site}})",
-    "chooseServer": "Wo sind deine Filme, Serien und Musik?",
     "plexHint": "Plex-Konto",
     "jellyfinHint": "Jellyfin-Server",
     "jellyfinUrl": "Adresse des Jellyfin-Servers",

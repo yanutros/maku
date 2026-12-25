@@ -9,6 +9,9 @@
   import Wordmark from "../components/Wordmark.svelte";
   import QrCode from "../components/QrCode.svelte";
   import PasswordInput from "../components/PasswordInput.svelte";
+  import Icon from "../components/Icon.svelte";
+  import PosterWall from "../components/PosterWall.svelte";
+  import ServerMark from "../components/ServerMark.svelte";
 
   let { onDone }: { onDone: () => void } = $props();
 
@@ -65,8 +68,8 @@
   }
 
   // Connexions gardées : on revient à Plex ou au serveur Jellyfin sans se reconnecter.
-  let remembered = $state<Pick<Session, "plexRemembered" | "jellyfinRemembered" | "embyRemembered" | "serverKinds"> | null>(null);
-  let resuming = $state(false);
+  let remembered = $state<Pick<Session, "plexRemembered" | "jellyfinRemembered" | "embyRemembered" | "lastKind" | "serverKinds"> | null>(null);
+  let resuming = $state<"jellyfin" | "emby" | null>(null);
   onMount(() => {
     api.session().then((s) => {
       remembered = s;
@@ -93,10 +96,19 @@
   const savedJellyfin = $derived(remembered?.jellyfinRemembered ?? null);
   const savedEmby = $derived(remembered?.embyRemembered ?? null);
 
+  // Les trois services, avec leur compte gardé s'il y en a un. Le dernier quitté est mis en avant.
+  const choices = $derived([
+    { kind: "plex" as const, name: "Plex", saved: !!remembered?.plexRemembered, hint: remembered?.plexRemembered ? t("login.connected") : t("login.plexHint") },
+    { kind: "jellyfin" as const, name: "Jellyfin", saved: !!savedJellyfin, hint: savedJellyfin?.name ?? t("login.jellyfinHint") },
+    { kind: "emby" as const, name: "Emby", saved: !!savedEmby, hint: savedEmby?.name ?? t("login.embyHint") },
+  ]);
+  const known = $derived((choices.find((c) => c.saved && c.kind === remembered?.lastKind) ?? choices.find((c) => c.saved))?.kind ?? null);
+  const BRANDS = { plex: "Plex", jellyfin: "Jellyfin", emby: "Emby" };
+
   async function chooseJellyfin(emby = false) {
     const saved = emby ? savedEmby : savedJellyfin;
     if (!saved) return otherJellyfin(emby);
-    resuming = true;
+    resuming = emby ? "emby" : "jellyfin";
     error = null;
     try {
       await api.resumeJellyfin(emby);
@@ -107,7 +119,7 @@
       server = emby ? "emby" : "jellyfin";
       error = errorText(e);
     } finally {
-      resuming = false;
+      resuming = null;
     }
   }
 
@@ -210,250 +222,371 @@
   onDestroy(stopWatching);
 </script>
 
-<div class="center">
-  <div class="card">
-    <div class="logo"><Logo size={80} glow /></div>
-    <h1><Wordmark size={72} /></h1>
-    <p class="muted">{t("login.tagline")}</p>
+{#snippet code(value: string)}
+  <div class="code">{#each value.split("") as c, i (i)}<span>{c}</span>{/each}</div>
+{/snippet}
 
-    {#if server === null}
-      <!-- Le serveur de médias : Plex, Jellyfin ou Emby. -->
-      <p>{t("login.chooseServer")}</p>
-      <div class="servers">
-        <button class="server-btn" onclick={choosePlex}>
-          <!-- Pictogramme neutre (le logo de Plex est une marque déposée) : un écran et sa lecture. -->
-          <svg class="server-icon" viewBox="0 0 512 512" aria-hidden="true">
-            <rect width="512" height="512" rx="96" fill="#282a2d" />
-            <rect x="96" y="128" width="320" height="216" rx="28" fill="none" stroke="#ebaf00" stroke-width="28" />
-            <path d="M222 190v92l78-46z" fill="#ebaf00" />
-            <path d="M192 400h128" stroke="#ebaf00" stroke-width="28" stroke-linecap="round" />
-          </svg>
-          <span class="server-name">Plex</span>
-          <span class="muted small">{remembered?.plexRemembered ? t("login.connected") : t("login.plexHint")}</span>
-        </button>
-        <button class="server-btn" onclick={() => chooseJellyfin()} disabled={resuming}>
-          <!-- Logo Jellyfin (CC BY-SA 4.0, projet Jellyfin). -->
-          <svg class="server-icon" viewBox="0 0 512 512" aria-hidden="true">
-            <defs>
-              <linearGradient id="jf-gradient" x1="110.25" y1="213.3" x2="496.14" y2="436.09" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stop-color="#aa5cc3" />
-                <stop offset="1" stop-color="#00a4dc" />
-              </linearGradient>
-            </defs>
-            <rect width="512" height="512" rx="96" fill="#282a2d" />
-            <g transform="translate(51 51) scale(0.8)">
-              <path d="M256 201.62c-20.44 0-86.23 119.29-76.2 139.43s142.48 19.92 152.4 0-55.73-139.42-76.2-139.43z" fill="url(#jf-gradient)" />
-              <path d="M256 23.3c-61.56 0-259.82 359.48-229.63 420.1s429.63 60 459.26 0S317.56 23.3 256 23.3zm150.51 367.46c-19.4 38.9-281.15 39.37-300.79 0S215.71 115.48 256.12 115.48s169.79 236.38 150.39 275.28z" fill="url(#jf-gradient)" />
-            </g>
-          </svg>
-          <span class="server-name">Jellyfin</span>
-          <span class="muted small">
-            {resuming && savedJellyfin ? t("login.connecting") : (savedJellyfin?.name ?? t("login.jellyfinHint"))}
-          </span>
-        </button>
-        <button class="server-btn" onclick={() => chooseJellyfin(true)} disabled={resuming}>
-          <!-- Pictogramme neutre (le logo d'Emby est une marque déposée) : un cercle et sa lecture. -->
-          <svg class="server-icon" viewBox="0 0 512 512" aria-hidden="true">
-            <rect width="512" height="512" rx="96" fill="#282a2d" />
-            <circle cx="256" cy="256" r="150" fill="none" stroke="#52b54b" stroke-width="28" />
-            <path d="M224 196v120l96-60z" fill="#52b54b" />
-          </svg>
-          <span class="server-name">Emby</span>
-          <span class="muted small">
-            {resuming && savedEmby ? t("login.connecting") : (savedEmby?.name ?? t("login.embyHint"))}
-          </span>
-        </button>
-      </div>
-      {#if savedJellyfin || savedEmby}
-        <div class="others">
-          {#if savedJellyfin}<button class="btn link-btn" onclick={() => otherJellyfin(false)}>{t("login.otherAccount")} · Jellyfin</button>{/if}
-          {#if savedEmby}<button class="btn link-btn" onclick={() => otherJellyfin(true)}>{t("login.otherAccount")} · Emby</button>{/if}
+<div class="login" class:sheet={device.phone} class:filling={server !== null} class:wide={device.tv && (server === "jellyfin" || server === "emby") && !quickCode}>
+  {#if !device.phone}
+    <PosterWall />
+    <div class="veil" aria-hidden="true"></div>
+  {/if}
+  <div class="scroll">
+    <div class="brand">
+      <h1 class="name" aria-label="Maku"><Logo size={device.phone ? 72 : 116} bare /><Wordmark size={device.phone ? 92 : 148} /></h1>
+      {#if !device.phone}<p>{t("login.tagline")}</p>{/if}
+    </div>
+
+    <div class="panel">
+      {#if server === null}
+        <!-- Le serveur de médias : Plex, Jellyfin ou Emby. -->
+        <!-- Un mot d'accueil la première fois seulement : ensuite, les comptes gardés parlent d'eux-mêmes. -->
+        {#if remembered && !known}<h2 class="intro">{t("login.welcome")}</h2>{/if}
+        <div class="servers">
+          {#each choices as c (c.kind)}
+            <div class="line">
+              <button
+                class="server-btn {c.kind}"
+                class:known={c.kind === known}
+                data-nav-default={c.kind === (known ?? "plex") ? "" : undefined}
+                disabled={!!resuming}
+                onclick={() => (c.kind === "plex" ? choosePlex() : chooseJellyfin(c.kind === "emby"))}
+              >
+                <ServerMark kind={c.kind} size={44} />
+                <span class="server-name">{c.name}</span>
+                <span class="hint">{resuming === c.kind ? t("login.connecting") : c.hint}</span>
+                <Icon name="chevronRight" size={18} />
+              </button>
+              {#if c.saved && c.kind !== "plex"}
+                <button class="other" onclick={() => otherJellyfin(c.kind === "emby")} aria-label="{t("login.otherAccount")} · {c.name}" title="{t("login.otherAccount")} · {c.name}">
+                  <Icon name="userPlus" size={20} />
+                </button>
+              {/if}
+            </div>
+          {/each}
         </div>
+      {:else}
+        <div class="step">
+          <button class="btn round" onclick={back} aria-label={t("login.back")}><Icon name="back" /></button>
+          <ServerMark kind={server} size={40} />
+          <h2>{BRANDS[server]}</h2>
+        </div>
+        {#if server === "jellyfin" && quickCode}
+          <p>{t("login.quickConnectHint")}</p>
+          {@render code(quickCode)}
+          <p class="muted small">{t("login.autoConnect")}</p>
+        {:else if server === "jellyfin" || server === "emby"}
+          <div class="jf-wrap" class:with-qr={device.tv}>
+            <form class="jf" onsubmit={submitJellyfin}>
+              <label>{server === "emby" ? t("login.embyUrl") : t("login.jellyfinUrl")} <input bind:value={jfUrl} placeholder="http://192.168.1.10:8096" autocomplete="url" autocapitalize="off" spellcheck="false" required /></label>
+              <label>{t("login.username")} <input bind:value={jfUser} autocomplete="username" autocapitalize="off" spellcheck="false" /></label>
+              <label>{t("login.password")} <PasswordInput bind:value={jfPassword} /></label>
+              <div class="actions">
+                <button type="submit" class="btn primary" disabled={jfBusy}>{jfBusy ? t("login.connecting") : t("login.connect")}</button>
+                {#if server === "jellyfin"}
+                  <button type="button" class="btn" disabled={!jfUrl.trim()} onclick={quickConnect}>{t("login.quickConnect")}</button>
+                {/if}
+              </div>
+            </form>
+            {#if device.tv}
+              <div class="phone-qr">
+                {#if relayUrl}<QrCode text={relayUrl} size={220} />{:else}<div class="qr-wait skeleton"></div>{/if}
+                <p class="muted small">{t("login.phoneQr")}</p>
+              </div>
+            {/if}
+          </div>
+        {:else if pin && mode === "link"}
+          <p>{t("login.goTo")} <span class="site">plex.tv/link</span> {t("login.enterCode")}</p>
+          {@render code(pin.code)}
+          <p class="muted small">{t("login.autoConnect")}</p>
+          <div class="actions">
+            <button class="btn" onclick={() => login("link")} data-nav-default>{t("login.newCode")}</button>
+            {#if !device.tv}<button class="btn" onclick={() => login("browser")}>{t("login.useBrowser")}</button>{/if}
+          </div>
+        {:else if pin}
+          <p>{t("login.validateInBrowser")}</p>
+          <div class="actions">
+            <button class="btn" onclick={() => login("browser")}>{t("login.restart")}</button>
+            <button class="btn" onclick={() => login("link")}>{t("login.useCode")}</button>
+          </div>
+        {:else}
+          <div class="actions">
+            <button class="btn primary" onclick={() => login("browser")}>{t("login.signIn")}</button>
+            <button class="btn" onclick={() => login("link")}>{t("login.withCode", { site: "plex.tv/link" })}</button>
+          </div>
+        {/if}
       {/if}
-    {:else if server === "jellyfin" && quickCode}
-      <p>{t("login.quickConnectHint")}</p>
-      <div class="code">{#each quickCode.split("") as c, i (i)}<span>{c}</span>{/each}</div>
-      <p class="muted small">{t("login.autoConnect")}</p>
-      <div class="row"><button class="btn" onclick={back}>{t("login.back")}</button></div>
-    {:else if server === "jellyfin" || server === "emby"}
-      <div class="jf-wrap" class:with-qr={device.tv}>
-      <form class="jf" onsubmit={submitJellyfin}>
-        <label>{server === "emby" ? t("login.embyUrl") : t("login.jellyfinUrl")} <input bind:value={jfUrl} placeholder="http://192.168.1.10:8096" autocomplete="url" spellcheck="false" required /></label>
-        <label>{t("login.username")} <input bind:value={jfUser} autocomplete="username" spellcheck="false" /></label>
-        <label>{t("login.password")} <PasswordInput bind:value={jfPassword} /></label>
-        <div class="row">
-          <button type="button" class="btn" onclick={back}>{t("login.back")}</button>
-          <button type="submit" class="btn primary" disabled={jfBusy}>{jfBusy ? t("login.connecting") : t("login.connect")}</button>
-          {#if server === "jellyfin"}
-            <button type="button" class="btn" disabled={!jfUrl.trim()} onclick={quickConnect}>{t("login.quickConnect")}</button>
-          {/if}
-        </div>
-      </form>
-      {#if device.tv}
-        <div class="phone-qr">
-          {#if relayUrl}<QrCode text={relayUrl} size={220} />{:else}<div class="qr-wait skeleton"></div>{/if}
-          <p class="muted small">{t("login.phoneQr")}</p>
-        </div>
-      {/if}
-      </div>
-    {:else if pin && mode === "link"}
-      <p>{t("login.goTo")}</p>
-      <p class="site">plex.tv/link</p>
-      <p>{t("login.enterCode")}</p>
-      <div class="code">{#each pin.code.split("") as c, i (i)}<span>{c}</span>{/each}</div>
-      <p class="muted small">{t("login.autoConnect")}</p>
-      <div class="row">
-        <button class="btn" onclick={() => login("link")}>{t("login.newCode")}</button>
-        {#if !device.tv}<button class="btn" onclick={() => login("browser")}>{t("login.useBrowser")}</button>{/if}
-      </div>
-    {:else if pin}
-      <p>{t("login.validateInBrowser")}</p>
-      <div class="row">
-        <button class="btn" onclick={() => login("browser")}>{t("login.restart")}</button>
-        <button class="btn" onclick={() => login("link")}>{t("login.useCode")}</button>
-      </div>
-    {:else}
-      <div class="row">
-        <button class="btn primary" onclick={() => login("browser")}>{t("login.signIn")}</button>
-        <button class="btn" onclick={() => login("link")}>{t("login.withCode", { site: "plex.tv/link" })}</button>
-        <button class="btn" onclick={back}>{t("login.back")}</button>
-      </div>
-    {/if}
-    {#if error}<ErrorCard message={error} />{/if}
+      {#if error}<ErrorCard message={error} />{/if}
+    </div>
   </div>
 </div>
 
 <style>
-  .card {
+  .login {
+    --panel: 390px;
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .login.wide {
+    --panel: 660px;
+  }
+
+  /* Le mur s'éteint au milieu, derrière le nom de Maku et le panneau, et un peu sur les bords. */
+  .veil {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        ellipse max(58vw, 520px) 82vh at 50% 52%,
+        color-mix(in srgb, var(--bg) 97%, transparent) 30%,
+        color-mix(in srgb, var(--bg) 78%, transparent) 62%,
+        color-mix(in srgb, var(--bg) 38%, transparent)
+      ),
+      linear-gradient(transparent 70%, var(--bg));
+  }
+
+  /* La page ne défile pas (body) : un panneau plus haut que l'écran défile ici. */
+  .scroll {
+    position: relative;
     display: grid;
+    grid-template-columns: minmax(0, var(--panel));
+    align-content: safe center;
+    justify-content: center;
+    gap: 68px;
+    height: 100%;
+    padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+    overflow-y: auto;
+  }
+
+  /* Plus large que le panneau : il en déborde autant des deux côtés, pour rester au milieu. */
+  .brand {
+    display: grid;
+    justify-self: center;
+    width: max-content;
     justify-items: center;
-    gap: 6px;
-    width: min(560px, 92vw);
     text-align: center;
   }
 
-  .card p {
-    margin: 4px 0;
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 28px;
   }
 
-  .logo {
+  .brand p {
+    margin: 16px 0 0;
+    font-size: 23px;
+  }
+
+  .panel {
     display: grid;
-    margin-bottom: 8px;
+    gap: 18px;
+    min-width: 0;
   }
 
-  h1 {
-    margin: 0 0 4px;
-    font-size: 40px;
+  h1,
+  h2 {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .panel p {
+    margin: 0;
+  }
+
+  .intro {
+    text-align: center;
+  }
+
+  .servers {
+    display: grid;
+    gap: 12px;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .server-btn {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    height: 64px;
+    padding: 0 20px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #ffffff12;
+    text-align: left;
+    transition: background 0.15s, transform 0.15s;
+  }
+
+  .server-btn:hover:not(:disabled) {
+    background: #ffffff21;
+  }
+
+  .server-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .server-btn:disabled {
+    opacity: 0.6;
+  }
+
+  /* Le dernier serveur quitté, aux couleurs de sa marque (assombries pour que le texte blanc reste lisible). */
+  .server-btn.known {
+    border-color: transparent;
+    background: var(--brand);
+    color: #fff;
+  }
+
+  .server-btn.known:hover:not(:disabled) {
+    background: var(--brand);
+    filter: brightness(1.1);
+  }
+
+  .server-btn.plex {
+    --brand: #e5a00d;
+  }
+
+  .server-btn.known.plex {
+    color: #1a1300;
+  }
+
+  .server-btn.jellyfin {
+    --brand: linear-gradient(100deg, #8a45a8, #0b78ad);
+  }
+
+  .server-btn.emby {
+    --brand: #2a8235;
+  }
+
+  .server-name {
+    flex: none;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .hint {
+    flex: 1;
+    overflow: hidden;
+    color: var(--text-dim);
+    font-size: 13px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .known .hint {
+    color: inherit;
+  }
+
+  /* La pastille se détache du bouton, de la même couleur. */
+  .known :global(.mark) {
+    box-shadow: 0 0 0 2px #ffffff8c;
+  }
+
+  .other {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: #ffffff12;
+    color: var(--text);
+  }
+
+  .other:hover {
+    background: #ffffff21;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 14px;
   }
 
   .site {
     color: var(--accent);
-    font-size: 26px;
     font-weight: 800;
   }
 
   .code {
     display: flex;
     gap: 10px;
-    margin: 10px 0;
   }
 
   .code span {
     display: grid;
+    flex: 1;
     place-items: center;
-    width: 64px;
-    height: 78px;
+    min-width: 0;
+    max-width: 78px;
+    height: 84px;
     border: 1px solid #ffffff26;
-    border-radius: 14px;
+    border-radius: 22px;
     background: var(--bg-elev);
-    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-    font-size: 40px;
+    font-size: 38px;
     font-weight: 800;
   }
 
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+  .actions {
+    display: grid;
     gap: 10px;
-    margin-top: 12px;
+  }
+
+  .actions .btn {
+    height: 50px;
+    font-size: 15px;
   }
 
   .small {
     font-size: 13px;
   }
 
-  .servers {
+  .jf {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
-    width: 100%;
-    margin-top: 14px;
   }
 
-  .server-btn {
+  .jf .actions {
+    margin-top: 4px;
+  }
+
+  .jf label {
     display: grid;
     gap: 6px;
-    padding: 22px 18px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: var(--bg-elev);
-    text-align: center;
-    transition: border-color 0.15s, transform 0.15s;
-  }
-
-  .server-btn:hover,
-  .server-btn:focus-visible {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-
-  .server-name {
-    font-size: 22px;
-    font-weight: 800;
-  }
-
-  .server-icon {
-    width: 64px;
-    height: 64px;
-    justify-self: center;
-    margin-bottom: 4px;
-  }
-
-  .others {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-  }
-
-  .link-btn {
-    margin-top: 10px;
+    color: var(--text-dim);
     font-size: 13px;
   }
 
-  .jf {
-    display: grid;
-    gap: 12px;
-    width: 100%;
-    margin-top: 14px;
-    text-align: left;
+  .jf :global(input) {
+    height: 48px;
+    padding-left: 20px;
+    font-size: 16px;
   }
 
   /* Téléviseur : le formulaire et, à côté, le QR code pour tout saisir sur le téléphone. */
-  .jf-wrap {
-    width: 100%;
-  }
-
-  .jf-wrap.with-qr {
+  .with-qr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 240px;
     align-items: center;
     gap: 36px;
-  }
-
-  .card:has(.with-qr) {
-    width: min(920px, 92vw);
   }
 
   .phone-qr {
@@ -469,10 +602,103 @@
     border-radius: 12px;
   }
 
-  .jf label {
+  /* Écran bas : le nom rend sa place au formulaire (télé, petite fenêtre), sinon il faudrait défiler. */
+  @media (max-height: 860px) {
+    .filling:not(.sheet) .scroll {
+      gap: 32px;
+    }
+
+    .filling:not(.sheet) .brand {
+      zoom: 0.62;
+    }
+  }
+
+  @media (max-height: 620px), (max-width: 520px) {
+    .login:not(.sheet) .scroll {
+      gap: 28px;
+    }
+
+    .login:not(.sheet) .brand {
+      zoom: 0.55;
+    }
+  }
+
+  /* Téléphone : une seule carte, très arrondie, sur deux lueurs. */
+  .sheet {
+    background:
+      radial-gradient(90% 45% at 10% 8%, color-mix(in srgb, var(--accent) 28%, transparent), transparent),
+      radial-gradient(90% 45% at 95% 95%, #1f6f8a4d, transparent),
+      var(--bg);
+  }
+
+  /* La carte au milieu de l'écran, le nom à mi-chemin entre elle et le haut. Formulaire plus haut que la place
+     restante : la rangée du bas cède la sienne d'abord. */
+  .sheet .scroll {
+    grid-template-rows: minmax(auto, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 420px);
+    align-content: stretch;
+    gap: 20px;
+    padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+  }
+
+  .sheet .brand {
+    align-self: center;
+  }
+
+  .sheet .name {
+    gap: 18px;
+  }
+
+  .sheet .panel {
+    padding: 26px 18px 20px;
+    border: 1px solid #ffffff1a;
+    border-radius: 36px;
+    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    box-shadow: 0 24px 60px #0008;
+  }
+
+  .sheet h2 {
+    font-size: 24px;
+  }
+
+  /* Le compte sous le nom, plutôt qu'à droite où il manquerait de place. */
+  .sheet .server-btn {
     display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0 14px;
+    padding-right: 16px;
+  }
+
+  .sheet .server-btn :global(.mark),
+  .sheet .server-btn :global(svg:last-child) {
+    grid-row: 1 / span 2;
+  }
+
+  .sheet .server-btn :global(svg:last-child) {
+    grid-column: 3;
+  }
+
+  .sheet .server-name {
+    align-self: end;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+
+  .sheet .hint {
+    grid-column: 2;
+    align-self: start;
+    text-align: left;
+    line-height: 1.3;
+  }
+
+  .sheet .code {
     gap: 6px;
-    color: var(--text-dim);
-    font-size: 13px;
+  }
+
+  .sheet .code span {
+    height: 66px;
+    border-radius: 18px;
+    font-size: 28px;
   }
 </style>

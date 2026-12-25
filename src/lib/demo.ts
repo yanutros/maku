@@ -956,11 +956,29 @@ function handle(cmd: string, a: Args): unknown {
       if (!String(a.url).startsWith(`${DEMO_BLOCKED}/`)) throw new Error("Cette image n'est pas sur le serveur en cours : Maku ne la charge pas.");
       return new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
     }
+    case "plex_start_login":
+      return { pinId: 1, code: "K7PD" };
+    case "jellyfin_quick_start":
+      return { code: "482913", secret: "demo" };
+    case "plex_poll_login":
+    case "jellyfin_quick_poll":
+      return false;
     case "get_session": {
       const plugin = new URLSearchParams(location.search).has("plugin");
       const emby = new URLSearchParams(location.search).has("emby");
+      // `?demo=…&deconnecte` : l'écran de connexion ; `&souvenir` : avec des comptes gardés ; `&dernier=emby` : le
+      // dernier serveur quitté.
+      const kept = new URLSearchParams(location.search).has("souvenir");
       return {
-        loggedIn: true,
+        lastKind: new URLSearchParams(location.search).get("dernier"),
+        loggedIn: !new URLSearchParams(location.search).has("deconnecte"),
+        ...(kept
+          ? {
+              plexRemembered: true,
+              jellyfinRemembered: { name: "Camille", url: "http://jellyfin.lan:8096", emby: false },
+              embyRemembered: { name: "Léo", url: "http://emby.lan:8096", emby: true },
+            }
+          : {}),
         serverName: "Maison",
         serverRoute: "https · plex.direct, IP publique, port 32400",
         serverId: plugin ? "jellyfin:demo" : "plex:demo",

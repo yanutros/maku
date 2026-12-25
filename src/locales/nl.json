@@ -310,7 +310,8 @@
     }
   },
   "login": {
-    "tagline": "Je client voor Plex, Jellyfin en Emby, met ingebouwde Seerr-verzoeken.",
+    "tagline": "Je films, je series, je muziek.",
+    "welcome": "Welkom bij Maku",
     "goTo": "Ga op je telefoon of computer naar",
     "enterCode": "en voer deze code in:",
     "autoConnect": "Je wordt automatisch ingelogd zodra de code is bevestigd.",
@@ -321,7 +322,6 @@
     "useCode": "Code gebruiken",
     "signIn": "Inloggen met Plex",
     "withCode": "Met een code ({{site}})",
-    "chooseServer": "Waar staan je films, series en muziek?",
     "plexHint": "Plex-account",
     "jellyfinHint": "Jellyfin-server",
     "jellyfinUrl": "Adres van de Jellyfin-server",

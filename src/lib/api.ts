@@ -20,6 +20,8 @@ export interface Session {
   plexRemembered: boolean;
   jellyfinRemembered: { name: string; url: string; emby: boolean } | null;
   embyRemembered: { name: string; url: string; emby: boolean } | null;
+  /** Type du dernier serveur quitté, mis en avant sur l'écran de connexion. */
+  lastKind?: "plex" | "jellyfin" | "emby" | null;
   /** Serveurs utilisés : un seul (plus d'écran de choix), ou les deux. */
   serverKinds: ServerKinds;
   serverName: string | null;

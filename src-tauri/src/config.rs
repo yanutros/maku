@@ -14,6 +14,8 @@ pub struct Config {
     /// code PIN), comme l'option « Connexion automatique » des applications Plex. Propre à l'appareil.
     pub auto_sign_in: bool,
     pub server: Option<SavedServer>,
+    /// Type du dernier serveur quitté (« plex », « jellyfin » ou « emby ») : l'écran de connexion le met en avant.
+    pub last_kind: Option<String>,
     /// Serveurs utilisés : « plex », « jellyfin » ou « both » (écran de choix à chaque changement).
     /// Vide : fixé à la première connexion.
     pub server_kinds: Option<String>,
