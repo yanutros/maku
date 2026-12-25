@@ -437,3 +437,65 @@ test("télé : les étiquettes tiennent en un mot, le nom complet reste lu à vo
   });
   for (const tag of await page.locator(".week .tag").all()) expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+for (const nouveau of ["n'en a pas", "ne répond pas"]) test(`changer de serveur : le calendrier du serveur quitté ne reste pas quand le nouveau ${nouveau}`, async ({ page }, info) => {
+  const type = appareil(info);
+  test.skip(type === "tv", "même code qu'à l'ordinateur");
+  const telephone = type === "telephone";
+  // Plex a un Maku Server avec le calendrier ; Emby n'en a pas, ou le sien est en panne (deuxième demande).
+  if (nouveau === "ne répond pas") {
+    await page.addInitScript(() => {
+      let appels = 0;
+      (window as unknown as { __demoHooks: unknown }).__demoHooks = { calendar: { error: () => (++appels === 2 ? "panne" : null) } };
+    });
+  }
+  await page.goto(`/?demo=vide&deconnecte&souvenir&premier&calendrierplex${telephone ? "&device=phone" : ""}`);
+  const choisir = (serveur: string) => page.locator(`.server-btn.${serveur}`).click();
+  const quitter = async () => {
+    await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).goTop({ name: "settings", page: "account" }));
+    await page.getByRole("button", { name: "Changer de serveur" }).click();
+    // Téléphone : un second toucher confirme.
+    if (telephone) await page.getByRole("button", { name: /Changer de serveur|Confirmer/ }).click();
+  };
+  const menu = async () => {
+    if (telephone) await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    return telephone ? page.locator("button.library", { hasText: "Calendrier" }) : page.getByRole("button", { name: "Calendrier" });
+  };
+  const bibliotheque = telephone ? page.locator("button.library", { hasText: "Films" }) : page.locator("button.item", { hasText: "Films" });
+
+  await choisir("plex");
+  await page.locator("main").waitFor();
+  await (await menu()).click();
+  await expect(page.locator(".calendar")).toBeVisible();
+  await quitter();
+
+  await choisir("emby");
+  await page.locator("main").waitFor();
+  const entree = await menu();
+  await expect(bibliotheque.first()).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(entree).toHaveCount(0);
+  await quitter();
+
+  // De retour sur Plex, il revient.
+  await choisir("plex");
+  await page.locator("main").waitFor();
+  await expect(await menu()).toBeVisible();
+});
+
+test("changer de serveur : une réponse tardive du serveur quitté ne ramène pas son calendrier", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "une fois suffit");
+  await page.addInitScript(() => {
+    // Le calendrier de Plex répond après le changement de serveur ; celui d'Emby, qui n'en a pas, aussitôt.
+    let appels = 0;
+    (window as unknown as { __demoHooks: unknown }).__demoHooks = { calendar: { delay: () => (appels++ ? 0 : 2500) } };
+  });
+  await page.goto("/?demo=vide&calendrier");
+  await page.locator("main").waitFor();
+  await page.evaluate(async () => {
+    const { nav } = await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string);
+    nav.serverId = "emby:demo";
+  });
+  await page.waitForTimeout(3200);
+  await expect(page.getByRole("button", { name: "Calendrier" })).toHaveCount(0);
+});

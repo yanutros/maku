@@ -1435,3 +1435,30 @@ test("ordinateur : le résumé d'une série tient en quatre lignes, un bouton l'
   await expect(haut.locator("p.summary")).toHaveText("Une série de démonstration, pour essayer la lecture.");
   await expect(haut.locator(".summary-more")).toHaveCount(0);
 });
+
+test("changer de serveur : une bibliothèque de livres ne montre pas celle du serveur quitté", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "une fois suffit");
+  await page.addInitScript(() => ((window as unknown as { __demoHooks: Record<string, unknown> }).__demoHooks = {}));
+  await ouvrir(page, info, "accueil&kavita");
+  await ouvrirMangas(page);
+  const serie = page.getByText("Le Gardien des Marées").first();
+  await expect(serie).toBeVisible();
+  const quitter = (change: boolean) =>
+    page.evaluate(async (change) => {
+      const nav = await import("/src/lib/nav.svelte.ts");
+      nav.goTop({ name: "home" });
+      await new Promise((r) => setTimeout(r, 300));
+      if (change) nav.scopeChanged();
+      // Kavita ne répond plus : seul ce qui est gardé en mémoire peut s'afficher.
+      const lent = { delay: 60_000 };
+      Object.assign((window as unknown as { __demoHooks: Record<string, unknown> }).__demoHooks, { kavita_series: lent, kavita_on_deck: lent });
+    }, change);
+  // Même serveur : la page revient telle quelle.
+  await quitter(false);
+  await ouvrirMangas(page);
+  await expect(serie).toBeVisible();
+  await quitter(true);
+  await ouvrirMangas(page);
+  await page.waitForTimeout(400);
+  await expect(serie).toHaveCount(0);
+});

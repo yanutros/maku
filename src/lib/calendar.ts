@@ -1,6 +1,7 @@
 // Calendrier des sorties : ce que Maku Server rend (films de Radarr, épisodes de Sonarr), rangé par jour.
 import { api } from "./api";
 import { locale, t } from "./i18n";
+import { onScopeChange } from "./nav.svelte";
 
 /** Une sortie, telle que Maku Server la rend. Un film porte une date seule (« AAAA-MM-JJ »), celle de sa sortie
  *  numérique ; un épisode, son heure de diffusion en temps universel. */
@@ -114,6 +115,8 @@ export const weekName = (shift: number): string | null => (NEAR_WEEKS[shift] ? t
 /** Dernières réponses, gardées cinq minutes : la page s'ouvre sans attendre après la vérification du démarrage, et
  *  revenir à une semaine déjà vue ne redemande rien. */
 const kept = new Map<string, { at: number; data: Promise<CalendarData | null> }>();
+// Autre serveur : il a son propre calendrier, ou n'en a pas.
+onScopeChange(() => kept.clear());
 
 /** Les sorties du `from` au `to` (jours de l'appareil), ou rien si le serveur n'a pas de calendrier. */
 export function loadCalendar(from: Date, to: Date): Promise<CalendarData | null> {

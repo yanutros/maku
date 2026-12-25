@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { BookArt, BookSeries, BookSeriesDetail, BookSort } from "../lib/api";
+  import { onScopeChange } from "../lib/nav.svelte";
 
   /** Ce qu'une bibliothèque avait chargé, gardé pour la session : au retour d'une série, la page revient telle
    *  quelle, à la même hauteur, et Maku y retrouve l'endroit quitté (puis la rafraîchit sans bouger). */
@@ -13,6 +14,8 @@
     keys: { letter: string; size: number }[];
   }
   const memory = new Map<number, Kept>();
+  // Autre serveur : son Kavita numérote ses bibliothèques de la même façon, avec d'autres livres.
+  onScopeChange(() => memory.clear());
 </script>
 
 <script lang="ts">

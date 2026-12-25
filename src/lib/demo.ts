@@ -944,6 +944,7 @@ let invitedTracearr: string | null = null;
 /** `&sansservices` : ni Seerr ni Tracearr. `&premier` : la connexion aboutit, comme la première fois. */
 const demoHas = (name: string) => new URLSearchParams(location.search).has(name);
 let demoEntered: "plex" | "jellyfin" | "emby" | null = null;
+const demoOut = () => demoHas("deconnecte") && !demoEntered;
 
 function demoSeerr() {
   const plugin = new URLSearchParams(location.search).has("plugin");
@@ -976,7 +977,7 @@ function handle(cmd: string, a: Args): unknown {
       const kept = new URLSearchParams(location.search).has("souvenir");
       return {
         lastKind: new URLSearchParams(location.search).get("dernier"),
-        loggedIn: !demoHas("deconnecte") || !!demoEntered,
+        loggedIn: !demoOut(),
         ...(kept
           ? {
               plexRemembered: true,
@@ -984,7 +985,8 @@ function handle(cmd: string, a: Args): unknown {
               embyRemembered: { name: "Léo", url: "http://emby.lan:8096", emby: true },
             }
           : {}),
-        serverName: "Maison",
+        // Personne n'est connecté : pas de serveur non plus, comme en vrai.
+        serverName: demoOut() ? null : "Maison",
         serverRoute: "https · plex.direct, IP publique, port 32400",
         serverId: plugin ? "jellyfin:demo" : "plex:demo",
         serverKind: plugin ? "jellyfin" : "plex",
@@ -992,6 +994,7 @@ function handle(cmd: string, a: Args): unknown {
         ...(new URLSearchParams(location.search).has("jellyfin") ? { serverKind: "jellyfin", serverBrand: "Jellyfin", serverId: "jellyfin:demo" } : {}),
         ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
         ...demoSeerr(),
+        ...(demoOut() ? { serverId: null } : {}),
         mpvPath: null,
         ...(demoEntered === "jellyfin" ? { serverKind: "jellyfin", serverBrand: "Jellyfin", serverId: "jellyfin:demo" } : {}),
         ...(demoEntered === "emby" ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
@@ -1092,6 +1095,10 @@ function handle(cmd: string, a: Args): unknown {
       else watchlist.delete(a.guid);
       return null;
     // `?demo=…&relay` : un relais Maku Server trouvé à côté du serveur (Réglages › Services).
+    // « Changer de serveur », avec `&deconnecte&premier` : retour à l'écran de connexion.
+    case "plex_forget_server":
+      demoEntered = null;
+      return null;
     case "resume_plex":
       if (demoHas("premier")) demoEntered = "plex";
       return null;
@@ -1672,10 +1679,10 @@ function handle(cmd: string, a: Args): unknown {
     case "kavita_libraries":
       return kavitaLibraries;
     // `?demo=calendrier` ou `&calendrier` : un Maku Server qui propose le calendrier des sorties. `&calendriervide` :
-    // rien de prévu ; `&calendrierpanne` : Sonarr ne répond pas.
+    // rien de prévu ; `&calendrierpanne` : Sonarr ne répond pas. `&calendrierplex` : seulement avec le serveur Plex.
     case "calendar": {
       const q = new URLSearchParams(location.search);
-      if (q.get("demo") !== "calendrier" && !q.has("calendrier")) return null;
+      if (q.get("demo") !== "calendrier" && !q.has("calendrier") && !(q.has("calendrierplex") && demoEntered === "plex")) return null;
       if (q.has("calendriervide")) return { items: [], missing: [] };
       const items = demoCalendar();
       return q.has("calendrierpanne") ? { items: items.filter((i) => i.kind === "movie"), missing: ["sonarr"] } : { items, missing: [] };

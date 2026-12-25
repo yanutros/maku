@@ -192,6 +192,8 @@
       nav.serverId = serverId;
       setup.relay = undefined;
       setup.welcome = null;
+      // Le calendrier est celui de son Maku Server : il revient s'il en a un (plus bas).
+      nav.calendar = false;
       if (!first) scopeChanged();
     }
     // Bibliothèques et droit d'administration : demandés tout de suite, en même temps que les profils du compte, au
@@ -246,7 +248,9 @@
       // Calendrier des sorties : son entrée n'apparaît que si le Maku Server du serveur le propose (Radarr, Sonarr).
       // La plage demandée est celle que la page affichera : elle s'ouvrira sans attendre.
       const shown = calendarRange(device.phone ? "month" : "week", new Date());
-      loadCalendar(shown.from, shown.to).then((c) => (nav.calendar = c !== null), () => {});
+      loadCalendar(shown.from, shown.to).then((c) => {
+        if (nav.serverId === serverId) nav.calendar = c !== null;
+      }, () => {});
       // Kavita par Maku Server : le compte Kavita de l'utilisateur, si l'administrateur lui a ouvert des bibliothèques ;
       // il passe avant un Kavita saisi à la main. Ses bibliothèques sont relues si l'accès a changé.
       if (!device.tv) {
