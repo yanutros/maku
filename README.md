@@ -337,7 +337,14 @@ La version Google Play est un `.aab` construit par [`scripts/build-play.ps1`](sc
 même clé (clé d'importation ; Google signe ensuite l'app). Google Play interdit qu'une app se mette à jour seule :
 elle est construite avec `MAKU_PLAY` (mise à jour intégrée désactivée) et sans la permission
 `REQUEST_INSTALL_PACKAGES`. Comme celle du Microsoft Store, elle n'affiche pas non plus le lien de dons Ko-fi, que les
-règles des magasins n'autorisent pas.
+règles des magasins n'autorisent pas. Le script produit `src-tauri/target/Maku_<version>_play.aab`, à joindre à la version
+avant de la publier. À la publication, [`.github/workflows/google.yml`](.github/workflows/google.yml) le met en production
+([`scripts/submit-google.mjs`](scripts/submit-google.mjs)), après l'examen de Google. Aucune clé n'est gardée : Google fait
+confiance à ce seul workflow de ce dépôt (fédération d'identité de charge de travail) et lui prête un compte de service,
+invité dans la Play Console pour publier Maku. Il lui faut trois variables de dépôt : `GOOGLE_PLAY_PACKAGE` (l'identifiant
+de l'application ; sans elle, rien n'est envoyé), `GOOGLE_PLAY_PROVIDER` et `GOOGLE_PLAY_SERVICE_ACCOUNT`. Lancé à la main
+avec « essai », il vérifie l'accès sans rien envoyer. Un examen en cours n'est pas annulé : relancez alors le workflow
+depuis l'onglet **Actions**. Les nouveautés sont celles d'Amazon (voir plus bas), limitées à 500 caractères par langue.
 
 La version Amazon Appstore (Fire TV) est la même, en `.apk` : `scripts/build-play.ps1 -Apk` produit
 `src-tauri/target/Maku_<version>_amazon.apk`, à joindre à la version avant de la publier. À la publication,

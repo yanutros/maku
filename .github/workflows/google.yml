@@ -1,0 +1,91 @@
+# Envoie chaque version publiée à Google Play, qui met ensuite à jour les appareils Android. Le paquet
+# (Maku_X.Y.Z_play.aab, construit et signé sur le poste du développeur : scripts/build-play.ps1) doit être joint à la
+# version avant sa publication. À relancer à la main (onglet Actions) si Google examinait encore la version précédente.
+# Sans la variable de dépôt GOOGLE_PLAY_PACKAGE, rien n'est envoyé.
+name: Google Play
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Étiquette de la version à envoyer (vX.Y.Z)
+        required: true
+      essai:
+        description: Vérifier l'accès à Google Play, sans rien envoyer
+        type: boolean
+        default: false
+
+# « id-token » : GitHub atteste à Google quel workflow tourne. Google ne prête le compte de service qu'à celui-ci : le
+# renommer ou le déplacer demande de changer la condition du fournisseur « maku-google-play » dans Google Cloud.
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: google-play
+
+jobs:
+  envoi:
+    name: Envoi à Google Play
+    # Ni préversion, ni plugin Jellyfin (étiquette « jellyfin-plugin »).
+    if: ${{ vars.GOOGLE_PLAY_PACKAGE != '' && (github.event_name == 'workflow_dispatch' || (startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease)) }}
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ inputs.version || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: lts/*
+
+      - name: Essai
+        if: inputs.essai
+        env:
+          GOOGLE_PLAY_PACKAGE: ${{ vars.GOOGLE_PLAY_PACKAGE }}
+          GOOGLE_PLAY_PROVIDER: ${{ vars.GOOGLE_PLAY_PROVIDER }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+        run: node scripts/submit-google.mjs --essai "$TAG"
+
+      - name: Paquet de la version
+        id: aab
+        if: ${{ !inputs.essai }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          aab="Maku_${TAG#v}_play.aab"
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          if ! grep -qxF "$aab" <<<"$assets"; then
+            echo "::warning title=Version non envoyée à Google Play::$aab n'est pas joint à la version $TAG. Joignez-le, puis relancez ce workflow."
+            exit 0
+          fi
+          gh release download "$TAG" --pattern "$aab"
+          echo "fichier=$aab" >> "$GITHUB_OUTPUT"
+
+      # Google Play interdit qu'une app se mette à jour seule : la version de GitHub se reconnaît à sa permission
+      # d'installer des applications.
+      - name: C'est bien la version pour magasin
+        if: steps.aab.outputs.fichier
+        env:
+          AAB: ${{ steps.aab.outputs.fichier }}
+        run: |
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > manifeste
+          if ! grep -qa android.permission.INTERNET manifeste; then
+            echo "::error::Manifeste de $AAB illisible"
+            exit 1
+          fi
+          if grep -qa REQUEST_INSTALL_PACKAGES manifeste; then
+            echo "::error::$AAB a la permission REQUEST_INSTALL_PACKAGES : à construire avec scripts/build-play.ps1"
+            exit 1
+          fi
+
+      - name: Envoi
+        if: steps.aab.outputs.fichier
+        env:
+          AAB: ${{ steps.aab.outputs.fichier }}
+          GOOGLE_PLAY_PACKAGE: ${{ vars.GOOGLE_PLAY_PACKAGE }}
+          GOOGLE_PLAY_PROVIDER: ${{ vars.GOOGLE_PLAY_PROVIDER }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+        run: node scripts/submit-google.mjs "$AAB" "$TAG"
