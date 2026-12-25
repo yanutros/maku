@@ -1328,6 +1328,8 @@
     flex: 1;
     gap: 6px;
     min-height: 0;
+    /* La place du liseré vert : sans elle, la case le coupait et n'en laissait que les deux coins. */
+    padding-bottom: 3px;
     /* Une case étroite montre ce qui tient : la semaine du jour montre tout. */
     overflow: hidden;
   }

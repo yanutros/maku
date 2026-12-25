@@ -576,3 +576,22 @@ test("fenêtre étroite : une ligne du programme ouvre la fiche du titre", async
   await page.locator(".plan button.row", { hasText: "Archipel" }).click();
   await expect(page.locator(".calendar")).toHaveCount(0);
 });
+
+test("le mois en affiches : le liseré vert d'une sortie disponible est entier, pas réduit à deux coins", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "ordinateur et téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await page.getByRole("button", { name: "Mois", exact: true }).click();
+  const pretes = page.locator(".posters .thumb.ready");
+  await expect(pretes.first()).toBeVisible();
+  // La place laissée sous chaque affiche, avant que la case ne coupe, contre la hauteur de son liseré.
+  const mesures = await pretes.evaluateAll((els) =>
+    els.map((el) => ({
+      place: el.closest(".thumbs")!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
+      lisere: parseFloat(getComputedStyle(el).boxShadow.match(/0px ([\d.]+)px/)?.[1] ?? "0"),
+    })),
+  );
+  for (const m of mesures) {
+    expect(m.lisere).toBeGreaterThan(0);
+    expect(m.place).toBeGreaterThanOrEqual(m.lisere - 0.1);
+  }
+});
