@@ -910,7 +910,7 @@
     flex-direction: column;
     justify-content: flex-end;
     align-items: center;
-    min-height: calc(100vh - 68px - 120px);
+    min-height: calc(100vh - var(--page-top) - 120px);
     padding-bottom: 28px;
     text-align: center;
   }

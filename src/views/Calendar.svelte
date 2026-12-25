@@ -1110,7 +1110,7 @@
   .posters {
     grid-template-rows: auto repeat(var(--weeks), minmax(0, 1fr));
     gap: 8px;
-    height: calc(100vh - 124px);
+    height: calc(100vh - 124px - var(--bar));
     min-height: 460px;
     margin-top: 0;
     padding: 0;

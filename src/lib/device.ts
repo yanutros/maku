@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 const TV_WIDTH = 1280;
 
-export const device = { os: "", mobile: false, tv: false, touch: false, phone: false };
+export const device = { os: "", mobile: false, tv: false, touch: false, phone: false, tablet: false };
 
 type AndroidBridge = { isTv(): boolean; insets?(): string };
 
@@ -19,7 +19,7 @@ function setTvViewport(force = false) {
   setTimeout(() => meta.setAttribute("content", `width=${TV_WIDTH}`), 120);
 }
 
-/** Classes posées sur <html> : `mobile`, `tv`, `touch`, `phone`. */
+/** Classes posées sur <html> : `mobile`, `tv`, `touch`, `phone`, `tablet`. */
 export async function detectDevice() {
   device.os = (await invoke<string | null>("platform").catch(() => null)) ?? "";
   device.mobile = device.os === "android" || device.os === "ios";
@@ -57,12 +57,14 @@ export async function detectDevice() {
   const tablet = params.get("device") === "tablet";
   if (tablet) Object.assign(device, { mobile: true, phone: false, tv: false });
   if (forced || tablet) device.touch = true;
+  device.tablet = device.mobile && !device.phone && !device.tv;
   const root = document.documentElement;
   // Barres d'état et de navigation d'Android, que l'interface ne doit pas recouvrir.
   const [top, bottom] = (android?.insets?.() ?? "0,0").split(",").map(Number);
   root.style.setProperty("--inset-top", `${top || 0}px`);
   root.style.setProperty("--inset-bottom", `${bottom || 0}px`);
   root.classList.toggle("phone", device.phone);
+  root.classList.toggle("tablet", device.tablet);
   root.classList.toggle("mobile", device.mobile);
   root.classList.toggle("tv", device.tv);
   root.classList.toggle("touch", device.touch);

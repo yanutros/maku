@@ -133,7 +133,7 @@
   .close {
     position: absolute;
     z-index: 1;
-    top: 18px;
+    top: calc(18px + var(--bar));
     left: calc(var(--sidebar-w, 237px) + 18px);
     display: grid;
     place-items: center;

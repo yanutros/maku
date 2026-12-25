@@ -667,7 +667,7 @@
     --pad-top: 12px;
     --pad-x: 8px;
     --pad-bottom: 10px;
-    margin: 10px 0 10px 10px;
+    margin: calc(10px + var(--bar)) 0 10px 10px;
     border: 1px solid #ffffff10;
     border-radius: 18px;
     background: none;

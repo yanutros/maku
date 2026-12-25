@@ -783,7 +783,7 @@
 
   .panel {
     position: absolute;
-    top: calc(68px + var(--inset-top, 0px));
+    top: calc(68px + var(--safe-top));
     right: 12px;
     /* La largeur du réglage le plus large (libellé à gauche, boutons à droite, sur une ligne), quelles que soient la
        police et la langue ; sur un écran trop étroit, les boutons passent sous leur libellé, à droite. */

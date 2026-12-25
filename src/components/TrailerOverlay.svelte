@@ -45,7 +45,7 @@
 
   .close {
     position: absolute;
-    top: 18px;
+    top: calc(18px + var(--safe-top));
     left: 18px;
     z-index: 1;
     width: 48px;

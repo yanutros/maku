@@ -1203,7 +1203,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 20px 28px;
+    padding: calc(20px + var(--bar)) 28px 20px;
   }
 
   .corner {

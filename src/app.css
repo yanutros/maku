@@ -26,7 +26,17 @@
   /* Barres système d'Android (fournies par MainActivity.kt) ou zones sûres du navigateur. */
   --safe-top: max(env(safe-area-inset-top, 0px), var(--inset-top, 0px));
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--inset-bottom, 0px));
+  /* Ce que la page laisse libre en haut pour la barre d'état : seulement sur tablette (le téléphone a son en-tête). */
+  --bar: 0px;
+  /* Hauteur de la barre du haut (recherche, onglets), sous laquelle les bandeaux montent. */
+  --page-top: calc(68px + var(--bar));
   color-scheme: dark;
+}
+
+/* Tablette (iPad, Android) : l'heure et la batterie restent affichées sur la page, et rien n'est cliquable à leur
+   hauteur. Le menu et la barre du haut ont déjà leur marge : 6 px de moins suffisent. */
+html.tablet {
+  --bar: max(0px, calc(var(--safe-top) - 6px));
 }
 
 /* Fonds au choix (Réglages → Interface), avec leurs nuances : menu de gauche plus sombre, panneaux et survol plus

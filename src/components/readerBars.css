@@ -18,13 +18,13 @@
 
 .rb-top {
   top: 0;
-  padding-top: calc(8px + var(--inset-top, 0px));
+  padding-top: calc(8px + var(--safe-top));
   border-bottom: 2px solid var(--accent);
 }
 
 .rb-bottom {
   bottom: 0;
-  padding-bottom: calc(8px + var(--inset-bottom, 0px));
+  padding-bottom: calc(8px + var(--safe-bottom));
   border-top: 1px solid #ffffff1a;
 }
 

@@ -74,6 +74,11 @@
   let content = $state<HTMLElement>();
   /** Téléphone : le texte du bandeau de l'accueil arrive sous l'en-tête, posé sur l'image : il redevient plein. */
   let scrolled = $state(false);
+  // Tablette : la page a défilé sous la barre d'état, le bandeau flouté apparaît.
+  let under = $state(false);
+  function onTabletScroll() {
+    under = (content?.scrollTop ?? 0) > 4;
+  }
   function onPhoneScroll() {
     const text = content?.querySelector(".hero.bleed .hero-body");
     const bar = document.querySelector(".phone-header");
@@ -492,9 +497,13 @@
           {/if}
         </header>
       {/if}
+      <!-- Tablette : ce qui défile sous l'heure et la batterie (et sous la barre du haut) est flouté. -->
+      {#if device.tablet}
+        <div class="status-band" class:on={under} style:height={bookLibrary || emptyHeader ? null : `${headerHeight}px`} aria-hidden="true"></div>
+      {/if}
       <!-- Sur téléviseur, la recherche passe par le menu : la barre n'apparaît que sur sa page. -->
       {#if !device.phone && (!device.tv || nav.view.name === "search") && !bookLibrary}
-      <header data-nav-low bind:this={header} bind:offsetHeight={headerHeight} class:tight class:stack class:bare={noSearch} class:empty={emptyHeader} class:clear={nav.view.name === "item" || nav.view.name === "mix" || nav.view.name === "seerr" || nav.view.name === "book"}>
+      <header data-nav-low bind:this={header} bind:offsetHeight={headerHeight} class:tight class:stack class:bare={noSearch} class:empty={emptyHeader} class:banded={device.tablet && under} class:clear={nav.view.name === "item" || nav.view.name === "mix" || nav.view.name === "seerr" || nav.view.name === "book"}>
         {#if !noBack}
           <button class="btn round ghost" disabled={!nav.history.length} onclick={back} aria-label={t("common.c1.back")}>
             <Icon name="back" />
@@ -514,7 +523,7 @@
         {/if}
       </header>
       {/if}
-      <div class="content" class:headless={!device.phone && (bookLibrary || emptyHeader)} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content} onscroll={device.phone ? onPhoneScroll : undefined}>
+      <div class="content" class:headless={!device.phone && (bookLibrary || emptyHeader)} class:tabbed={topbar.filled && !device.phone} style:padding-top={topbar.filled && !device.phone ? `${headerHeight}px` : null} bind:this={content} onscroll={device.phone ? onPhoneScroll : device.tablet ? onTabletScroll : undefined}>
         {#key nav.view}
           {#if nav.view.name === "home"}
             <Home {sections} />
@@ -887,7 +896,7 @@
     right: 0;
     display: flex;
     gap: 12px;
-    padding: 14px 40px;
+    padding: calc(14px + var(--bar)) 40px 14px;
     background: linear-gradient(var(--bg) 0%, color-mix(in srgb, var(--bg) 0%, transparent) 100%);
     pointer-events: none;
   }
@@ -895,8 +904,27 @@
   /* Fiches et séries Kavita : le fond de la page couvre toute la fenêtre, menu compris ; le dégradé du haut, qui ne
      couvre que la page, y faisait une marque sombre en haut à gauche, contre le menu. Les fiches ont leur propre
      ombre en haut de l'image. */
-  header.clear {
+  header.clear,
+  header.banded {
     background: none;
+  }
+
+  /* Toute la largeur de l'écran, derrière le menu. Sans barre du haut, il ne couvre que la barre d'état. */
+  .status-band {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 9;
+    height: var(--safe-top);
+    background: color-mix(in srgb, var(--bg) 62%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+
+  .status-band.on {
+    opacity: 1;
   }
 
   header > :global(*) {
@@ -1025,13 +1053,13 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding-top: 68px;
+    padding-top: var(--page-top);
   }
 
   /* Sans barre du haut (bibliothèque Kavita, statistiques, accès aux livres) : la page commence en haut, le retour et la recherche de la
      bibliothèque à la place de ceux de la barre (14 px du bord, avec les 8 px de la page). */
   .content.headless {
-    padding-top: 6px;
+    padding-top: calc(6px + var(--bar));
   }
 
   .auth-qr {

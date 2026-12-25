@@ -176,7 +176,7 @@
 
   .hero.bleed {
     height: min(62vh, 560px);
-    margin-top: -68px;
+    margin-top: calc(-1 * var(--page-top));
     border-radius: 0;
     box-shadow: none;
   }

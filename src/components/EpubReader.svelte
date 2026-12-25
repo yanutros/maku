@@ -91,7 +91,7 @@
       .viewport { --side: max(8px, ${s.margin}vw); }
       .viewport {
         box-sizing: border-box; width: 100%; height: 100%; overflow: hidden; background: ${c.bg}; color: ${c.fg};
-        padding: calc(64px + var(--inset-top, 0px)) var(--side) calc(64px + var(--inset-bottom, 0px));
+        padding: calc(64px + var(--safe-top)) var(--side) calc(64px + var(--safe-bottom));
       }
       /* Les pages sont coupées au bord du texte, marges comprises : la colonne de l'écran suivant, déjà à côté, ne
          déborde plus dans la marge de droite. */
@@ -738,10 +738,10 @@
 
   .panel {
     position: absolute;
-    top: calc(64px + var(--inset-top, 0px));
+    top: calc(64px + var(--safe-top));
     right: 12px;
     width: min(420px, calc(100% - 24px));
-    max-height: calc(100% - 150px - var(--inset-top, 0px) - var(--inset-bottom, 0px));
+    max-height: calc(100% - 150px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
     padding: 16px;
     border: 1px solid #ffffff1f;

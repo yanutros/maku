@@ -174,7 +174,7 @@
      ne change de teinte quand il s'affiche ; une lueur fixée derrière le menu y faisait une marque en haut. */
   .hero-skeleton {
     height: min(62vh, 560px);
-    margin-top: -68px;
+    margin-top: calc(-1 * var(--page-top));
     border-radius: 0;
     opacity: 0.5;
     pointer-events: none;

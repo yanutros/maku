@@ -342,7 +342,7 @@
     display: flex;
     gap: 32px;
     align-items: flex-end;
-    min-height: calc(62vh - 68px);
+    min-height: calc(62vh - var(--page-top));
     animation: rise 0.7s 0.1s var(--ease) backwards;
   }
 
