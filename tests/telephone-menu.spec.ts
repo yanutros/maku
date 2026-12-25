@@ -133,6 +133,89 @@ test("accueil : balayer le bandeau passe au titre suivant ou précédent, en bou
   await balayage(page, info, "vide");
 });
 
+test("Bibliothèques : le bas des « g » et des « p » n'est pas rogné", async ({ page }, info) => {
+  await ouvrir(page, info, "demandes-admin&admin");
+  await go(page, { name: "libraries" });
+  const nom = page.locator(".library .name").filter({ hasText: "Réglages serveur" });
+  await expect(nom).toBeVisible();
+  const { place, jambage } = await nom.evaluate((e) => {
+    // Un repère sans hauteur se pose sur la ligne de base du texte.
+    const repere = document.createElement("span");
+    repere.style.cssText = "display:inline-block;width:0;height:0";
+    e.append(repere);
+    const place = e.getBoundingClientRect().bottom - repere.getBoundingClientRect().bottom;
+    repere.remove();
+    const c = document.createElement("canvas").getContext("2d")!;
+    const s = getComputedStyle(e);
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return { place, jambage: c.measureText("gp").actualBoundingBoxDescent };
+  });
+  expect(jambage).toBeGreaterThan(1);
+  expect(place).toBeGreaterThanOrEqual(jambage);
+});
+
+test("Bibliothèques : « Outils » et « Médias » séparent les téléchargements et le calendrier des bibliothèques", async ({ page }, info) => {
+  await ouvrir(page, info, "vide&calendrier&admin");
+  const droit = (allowed: boolean) =>
+    page.evaluate(async (a) => ((await import(/* @vite-ignore */ "/src/lib/offline.svelte.ts" as string)).offline.allowed = a), allowed);
+  const calendrier = (on: boolean) =>
+    page.evaluate(async (c) => ((await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).nav.calendar = c), on);
+  await page.evaluate(async () => ((await import(/* @vite-ignore */ "/src/lib/device.ts" as string)).device.os = "android"));
+  await droit(true);
+  await go(page, { name: "libraries" });
+  const entree = (nom: string) => page.locator("button.library").filter({ has: page.getByText(nom, { exact: true }) });
+  const titres = page.locator(".page h2.group");
+  await expect(entree("Téléchargements")).toBeVisible();
+  await expect(entree("Calendrier")).toBeVisible();
+  // Chaque titre est au-dessus de ses entrées, au même bord et dans le même style que « Admin ».
+  await expect(titres).toHaveText(["Outils", "Médias", "Admin"]);
+  const [outils, medias] = [await boite(titres.nth(0)), await boite(titres.nth(1))];
+  const [t, c, f] = [await boite(entree("Téléchargements")), await boite(entree("Calendrier")), await boite(entree("Films"))];
+  expect(outils.y + outils.height).toBeLessThan(t.y);
+  expect(c.y).toBe(t.y);
+  expect(medias.y).toBeGreaterThan(c.y + c.height);
+  expect(medias.y + medias.height).toBeLessThan(f.y);
+  // Le premier titre reste sous l'en-tête, sans trou au-dessus.
+  const entete = await boite(page.locator("header").first());
+  expect(outils.y).toBeGreaterThanOrEqual(entete.y + entete.height);
+  expect(outils.y - entete.y - entete.height).toBeLessThan(24);
+  // Une seule des deux entrées suffit à garder les titres ; sans aucune, il n'y a plus rien à distinguer.
+  await droit(false);
+  await expect(entree("Téléchargements")).toHaveCount(0);
+  await expect(titres).toHaveText(["Outils", "Médias", "Admin"]);
+  await calendrier(false);
+  await expect(entree("Calendrier")).toHaveCount(0);
+  await expect(titres).toHaveText(["Admin"]);
+  await droit(true);
+  await expect(titres).toHaveText(["Outils", "Médias", "Admin"]);
+});
+
+test("Bibliothèques : une seule colonne au choix dans les Réglages, retenue au lancement suivant", async ({ page }, info) => {
+  await ouvrir(page, info, "reglages-interface&admin");
+  await page.getByRole("combobox", { name: "Onglet Bibliothèques" }).selectOption("1");
+  const entrees = page.locator("button.library");
+  const uneColonne = async () => {
+    await expect(entrees.first()).toBeVisible();
+    const boites = await entrees.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, b: r.bottom, w: r.width })));
+    expect(new Set(boites.map((b) => b.x)).size).toBe(1);
+    boites.slice(1).forEach((b, i) => expect(b.y).toBeGreaterThan(boites[i].b));
+    expect(boites[0].w).toBeGreaterThan(page.viewportSize()!.width * 0.85);
+  };
+  await go(page, { name: "libraries" });
+  await uneColonne();
+  expect(await page.evaluate(() => localStorage.getItem("maku.libraryColumns"))).toBe("1");
+  expect(await page.evaluate(async () => {
+    const m = await import(/* @vite-ignore */ "/src/lib/libraryColumns.svelte.ts?neuf" as string);
+    return m.libraryColumns.count;
+  })).toBe(1);
+  // Retour aux deux colonnes.
+  await go(page, { name: "settings", page: "interface" });
+  await page.getByRole("combobox", { name: "Onglet Bibliothèques" }).selectOption("2");
+  await go(page, { name: "libraries" });
+  await expect(entrees.first()).toBeVisible();
+  expect((await boite(entrees.nth(1))).y).toBe((await boite(entrees.nth(0))).y);
+});
+
 // Le même essai sert au téléphone et à la tablette (qui a son menu et un en-tête transparent).
 async function balayage(page: Page, info: TestInfo, vue: string) {
   await ouvrir(page, info, vue);

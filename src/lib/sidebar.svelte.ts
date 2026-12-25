@@ -41,6 +41,19 @@ export function saveSidebar() {
   }
 }
 
+/**
+ * Déplace une bibliothèque parmi celles affichées (`shown`, dans leur ordre actuel). Celles qui ne le sont pas
+ * (masquées, ou d'un service qui ne répond pas) gardent leur place : on les retrouvera où elles étaient.
+ */
+export function moveShown(sections: { key: string }[], shown: string[], from: number, to: number) {
+  const next = [...shown];
+  next.splice(to, 0, ...next.splice(from, 1));
+  const all = [...sidebar.order, ...sections.map((s) => s.key).filter((k) => !sidebar.order.includes(k))];
+  let i = 0;
+  sidebar.order = all.map((k) => (shown.includes(k) ? next[i++] : k));
+  saveSidebar();
+}
+
 /** Trie des éléments selon l'ordre enregistré ; les nouveaux arrivent à la fin. */
 export function ordered<T extends { key: string }>(list: T[]): T[] {
   const rank = (k: string) => {

@@ -8,6 +8,7 @@
   import ActionButton from "./ActionButton.svelte";
   import Icon from "../../components/Icon.svelte";
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
+  import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
   import { api, type Section } from "../../lib/api";
   import { nav, toast } from "../../lib/nav.svelte";
@@ -150,6 +151,23 @@
       />
     </div>
   </div>
+  {/if}
+  <!-- Onglet « Bibliothèques », propre au téléphone. -->
+  {#if device.phone}
+    <div class="line">
+      <div class="line-text"><strong>{t("settings.interface.libraryColumns")}</strong></div>
+      <div class="field-slot">
+        <TrackSelect
+          value={String(libraryColumns.count)}
+          options={[
+            { value: "2", label: t("settings.interface.twoColumns") },
+            { value: "1", label: t("settings.interface.oneColumn") },
+          ]}
+          label={t("settings.interface.libraryColumns")}
+          onchange={(v) => setLibraryColumns(v === "1" ? 1 : 2)}
+        />
+      </div>
+    </div>
   {/if}
   {#if device.tv}
     <label class="line">

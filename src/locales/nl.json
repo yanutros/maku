@@ -174,6 +174,9 @@
       "playerBarHint": "Tijdens een film of aflevering.",
       "playerBarFull": "Volledig",
       "playerBarMinimal": "Minimalistisch",
+      "libraryColumns": "Tabblad Bibliotheken",
+      "twoColumns": "Twee kolommen",
+      "oneColumn": "Eén kolom",
       "background": "Achtergrond",
       "backgrounds": {
         "nuit": "Nacht",
@@ -1257,6 +1260,8 @@
       "settings": "Instellingen"
     },
     "libraries": "Bibliotheken",
+    "tools": "Hulpmiddelen",
+    "media": "Media",
     "noLibraries": "Geen bibliotheken op deze server.",
     "search": "Zoeken"
   },

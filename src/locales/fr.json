@@ -174,6 +174,9 @@
       "playerBarHint": "Pendant un film ou un épisode.",
       "playerBarFull": "Complète",
       "playerBarMinimal": "Minimaliste",
+      "libraryColumns": "Onglet Bibliothèques",
+      "twoColumns": "Deux colonnes",
+      "oneColumn": "Une colonne",
       "background": "Fond",
       "backgrounds": {
         "nuit": "Nuit",
@@ -1257,6 +1260,8 @@
       "settings": "Réglages"
     },
     "libraries": "Bibliothèques",
+    "tools": "Outils",
+    "media": "Médias",
     "noLibraries": "Aucune bibliothèque sur ce serveur.",
     "search": "Rechercher"
   },

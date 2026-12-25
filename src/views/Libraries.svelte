@@ -3,14 +3,22 @@
   import { showDownloads } from "../lib/offline.svelte";
   import type { Section } from "../lib/api";
   import { go, nav } from "../lib/nav.svelte";
-  import { ordered, sidebar } from "../lib/sidebar.svelte";
+  import { libraryColumns } from "../lib/libraryColumns.svelte";
+  import { reorder } from "../lib/reorder";
+  import { moveShown, ordered, sidebar } from "../lib/sidebar.svelte";
   import { t } from "../lib/i18n";
   import Icon, { type IconName } from "../components/Icon.svelte";
 
-  /** Onglet « Bibliothèques » du téléphone : les bibliothèques du serveur, dans l'ordre du menu, en pilules sur deux colonnes. */
+  /**
+   * Onglet « Bibliothèques » du téléphone : les bibliothèques du serveur, dans l'ordre du menu, en pilules sur deux
+   * colonnes ou une seule. Maintenues puis glissées, elles changent de place (l'ordre est celui des Réglages).
+   */
   let { sections }: { sections: Section[] } = $props();
 
   const list = $derived(ordered(sections).filter((s) => !sidebar.hidden.includes(s.key)));
+
+  /** Téléchargements et calendrier : des outils, pas des bibliothèques. Des titres les distinguent alors des médias. */
+  const tools = $derived(showDownloads() || nav.calendar);
 
   function icon(kind: string): IconName {
     return kind === "movie" ? "film" : kind === "artist" ? "music" : kind === "book" ? "book" : "tv";
@@ -18,10 +26,12 @@
 </script>
 
 <!-- Le nom de la page est dans l'en-tête du téléphone. -->
-<div class="page">
+<div class="page" class:single={libraryColumns.count === 1}>
   {#if !list.length}
     <p class="muted">{t("phone.noLibraries")}</p>
   {/if}
+  {#if tools}
+  <h2 class="group">{t("phone.tools")}</h2>
   <div class="list">
     <!-- Téléphone Android : les téléchargements, lisibles hors ligne. -->
     {#if showDownloads()}
@@ -37,8 +47,12 @@
         <span class="name">{t("sidebar.calendar")}</span>
       </button>
     {/if}
-    {#each list as s (s.key)}
-      <button class="library" onclick={() => go({ name: "section", key: s.key, title: s.title, kind: s.kind })}>
+  </div>
+  {#if list.length}<h2 class="group">{t("phone.media")}</h2>{/if}
+  {/if}
+  <div class="list movable" use:reorder={{ hold: 400, onmove: (from, to) => moveShown(sections, list.map((s) => s.key), from, to) }}>
+    {#each list as s, i (s.key)}
+      <button class="library" data-index={i} onclick={() => go({ name: "section", key: s.key, title: s.title, kind: s.kind })}>
         <span class="icon"><Icon name={icon(s.kind)} size={19} /></span>
         <span class="name">{s.title}</span>
       </button>
@@ -89,10 +103,19 @@
     text-transform: uppercase;
   }
 
+  /* En tête de page : l'en-tête du téléphone laisse déjà sa marge. */
+  .group:first-child {
+    margin-top: 0;
+  }
+
   .list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .single .list {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .library {
@@ -106,6 +129,16 @@
     background: var(--bg-elev);
     color: var(--text-dim);
     text-align: left;
+  }
+
+  /* Soulevée par un appui long (lib/reorder.ts) : un peu plus grande, cernée de la couleur du thème. */
+  .movable .library {
+    transition: scale 0.16s var(--ease);
+  }
+
+  .movable .library:global(.reorder-lifted) {
+    border-color: var(--accent);
+    scale: 1.05;
   }
 
   .icon {
@@ -143,6 +176,9 @@
     display: -webkit-box;
     flex: 1;
     min-width: 0;
+    /* Place des jambages (« g », « p ») sous la dernière ligne, sans agrandir la pilule. */
+    margin-bottom: -3px;
+    padding-bottom: 3px;
     overflow: hidden;
     color: var(--text);
     font-size: 13.5px;
