@@ -300,7 +300,7 @@ test("ordinateur : l'affichage au mois, et un clic sur un jour ouvre sa semaine"
   // Tout le mois tient dans la fenêtre.
   const bas = await page.locator(".monthgrid .cell").evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().bottom)));
   expect(bas).toBeLessThanOrEqual(page.viewportSize()!.height);
-  await expect(page.getByRole("button", { name: /^mercredi 4 novembre/ }).locator(".thumb")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^mercredi 4 novembre/ }).locator(".thumb").first()).toBeVisible();
   // Le filtre vaut aussi pour le mois.
   await page.getByRole("tab", { name: "Films" }).click();
   await expect(page.getByRole("button", { name: /^mercredi 4 novembre/ }).locator(".thumb")).toHaveCount(0);
@@ -594,4 +594,32 @@ test("le mois en affiches : le liseré vert d'une sortie disponible est entier, 
     expect(m.lisere).toBeGreaterThan(0);
     expect(m.place).toBeGreaterThanOrEqual(m.lisere - 0.1);
   }
+});
+
+test("le mois en affiches : elles sont toujours entières, et les sorties qui ne tiennent pas sont comptées", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "ordinateur et téléviseur");
+  await ouvrir(page, info, "calendrier");
+  await page.getByRole("button", { name: "Mois", exact: true }).click();
+  const mercredi = page.getByRole("button", { name: /^mercredi 4 novembre/ }); // trois sorties
+  const vues: number[] = [];
+  for (const [width, height] of appareil(info) === "pc" ? [[1920, 700], [1500, 950], [960, 1000], [720, 1200], [1920, 700]] : [[page.viewportSize()!.width, page.viewportSize()!.height]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(250);
+    const coupees = await page.locator(".posters .thumb").evaluateAll((els) =>
+      els.filter((el) => {
+        const [a, c] = [el.getBoundingClientRect(), el.closest(".thumbs")!.getBoundingClientRect()];
+        return a.width < 20 || Math.abs(a.height / a.width - 1.5) > 0.05 || a.right > c.right + 0.5 || a.bottom > c.bottom + 0.5;
+      }).length,
+    );
+    expect(coupees, `à ${width} px`).toBe(0);
+    const affiches = await mercredi.locator(".thumb").count();
+    expect(affiches).toBeGreaterThan(0);
+    if (affiches < 3) await expect(mercredi.locator(".more")).toHaveText(`+${3 - affiches}`);
+    else await expect(mercredi.locator(".more")).toHaveCount(0);
+    vues.push(affiches);
+  }
+  // Une grande fenêtre basse les montre toutes, une moyenne deux, une étroite une seule ; agrandie de nouveau, elles reviennent.
+  if (appareil(info) === "pc") expect(vues).toEqual([3, 2, 1, 1, 3]);
+  // Un jour d'une seule sortie n'a pas de compteur.
+  await expect(page.getByRole("button", { name: /^mardi 3 novembre/ }).locator(".more")).toHaveCount(0);
 });

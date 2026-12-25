@@ -32,6 +32,9 @@
    *  trop étroite pour elles. Téléphone : le mois en grille, la liste dessous. Le
    *  téléviseur peut aussi passer au mois, en grille d'affiches. */
   let mode = $state<CalendarMode>(device.phone ? "month" : "week");
+  /** Mois en affiches : l'espace entre deux affiches, et la place du liseré vert dessous (voir .thumbs). */
+  const POSTER_GAP = 6;
+  const READY_LINE = 3;
   const today = new Date();
   const todayKey = dayOf(today);
 
@@ -121,6 +124,23 @@
     }
     return out;
   });
+  /** Mois en affiches : combien tiennent en entier dans une case, et leur hauteur. Une seule se resserre s'il le faut ;
+   *  les autres sorties du jour sont comptées à côté de la date. */
+  let gridBox = $state<DOMRectReadOnly>();
+  let fit = $state(1);
+  let posterHeight = $state(0);
+  $effect(() => {
+    if (!gridBox || !cells.length) return;
+    // Toutes les cases ont la même taille : la première suffit.
+    const slot = root?.querySelector<HTMLElement>(".posters .thumbs");
+    if (!slot) return;
+    // Ces mesures sont arrondies, parfois vers le haut : un demi-pixel de moins, et rien n'est rogné.
+    const width = slot.clientWidth - 0.5;
+    const height = Math.min(slot.clientHeight - 0.5 - READY_LINE, width * 1.5);
+    posterHeight = Math.max(0, Math.floor(height));
+    fit = Math.max(1, Math.floor((width + POSTER_GAP) / ((posterHeight * 2) / 3 + POSTER_GAP)));
+  });
+
   let picked = $state<string | null>(null);
   /** Le jour choisi : aujourd'hui dans son mois, le premier du mois ailleurs. */
   const selected = $derived(picked ?? (shift === 0 ? todayKey : dayOf(range.anchor)));
@@ -383,16 +403,18 @@
       {#if !days.length}<p class="quiet">{t("calendar.nothingWeek")}</p>{/if}
     {:else if !device.phone}
       <!-- Ordinateur et téléviseur, mois : une case par jour avec ses affiches ; un clic (OK) ouvre la semaine de ce jour. -->
-      <div class="monthgrid posters" style:--weeks={cells.length / 7}>
+      <div class="monthgrid posters" style:--weeks={cells.length / 7} style:--poster="{posterHeight}px" bind:contentRect={gridBox}>
         {#each weekdays as w, i (i)}<span class="wd" aria-hidden="true">{w}</span>{/each}
         {#each cells as c (c.key)}
           <button class="cell" class:out={c.out} class:today={c.key === todayKey} class:past={c.key < todayKey} aria-label={c.label} data-nav-default={c.key === selected ? "" : undefined} onclick={() => openWeek(c.key)}>
-            <span class="n">{c.number}</span>
+            <span class="date">
+              <span class="n">{c.number}</span>
+              {#if c.entries.length > fit}<span class="more" title={t("calendar.more", { count: c.entries.length - fit })}>+{c.entries.length - fit}</span>{/if}
+            </span>
             <span class="thumbs">
-              {#each c.entries.slice(0, c.entries.length > 4 ? 3 : 4) as e (e.key)}
+              {#each c.entries.slice(0, fit) as e (e.key)}
                 <span class="thumb" class:ready={e.available}>{@render art(e, `${c.key}/${e.key}`)}</span>
               {/each}
-              {#if c.entries.length > 4}<span class="more" title={t("calendar.more", { count: c.entries.length - 3 })}>+{c.entries.length - 3}</span>{/if}
             </span>
           </button>
         {/each}
@@ -835,7 +857,7 @@
     white-space: normal;
   }
 
-  .past .thumb img {
+  .slot.past .thumb img {
     filter: saturate(0.75) brightness(0.8);
   }
 
@@ -1330,14 +1352,13 @@
     min-height: 0;
     /* La place du liseré vert : sans elle, la case le coupait et n'en laissait que les deux coins. */
     padding-bottom: 3px;
-    /* Une case étroite montre ce qui tient : la semaine du jour montre tout. */
     overflow: hidden;
   }
 
   .posters .thumb {
     position: relative;
     flex: none;
-    height: 100%;
+    height: var(--poster);
     aspect-ratio: 2 / 3;
     border-radius: 8px;
   }
@@ -1355,10 +1376,24 @@
     background: var(--bg-hover);
   }
 
-  .posters .more {
-    align-self: center;
-    color: var(--text-dim);
-    font-size: 15px;
+  .date {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    /* Même hauteur avec ou sans compteur : les affiches restent alignées. */
+    height: 24px;
+  }
+
+  /* Les sorties du jour qui ne tiennent pas dans la case. */
+  .more {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ffffff24;
+    color: var(--text);
+    font-size: 12px;
     font-weight: 700;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
   }
 </style>
