@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import ErrorCard from "../components/ErrorCard.svelte";
   import Icon from "../components/Icon.svelte";
   import { errorText } from "../lib/api";
@@ -28,7 +28,8 @@
   /** Seerr est réglé : une carte ouvre la fiche du titre (résumé, bande-annonce, « Regarder dans Maku »). */
   let { seerr }: { seerr: boolean } = $props();
 
-  /** Ordinateur et téléviseur : la semaine en sept colonnes. Téléphone : le mois en grille, la liste dessous. Le
+  /** Ordinateur et téléviseur : la semaine en sept colonnes, ou en programme (un jour par ligne) quand la fenêtre est
+   *  trop étroite pour elles. Téléphone : le mois en grille, la liste dessous. Le
    *  téléviseur peut aussi passer au mois, en grille d'affiches. */
   let mode = $state<CalendarMode>(device.phone ? "month" : "week");
   const today = new Date();
@@ -77,6 +78,15 @@
       return { key, name: weekday(d), number: d.getDate(), title: dayLabel(key, today), entries: byDate.get(key)?.entries ?? [] };
     }),
   );
+  /** Place de la page. Sous 1120 px, sept colonnes couperaient les étiquettes et poseraient les titres sur ceux des
+   *  affiches. Il faut 30 px de plus pour en revenir : la barre de défilement, qui va et vient avec la hauteur de la
+   *  page, ferait sinon hésiter entre les deux. */
+  let box = $state<DOMRectReadOnly>();
+  let narrow = $state(false);
+  $effect(() => {
+    const width = box?.width;
+    if (width && !device.tv) narrow = width < (untrack(() => narrow) ? 1150 : 1120);
+  });
   /** Téléviseur : le jour le plus chargé donne la hauteur des cartes, pour que toute la semaine reste à l'écran. */
   const tallest = $derived(Math.min(5, Math.max(2, ...columns.map((c) => c.entries.length))));
   /** La carte sélectionnée à l'arrivée : la première d'aujourd'hui ou d'après, sinon la première de la semaine. */
@@ -158,9 +168,11 @@
   async function settle() {
     const what = pending;
     pending = null;
-    if (!what || !device.tv) return;
+    if (!what) return;
     await tick();
     if (!root) return;
+    // Programme : le jour choisi dans le mois peut être plus bas que l'écran.
+    if (!device.tv) return void root.querySelector(`.plan [data-day="${what}"]`)?.scrollIntoView({ block: "nearest" });
     const q = (selector: string) => root!.querySelector<HTMLElement>(selector);
     const filled = [...root.querySelectorAll<HTMLElement>(".week .col")].filter((c) => c.querySelector(".card"));
     const target =
@@ -281,7 +293,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="page calendar" class:month={mode === "month"} bind:this={root} data-nav-grid={device.tv ? "" : undefined} onkeydown={keys} onfocusin={remember}>
+<div class="page calendar" class:month={mode === "month"} bind:this={root} bind:contentRect={box} data-nav-grid={device.tv ? "" : undefined} onkeydown={keys} onfocusin={remember}>
   {#if error}
     <ErrorCard message={error} onretry={reloadView} />
   {:else if absent}
@@ -304,7 +316,40 @@
         {@render choices()}
       </header>
     {/if}
-    {#if mode === "week"}
+    {#if mode === "week" && narrow}
+      <!-- Fenêtre étroite : un jour par ligne, ses sorties à côté avec leur texte en entier. -->
+      <div class="plan">
+        {#each columns as c (c.key)}
+          <section class="slot" class:bare={!c.entries.length} class:today={c.key === todayKey} class:past={c.key < todayKey} data-day={c.key} aria-labelledby="day-{c.key}">
+            <h2 id="day-{c.key}" title="{c.title.title} · {c.title.subtitle}"><span>{c.name}</span><b>{c.number}</b></h2>
+            {#if c.entries.length}
+              <div class="list">
+                {#each c.entries as e (e.key)}
+                  <svelte:element
+                    this={opens(e) ? "button" : "div"}
+                    class="card row"
+                    role={opens(e) ? undefined : "group"}
+                    aria-label={label(e)}
+                    title={e.episodeTitle ?? undefined}
+                    onclick={opens(e) ? () => open(e) : undefined}
+                  >
+                    <span class="thumb">{@render art(e, `${c.key}/${e.key}`)}</span>
+                    <span class="text">
+                      <span class="title">{e.title}</span>
+                      <span class="line">{line(e)}</span>
+                      {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{badge(e.badge)}</span>{/if}
+                    </span>
+                    {#if e.available}<span class="ok" title={t("calendar.available")}><Icon name="check" size={13} /></span>{/if}
+                  </svelte:element>
+                {/each}
+              </div>
+            {:else}
+              <p>{t("calendar.nothing")}</p>
+            {/if}
+          </section>
+        {/each}
+      </div>
+    {:else if mode === "week"}
       <!-- La semaine sur une ligne : une colonne par jour, ses sorties empilées. -->
       <div class="week" style:--rows={tallest}>
         {#each columns as c (c.key)}
@@ -697,6 +742,131 @@
     min-height: 60px;
     border: 1px dashed var(--border);
     border-radius: 16px;
+  }
+
+  /* La semaine en programme : la date à gauche, les sorties du jour à côté, autant par ligne que la place le permet. */
+  .plan {
+    display: grid;
+    gap: 8px;
+  }
+
+  .slot {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: 22px;
+    background: #ffffff08;
+  }
+
+  .slot.today {
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  .slot h2 {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    margin: 0;
+    padding-top: 6px;
+    font-size: inherit;
+  }
+
+  .slot h2 span {
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .slot h2 b {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .slot.today h2 span {
+    color: var(--accent);
+  }
+
+  .slot.today h2 b {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .slot.past h2 {
+    opacity: 0.6;
+  }
+
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+    gap: 8px;
+  }
+
+  .plan .row {
+    margin: 0;
+    padding: 8px 12px 8px 8px;
+    transition: background 0.15s;
+  }
+
+  .plan button.row:hover {
+    background: var(--bg-hover);
+  }
+
+  .plan .row::before {
+    display: none;
+  }
+
+  .plan .thumb {
+    border-radius: 11px;
+  }
+
+  .plan .row .title {
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .past .thumb img {
+    filter: saturate(0.75) brightness(0.8);
+  }
+
+  /* Un jour vide ne prend qu'une petite ligne. */
+  .slot.bare {
+    align-items: center;
+    padding-block: 2px;
+    background: none;
+  }
+
+  .slot.bare.today {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  .slot.bare h2 {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+  }
+
+  .slot.bare h2 b {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .slot p {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 13px;
   }
 
   /* Téléphone : le mois. */

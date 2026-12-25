@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { appareil, ouvrir, touche } from "./outils";
 
 const carte = (page: Page, titre: string) => page.locator(".card").filter({ has: page.locator(".title", { hasText: new RegExp(`^${titre}$`) }) });
+/** La semaine en colonnes demande une grande fenêtre : dans une plus petite, elle passe en programme. */
+const grandeFenetre = (page: Page) => page.setViewportSize({ width: 1600, height: 900 });
 /** Ordinateur : la colonne d'un jour de la semaine (0 = lundi). */
 const colonne = (page: Page, n: number) => page.locator(".week .col").nth(n);
 /** Téléphone : la case d'un jour du mois affiché. */
@@ -19,6 +21,7 @@ test("sans Maku Server qui le propose, le calendrier n'est pas dans le menu", as
 
 test("le menu ouvre le calendrier, sous Découvrir", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "ordinateur");
+  await grandeFenetre(page);
   await ouvrir(page, info, "vide&calendrier");
   const entree = page.getByRole("button", { name: "Calendrier" });
   await entree.click();
@@ -32,6 +35,7 @@ test("le menu ouvre le calendrier, sous Découvrir", async ({ page }, info) => {
 
 test("ordinateur : toute la semaine tient sur une ligne, une colonne par jour", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
+  await grandeFenetre(page);
   await ouvrir(page, info, "calendrier");
   await expect(page.locator(".stepper .when")).toHaveText("Cette semaine");
   await expect(page.locator(".week .col h2")).toHaveText(["lun2", "mar3", "mer4", "jeu5", "ven6", "sam7", "dim8"]);
@@ -53,6 +57,7 @@ test("ordinateur : toute la semaine tient sur une ligne, une colonne par jour", 
 
 test("ordinateur : semaine suivante, précédente, et retour à aujourd'hui", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
+  await grandeFenetre(page);
   await ouvrir(page, info, "calendrier");
   await expect(page.getByRole("button", { name: "Aujourd'hui" })).toHaveCount(0);
   await page.getByRole("button", { name: "Semaine suivante" }).click();
@@ -105,6 +110,7 @@ test("les semaines proches ont un nom, avec leurs dates au survol ; plus loin, l
 
 test("une saison entière le même jour ne fait qu'une carte, et chaque carte dit ce qu'elle a de particulier", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
+  if (grand(info)) await grandeFenetre(page);
   await ouvrir(page, info, "calendrier");
   const saison = carte(page, "Archipel");
   await expect(saison).toHaveCount(1);
@@ -156,6 +162,7 @@ test("une carte ouvre la fiche du titre", async ({ page }, info) => {
 
 test("ordinateur : rien de prévu, les colonnes restent et la page le dit", async ({ page }, info) => {
   test.skip(!grand(info), "ordinateur");
+  await grandeFenetre(page);
   await ouvrir(page, info, "calendrier&calendriervide");
   await expect(page.locator(".week .col")).toHaveCount(7);
   await expect(page.locator(".card")).toHaveCount(0);
@@ -255,7 +262,7 @@ test("ordinateur : la date, Semaine / Mois et le filtre sont dans la barre du ha
   // Dans l'ordre : la date et ses flèches au bord gauche du contenu, puis à droite Semaine / Mois et le filtre.
   const fleche = (await page.locator(".stepper .previous").boundingBox())!;
   const milieu = fleche.y + fleche.height / 2;
-  let avant = (await page.locator(".calendar .week").boundingBox())!.x - 1;
+  let avant = (await page.locator(".calendar :is(.week, .plan)").boundingBox())!.x - 1;
   expect(fleche.x - avant).toBeLessThan(6);
   for (const piece of ["#topbar-tools .stepper", "#topbar-slot .switch", "#topbar-slot [role=tablist]"]) {
     await expect(page.locator(piece)).toBeVisible();
@@ -305,7 +312,7 @@ test("ordinateur : l'affichage au mois, et un clic sur un jour ouvre sa semaine"
   await page.getByRole("button", { name: /^mercredi 11 novembre/ }).click();
   await expect(page.locator(".stepper .when")).toHaveText("Semaine prochaine");
   await expect(page.getByRole("button", { name: "Semaine", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(colonne(page, 2).locator(".line")).toHaveText("S1 · E9 · 21:00");
+  await expect(page.locator('[data-day="2026-11-11"] .line')).toHaveText("S1 · E9 · 21:00");
 });
 
 test("téléphone : le filtre reste dans la page", async ({ page }, info) => {
@@ -498,4 +505,74 @@ test("changer de serveur : une réponse tardive du serveur quitté ne ramène pa
   });
   await page.waitForTimeout(3200);
   await expect(page.getByRole("button", { name: "Calendrier" })).toHaveCount(0);
+});
+
+test("fenêtre étroite : la semaine passe en programme, un jour par ligne, sans texte coupé", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await ouvrir(page, info, "calendrier");
+  const jours = page.locator(".plan .slot");
+  await expect(jours.locator("h2")).toHaveText(["lun2", "mar3", "mer4", "jeu5", "ven6", "sam7", "dim8"]);
+  await expect(page.locator(".week")).toHaveCount(0);
+  await expect(page.locator(".plan .slot.today h2")).toHaveText("dim8");
+  await expect(jours.nth(2).locator(".title")).toHaveText(["Archipel", "Les Funambules", "Horizon 9"]);
+  await expect(jours.nth(2).locator(".tag")).toHaveText(["Nouvelle saison", "Final de saison"]);
+  await expect(jours.nth(2).locator(".row").first().locator(".line")).toHaveText("S2 · 10 épisodes · 09:00");
+  // Une demi-fenêtre, puis plus petit encore : rien n'est coupé, rien ne dépasse, même un titre très long.
+  await jours.nth(2).locator(".title").first().evaluate((el) => (el.textContent = "Les Nouvelles Aventures extraordinaires de l'Archipel oublié"));
+  for (const width of [1280, 960, 720]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.waitForTimeout(200);
+    const coupes = await page.locator(".plan :is(.title, .line, .tag)").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+    expect(coupes, `à ${width} px`).toEqual([]);
+    const droite = await page.locator(".plan .row").evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
+    expect(droite).toBeLessThanOrEqual(width);
+  }
+  // Agrandie, elle reprend ses colonnes ; réduite, le programme.
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await expect(page.locator(".week .col")).toHaveCount(7);
+  await expect(page.locator(".plan")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await expect(jours).toHaveCount(7);
+});
+
+test("fenêtre étroite : juste à la limite, l'affichage n'hésite pas entre programme et colonnes", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await ouvrir(page, info, "calendrier");
+  const place = () => page.locator(".calendar").evaluate((el) => { const s = getComputedStyle(el); return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); });
+  const pour = async (voulu: number) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width + Math.round(voulu - (await place())), height: 1000 });
+    await page.waitForTimeout(200);
+  };
+  await pour(1125);
+  await expect(page.locator(".week")).toBeVisible();
+  await pour(1110);
+  await expect(page.locator(".plan")).toBeVisible();
+  // Les quelques pixels d'une barre de défilement ne suffisent pas à revenir aux colonnes.
+  await pour(1125);
+  await expect(page.locator(".plan")).toBeVisible();
+  await pour(1160);
+  await expect(page.locator(".week")).toBeVisible();
+});
+
+test("fenêtre étroite : un jour vide tient sur une petite ligne, et le mois y ramène au jour choisi", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await page.setViewportSize({ width: 1000, height: 480 });
+  await ouvrir(page, info, "calendrier");
+  // Un jour du bas de la semaine, plus bas que l'écran.
+  await page.getByRole("button", { name: "Mois", exact: true }).click();
+  await page.locator(".posters .cell.today").click();
+  await expect(page.locator('.plan [data-day="2026-11-08"] .row').first()).toBeInViewport({ ratio: 0.9 });
+  await page.getByRole("tab", { name: "Films" }).click();
+  const vide = page.locator(".plan .slot.bare").first();
+  await expect(vide).toContainText("Rien de prévu");
+  expect((await vide.boundingBox())!.height).toBeLessThan(44);
+});
+
+test("fenêtre étroite : une ligne du programme ouvre la fiche du titre", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "ordinateur");
+  await ouvrir(page, info, "calendrier");
+  await page.locator(".plan button.row", { hasText: "Archipel" }).click();
+  await expect(page.locator(".calendar")).toHaveCount(0);
 });
