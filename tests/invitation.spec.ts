@@ -115,7 +115,7 @@ test("Emby : remettre à plus tard garde les adresses", async ({ page }, info) =
   const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
   await seerr.getByLabel("Identifiant").fill("moi");
   await seerr.locator("input[type=password]").fill("secret");
-  await seerr.getByRole("button", { name: "Se connecter avec Emby" }).click();
+  await seerr.getByRole("button", { name: "Connexion" }).click();
   await expect(page.locator("h2.group-title", { hasText: "Seerr" }).first()).toContainText("Connecté");
 });
 

@@ -88,12 +88,12 @@ test("téléphone : Kavita déconnecté, ses bibliothèques quittent la liste de
   await aller("services");
   await page.getByLabel("Adresse de Kavita").fill("http://kavita.lan:5000");
   await page.getByLabel("Clé d'API Kavita").fill("une-cle-de-test");
-  await page.getByRole("button", { name: "Connecter Kavita" }).click();
+  await page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Connexion", exact: true }).click();
   await expect(page.getByText("Kavita connecté")).toBeVisible();
   await aller("interface");
   await expect(mangas).toHaveCount(1);
   await aller("services");
-  // Au téléphone, une icône : un premier appui montre son texte, le second déconnecte.
+  // Une croix : un premier appui montre son texte, le second déconnecte.
   const quitter = page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Se déconnecter" });
   await quitter.click();
   await quitter.click();
@@ -405,7 +405,7 @@ test("Réglages › Services : connecter Kavita", async ({ page }, info) => {
     nav.go({ name: "settings", page: "services" });
   });
   await page.getByLabel("Adresse de Kavita").fill("http://kavita.lan:5000/home");
-  const connecter = page.getByRole("button", { name: "Connecter Kavita" });
+  const connecter = page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Connexion", exact: true });
   await expect(connecter).toBeDisabled();
   await page.getByLabel("Clé d'API Kavita").fill("une-cle-de-test");
   await connecter.click();

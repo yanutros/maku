@@ -70,6 +70,7 @@ test("sans Seerr, la recherche n'affiche pas d'erreur", async ({ page }, info) =
 test("première connexion d'un administrateur, Maku Server trouvé : Réglages, Interface", async ({ page }, info) => {
   await connexion(page, info, "&admin&relay");
   await expect(page.locator(".welcome")).toContainText("Ton serveur est prêt pour Maku");
+  await expect(page.locator(".welcome p.muted")).toHaveText("Maku Server est trouvé. Choisis tes couleurs et ton accueil.");
   await expect(page.getByRole("radiogroup", { name: "Couleur" })).toBeVisible();
   await page.locator(".welcome").getByRole("button", { name: "C'est bon" }).focus();
   await page.keyboard.press("Enter");

@@ -22,7 +22,7 @@ test("statistiques : une connexion à Tracearr faite dans les Réglages suffit, 
   await ouvrir(page, info, "reglages&tracearrlogin");
   await page.getByRole("tab", { name: "Services" }).click();
   const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
-  await tracearr.getByRole("button", { name: "Se connecter avec Plex" }).click();
+  await tracearr.getByRole("button", { name: "Connexion" }).click();
   // Les Réglages ouvrent Mes statistiques une fois la connexion validée : le tableau, pas une nouvelle demande.
   await expect(page.locator(".top")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("button", { name: "Se connecter avec Plex" })).toHaveCount(0);

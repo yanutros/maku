@@ -3,12 +3,12 @@
   import Icon from "./Icon.svelte";
 
   /** Champ de mot de passe, avec un bouton pour l'afficher en clair (et le masquer à nouveau). */
-  let { value = $bindable(""), autocomplete = "current-password" }: { value?: string; autocomplete?: AutoFill } = $props();
+  let { value = $bindable(""), autocomplete = "current-password", id }: { value?: string; autocomplete?: AutoFill; id?: string } = $props();
   let shown = $state(false);
 </script>
 
 <span class="password">
-  <input type={shown ? "text" : "password"} bind:value {autocomplete} spellcheck="false" autocapitalize="off" />
+  <input {id} type={shown ? "text" : "password"} bind:value {autocomplete} spellcheck="false" autocapitalize="off" />
   <button
     type="button"
     class="toggle"

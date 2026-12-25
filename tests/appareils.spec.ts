@@ -207,7 +207,7 @@ test("téléphone : les Réglages rangent et masquent les bibliothèques, sans l
   await expect(page.locator(".libs .lib").first()).toBeVisible();
   expect(await page.locator(".libs .lib").count()).toBeGreaterThan(1);
   // Pas de menu latéral sur téléphone : rien à replier.
-  await expect(page.getByText("Menu replié")).toHaveCount(0);
+  await expect(page.getByText("Menu toujours replié")).toHaveCount(0);
   // Masquer une bibliothèque la retire de l'onglet Bibliothèques.
   const nom = (await page.locator(".libs .lib .lib-name").first().textContent())!.trim();
   await page.locator(".libs .lib").first().getByRole("button").last().click();

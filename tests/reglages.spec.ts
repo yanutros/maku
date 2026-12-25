@@ -101,7 +101,7 @@ test("services : le relais Maku Server trouvé a son panneau, comme Seerr et Tra
   else await page.getByRole("tab", { name: "Services" }).click();
   const titre = page.locator("h2.group-title", { hasText: "Maku Server local détecté" });
   await expect(titre).toContainText("Connecté");
-  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Maku Server trouvé : Seerr et Tracearr passent par lui");
+  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Seerr et Tracearr passent par lui");
   // Son adresse n'est pas écrite : trop longue pour un téléphone, et inutile ici.
   await expect(page.locator(".settings")).not.toContainText("serveur.local");
 });
@@ -113,17 +113,17 @@ test("services : le plugin Maku de Jellyfin a son panneau, et Seerr s'y connecte
   else await page.getByRole("tab", { name: "Services" }).click();
   const titre = page.locator("h2.group-title", { hasText: "Plugin Maku détecté" });
   await expect(titre).toContainText("Connecté");
-  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Le plugin Maku de votre serveur Jellyfin");
+  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Seerr et Tracearr passent par lui");
   await expect(page.locator("h2.group-title", { hasText: "Maku Server local détecté" })).toHaveCount(0);
-  // Seerr par le plugin : ni identifiant ni mot de passe, un simple « Se connecter ».
+  // Seerr par le plugin : ni identifiant ni mot de passe, un simple « Connexion ».
   const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
-  await expect(seerr).toContainText("sans mot de passe à saisir");
+  await expect(seerr).toContainText("à ton nom, sans mot de passe");
   await expect(seerr.locator("input[type=password]")).toHaveCount(0);
-  await expect(seerr.getByRole("button", { name: "Se connecter", exact: true })).toBeVisible();
+  await expect(seerr.getByRole("button", { name: "Connexion", exact: true })).toBeVisible();
   // Tracearr d'un compte Jellyfin : Quick Connect, sans mot de passe.
   const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
   await expect(tracearr.locator("input[type=password]")).toHaveCount(0);
-  await expect(tracearr.getByRole("button", { name: "Se connecter avec Jellyfin" })).toBeVisible();
+  await expect(tracearr.getByRole("button", { name: "Connexion" })).toBeVisible();
 });
 
 test("services : un compte Emby se connecte à Tracearr avec son identifiant et son mot de passe", async ({ page }, info) => {
@@ -132,20 +132,20 @@ test("services : un compte Emby se connecte à Tracearr avec son identifiant et 
   if (appareil(info) === "telephone") await page.locator(".settings .menu button", { hasText: "Services" }).click();
   else await page.getByRole("tab", { name: "Services" }).click();
   const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
-  await expect(tracearr).toContainText("avec ton compte Emby (Tracearr 3.3 ou plus)");
+  await expect(tracearr).toContainText("Avec ton compte Emby, pour 30 jours");
   // Seerr aussi parle d'Emby.
   const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
-  await expect(seerr.getByRole("button", { name: "Se connecter avec Emby" })).toBeVisible();
+  await expect(seerr.getByRole("button", { name: "Connexion" })).toBeVisible();
   // Connecté : la notification ne parle pas de compte Plex.
   await seerr.getByLabel("Identifiant").fill("moi");
   await seerr.locator("input[type=password]").fill("secret");
-  await seerr.getByRole("button", { name: "Se connecter avec Emby" }).click();
+  await seerr.getByRole("button", { name: "Connexion" }).click();
   const notification = page.locator(".toast").filter({ hasText: "Connecté à Seerr" });
   await expect(notification).toBeVisible();
   await expect(notification).not.toContainText("Plex");
   await tracearr.getByLabel("Identifiant").fill("moi");
   await tracearr.locator("input[type=password]").fill("faux");
-  const bouton = tracearr.getByRole("button", { name: "Se connecter avec Emby" });
+  const bouton = tracearr.getByRole("button", { name: "Connexion" });
   await bouton.click();
   // Refusé : le message de Tracearr, titre compris.
   await expect(tracearr.locator(".error-card .title")).toHaveText("Tracearr");
@@ -316,7 +316,7 @@ test("téléviseur : sous le code de la configuration rapide, le mode d'emploi n
   await ouvrir(page, info, "reglages&android");
   // La rubrique suit la sélection de ses onglets.
   await page.getByRole("tab", { name: "Services" }).focus();
-  const consigne = page.getByText("Scanne ce code avec ton téléphone, connecté au même Wi-Fi", { exact: false });
+  const consigne = page.getByText("Scanne ce code avec ton téléphone (même Wi-Fi)", { exact: false });
   await expect(consigne).toHaveCount(1);
   const bouton = page.locator(".settings .card.list .line .btn").first();
   await bouton.focus();
@@ -362,12 +362,11 @@ test("interface : chaque serveur garde sa couleur", async ({ page }, info) => {
   await reglages("interface");
   await expect(page.getByRole("radio", { name: "Rouge" })).toBeChecked();
   if (type === "telephone") {
-    // L'explication sous le titre, d'un seul tenant, puis les pastilles ; les sept fonds tiennent sur une ligne.
+    // Le titre, puis les pastilles dessous ; les sept fonds tiennent sur une ligne.
     const ligne = page.locator(".settings .line").filter({ has: page.getByRole("radiogroup", { name: "Couleur" }) });
-    const phrase = (await ligne.locator(".muted").boundingBox())!;
+    const titre = (await ligne.locator("strong").boundingBox())!;
     const pastilles = (await ligne.locator(".themes").boundingBox())!;
-    expect(pastilles.y).toBeGreaterThanOrEqual(phrase.y + phrase.height);
-    expect(phrase.height).toBeLessThan(30);
+    expect(pastilles.y).toBeGreaterThanOrEqual(titre.y + titre.height);
     const fonds = page.getByRole("radiogroup", { name: "Fond" });
     const debut = (await fonds.getByRole("radio").first().boundingBox())!;
     const fin = (await fonds.getByRole("radio").last().boundingBox())!;
@@ -398,7 +397,7 @@ test("interface : le mode unifié prend la couleur du serveur principal, sauf s'
   await page.goto("/?demo=reglages-interface&unifie");
   const teinte = page.locator("html");
   await expect(teinte).toHaveAttribute("data-theme", "vert");
-  await expect(page.getByText("Pour le mode unifié")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Vert" })).toBeChecked();
   await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: "Violet" }).click();
   await page.reload();
   await expect(page.getByRole("radio", { name: "Violet" })).toBeChecked();
@@ -457,4 +456,55 @@ test("choix du serveur Plex : juste après la mise à jour, la couleur déjà ch
   await page.locator(".server-btn.plex").click();
   await expect(page.locator(".profile").first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "rouge");
+});
+
+test("services : « Connexion » à droite de chaque champ, et une croix pour se déconnecter", async ({ page }, info) => {
+  const type = appareil(info);
+  test.skip(type === "safari", "même page que l'ordinateur");
+  await ouvrir(page, info, "reglages&kavita");
+  await page.locator(".settings :is(nav.menu button, [role=tab])").filter({ hasText: "Services" }).click();
+  const champs = ["Adresse de Seerr", "Adresse de Tracearr", ...(type === "tv" ? [] : ["Clé d'API Kavita"]), "Clé d'API TMDB"];
+  for (const nom of champs) {
+    const champ = page.getByLabel(nom);
+    const carte = page.locator(".settings section.card").filter({ has: champ });
+    const bouton = carte.getByRole("button", { name: nom.includes("TMDB") ? "Enregistrer" : "Connexion", exact: true });
+    const [c, b] = [(await champ.boundingBox())!, (await bouton.boundingBox())!];
+    expect(b.x, nom).toBeGreaterThanOrEqual(c.x + c.width);
+    expect(Math.abs(b.y + b.height / 2 - c.y - c.height / 2), nom).toBeLessThan(3);
+    // Au téléphone, une icône ; ailleurs, le mot.
+    await expect(bouton).toHaveText(type === "telephone" ? "" : nom.includes("TMDB") ? "Enregistrer" : "Connexion");
+  }
+  // La croix, entre l'adresse et « Connexion » ; un premier appui montre ce qu'elle fait, le second déconnecte.
+  const tracearr = page.locator(".settings section.card").filter({ has: page.getByLabel("Adresse de Tracearr") });
+  const croix = tracearr.getByRole("button", { name: "Se déconnecter" });
+  const [c, b] = [(await croix.boundingBox())!, (await tracearr.getByRole("button", { name: "Connexion", exact: true }).boundingBox())!];
+  expect(c.x + c.width).toBeLessThanOrEqual(b.x);
+  expect(Math.abs(c.width - c.height)).toBeLessThan(1);
+  await expect(croix).toHaveText("");
+  if (type === "tv") {
+    // Les flèches vont du champ à la croix, puis à « Connexion ».
+    await page.getByLabel("Adresse de Tracearr").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(croix).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(tracearr.getByRole("button", { name: "Connexion", exact: true })).toBeFocused();
+  }
+  await croix.click();
+  await expect(croix).toHaveText("Se déconnecter");
+  // Le champ lui laisse la place : rien ne se chevauche ni ne sort de la carte.
+  const [champ, texte, connexion, carte] = await Promise.all(
+    [page.getByLabel("Adresse de Tracearr"), croix, tracearr.getByRole("button", { name: "Connexion", exact: true }), tracearr].map(async (l) => (await l.boundingBox())!),
+  );
+  expect(champ.x + champ.width).toBeLessThanOrEqual(texte.x);
+  expect(texte.x + texte.width).toBeLessThanOrEqual(connexion.x);
+  expect(connexion.x + connexion.width).toBeLessThan(carte.x + carte.width - 10);
+});
+
+test("services : connexion à Tracearr en attente du navigateur, la consigne sous le champ", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "telephone", "même page ailleurs");
+  await ouvrir(page, info, "reglages&tracearrlogin");
+  await page.locator(".settings :is(nav.menu button, [role=tab])").filter({ hasText: "Services" }).click();
+  const tracearr = page.locator(".settings section.card").filter({ has: page.getByLabel("Adresse de Tracearr") });
+  await tracearr.getByRole("button", { name: "Connexion", exact: true }).click();
+  await expect(tracearr.getByRole("status")).toContainText("dans le navigateur");
 });

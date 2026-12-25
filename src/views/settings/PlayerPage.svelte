@@ -98,11 +98,7 @@
       <div class="line-text">
         <strong>{t("settings.player.passthrough")}</strong>
         <span class="muted small">{t("settings.player.passthroughHint")}</span>
-        <span class="muted small">
-          {audioOut?.formats.length
-            ? t("settings.player.passthroughDetected", { formats: audioOut.formats.join(", "), channels: audioOut.channels })
-            : t("settings.player.passthroughNone", { channels: audioOut?.channels ?? 2 })}
-        </span>
+        {#if !device.phone && audioOut?.formats.length}<span class="muted small">{t("settings.player.passthroughDetected", { formats: audioOut.formats.join(", ") })}</span>{/if}
       </div>
       <div class="seg" role="radiogroup" aria-label={t("settings.player.passthrough")}>
         {#each [{ id: "auto", label: t("settings.player.passthroughAuto") }, { id: "off", label: t("settings.player.passthroughOff") }] as m (m.id)}
@@ -138,19 +134,17 @@
   <div class="line" data-pref="audio">
     <div class="line-text">
       <strong>{t("settings.player.audioLanguage")}</strong>
-      <span class="muted small">{t("settings.player.audioLanguageHint")}</span>
     </div>
     <div class="pick"><TrackSelect bind:value={audioLang} options={audioOptions} label={t("settings.player.audioLanguage")} onchange={(v) => setAudioLanguage(String(v))} /></div>
   </div>
   <div class="line" data-pref="subtitles">
     <div class="line-text">
       <strong>{t("settings.player.subtitles")}</strong>
-      <span class="muted small">{t("settings.player.subtitlesHint")}</span>
     </div>
     <div class="pick"><TrackSelect bind:value={subtitles} options={subtitleOptions} label={t("settings.player.subtitles")} onchange={(v) => setSubtitlePreference(String(v))} /></div>
   </div>
   <!-- Épisode suivant au générique, après un compte à rebours (PlayerOverlay.svelte). -->
-  <div class="line">
+  <div class="line" data-pref="next">
     <div class="line-text">
       <strong>{t("settings.player.autoNext")}</strong>
       <span class="muted small">{t("settings.player.autoNextHint")}</span>

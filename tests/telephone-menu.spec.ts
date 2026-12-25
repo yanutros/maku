@@ -348,7 +348,7 @@ test("Réglages : le serveur, son changement et la déconnexion sur une ligne ; 
   await ligne(bouton("Rechercher les mises à jour"), bouton("Notes de version"));
   await page.locator(".settings .menu button", { hasText: "Services" }).click();
   await ligne(page.getByPlaceholder("MAKU-INVITE:…"), bouton("Appliquer"));
-  for (const [champ, nom] of [["Adresse de Seerr", "Se connecter avec Plex"], ["Clé d'API TMDB", "Enregistrer"]]) {
+  for (const [champ, nom] of [["Adresse de Seerr", "Connexion"], ["Clé d'API TMDB", "Enregistrer"]]) {
     const carte = page.locator(".settings .tile", { has: page.getByRole("button", { name: nom, exact: true }) }).filter({ has: page.getByLabel(champ) }).first();
     await ligne(carte.getByLabel(champ), carte.getByRole("button", { name: nom, exact: true }));
   }

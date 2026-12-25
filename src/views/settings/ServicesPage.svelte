@@ -480,7 +480,7 @@
           ? t("settings.services.seerrIntroJellyfin")
           : t("settings.services.seerrIntro")}
   </p>
-  <!-- `field-row` : au téléphone, le bouton rond est à droite du dernier champ. -->
+  <!-- `field-row` : les boutons sont à droite du dernier champ. -->
   {#snippet seerrAddress()}<label>{t("settings.services.seerrAddress")} <input bind:value={seerrUrl} placeholder="https://seerr.mondomaine.fr" /></label>{/snippet}
   {#if seerrAccount}
     {@render seerrAddress()}
@@ -497,15 +497,7 @@
         icon="link"
         primary
         busy={seerrBusy}
-        label={seerrBusy
-          ? t("settings.services.connecting")
-          : viaPlugin
-            ? t("settings.services.connectViaPlugin")
-            : emby
-              ? t("settings.services.connectWithEmby")
-              : session.serverKind === "jellyfin"
-                ? t("settings.services.connectWithJellyfin")
-                : t("settings.services.connectWithPlex")}
+        label={seerrBusy ? t("settings.services.connecting") : t("settings.services.connect")}
         onclick={saveSeerr}
       />
     </div>
@@ -532,24 +524,13 @@
       {@render tracearrAddress()}
     {/if}
     <div class="row">
-      <ActionButton
-        icon="link"
-        primary
-        busy={tracearrBusy}
-        label={tracearrBusy
-          ? session.serverKind === "jellyfin" ? t("settings.services.connecting") : t("settings.services.waitingBrowser")
-          : emby
-            ? t("settings.services.connectWithEmby")
-            : session.serverKind === "jellyfin"
-              ? t("settings.services.connectWithJellyfin")
-              : t("settings.services.connectWithPlex")}
-        onclick={connectTracearr}
-      />
       {#if session.tracearrConnected}
-        <ActionButton icon="unlink" label={t("settings.services.logout")} confirm onclick={disconnectTracearr} />
+        <ActionButton icon="x" round label={t("settings.services.logout")} confirm onclick={disconnectTracearr} />
       {/if}
+      <ActionButton icon="link" primary busy={tracearrBusy} label={tracearrBusy ? t("settings.services.connecting") : t("settings.services.connect")} onclick={connectTracearr} />
     </div>
   </div>
+  {#if tracearrBusy && session.serverKind !== "jellyfin"}<p class="muted small" role="status">{t("settings.services.waitingBrowser")}</p>{/if}
   {#if tracearrError}<ErrorCard message={tracearrError} />{/if}
 </section>
 </div>
@@ -558,23 +539,26 @@
 <div class="tile">
 <h2 class="group-title">Kavita {#if session.kavitaUrl}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
 <section class="card">
-  <p class="muted">{t("settings.kavita.intro")}</p>
+  <!-- Une seule description par panneau. -->
+  {#if !session.kavitaRelay}<p class="muted">{t("settings.kavita.intro")}</p>{/if}
   {#if session.kavitaRelay}
   <!-- Fourni par Maku Server : l'administrateur du serveur choisit les bibliothèques ; rien à saisir. -->
   <p class="relay-note">{t("settings.kavita.relay")}</p>
   {:else}
   <label>{t("settings.kavita.address")} <input bind:value={kavitaUrl} placeholder="http://kavita.lan:5000" /></label>
+  <div class="field-name">
+    <label for="kavita-key">{t("settings.kavita.key")}</label>
+    <span class="muted small">{t("settings.kavita.keyHint")}</span>
+  </div>
   <div class="field-row">
-    <label>{t("settings.kavita.key")} <PasswordInput bind:value={kavitaKey} /></label>
-    {#if !device.phone}<p class="muted small">{t("settings.kavita.keyHint")}</p>{/if}
+    <div class="grow"><PasswordInput id="kavita-key" bind:value={kavitaKey} /></div>
     <div class="row">
-      <ActionButton icon="link" primary busy={kavitaBusy} disabled={!kavitaUrl.trim() || !kavitaKey.trim()} label={kavitaBusy ? t("settings.services.connecting") : t("settings.kavita.connect")} onclick={() => connectKavita()} />
       {#if session.kavitaUrl}
-        <ActionButton icon="unlink" disabled={kavitaBusy} label={t("settings.services.logout")} confirm onclick={() => connectKavita(true)} />
+        <ActionButton icon="x" round disabled={kavitaBusy} label={t("settings.services.logout")} confirm onclick={() => connectKavita(true)} />
       {/if}
+      <ActionButton icon="link" primary busy={kavitaBusy} disabled={!kavitaUrl.trim() || !kavitaKey.trim()} label={kavitaBusy ? t("settings.services.connecting") : t("settings.services.connect")} onclick={() => connectKavita()} />
     </div>
   </div>
-  {#if device.phone}<p class="muted small">{t("settings.kavita.keyHint")}</p>{/if}
   {#if kavitaError}<ErrorCard message={kavitaError} />{/if}
   {/if}
   {#if session.kavitaUrl}
@@ -616,10 +600,10 @@
       <input bind:value={tmdbKey} placeholder={session.tmdb ? "••••••••••••" : ""} spellcheck="false" autocomplete="off" />
     </label>
     <div class="row">
-      <ActionButton icon="check" primary busy={tmdbBusy} disabled={!tmdbKey.trim()} label={tmdbBusy ? t("settings.services.connecting") : t("settings.tmdb.save")} onclick={() => saveTmdb()} />
       {#if session.tmdb}
-        <ActionButton icon="trash" disabled={tmdbBusy} label={t("settings.tmdb.remove")} confirm onclick={() => saveTmdb(true)} />
+        <ActionButton icon="x" round disabled={tmdbBusy} label={t("settings.tmdb.remove")} confirm onclick={() => saveTmdb(true)} />
       {/if}
+      <ActionButton icon="check" primary busy={tmdbBusy} disabled={!tmdbKey.trim()} label={tmdbBusy ? t("settings.services.connecting") : t("settings.tmdb.save")} onclick={() => saveTmdb()} />
     </div>
   </div>
   {#if tmdbError}<ErrorCard message={tmdbError} />{/if}
@@ -631,7 +615,7 @@
   <h2 class="group-title">{t("settings.invite.title")}</h2>
   <section class="card">
     <p class="muted">{t("settings.invite.intro")}</p>
-    <p class="muted small">{t("settings.invite.relayHint")}</p>
+    {#if !device.phone && !relayFound}<p class="muted small">{t("settings.invite.relayHint")}</p>{/if}
     <div class="invite-fields">
       <label>{t("settings.services.seerrAddress")} <input bind:value={inviteSeerr} placeholder="https://seerr.mondomaine.fr" /></label>
       <label>{t("settings.services.tracearrAddress")} <input bind:value={inviteTracearr} placeholder="https://tracearr.mondomaine.fr" /></label>

@@ -292,6 +292,12 @@
   background: #ffffff05;
 }
 
+/* Lecteur : l'épisode suivant à côté de mpv, deux cartes hautes ; le son et les sous-titres, sans explication, ensemble. */
+.settings.desk .card.list > [data-pref="audio"],
+.settings.desk .card.list > [data-pref="audio"] ~ :not([data-pref="next"]) {
+  order: 1;
+}
+
 .settings-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -396,9 +402,38 @@
   overflow-wrap: anywhere;
 }
 
-/* Le dernier champ d'une carte et ses boutons : l'un sous l'autre, sauf au téléphone (plus bas). */
+/* Le dernier champ d'une carte et ses boutons, sur une ligne. */
 .settings .field-row {
-  display: contents;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.settings .field-row > :is(label, .grow) {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.settings .field-row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings .field-row > .row {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+/* Le nom d'un champ, et où trouver sa valeur. */
+.settings .field-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-bottom: -8px;
+  color: var(--text-dim);
+  font-size: 13px;
 }
 
 .settings label:where(.card > *, .field-row > *, .invite-fields > *, .account > *) {
@@ -774,18 +809,10 @@ html.phone .settings .line:has(> .switch) .line-text {
 }
 
 /* Téléphone : les actions sont des icônes rondes (ActionButton.svelte), sur la ligne de ce qu'elles règlent. */
-html.phone .settings :is(.hero-actions, .field-row, .field-row > .row, .line-body.row, .row.icons, .grow-row) {
+html.phone .settings :is(.hero-actions, .line-body.row, .row.icons, .grow-row) {
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
-}
-
-html.phone .settings .field-row {
-  align-items: flex-end;
-}
-
-html.phone .settings .field-row > .row {
-  flex: none;
 }
 
 /* Un contenu large (champ, code, adresse) se replie dans sa carte, au lieu de l'élargir au-delà de l'écran. */
@@ -793,7 +820,7 @@ html.phone .settings :is(.panel, .tile, .card, .line-stack) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-html.phone .settings :is(.field-row > label, .row > .grow) {
+html.phone .settings .row > .grow {
   flex: 1;
   min-width: 0;
 }
@@ -823,7 +850,7 @@ html.phone .settings .line:has(> :is(.btn.round, .row.icons)) > .line-text {
   min-width: 0;
 }
 
-/* Une liste de choix : à droite du titre, l'explication dessous sur toute la largeur. */
+/* Une liste de choix : à droite du titre. */
 html.phone .settings .line:has(> :is(.field-slot, .pick)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -832,11 +859,6 @@ html.phone .settings .line:has(> :is(.field-slot, .pick)) {
 
 html.phone .settings .line:has(> :is(.field-slot, .pick)) > .line-text {
   display: contents;
-}
-
-html.phone .settings .line:has(> :is(.field-slot, .pick)) .line-text > .muted {
-  grid-row: 2;
-  grid-column: 1 / -1;
 }
 
 html.phone .settings .line > :is(.field-slot, .pick) {

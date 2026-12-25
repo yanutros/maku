@@ -46,7 +46,7 @@ test("réglages : au retour de Mes statistiques, la rubrique Services est toujou
   const services = appareil(info) === "telephone" ? page.locator("nav.menu button", { hasText: "Services" }) : page.getByRole("tab", { name: "Services" });
   await services.click();
   const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
-  await tracearr.getByRole("button", { name: "Se connecter avec Plex" }).click();
+  await tracearr.getByRole("button", { name: "Connexion" }).click();
   await expect(page.locator(".top")).toBeVisible({ timeout: 10_000 });
   // Mes statistiques est une rubrique du téléphone, sans flèche dans l'en-tête : le retour est celui de l'appareil.
   await page.goBack();

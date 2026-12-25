@@ -90,7 +90,6 @@
   <div class="line">
     <div class="line-text">
       <strong>{t("settings.interface.color")}</strong>
-      <span class="muted small">{session.unified ? t("settings.interface.colorUnifiedHint") : t("settings.interface.colorHint", { name: session.serverName ?? "" })}</span>
     </div>
     <div class="themes" role="radiogroup" aria-label={t("settings.interface.color")}>
       {#each THEMES as th (th)}
@@ -146,7 +145,6 @@
   <div class="line">
     <div class="line-text">
       <strong>{t("settings.interface.playerBar")}</strong>
-      <span class="muted small">{t("settings.interface.playerBarHint")}</span>
     </div>
     <div class="field-slot">
       <TrackSelect
@@ -191,7 +189,6 @@
     <label class="line">
       <div class="line-text">
         <strong>{t("settings.interface.collapsed")}</strong>
-        <span class="muted small">{t("settings.interface.collapsedHint")}</span>
       </div>
       <input type="checkbox" class="switch" bind:checked={sidebar.collapsed} onchange={saveSidebar} />
     </label>
@@ -199,9 +196,8 @@
       <div class="line">
         <div class="line-text">
           <strong>{t("settings.interface.resetMenu")}</strong>
-          <span class="muted small">{t("settings.interface.reorderHint")}</span>
         </div>
-        <button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button>
+        <button class="btn" aria-label={t("settings.interface.resetMenu")} onclick={resetSidebar}>{t("settings.interface.reset")}</button>
       </div>
     {/if}
   {/if}
@@ -216,7 +212,6 @@
       <span class="rating-logo"><RatingLogo source={site} /></span>
       <span class="line-text">
         <strong>{t(`settings.ratings.${site}`)}</strong>
-        {#if site === "allocinePress" || site === "allocineUsers"}<span class="muted small">{t("settings.ratings.allocineHint")}</span>{/if}
       </span>
       <input type="checkbox" class="switch" checked={ratingPrefs[site]} onchange={(e) => setRatingSite(site, e.currentTarget.checked)} />
     </label>
