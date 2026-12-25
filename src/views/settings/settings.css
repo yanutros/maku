@@ -67,46 +67,6 @@
   background: var(--danger);
 }
 
-.settings .invite-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.settings .invite {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.settings .invite-qr {
-  flex: none;
-  border-radius: 12px;
-}
-
-.settings .invite-qr:focus {
-  outline: 3px solid var(--accent);
-  outline-offset: 6px;
-}
-
-.settings .invite-side {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.settings .invite-code {
-  display: block;
-  padding: 10px 12px;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: #00000040;
-  color: var(--text-dim);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Pastilles de la couleur et du fond sur la même grille de cinq colonnes : les deux groupes ont la même largeur,
    passent sous leur titre au même moment quand la place manque, et leurs pastilles tombent les unes sous les autres. */
 .settings .themes {
@@ -231,6 +191,7 @@
   break-inside: avoid;
 }
 
+.settings.desk .panel > .invite-panel,
 .settings.desk .panel > .banner,
 .settings.desk .panel > .hero {
   column-span: all;
@@ -436,7 +397,7 @@
   font-size: 13px;
 }
 
-.settings label:where(.card > *, .field-row > *, .invite-fields > *, .account > *) {
+.settings label:where(.card > *, .field-row > *, .account > *) {
   display: grid;
   gap: 4px;
   color: var(--text-dim);
@@ -799,9 +760,6 @@ html.phone .settings .qr-open {
   align-items: flex-start;
 }
 
-html.phone .settings .invite-fields {
-  grid-template-columns: minmax(0, 1fr);
-}
 /* Téléphone : l'interrupteur reste à droite de son libellé, qui se replie s'il est long, au lieu de passer dessous
    (la largeur minimale du texte ne laissait pas de place à l'interrupteur à côté d'une pastille de site). */
 html.phone .settings .line:has(> .switch) .line-text {
@@ -907,26 +865,3 @@ html.phone .settings .group-title > .btn {
   margin: -10px 0 -10px auto;
 }
 
-/* Le QR code au milieu, puis le code et ses deux boutons sur une ligne. */
-html.phone .settings .invite {
-  flex-direction: column;
-  gap: 16px;
-}
-
-html.phone .settings .invite-side {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-html.phone .settings .invite-code {
-  flex: 1;
-  min-width: 0;
-  border-radius: 999px;
-}
-
-html.phone .settings .invite-side .row {
-  flex: none;
-  flex-wrap: nowrap;
-}

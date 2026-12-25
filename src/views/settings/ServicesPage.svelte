@@ -8,9 +8,10 @@
   import PasswordInput from "../../components/PasswordInput.svelte";
   import Icon from "../../components/Icon.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import InvitePanel from "./InvitePanel.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
-  import { applyInvite, decodeInvite, encodeInvite, readQrImage, signInInvite, type Invite, type InviteStatus } from "../../lib/invite";
+  import { applyInvite, decodeInvite, readQrImage, signInInvite, type Invite, type InviteStatus } from "../../lib/invite";
   import { api, errorText, tracearrLogin, type RelayFound, type Session } from "../../lib/api";
   import { go, nav, toast } from "../../lib/nav.svelte";
   import { device } from "../../lib/device";
@@ -166,25 +167,7 @@
   }
 
   // --- Invitations ---
-  // L'administrateur partage ses adresses Seerr et Tracearr ; les autres les appliquent en un geste.
-  // Adresses à partager : celles de l'administrateur par défaut, modifiables (il n'a pas besoin
-  // de s'être connecté lui-même pour inviter).
-  let inviteSeerr = $state("");
-  let inviteTracearr = $state("");
-  $effect.pre(() => {
-    inviteSeerr = session.seerrUrl ?? "";
-    inviteTracearr = session.tracearrUrl ?? "";
-  });
-  const isUrl = (v: string) => /^https?:\/\/[^\s]+$/.test(v.trim());
-  const inviteCode = $derived(
-    isUrl(inviteSeerr) || isUrl(inviteTracearr)
-      ? encodeInvite({
-          seerr: isUrl(inviteSeerr) ? inviteSeerr.trim().replace(/\/+$/, "") : undefined,
-          tracearr: isUrl(inviteTracearr) ? inviteTracearr.trim().replace(/\/+$/, "") : undefined,
-        })
-      : "",
-  );
-  let inviteQr = $state<HTMLElement>();
+  // L'administrateur partage ses adresses Seerr et Tracearr (InvitePanel.svelte) ; les autres les appliquent en un geste.
   let relayUrl = $state<string | null>(null);
   let relayError = $state<string | null>(null);
   let applying = $state<InviteStatus | null>(null);
@@ -281,39 +264,6 @@
     else inviteError = t("settings.invite.noQr");
   }
 
-  async function copyInviteCode() {
-    await navigator.clipboard.writeText(inviteCode);
-    toast(t("settings.invite.codeCopied"));
-  }
-
-  // Android : le presse-papiers de la page n'y garde pas d'image (« copiée », mais rien à coller) ; l'image passe
-  // par le partage d'Android, qui propose aussi de la copier.
-  const shareBridge = (window as { PlexrDevice?: { shareImage?(base64: string, name: string): void } }).PlexrDevice;
-  const canShareImage = !!shareBridge?.shareImage;
-
-  // Le QR code en image PNG, à coller dans un message (ou, sur Android, à partager).
-  async function copyInviteImage() {
-    const svg = inviteQr?.querySelector("svg");
-    if (!svg) return;
-    try {
-      const img = new Image();
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-      await img.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 600;
-      canvas.getContext("2d")!.drawImage(img, 0, 0, 600, 600);
-      if (canShareImage) {
-        shareBridge!.shareImage!(canvas.toDataURL("image/png").split(",")[1], "maku-invitation");
-        return;
-      }
-      const blob = await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error("image"))), "image/png"));
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      toast(t("settings.invite.imageCopied"));
-    } catch (e) {
-      toast(errorText(e), true);
-    }
-  }
-
   // Tablette et téléviseur : le téléphone envoie le code par le relais, tant que la page est ouverte.
   $effect(() => {
     if (!device.mobile || device.phone) return;
@@ -361,11 +311,11 @@
       relayFound = r.url;
       if (r.seerr && !seerrUrl) seerrUrl = r.url + "/seerr";
       if (r.tracearr && !tracearrUrl) tracearrUrl = r.url + "/tracearr";
-      if (!inviteSeerr && r.seerr) inviteSeerr = r.url + "/seerr";
-      if (!inviteTracearr && r.tracearr) inviteTracearr = r.url + "/tracearr";
     });
   });
 </script>
+
+{#if nav.admin}<InvitePanel {session} {relay} />{/if}
 
 <section class="card list">
   <div class="line">
@@ -609,33 +559,3 @@
   {#if tmdbError}<ErrorCard message={tmdbError} />{/if}
 </section>
 </div>
-
-{#if nav.admin}
-  <div class="tile">
-  <h2 class="group-title">{t("settings.invite.title")}</h2>
-  <section class="card">
-    <p class="muted">{t("settings.invite.intro")}</p>
-    {#if !device.phone && !relayFound}<p class="muted small">{t("settings.invite.relayHint")}</p>{/if}
-    <div class="invite-fields">
-      <label>{t("settings.services.seerrAddress")} <input bind:value={inviteSeerr} placeholder="https://seerr.mondomaine.fr" /></label>
-      <label>{t("settings.services.tracearrAddress")} <input bind:value={inviteTracearr} placeholder="https://tracearr.mondomaine.fr" /></label>
-    </div>
-    {#if inviteCode}
-      <div class="invite">
-        <!-- Téléviseur : un arrêt de la télécommande, pour descendre jusqu'au QR code. -->
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <div class="invite-qr" bind:this={inviteQr} tabindex={device.tv ? 0 : undefined}><QrCode text={inviteCode} size={170} /></div>
-        <div class="invite-side">
-          <code class="invite-code">{inviteCode}</code>
-          {#if !device.tv}
-            <div class="row">
-              <ActionButton icon="copy" iconed label={t("settings.invite.copyCode")} onclick={copyInviteCode} />
-              <ActionButton icon={canShareImage && device.phone ? "share" : "image"} iconed label={canShareImage ? t("settings.invite.shareImage") : t("settings.invite.copyImage")} onclick={copyInviteImage} />
-            </div>
-          {/if}
-        </div>
-      </div>
-    {/if}
-  </section>
-  </div>
-{/if}
