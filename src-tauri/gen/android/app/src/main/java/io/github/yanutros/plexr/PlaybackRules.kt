@@ -193,7 +193,7 @@ const val DEFAULT_VIDEO_BUFFER_MB = 144
  * pas l'une de celles-ci est ignorée, et rien d'autre n'est jamais écrit dans le script envoyé à la page.
  */
 object MediaActions {
-  private val SIMPLE = setOf("play", "pause", "next", "previous", "stop")
+  private val SIMPLE = setOf("play", "pause", "next", "previous", "stop", "shuffle")
   /** Position en millisecondes : des chiffres seulement, et pas plus qu'un `Long` n'en contient. */
   private val SEEK = Regex("""seek:\d{1,15}""")
 
@@ -608,6 +608,24 @@ const val AUTO_HOME_PLAYLISTS = 3
  */
 fun <T, K : Comparable<K>> homePlaylists(all: List<T>, count: Int, lastPlayed: (T) -> K): List<T> =
   all.sortedByDescending(lastPlayed).take(count)
+
+/**
+ * Bouton « aléatoire » de la voiture, avec la même règle que celui de la page (`toggleShuffle`) : seuls les morceaux à
+ * venir changent de place ; celui en cours et ceux déjà écoutés restent où ils sont. Chaque fonction rend le nouvel
+ * ordre de la file : `ordre[k]` est le rang actuel du morceau qui passe en `k`.
+ */
+object ShuffleOrder {
+  fun on(size: Int, current: Int, random: kotlin.random.Random = kotlin.random.Random): List<Int> {
+    val order = (0 until size).toList()
+    return order.take(current + 1) + order.drop(current + 1).shuffled(random)
+  }
+
+  /** `origin[k]` : rang d'origine du morceau maintenant en `k`. Les morceaux à venir reprennent cet ordre-là. */
+  fun off(origin: List<Int>, current: Int): List<Int> {
+    val order = origin.indices.toList()
+    return order.take(current + 1) + order.drop(current + 1).sortedBy { origin[it] }
+  }
+}
 
 /**
  * Dernière file de lecture de la voiture, gardée sur le téléphone : à la connexion suivante, le dernier morceau est

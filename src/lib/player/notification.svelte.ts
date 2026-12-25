@@ -6,7 +6,7 @@ import { current, player } from "./state.svelte";
 
 /**
  * Ce qui joue, pour les commandes extérieures : sur Android, la notification (pochette, titre,
- * précédent / lecture / suivant) qui garde aussi la musique en vie en arrière-plan ; sous Linux, le
+ * précédent / lecture / suivant, aléatoire) qui garde aussi la musique en vie en arrière-plan ; sous Linux, le
  * lecteur MPRIS du bureau. Les commandes reviennent par `mediaCommand`.
  */
 const android = (globalThis as { PlexrDevice?: { mediaUpdate?(json: string): void; mediaStop?(): void } }).PlexrDevice;
@@ -29,6 +29,7 @@ $effect.root(() => {
       playing: !player.paused,
       position: Math.round(untrack(() => player.position) * 1000),
       duration: Math.round(player.duration * 1000),
+      shuffled: player.shuffled,
     });
     if (android?.mediaUpdate) android.mediaUpdate(json);
     else invoke("media_update", { json }).catch(() => {});

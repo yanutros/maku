@@ -245,7 +245,7 @@ class AudioMemoryTest {
 class MediaActionsTest {
   @Test
   fun `les commandes de lecture passent`() {
-    for (action in listOf("play", "pause", "next", "previous", "stop", "seek:0", "seek:93500")) {
+    for (action in listOf("play", "pause", "next", "previous", "stop", "shuffle", "seek:0", "seek:93500")) {
       assertEquals(action, MediaActions.valid(action))
     }
     assertEquals("window.__plexrMedia && window.__plexrMedia('seek:93500')", MediaActions.script("seek:93500"))
@@ -269,6 +269,36 @@ class MediaActionsTest {
       assertNull(action, MediaActions.script(action))
     }
     assertNull(MediaActions.valid(null))
+  }
+}
+
+/** Bouton « aléatoire » de la voiture. */
+class ShuffleOrderTest {
+  private val random get() = kotlin.random.Random(7)
+
+  @Test
+  fun `seuls les morceaux à venir sont mélangés, sans en perdre`() {
+    val order = ShuffleOrder.on(20, 4, random)
+    assertEquals(listOf(0, 1, 2, 3, 4), order.take(5))
+    assertEquals((5 until 20).toList(), order.drop(5).sorted())
+    assertFalse((5 until 20).toList() == order.drop(5))
+  }
+
+  @Test
+  fun `coupé, l'ordre d'origine revient pour la suite`() {
+    // Mélangée au deuxième morceau, puis deux morceaux écoutés avant de couper.
+    val origin = ShuffleOrder.on(12, 1, random)
+    val back = ShuffleOrder.off(origin, 3).map { origin[it] }
+    assertEquals(origin.take(4), back.take(4))
+    assertEquals(back.drop(4).sorted(), back.drop(4))
+    assertEquals((0 until 12).toList(), back.sorted())
+  }
+
+  @Test
+  fun `sur le dernier morceau, ou seul, rien ne bouge`() {
+    assertEquals(listOf(0, 1, 2), ShuffleOrder.on(3, 2, random))
+    assertEquals(listOf(0), ShuffleOrder.on(1, 0, random))
+    assertEquals(listOf(0, 1, 2), ShuffleOrder.off(listOf(0, 2, 1), 2))
   }
 }
 

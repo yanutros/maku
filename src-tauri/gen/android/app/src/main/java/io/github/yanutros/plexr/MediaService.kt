@@ -51,6 +51,14 @@ class MediaService : MediaBrowserServiceCompat() {
     private const val CHANNEL = "playback"
     private const val NOTIFICATION_ID = 1
 
+    /**
+     * Icônes standard d'Android Auto pour l'aléatoire (media3 : MediaConstants.EXTRAS_KEY_COMMAND_BUTTON_ICON_COMPAT,
+     * CommandButton.ICON_SHUFFLE_ON et ICON_SHUFFLE_OFF), sans embarquer media3-session pour trois constantes.
+     */
+    private const val ICON_KEY = "androidx.media3.session.EXTRAS_KEY_COMMAND_BUTTON_ICON_COMPAT"
+    private const val ICON_SHUFFLE_ON = 57411
+    private const val ICON_SHUFFLE_OFF = 1040452
+
     /** Applications autorisées à parcourir la bibliothèque : Android Auto, l'Assistant, le système. */
     private val BROWSERS = AutoItems.ART_READERS + listOf("com.google.android.googlequicksearchbox", "com.google.android.carassistant")
 
@@ -71,7 +79,7 @@ class MediaService : MediaBrowserServiceCompat() {
     @Volatile
     private var pending: String? = null
 
-    /** État envoyé par la page (JSON : title, artist, album, art, playing, position, duration). */
+    /** État envoyé par la page (JSON : title, artist, album, art, playing, position, duration, shuffled). */
     fun update(context: Context, json: String) {
       val service = instance
       if (service == null) {
@@ -87,7 +95,7 @@ class MediaService : MediaBrowserServiceCompat() {
       instance?.let { it.handler.post { if (it.player == null) it.stopPlayback() } }
     }
 
-    /** Commande vers la page : play, pause, next, previous, stop, seek:<ms>. */
+    /** Commande vers la page : play, pause, next, previous, stop, shuffle, seek:<ms>. */
     fun dispatch(action: String) {
       val script = MediaActions.script(action) ?: return
       webView?.post { webView?.evaluateJavascript(script, null) }
@@ -110,6 +118,9 @@ class MediaService : MediaBrowserServiceCompat() {
   private var player: ExoPlayer? = null
   private var queue: List<MusicTrack> = emptyList()
   private var queueArt: List<String> = emptyList()
+  /** Rang d'origine de chaque morceau de la file, pour retrouver l'ordre en coupant l'aléatoire. */
+  private var queueOrigin: List<Int> = emptyList()
+  private var shuffled = false
   private var lastTimeline = 0L
   private var activeItem = MediaSessionCompat.QueueItem.UNKNOWN_ID.toLong()
 
@@ -127,6 +138,10 @@ class MediaService : MediaBrowserServiceCompat() {
         override fun onSkipToPrevious() = command("previous")
         override fun onStop() = command("stop")
         override fun onSeekTo(pos: Long) = command("seek:$pos")
+        // Bouton de la voiture (et des commandes d'Android) : l'aléatoire, seule action ajoutée aux boutons ordinaires.
+        override fun onCustomAction(action: String?, extras: Bundle?) {
+          if (action == "shuffle") command(action)
+        }
         override fun onSkipToQueueItem(id: Long) {
           player?.seekTo(id.toInt(), 0)
         }
@@ -184,6 +199,7 @@ class MediaService : MediaBrowserServiceCompat() {
       action == "next" -> p.seekToNextMediaItem()
       action == "previous" -> if (p.currentPosition > 3000) p.seekTo(0) else p.seekToPreviousMediaItem()
       action == "stop" -> stopPlayback()
+      action == "shuffle" -> shuffleNative(p)
       action.startsWith("seek:") -> p.seekTo(action.removePrefix("seek:").toLong())
     }
   }
@@ -321,22 +337,49 @@ class MediaService : MediaBrowserServiceCompat() {
       }
     queue = tracks
     queueArt = arts
+    queueOrigin = tracks.indices.toList()
+    shuffled = false
     p.setMediaItems(urls.map { androidx.media3.common.MediaItem.fromUri(it) }, start, startMs)
     // La file est gardée pour la prochaine connexion de la voiture (son rang et sa position suivent dans nativeChanged).
     resume = null
-    val server = library.serverKey().orEmpty()
-    thread { runCatching { resumeFile.writeText(AutoResume.encode(server, tracks)) } }
+    keepQueue()
     p.prepare()
     p.play()
     // Lancée depuis la voiture, la lecture doit survivre à la fin de sa connexion au service.
     runCatching { ContextCompat.startForegroundService(this, Intent(this, MediaService::class.java)) }
-    session.setQueue(
-      tracks.mapIndexed { i, t ->
-        MediaSessionCompat.QueueItem(MediaDescriptionCompat.Builder().setMediaId("q$i").setTitle(t.title).setSubtitle(t.artist).build(), i.toLong())
-      },
-    )
+    showQueue()
     handler.removeCallbacks(tick)
     handler.post(tick)
+  }
+
+  /** Garde la file en cours pour la prochaine connexion de la voiture. */
+  private fun keepQueue() {
+    val server = library.serverKey().orEmpty()
+    val tracks = queue
+    thread { runCatching { resumeFile.writeText(AutoResume.encode(server, tracks)) } }
+  }
+
+  /** La file en cours, telle que la voiture l'affiche. */
+  private fun showQueue() = session.setQueue(
+    queue.mapIndexed { i, t ->
+      MediaSessionCompat.QueueItem(MediaDescriptionCompat.Builder().setMediaId("q$i").setTitle(t.title).setSubtitle(t.artist).build(), i.toLong())
+    },
+  )
+
+  /** Mélange les morceaux à venir, ou les remet dans l'ordre d'origine. Celui en cours continue sans coupure. */
+  private fun shuffleNative(p: ExoPlayer) {
+    val current = p.currentMediaItemIndex
+    val order = if (shuffled) ShuffleOrder.off(queueOrigin, current) else ShuffleOrder.on(queue.size, current)
+    shuffled = !shuffled
+    val next = order.drop(current + 1).map(p::getMediaItemAt)
+    queue = order.map { queue[it] }
+    queueArt = order.map { queueArt[it] }
+    queueOrigin = order.map { queueOrigin[it] }
+    if (next.isNotEmpty()) p.replaceMediaItems(current + 1, p.mediaItemCount, next)
+    showQueue()
+    keepQueue()
+    DiagLog.log("Android Auto : lecture aléatoire ${if (shuffled) "activée" else "coupée"}")
+    nativeChanged()
   }
 
   /** Position à jour toutes les 10 s, et progression envoyée au serveur. */
@@ -362,7 +405,8 @@ class MediaService : MediaBrowserServiceCompat() {
         .put("art", queueArt.getOrElse(p.currentMediaItemIndex) { "" })
         .put("playing", playing)
         .put("position", p.currentPosition)
-        .put("duration", if (p.duration > 0) p.duration else track.durationMs),
+        .put("duration", if (p.duration > 0) p.duration else track.durationMs)
+        .put("shuffled", shuffled),
     )
     val now = System.currentTimeMillis()
     if (now - lastTimeline > 9_000) {
@@ -381,6 +425,7 @@ class MediaService : MediaBrowserServiceCompat() {
     player = null
     p.release()
     queue = emptyList()
+    shuffled = false
     handler.removeCallbacks(tick)
     session.setQueue(null)
     activeItem = MediaSessionCompat.QueueItem.UNKNOWN_ID.toLong()
@@ -444,6 +489,11 @@ class MediaService : MediaBrowserServiceCompat() {
     publish()
   }
 
+  /** Bouton « aléatoire », dont l'icône dit s'il est en marche. */
+  private fun shuffleAction(on: Boolean) = PlaybackStateCompat.CustomAction.Builder(
+    "shuffle", getString(R.string.auto_shuffle), if (on) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle_off,
+  ).setExtras(Bundle().apply { putInt(ICON_KEY, if (on) ICON_SHUFFLE_ON else ICON_SHUFFLE_OFF) }).build()
+
   private fun publish() {
     if (!state.has("title")) return
     val playing = state.optBoolean("playing")
@@ -467,6 +517,8 @@ class MediaService : MediaBrowserServiceCompat() {
           state.optLong("position"),
           if (playing) 1f else 0f,
         )
+        // Morceau seulement proposé : il n'y a pas encore de file à mélanger.
+        .apply { if (!offered) addCustomAction(shuffleAction(state.optBoolean("shuffled"))) }
         .build(),
     )
 

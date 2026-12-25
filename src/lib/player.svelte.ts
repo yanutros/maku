@@ -1176,7 +1176,9 @@ export function mediaCommand(action: string) {
       if (player.prevKey) play(player.prevKey).catch((e) => toast(String(e), true));
     } else previous();
   } else if (action === "stop") stop();
-  else if (action.startsWith("seek:")) mpv("seek", Number(action.slice(5)) / 1000, "absolute");
+  else if (action === "shuffle") {
+    if (!player.video) toggleShuffle();
+  } else if (action.startsWith("seek:")) mpv("seek", Number(action.slice(5)) / 1000, "absolute");
 }
 
 listen<string>("media-command", (e) => mediaCommand(e.payload)).catch(() => {});
