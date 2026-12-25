@@ -123,7 +123,7 @@
       <PlayerPage {session} {onChange} />
     {:else if page === "interface"}
       {#if setup.welcome === "ready"}<WelcomeCard {session} />{/if}
-      <InterfacePage />
+      <InterfacePage {session} />
     {:else if page === "services"}
       <ServicesPage {session} {onChange} {relay} />
     {/if}

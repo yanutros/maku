@@ -27,9 +27,9 @@ async function start() {
     ]);
   await detectDevice();
   (await import("./lib/i18n")).initLanguage();
-  // Couleur et fond choisis, avant le premier affichage (sinon un éclair de jaune).
-  const { applyBackground, applyTheme, savedBackground, savedTheme } = await import("./lib/theme");
-  applyTheme(savedTheme());
+  // Dernière couleur et fond choisi, avant le premier affichage (sinon un éclair de jaune).
+  const { applyBackground, applyTheme, lastTheme, savedBackground } = await import("./lib/theme");
+  applyTheme(lastTheme());
   applyBackground(savedBackground());
   setupBackButton();
   // Sur téléviseur, les flèches de la télécommande déplacent le focus d'un élément à l'autre.

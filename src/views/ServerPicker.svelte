@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { api, errorText, type ServerSummary } from "../lib/api";
   import { t } from "../lib/i18n";
+  import { THEME_COLORS, themeOf } from "../lib/theme";
 
   /**
    * Choix du serveur, façon sélection de profil (Netflix, Apple TV) : la photo du compte Plex du
@@ -75,8 +76,10 @@
 
   <div class="profiles">
     {#each servers ?? [] as s (s.machineId)}
+      <!-- Le cercle du serveur visé est à la couleur choisie pour lui. -->
       <button
         class="profile"
+        style:--accent={THEME_COLORS[themeOf(`plex:${s.machineId}`)]}
         class:busy={connecting === s.machineId}
         disabled={connecting !== null && connecting !== s.machineId}
         onclick={() => select(s)}

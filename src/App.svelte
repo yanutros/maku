@@ -30,6 +30,7 @@
   import Stats from "./views/Stats.svelte";
   import Calendar from "./views/Calendar.svelte";
   import { calendarRange, loadCalendar } from "./lib/calendar";
+  import { showPlexTheme, showServerTheme } from "./lib/theme";
   import Downloads from "./views/Downloads.svelte";
   import { checkOfflineAllowed, loadOffline, offlineAvailable, showDownloads, syncOffline } from "./lib/offline.svelte";
   import { ambient } from "./lib/ambient.svelte";
@@ -196,6 +197,9 @@
       nav.calendar = false;
       if (!first) scopeChanged();
     }
+    // Chaque serveur a sa couleur ; en changer, ou changer de serveur principal en mode unifié, change la teinte.
+    if (serverId) showServerTheme(serverId, session.mainServerId);
+    else if (session.loggedIn) showPlexTheme();
     // Bibliothèques et droit d'administration : demandés tout de suite, en même temps que les profils du compte, au
     // lieu de l'un après l'autre (le menu attendait deux allers-retours de plus).
     const wanted = session.serverName

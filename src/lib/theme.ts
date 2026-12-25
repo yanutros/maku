@@ -1,4 +1,4 @@
-// Couleur de l'interface (et de l'icône de l'application), gardée sur cet appareil.
+// Couleur de l'interface (et de l'icône de l'application), gardée sur cet appareil pour chaque serveur.
 import { invoke } from "@tauri-apps/api/core";
 
 export const THEMES = ["jaune", "rouge", "vert", "violet"] as const;
@@ -12,30 +12,77 @@ export const THEME_COLORS: Record<Theme, string> = {
   violet: "#aa5cc3",
 };
 
+/** Couleur choisie avant que chaque serveur ait la sienne : celle des serveurs où rien n'a été choisi depuis. */
 const KEY = "plexr.theme";
+/** Couleur de chaque serveur, par identité (« unified » : le mode unifié). */
+const SERVERS_KEY = "maku.serverThemes";
+/** Dernière couleur affichée : celle du démarrage, avant de savoir quel serveur est en cours. */
+const LAST_KEY = "maku.lastTheme";
+/** Dernier serveur Plex utilisé : sa couleur est celle de l'écran « Choisis un serveur ». */
+const PLEX_KEY = "maku.lastPlexServer";
 
-export function savedTheme(): Theme {
+const known = (t: unknown): Theme | null => (THEMES.includes(t as Theme) ? (t as Theme) : null);
+
+function read(key: string): string | null {
   try {
-    const t = localStorage.getItem(KEY) as Theme | null;
-    return t && THEMES.includes(t) ? t : "jaune";
+    return localStorage.getItem(key);
   } catch {
-    return "jaune";
+    return null;
   }
+}
+
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Stockage indisponible : le choix ne vaut que pour cette session.
+  }
+}
+
+function serverThemes(): Record<string, unknown> {
+  try {
+    const saved: unknown = JSON.parse(read(SERVERS_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? (saved as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Couleur d'un serveur. En mode unifié (`main` : le serveur principal), celle du principal tant qu'aucune n'y est choisie. */
+export function themeOf(server: string, main: string | null = null): Theme {
+  const own = serverThemes();
+  return known(own[server]) ?? (main ? known(own[main]) : null) ?? known(read(KEY)) ?? "jaune";
+}
+
+/** Affiche la couleur du serveur en cours. */
+export function showServerTheme(server: string, main: string | null = null) {
+  if (main?.startsWith("plex:")) write(PLEX_KEY, main);
+  applyTheme(themeOf(server, main));
+}
+
+/** Compte Plex connecté, serveur pas encore choisi : la couleur du dernier serveur Plex, pas celle du serveur quitté. */
+export function showPlexTheme() {
+  const last = read(PLEX_KEY) ?? Object.keys(serverThemes()).find((id) => id.startsWith("plex:"));
+  applyTheme(themeOf(last ?? ""));
+}
+
+/** Couleur du démarrage : la dernière affichée. */
+export const lastTheme = (): Theme => known(read(LAST_KEY)) ?? known(read(KEY)) ?? "jaune";
+
+/** Choisit la couleur d'un serveur, et l'affiche. */
+export function chooseTheme(server: string, theme: Theme) {
+  write(SERVERS_KEY, JSON.stringify({ ...serverThemes(), [server]: theme }));
+  applyTheme(theme);
 }
 
 /**
  * Applique le thème à l'interface et à l'icône : fenêtre et barre des tâches sur ordinateur,
  * icône du lanceur sur Android (voir MainActivity.kt).
  */
-export function applyTheme(theme: Theme, save = false) {
+export function applyTheme(theme: Theme) {
+  if (document.documentElement.dataset.theme === theme) return;
   document.documentElement.dataset.theme = theme;
-  if (save) {
-    try {
-      localStorage.setItem(KEY, theme);
-    } catch {
-      // Stockage indisponible : le thème ne vaut que pour cette session.
-    }
-  }
+  write(LAST_KEY, theme);
   const android = (window as { PlexrDevice?: { setIconTheme(theme: string): void } }).PlexrDevice;
   if (android) android.setIconTheme(theme);
   else invoke("set_app_icon", { theme }).catch(() => {});

@@ -74,7 +74,7 @@ export function unifiedDemo(handle: Handle, films: Item[]): Handle {
       return [of("Maison", "plex", raw.ratingKey, "4k"), camille, of("Chalet", "emby", `${raw.ratingKey}@chalet`, "720", false)];
     }
     const out = handle(cmd, raw);
-    if (cmd === "get_session") return { ...(out as object), unified: true, serverId: "unified" };
+    if (cmd === "get_session") return { ...(out as object), unified: true, serverId: "unified", mainServerId: (out as { serverId: string }).serverId };
     if (cmd === "plex_metadata") {
       const d = out as ItemDetail;
       return { ...stamp(d, there), ratingKey: a.ratingKey, ...(there && d.video ? { video: "1080p (H264)" } : {}) };

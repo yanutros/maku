@@ -151,6 +151,8 @@
         "violet": "Morado"
       },
       "color": "Color",
+      "colorHint": "Para {{name}}: cada servidor conserva el suyo.",
+      "colorUnifiedHint": "Para el modo unificado. Si no eliges ninguno, el del servidor principal.",
       "libraries": "Bibliotecas del menú",
       "moveUp": "Subir {{title}}",
       "moveDown": "Bajar {{title}}",

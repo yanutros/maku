@@ -151,6 +151,8 @@
         "violet": "Paars"
       },
       "color": "Kleur",
+      "colorHint": "Voor {{name}}: elke server houdt zijn eigen kleur.",
+      "colorUnifiedHint": "Voor de gecombineerde modus. Zonder keuze die van de hoofdserver.",
       "libraries": "Bibliotheken in het menu",
       "moveUp": "{{title}} omhoog",
       "moveDown": "{{title}} omlaag",

@@ -151,6 +151,8 @@
         "violet": "Lila"
       },
       "color": "Farbe",
+      "colorHint": "Für {{name}}: Jeder Server behält seine eigene.",
+      "colorUnifiedHint": "Für den vereinten Modus. Ohne eigene Wahl die des Hauptservers.",
       "libraries": "Mediatheken im Menü",
       "moveUp": "{{title}} nach oben",
       "moveDown": "{{title}} nach unten",

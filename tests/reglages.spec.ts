@@ -326,3 +326,133 @@ test("téléviseur : sous le code de la configuration rapide, le mode d'emploi n
   // La consigne reste sur la ligne, au-dessus du code.
   await expect(page.locator(".settings .card.list .line").first()).toContainText("Scanne ce code avec ton téléphone");
 });
+
+test("interface : chaque serveur garde sa couleur", async ({ page }, info) => {
+  const type = appareil(info);
+  test.skip(type === "tv" || type === "safari", "même code partout");
+  await page.goto(`/?demo=vide&deconnecte&souvenir&premier${type === "telephone" ? "&device=phone" : ""}`);
+  const teinte = page.locator("html");
+  const entrer = async (serveur: string) => {
+    await page.locator(`.server-btn.${serveur}`).click();
+    await page.locator("main").waitFor();
+  };
+  const reglages = (rubrique: string) =>
+    page.evaluate(async (page) => (await import("/src/lib/nav.svelte.ts")).goTop({ name: "settings", page } as never), rubrique);
+  const choisir = async (couleur: string) => {
+    await reglages("interface");
+    await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: couleur }).click();
+  };
+  const quitter = async () => {
+    await reglages("account");
+    await page.getByRole("button", { name: "Changer de serveur" }).click();
+    if (type === "telephone") await page.getByRole("button", { name: /Changer de serveur|Confirmer/ }).click();
+  };
+
+  await entrer("plex");
+  await choisir("Rouge");
+  await expect(teinte).toHaveAttribute("data-theme", "rouge");
+  await quitter();
+  // Rien de choisi sur Emby : la couleur de Maku, pas celle de Plex.
+  await entrer("emby");
+  await expect(teinte).toHaveAttribute("data-theme", "jaune");
+  await choisir("Vert");
+  await quitter();
+  await entrer("plex");
+  await expect(teinte).toHaveAttribute("data-theme", "rouge");
+  await reglages("interface");
+  await expect(page.getByRole("radio", { name: "Rouge" })).toBeChecked();
+  if (type === "telephone") {
+    // L'explication sous le titre et ses pastilles, d'un seul tenant ; les cinq fonds restent dans la carte.
+    const ligne = page.locator(".settings .line").filter({ has: page.getByRole("radiogroup", { name: "Couleur" }) });
+    const phrase = (await ligne.locator(".muted").boundingBox())!;
+    const pastilles = (await ligne.locator(".themes").boundingBox())!;
+    expect(phrase.y).toBeGreaterThanOrEqual(pastilles.y + pastilles.height);
+    expect(phrase.height).toBeLessThan(30);
+    const fonds = page.getByRole("radiogroup", { name: "Fond" });
+    const fin = (await fonds.getByRole("radio").last().boundingBox())!;
+    const carte = (await ligne.boundingBox())!;
+    expect(fin.x + fin.width).toBeLessThanOrEqual(carte.x + carte.width + 0.5);
+  }
+  await quitter();
+  await entrer("emby");
+  await expect(teinte).toHaveAttribute("data-theme", "vert");
+  // Au démarrage, avant de savoir quel serveur est en cours : la dernière couleur affichée, sans éclair de jaune.
+  await page.reload();
+  await page.locator(".server-btn.emby").waitFor();
+  await expect(teinte).toHaveAttribute("data-theme", "vert");
+});
+
+test("interface : la couleur choisie avant la mise à jour reste celle des serveurs sans la leur", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "une fois suffit");
+  await page.addInitScript(() => localStorage.setItem("plexr.theme", "violet"));
+  await page.goto("/?demo=reglages-interface");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "violet");
+  await expect(page.getByRole("radio", { name: "Violet" })).toBeChecked();
+});
+
+test("interface : le mode unifié prend la couleur du serveur principal, sauf s'il a la sienne", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "une fois suffit");
+  await page.addInitScript(() => localStorage.getItem("maku.serverThemes") ?? localStorage.setItem("maku.serverThemes", JSON.stringify({ "plex:demo": "vert" })));
+  await page.goto("/?demo=reglages-interface&unifie");
+  const teinte = page.locator("html");
+  await expect(teinte).toHaveAttribute("data-theme", "vert");
+  await expect(page.getByText("Pour le mode unifié")).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: "Violet" }).click();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Violet" })).toBeChecked();
+  // Le serveur principal garde la sienne.
+  await page.goto("/?demo=reglages-interface");
+  await expect(teinte).toHaveAttribute("data-theme", "vert");
+});
+
+test("choix du serveur Plex : à la couleur de Plex, pas à celle du serveur quitté", async ({ page }, info) => {
+  const type = appareil(info);
+  test.skip(type === "tv" || type === "safari", "même code partout");
+  await page.goto(`/?demo=vide&deconnecte&souvenir&premier&serveurs${type === "telephone" ? "&device=phone" : ""}`);
+  const teinte = page.locator("html");
+  const reglages = (rubrique: string) =>
+    page.evaluate(async (page) => (await import("/src/lib/nav.svelte.ts")).goTop({ name: "settings", page } as never), rubrique);
+  const choisir = async (couleur: string) => {
+    await reglages("interface");
+    await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: couleur }).click();
+  };
+  const quitter = async () => {
+    await reglages("account");
+    await page.getByRole("button", { name: "Changer de serveur" }).click();
+    if (type === "telephone") await page.getByRole("button", { name: /Changer de serveur|Confirmer/ }).click();
+  };
+  const service = (nom: string) => page.locator(`.server-btn.${nom}`).click();
+  const serveur = (nom: string) => page.locator(".profile", { hasText: nom });
+
+  // Maison en rouge, puis Chalet en violet : le dernier serveur Plex utilisé.
+  for (const [nom, couleur] of [["Maison", "Rouge"], ["Chalet", "Violet"]]) {
+    await service("plex");
+    await serveur(nom).click();
+    await page.locator("main").waitFor();
+    await choisir(couleur);
+    await quitter();
+  }
+  await service("emby");
+  await page.locator("main").waitFor();
+  await choisir("Vert");
+  await quitter();
+  await service("plex");
+  await expect(serveur("Maison")).toBeVisible();
+  await expect(teinte).toHaveAttribute("data-theme", "violet");
+  // Chaque cercle est à la couleur de son serveur.
+  const accent = (nom: string) => serveur(nom).evaluate((el) => getComputedStyle(el).getPropertyValue("--accent"));
+  expect(await accent("Maison")).toBe("#e50914");
+  expect(await accent("Chalet")).toBe("#aa5cc3");
+});
+
+test("choix du serveur Plex : juste après la mise à jour, la couleur déjà choisie pour un serveur Plex", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "une fois suffit");
+  await page.addInitScript(() => {
+    localStorage.setItem("maku.serverThemes", JSON.stringify({ "emby:demo": "vert", "plex:maison": "rouge" }));
+    localStorage.setItem("maku.lastTheme", "vert");
+  });
+  await page.goto("/?demo=vide&deconnecte&souvenir&premier&serveurs");
+  await page.locator(".server-btn.plex").click();
+  await expect(page.locator(".profile").first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "rouge");
+});

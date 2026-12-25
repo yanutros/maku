@@ -151,6 +151,8 @@
         "violet": "Purple"
       },
       "color": "Colour",
+      "colorHint": "For {{name}}: each server keeps its own.",
+      "colorUnifiedHint": "For unified mode. Until you choose one, the main server's colour.",
       "libraries": "Menu libraries",
       "moveUp": "Move {{title}} up",
       "moveDown": "Move {{title}} down",

@@ -945,6 +945,11 @@ let invitedTracearr: string | null = null;
 const demoHas = (name: string) => new URLSearchParams(location.search).has(name);
 let demoEntered: "plex" | "jellyfin" | "emby" | null = null;
 const demoOut = () => demoHas("deconnecte") && !demoEntered;
+/** `&serveurs` : le compte Plex a deux serveurs, à choisir après la connexion. */
+let demoServer: string | null = null;
+const demoPicking = () => demoHas("serveurs") && demoEntered === "plex" && !demoServer;
+const demoIds = (): { serverId?: string | null; mainServerId?: string } =>
+  demoOut() || demoPicking() ? { serverId: null } : demoServer ? { serverId: demoServer, mainServerId: demoServer } : {};
 
 function demoSeerr() {
   const plugin = new URLSearchParams(location.search).has("plugin");
@@ -986,7 +991,7 @@ function handle(cmd: string, a: Args): unknown {
             }
           : {}),
         // Personne n'est connecté : pas de serveur non plus, comme en vrai.
-        serverName: demoOut() ? null : "Maison",
+        serverName: demoOut() || demoPicking() ? null : "Maison",
         serverRoute: "https · plex.direct, IP publique, port 32400",
         serverId: plugin ? "jellyfin:demo" : "plex:demo",
         serverKind: plugin ? "jellyfin" : "plex",
@@ -994,7 +999,7 @@ function handle(cmd: string, a: Args): unknown {
         ...(new URLSearchParams(location.search).has("jellyfin") ? { serverKind: "jellyfin", serverBrand: "Jellyfin", serverId: "jellyfin:demo" } : {}),
         ...(emby ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
         ...demoSeerr(),
-        ...(demoOut() ? { serverId: null } : {}),
+        ...demoIds(),
         mpvPath: null,
         ...(demoEntered === "jellyfin" ? { serverKind: "jellyfin", serverBrand: "Jellyfin", serverId: "jellyfin:demo" } : {}),
         ...(demoEntered === "emby" ? { serverKind: "jellyfin", serverBrand: "Emby", serverId: "emby:demo" } : {}),
@@ -1097,8 +1102,16 @@ function handle(cmd: string, a: Args): unknown {
     // `?demo=…&relay` : un relais Maku Server trouvé à côté du serveur (Réglages › Services).
     // « Changer de serveur », avec `&deconnecte&premier` : retour à l'écran de connexion.
     case "plex_forget_server":
-      demoEntered = null;
+      demoEntered = demoServer = null;
       return null;
+    case "plex_servers":
+      return [
+        { name: "Maison", machineId: "maison", owned: true, owner: null, ownerThumb: null },
+        { name: "Chalet", machineId: "chalet", owned: false, owner: "Camille", ownerThumb: null },
+      ];
+    case "plex_select_server":
+      demoServer = `plex:${a.machineId}`;
+      return "Maison";
     case "resume_plex":
       if (demoHas("premier")) demoEntered = "plex";
       return null;

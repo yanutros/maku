@@ -10,14 +10,15 @@
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
-  import { api, type Section } from "../../lib/api";
+  import { api, type Section, type Session } from "../../lib/api";
   import { nav, toast } from "../../lib/nav.svelte";
   import { knownBookSections } from "../../lib/books.svelte";
   import { ordered, saveSidebar, sidebar } from "../../lib/sidebar.svelte";
   import { device } from "../../lib/device";
-  import { applyBackground, applyTheme, BACKGROUND_COLORS, BACKGROUNDS, savedBackground, savedTheme, THEME_COLORS, THEMES, type Background, type Theme } from "../../lib/theme";
+  import { applyBackground, BACKGROUND_COLORS, BACKGROUNDS, chooseTheme, savedBackground, THEME_COLORS, themeOf, THEMES, type Background, type Theme } from "../../lib/theme";
   import { LANGUAGES, savedLanguage, setLanguage, t } from "../../lib/i18n";
 
+  let { session }: { session: Session } = $props();
 
   function resetSidebar() {
     sidebar.order = [];
@@ -53,7 +54,9 @@
     saveSidebar();
   }
 
-  let theme = $state<Theme>(savedTheme());
+  // La couleur du serveur en cours ; choisie ici, elle ne change rien chez les autres.
+  const server = $derived(session.serverId ?? "");
+  let theme = $derived<Theme>(themeOf(server, session.mainServerId));
   const THEME_LABELS: Record<Theme, string> = {
     jaune: t("settings.interface.themes.jaune"),
     rouge: t("settings.interface.themes.rouge"),
@@ -64,9 +67,9 @@
   // Langue choisie (« auto » : celle du système) ; en changer recharge l'interface.
   const language = savedLanguage();
 
-  function chooseTheme(th: Theme) {
+  function pickTheme(th: Theme) {
     theme = th;
-    applyTheme(th, true);
+    chooseTheme(server, th);
   }
 
   let background = $state<Background>(savedBackground());
@@ -82,7 +85,10 @@
 
 <section class="card list">
   <div class="line">
-    <div class="line-text"><strong>{t("settings.interface.color")}</strong></div>
+    <div class="line-text">
+      <strong>{t("settings.interface.color")}</strong>
+      <span class="muted small">{session.unified ? t("settings.interface.colorUnifiedHint") : t("settings.interface.colorHint", { name: session.serverName ?? "" })}</span>
+    </div>
     <div class="themes" role="radiogroup" aria-label={t("settings.interface.color")}>
       {#each THEMES as th (th)}
         <button
@@ -93,7 +99,7 @@
           aria-label={THEME_LABELS[th]}
           title={THEME_LABELS[th]}
           style:--swatch={THEME_COLORS[th]}
-          onclick={() => chooseTheme(th)}
+          onclick={() => pickTheme(th)}
         >
           <span class="swatch">{#if theme === th}<Icon name="check" size={18} />{/if}</span>
         </button>

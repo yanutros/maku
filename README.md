@@ -61,7 +61,7 @@ absent, et **Tracearr**, pour suivre ses statistiques. Tout se fait avec son com
 | 📺 **[TV, téléphone et voiture](https://yanutros.github.io/maku/appareils.html)** | une interface pour la télécommande, une autre pour le téléphone, la musique sur Android Auto, des mises à jour intégrées |
 | 🛠️ **[Pour l'administrateur](https://yanutros.github.io/maku/administration.html)** | lectures en cours, débit, utilisateurs, réglages du serveur, demandes Seerr à valider, corriger ou refuser, problèmes signalés par les utilisateurs, fiches à modifier, association à corriger, collections intelligentes, invitations en QR code ; avec Jellyfin et Emby, l'état du serveur, l'activité, les alertes, les tâches planifiées, un message aux spectateurs, l'actualisation des bibliothèques, le redémarrage et l'extinction |
 
-Maku parle français, anglais, espagnol, allemand et néerlandais, et prend la couleur de votre choix (jaune, rouge, vert ou violet) sur le fond de votre choix (nuit, graphite, ardoise, minuit ou marine).
+Maku parle français, anglais, espagnol, allemand et néerlandais, et prend la couleur de votre choix (jaune, rouge, vert ou violet), différente pour chaque serveur si vous le voulez, sur le fond de votre choix (nuit, graphite, ardoise, minuit ou marine).
 
 ## 📸 Aperçu
 
@@ -402,7 +402,7 @@ traduisez les valeurs sans toucher aux clés ni aux `{{variables}}`, puis décla
 | `src/lib/demo.ts` | mode démo (bibliothèque fictive) |
 | `src/components/TitleLogo.svelte`, `src/lib/logos.ts` | logos des titres : serveur, service en ligne de Plex, sinon le titre en texte |
 | `src/lib/i18n.ts`, `src/locales/`, `src-tauri/src/i18n.rs`, `src-tauri/locales/` | traductions (voir ci-dessus) |
-| `src/lib/theme.ts`, `src-tauri/icons/themes/` | couleurs de l'interface et icônes assorties, fonds au choix (`data-background`, nuances dans `src/app.css`) ; `docs/logo.html?theme=…` et `docs/tv-banner.html?theme=…` les produisent |
+| `src/lib/theme.ts`, `src-tauri/icons/themes/` | couleurs de l'interface (une par serveur) et icônes assorties, fonds au choix (`data-background`, nuances dans `src/app.css`) ; `docs/logo.html?theme=…` et `docs/tv-banner.html?theme=…` les produisent |
 | `src/lib/prefs.ts` | préférences de l'interface (`plexr.*`, `maku.*` du stockage du navigateur) recopiées dans `config.json` (`ui`) et remises au démarrage, avant le chargement des modules qui les lisent : elles survivent à un stockage vidé ou non écrit à temps |
 | `src/lib/imageRescue.ts` | images du serveur que la page n'arrive pas à charger (certificat refusé ou adresse introuvable pour la WebView d'un vieux téléviseur) : à la première image manquante, Maku essaie de la charger lui-même ; s'il y arrive, les images de ce serveur passent par lui (protocole `makuimg`), celles déjà affichées, les fonds posés en CSS et les réponses suivantes (`rescueImages`, appelée par `api.ts`), et ce choix est retenu ; le journal de diagnostic note le genre d'adresse du serveur et ce qui s'est passé (`tests/images-secours.spec.ts`) |
 | `src/lib/playlistEdit.ts`, `src/components/RemoveFromPlaylist.svelte` | retrait d'un titre d'une playlist (croix de la ligne, menu du titre), après confirmation, par son entrée dans la playlist, jamais par le titre, qui peut y être deux fois ; la page enlève la ligne sur place. Ordre des titres : `lib/reorder.ts` (poignée, ou titre maintenu) et « Déplacer » à la télécommande ; Plex reçoit l'entrée qui précède, Jellyfin et Emby la nouvelle place |

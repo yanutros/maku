@@ -29,6 +29,8 @@ export interface Session {
   serverRoute?: string | null;
   /** Identité du serveur en cours (type et identifiant) : ce que l'interface garde par bibliothèque y est rangé. */
   serverId?: string | null;
+  /** Identité du serveur principal : la même, sauf en mode unifié où `serverId` n'est celle d'aucun serveur. */
+  mainServerId?: string | null;
   /** Mode unifié : tous les serveurs vus comme un seul (Réglages › Compte). */
   unified?: boolean;
   seerrUrl: string | null;

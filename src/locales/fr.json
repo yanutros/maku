@@ -151,6 +151,8 @@
         "violet": "Violet"
       },
       "color": "Couleur",
+      "colorHint": "Pour {{name}} : chaque serveur garde la sienne.",
+      "colorUnifiedHint": "Pour le mode unifié. Sans choix de ta part, celle du serveur principal.",
       "libraries": "Bibliothèques du menu",
       "moveUp": "Monter {{title}}",
       "moveDown": "Descendre {{title}}",

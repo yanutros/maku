@@ -811,27 +811,27 @@ html.phone .settings .chip strong {
   white-space: nowrap;
 }
 
-html.phone .settings .line:has(> :is(.btn.round, .row.icons, .themes)) {
+html.phone .settings .line:has(> :is(.btn.round, .row.icons)) {
   flex-wrap: nowrap;
   gap: 12px;
 }
 
-html.phone .settings .line:has(> :is(.btn.round, .row.icons, .themes)) > .line-text {
+html.phone .settings .line:has(> :is(.btn.round, .row.icons)) > .line-text {
   min-width: 0;
 }
 
 /* Une liste de choix : à droite du titre, l'explication dessous sur toute la largeur. */
-html.phone .settings .line:has(> :is(.field-slot, .pick)) {
+html.phone .settings .line:has(> :is(.field-slot, .pick, .themes)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 12px;
 }
 
-html.phone .settings .line:has(> :is(.field-slot, .pick)) > .line-text {
+html.phone .settings .line:has(> :is(.field-slot, .pick, .themes)) > .line-text {
   display: contents;
 }
 
-html.phone .settings .line:has(> :is(.field-slot, .pick)) .line-text > .muted {
+html.phone .settings .line:has(> :is(.field-slot, .pick, .themes)) .line-text > .muted {
   grid-row: 2;
   grid-column: 1 / -1;
 }
@@ -857,7 +857,14 @@ html.phone .settings .grow-row {
   min-width: 0;
 }
 
+/* Les pastilles gardent leur taille ; le titre prend le reste. */
+html.phone .settings .line:has(> .themes) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 html.phone .settings .themes {
+  grid-row: 1;
+  grid-column: 2;
   grid-template-columns: repeat(5, 40px);
   gap: 4px;
 }

@@ -24,6 +24,8 @@ pub(crate) struct Session {
     /// Identité du serveur en cours (« plex:… », « jellyfin:… ») : l'interface y range ce qu'elle garde par
     /// bibliothèque, dont les numéros se répètent d'un serveur à l'autre.
     server_id: Option<String>,
+    /// Identité du serveur principal : la même, sauf en mode unifié (sa couleur y sert par défaut).
+    main_server_id: Option<String>,
     /// Mode unifié : tous les serveurs vus comme un seul.
     unified: bool,
     seerr_url: Option<String>,
@@ -145,6 +147,7 @@ pub fn get_session(state: State<'_, AppState>) -> Session {
             Some(s) if s.is_jellyfin() => "Jellyfin",
             _ => "Plex",
         },
+        main_server_id: c.services_key(),
         // Les bibliothèques communes ne sont celles d'aucun serveur.
         server_id: if c.unified.enabled { Some("unified".into()) } else { c.services_key() },
         unified: c.unified.enabled,
