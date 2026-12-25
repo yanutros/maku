@@ -111,7 +111,10 @@
    passent sous leur titre au même moment quand la place manque, et leurs pastilles tombent les unes sous les autres. */
 .settings .themes {
   display: grid;
-  grid-template-columns: repeat(5, 48px);
+  /* Sept par ligne : les couleurs et les fonds s'alignent. */
+  grid-template-columns: repeat(auto-fill, 48px);
+  width: 420px;
+  max-width: 100%;
   gap: 14px;
 }
 
@@ -821,17 +824,17 @@ html.phone .settings .line:has(> :is(.btn.round, .row.icons)) > .line-text {
 }
 
 /* Une liste de choix : à droite du titre, l'explication dessous sur toute la largeur. */
-html.phone .settings .line:has(> :is(.field-slot, .pick, .themes)) {
+html.phone .settings .line:has(> :is(.field-slot, .pick)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 12px;
 }
 
-html.phone .settings .line:has(> :is(.field-slot, .pick, .themes)) > .line-text {
+html.phone .settings .line:has(> :is(.field-slot, .pick)) > .line-text {
   display: contents;
 }
 
-html.phone .settings .line:has(> :is(.field-slot, .pick, .themes)) .line-text > .muted {
+html.phone .settings .line:has(> :is(.field-slot, .pick)) .line-text > .muted {
   grid-row: 2;
   grid-column: 1 / -1;
 }
@@ -857,16 +860,19 @@ html.phone .settings .grow-row {
   min-width: 0;
 }
 
-/* Les pastilles gardent leur taille ; le titre prend le reste. */
+/* Les pastilles, sous le titre, se partagent toute la largeur. */
 html.phone .settings .line:has(> .themes) {
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 10px;
 }
 
 html.phone .settings .themes {
-  grid-row: 1;
-  grid-column: 2;
-  grid-template-columns: repeat(5, 40px);
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 40px));
+  justify-content: space-between;
+  width: auto;
+  gap: 0;
 }
 
 html.phone .settings .swatch {

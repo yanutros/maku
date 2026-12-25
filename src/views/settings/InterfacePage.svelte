@@ -62,6 +62,9 @@
     rouge: t("settings.interface.themes.rouge"),
     vert: t("settings.interface.themes.vert"),
     violet: t("settings.interface.themes.violet"),
+    azur: t("settings.interface.themes.azur"),
+    corail: t("settings.interface.themes.corail"),
+    lagon: t("settings.interface.themes.lagon"),
   };
 
   // Langue choisie (« auto » : celle du système) ; en changer recharge l'interface.
@@ -106,7 +109,7 @@
       {/each}
     </div>
   </div>
-  <!-- Fond de l'interface : trois teintes sombres, la nuit de Maku par défaut. -->
+  <!-- Fond de l'interface : des teintes sombres, la nuit de Maku par défaut. -->
   <div class="line">
     <div class="line-text"><strong>{t("settings.interface.background")}</strong></div>
     <div class="themes" role="radiogroup" aria-label={t("settings.interface.background")}>

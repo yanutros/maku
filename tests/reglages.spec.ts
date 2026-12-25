@@ -362,14 +362,16 @@ test("interface : chaque serveur garde sa couleur", async ({ page }, info) => {
   await reglages("interface");
   await expect(page.getByRole("radio", { name: "Rouge" })).toBeChecked();
   if (type === "telephone") {
-    // L'explication sous le titre et ses pastilles, d'un seul tenant ; les cinq fonds restent dans la carte.
+    // L'explication sous le titre, d'un seul tenant, puis les pastilles ; les sept fonds tiennent sur une ligne.
     const ligne = page.locator(".settings .line").filter({ has: page.getByRole("radiogroup", { name: "Couleur" }) });
     const phrase = (await ligne.locator(".muted").boundingBox())!;
     const pastilles = (await ligne.locator(".themes").boundingBox())!;
-    expect(phrase.y).toBeGreaterThanOrEqual(pastilles.y + pastilles.height);
+    expect(pastilles.y).toBeGreaterThanOrEqual(phrase.y + phrase.height);
     expect(phrase.height).toBeLessThan(30);
     const fonds = page.getByRole("radiogroup", { name: "Fond" });
+    const debut = (await fonds.getByRole("radio").first().boundingBox())!;
     const fin = (await fonds.getByRole("radio").last().boundingBox())!;
+    expect(fin.y).toBe(debut.y);
     const carte = (await ligne.boundingBox())!;
     expect(fin.x + fin.width).toBeLessThanOrEqual(carte.x + carte.width + 0.5);
   }

@@ -148,7 +148,10 @@
         "jaune": "Geel",
         "rouge": "Rood",
         "vert": "Groen",
-        "violet": "Paars"
+        "violet": "Paars",
+        "azur": "Azuurblauw",
+        "corail": "Koraalroze",
+        "lagon": "Lagune"
       },
       "color": "Kleur",
       "colorHint": "Voor {{name}}: elke server houdt zijn eigen kleur.",
@@ -185,7 +188,9 @@
         "graphite": "Grafiet",
         "ardoise": "Leisteen",
         "minuit": "Middernacht",
-        "marine": "Marine"
+        "marine": "Marine",
+        "noir": "Zwart",
+        "moka": "Mokka"
       }
     },
     "tmdb": {

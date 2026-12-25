@@ -1,7 +1,8 @@
 // Couleur de l'interface (et de l'icône de l'application), gardée sur cet appareil pour chaque serveur.
 import { invoke } from "@tauri-apps/api/core";
 
-export const THEMES = ["jaune", "rouge", "vert", "violet"] as const;
+/** Dans l'ordre des pastilles : le jaune de Maku, puis l'arc-en-ciel. */
+export const THEMES = ["jaune", "rouge", "corail", "violet", "azur", "lagon", "vert"] as const;
 export type Theme = (typeof THEMES)[number];
 
 /** Teinte principale de chaque thème, pour les pastilles du choix (le reste est dans app.css). */
@@ -10,6 +11,9 @@ export const THEME_COLORS: Record<Theme, string> = {
   rouge: "#e50914",
   vert: "#1db954",
   violet: "#aa5cc3",
+  azur: "#3b9eff",
+  corail: "#ff6b95",
+  lagon: "#22c7c3",
 };
 
 /** Couleur choisie avant que chaque serveur ait la sienne : celle des serveurs où rien n'a été choisi depuis. */
@@ -88,9 +92,9 @@ export function applyTheme(theme: Theme) {
   else invoke("set_app_icon", { theme }).catch(() => {});
 }
 
-// Fond de l'interface, gardé sur cet appareil : la nuit de Maku (par défaut), un gris neutre, un gris bleuté, ou
-// deux bleus nuit.
-export const BACKGROUNDS = ["nuit", "graphite", "ardoise", "minuit", "marine"] as const;
+// Fond de l'interface, gardé sur cet appareil : la nuit de Maku (par défaut), un gris neutre, un gris bleuté,
+// deux bleus nuit, un noir pur (les pixels d'un écran OLED s'éteignent) ou un brun chaud.
+export const BACKGROUNDS = ["nuit", "graphite", "ardoise", "minuit", "marine", "noir", "moka"] as const;
 export type Background = (typeof BACKGROUNDS)[number];
 
 /** Teinte de chaque fond, pour les pastilles du choix (les nuances dérivées sont dans app.css). */
@@ -100,6 +104,8 @@ export const BACKGROUND_COLORS: Record<Background, string> = {
   ardoise: "#2f383e",
   minuit: "#111827",
   marine: "#161e2d",
+  noir: "#000000",
+  moka: "#1c1714",
 };
 
 const BACKGROUND_KEY = "plexr.background";

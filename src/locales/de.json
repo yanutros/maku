@@ -148,7 +148,10 @@
         "jaune": "Gelb",
         "rouge": "Rot",
         "vert": "Grün",
-        "violet": "Lila"
+        "violet": "Lila",
+        "azur": "Azurblau",
+        "corail": "Korallenrosa",
+        "lagon": "Lagune"
       },
       "color": "Farbe",
       "colorHint": "Für {{name}}: Jeder Server behält seine eigene.",
@@ -185,7 +188,9 @@
         "graphite": "Graphit",
         "ardoise": "Schiefer",
         "minuit": "Mitternacht",
-        "marine": "Marine"
+        "marine": "Marine",
+        "noir": "Schwarz",
+        "moka": "Mokka"
       }
     },
     "tmdb": {

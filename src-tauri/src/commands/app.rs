@@ -43,6 +43,9 @@ pub fn set_app_icon(app: AppHandle, theme: String) -> CmdResult<()> {
             "rouge" => include_bytes!("../../icons/themes/rouge.png"),
             "vert" => include_bytes!("../../icons/themes/vert.png"),
             "violet" => include_bytes!("../../icons/themes/violet.png"),
+            "azur" => include_bytes!("../../icons/themes/azur.png"),
+            "corail" => include_bytes!("../../icons/themes/corail.png"),
+            "lagon" => include_bytes!("../../icons/themes/lagon.png"),
             _ => include_bytes!("../../icons/themes/jaune.png"),
         };
         if let Some(window) = app.get_webview_window("main") {

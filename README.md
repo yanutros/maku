@@ -61,7 +61,7 @@ absent, et **Tracearr**, pour suivre ses statistiques. Tout se fait avec son com
 | 📺 **[TV, téléphone et voiture](https://yanutros.github.io/maku/appareils.html)** | une interface pour la télécommande, une autre pour le téléphone, la musique sur Android Auto, des mises à jour intégrées |
 | 🛠️ **[Pour l'administrateur](https://yanutros.github.io/maku/administration.html)** | lectures en cours, débit, utilisateurs, réglages du serveur, demandes Seerr à valider, corriger ou refuser, problèmes signalés par les utilisateurs, fiches à modifier, association à corriger, collections intelligentes, invitations en QR code ; avec Jellyfin et Emby, l'état du serveur, l'activité, les alertes, les tâches planifiées, un message aux spectateurs, l'actualisation des bibliothèques, le redémarrage et l'extinction |
 
-Maku parle français, anglais, espagnol, allemand et néerlandais, et prend la couleur de votre choix (jaune, rouge, vert ou violet), différente pour chaque serveur si vous le voulez, sur le fond de votre choix (nuit, graphite, ardoise, minuit ou marine).
+Maku parle français, anglais, espagnol, allemand et néerlandais, et prend la couleur de votre choix (jaune, rouge, vert, violet, bleu azur, lagon ou rose corail), différente pour chaque serveur si vous le voulez, sur le fond de votre choix (nuit, graphite, ardoise, minuit, marine, noir ou moka).
 
 ## 📸 Aperçu
 

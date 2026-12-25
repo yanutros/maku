@@ -5,8 +5,8 @@
   <head>
     <meta charset="utf-8" />
     <script>
-      // ?theme=rouge|vert|violet : le soleil prend la couleur du thème (or par défaut).
-      const THEMES = { rouge: "#e50914", vert: "#1db954", violet: "#aa5cc3" };
+      // ?theme=rouge|vert|violet|azur|corail|lagon : le soleil prend la couleur du thème (or par défaut).
+      const THEMES = { rouge: "#e50914", vert: "#1db954", violet: "#aa5cc3", azur: "#3b9eff", corail: "#ff6b95", lagon: "#22c7c3" };
       const t = THEMES[new URLSearchParams(location.search).get("theme")];
       if (t) document.documentElement.style.setProperty("--sun", t);
     </script>

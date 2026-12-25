@@ -18,7 +18,7 @@ test("contraste : le texte le plus pâle reste lisible sur chaque fond", async (
       return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100;
     };
     const releve: Record<string, { page: number; carte: number; menu: number; secondaire: number }> = {};
-    for (const fond of ["nuit", "graphite", "minuit", "marine", "ardoise"]) {
+    for (const fond of ["nuit", "graphite", "minuit", "marine", "ardoise", "noir", "moka"]) {
       if (fond === "nuit") delete document.documentElement.dataset.background;
       else document.documentElement.dataset.background = fond;
       releve[fond] = {
@@ -32,7 +32,7 @@ test("contraste : le texte le plus pâle reste lisible sur chaque fond", async (
     sonde.remove();
     return releve;
   });
-  expect(Object.keys(fonds)).toHaveLength(5);
+  expect(Object.keys(fonds)).toHaveLength(7);
   for (const [fond, r] of Object.entries(fonds)) {
     for (const surface of ["page", "carte", "menu"] as const) expect(r[surface], `${fond}, ${surface}`).toBeGreaterThanOrEqual(4.5);
     expect(r.secondaire, `${fond}, texte secondaire`).toBeGreaterThan(r.carte + 1);

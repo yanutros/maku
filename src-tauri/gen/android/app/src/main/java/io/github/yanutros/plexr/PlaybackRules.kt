@@ -269,7 +269,7 @@ object DeviceRules {
 }
 
 object IconRules {
-  val THEMES = listOf("jaune", "rouge", "vert", "violet")
+  val THEMES = listOf("jaune", "rouge", "vert", "violet", "azur", "corail", "lagon")
 
   /** Entrée du lanceur active à l'installation (AndroidManifest.xml). */
   const val DEFAULT = "jaune"
