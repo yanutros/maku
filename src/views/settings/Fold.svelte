@@ -124,6 +124,8 @@
   .state {
     display: grid;
     flex: none;
+    /* Serrée contre la flèche : la place va au nom. */
+    margin: 0 -8px 0 -6px;
     color: var(--ok);
   }
 
