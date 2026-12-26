@@ -192,8 +192,10 @@ const albums: Item[] = ALBUMS.map(([title, a], i) =>
     genres: ["Électro"],
   }),
 );
+/** Les titres donnés à l'interface, retrouvés par leur numéro : le menu du titre en cours demande le sien. */
+const givenTracks = new Map<string, Item>();
 function tracksOf(album: Item): Item[] {
-  return TRACK_NAMES.map((name, i) =>
+  const list = TRACK_NAMES.map((name, i) =>
     item({
       kind: "track",
       title: name,
@@ -208,6 +210,8 @@ function tracksOf(album: Item): Item[] {
       playable: true,
     }),
   );
+  for (const track of list) givenTracks.set(track.ratingKey, track);
+  return list;
 }
 /** Le reste de la discographie, seulement sur la page des artistes ; le deuxième n'a que des singles. */
 const releases: Item[] = ([
@@ -297,7 +301,7 @@ const LONG_MOVIES = [0, 1, 2].flatMap((n) => movies.map((m) => (n ? { ...m, rati
 const LONG_CAST = Array.from({ length: 30 }, (_, i) => `${CAST[i % CAST.length]} ${Math.floor(i / CAST.length) + 1}`);
 
 function detail(key: string): ItemDetail {
-  const base = findItem(key) ?? movies[0];
+  const base = findItem(key) ?? givenTracks.get(key) ?? movies[0];
   return {
     ...base,
     tagline: base.kind === "movie" ? MOVIE_DATA.find((m) => m[0] === base.title)?.[4] ?? null : null,

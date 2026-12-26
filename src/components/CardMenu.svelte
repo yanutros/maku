@@ -2,7 +2,7 @@
   import { api, errorText, isMusic } from "../lib/api";
   import { go, nav, reload, toast } from "../lib/nav.svelte";
   import { editable, manages, onPlex } from "../lib/unified";
-  import { addToQueue, play, playMusic } from "../lib/player.svelte";
+  import { addToQueue, play, player, playMusic } from "../lib/player.svelte";
   import { canDownload, downloadItem, downloadMusic, offline, removeDownload, type Quality } from "../lib/offline.svelte";
   import Icon from "./Icon.svelte";
   import Stars from "./Stars.svelte";
@@ -86,8 +86,11 @@
   }
 
   function open(ratingKey: string) {
+    const { playing } = menu;
     close();
-    go({ name: "item", ratingKey });
+    // L'écran de lecture couvre la page : il se replie.
+    if (playing) player.expanded = false;
+    go({ name: "item", ratingKey, playing });
   }
 
   // Plex : la note de l'utilisateur, pour ce qui se note (pas les collections ni les playlists).
@@ -140,6 +143,15 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && close()} onresize={close} />
 
+{#snippet pages()}
+  {#if item.albumKey}
+    <button role="menuitem" onclick={() => open(item.albumKey!)}><Icon name="music" size={16} /> {t("tvMenu.goToAlbum")}</button>
+  {/if}
+  {#if item.showKey}
+    <button role="menuitem" onclick={() => open(item.showKey!)}><Icon name="user" size={16} /> {t("cardMenu.goToArtist")}</button>
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={close} oncontextmenu={(e) => (e.preventDefault(), close())}></div>
 <div class="menu" bind:this={el} style:left="{pos.left}px" style:top="{pos.top}px" role="menu">
@@ -151,7 +163,13 @@
   {#if rateable}
     <div class="rating"><Stars {item} size={17} /></div>
   {/if}
-  {#if item.playable || music}
+  <!-- Titre en cours : d'abord ses pages et la radio ; le lancer ou l'ajouter à la file n'aurait pas de sens. -->
+  {#if menu?.playing}
+    {@render pages()}
+    {#if item.showKey}
+      <button role="menuitem" onclick={() => run(() => playMusic(item.showKey!, { radio: true }))}><Icon name="radio" size={16} /> {t("music.detail.radio")}</button>
+    {/if}
+  {:else if item.playable || music}
     <button role="menuitem" onclick={() => start()}><Icon name="play" size={16} filled /> {t("common.c1.play")}</button>
   {/if}
   {#if music && item.kind !== "track"}
@@ -177,8 +195,10 @@
     {/if}
   {/if}
   {#if music}
-    <button role="menuitem" onclick={() => queue(true)}><Icon name="playNext" size={16} /> {t("queue.playNext")}</button>
-    <button role="menuitem" onclick={() => queue(false)}><Icon name="queue" size={16} /> {t("queue.add")}</button>
+    {#if !menu?.playing}
+      <button role="menuitem" onclick={() => queue(true)}><Icon name="playNext" size={16} /> {t("queue.playNext")}</button>
+      <button role="menuitem" onclick={() => queue(false)}><Icon name="queue" size={16} /> {t("queue.add")}</button>
+    {/if}
     {#if item.kind !== "playlist"}
       <button role="menuitem" onclick={() => ((nav.playlistFor = item), close())}><Icon name="playlistAdd" size={16} /> {t("playlist.addTo")}</button>
     {/if}
@@ -199,12 +219,7 @@
     <button role="menuitem" onclick={() => (reportItem(item), close())}><Icon name="alert" size={16} /> {t("issues.report")}</button>
   {/if}
   {#if item.kind === "track"}
-    {#if item.albumKey}
-      <button role="menuitem" onclick={() => open(item.albumKey!)}><Icon name="music" size={16} /> {t("tvMenu.goToAlbum")}</button>
-    {/if}
-    {#if item.showKey}
-      <button role="menuitem" onclick={() => open(item.showKey!)}><Icon name="user" size={16} /> {t("cardMenu.goToArtist")}</button>
-    {/if}
+    {#if !menu?.playing}{@render pages()}{/if}
   {:else if !menu.here}
     <button role="menuitem" onclick={openDetails}>
       <Icon name="chevronRight" size={16} /> {t("cardMenu.openDetails")}

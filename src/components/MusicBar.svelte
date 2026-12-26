@@ -67,6 +67,8 @@
         previous();
         break;
       case "Escape":
+        // Un menu ou une fenêtre par-dessus l'écran de lecture se ferme seul.
+        if (document.querySelector('[role="menu"], [role="dialog"]')) return;
         if (showQueue) showQueue = false;
         else if (player.expanded) player.expanded = false;
         else return;

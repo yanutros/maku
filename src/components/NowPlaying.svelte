@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { formatClock } from "../lib/api";
+  import { api, errorText, formatClock } from "../lib/api";
+  import { nav, toast } from "../lib/nav.svelte";
   import { current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
   import { reorder } from "../lib/reorder";
   import { device } from "../lib/device";
@@ -19,6 +20,19 @@
   $effect(() => {
     if (lyricsPrefs.enabled) loadLyrics(track);
   });
+
+  // « ⋮ » : le menu du titre en cours. La file n'en connaît que l'essentiel : le reste se demande au serveur.
+  async function openMenu(e: MouseEvent) {
+    if (!track) return;
+    const { right, bottom } = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    try {
+      const item = await api.metadata(track.ratingKey);
+      // Replié entre-temps : le menu ne s'ouvre pas sur une autre page.
+      if (player.expanded) nav.menu = { item, x: right - 240, y: bottom + 8, playing: true };
+    } catch (err) {
+      toast(errorText(err), true);
+    }
+  }
 </script>
 
 <div class="now-playing">
@@ -26,6 +40,9 @@
 
   <button class="close" onclick={() => (player.expanded = false)} aria-label={t("nowPlaying.collapse")}>
     <Icon name="chevronDown" size={26} />
+  </button>
+  <button class="close track-menu" onclick={openMenu} disabled={!track} aria-haspopup="menu" aria-label={t("common.c1.moreActions")} title={t("common.c1.moreActions")}>
+    <Icon name="more" size={22} />
   </button>
 
   <div class="body">
@@ -153,6 +170,11 @@
 
   .close:hover {
     background: #fff2;
+  }
+
+  .track-menu {
+    right: 18px;
+    left: auto;
   }
 
   .body {
@@ -349,6 +371,11 @@
   :global(html.phone) .close {
     top: calc(var(--safe-top) + 8px);
     left: 12px;
+  }
+
+  :global(html.phone) .track-menu {
+    right: 12px;
+    left: auto;
   }
 
   :global(html.phone) .body {

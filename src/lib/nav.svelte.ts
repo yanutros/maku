@@ -95,7 +95,8 @@ export const nav = $state({
   /** Lecteur vidéo : ferme le menu ouvert (qualité, sous-titres, audio) ; Retour le ferme avant de quitter le film. */
   closePlayerMenu: null as (() => void) | null,
   /** Menu « ⋮ » ouvert sur une jaquette, à la position du clic. */
-  menu: null as { item: Item; x: number; y: number; here?: boolean } | null,
+  /** `playing` : celui du titre en cours, ouvert depuis l'écran de lecture. */
+  menu: null as { item: Item; x: number; y: number; here?: boolean; playing?: boolean } | null,
   /** Ordinateur : menu « ⋮ » d'une bibliothèque du menu latéral, et ses fenêtres (confirmation, « Modifier… »). */
   libraryMenu: null as { section: Section; x: number; y: number } | null,
   libraryConfirm: null as { section: Section; action: "metadata" | "emptyTrash" | "delete" } | null,
