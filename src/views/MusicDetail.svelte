@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { api, errorText, formatClock, formatDuration, type Item, type ItemDetail } from "../lib/api";
+  import { api, errorText, formatClock, formatDuration, type ArtistExtras, type Item, type ItemDetail } from "../lib/api";
   import { closeOnBack, go, nav, toast } from "../lib/nav.svelte";
   import { editable, onPlex } from "../lib/unified";
   import { current, player, playMusic } from "../lib/player.svelte";
   import PosterCard from "../components/PosterCard.svelte";
+  import Row from "../components/Row.svelte";
+  import TextPanel from "../components/TextPanel.svelte";
+  import TrackList from "../components/TrackList.svelte";
   import Icon from "../components/Icon.svelte";
   import { t } from "../lib/i18n";
   import { canDownload } from "../lib/offline.svelte";
@@ -24,6 +27,39 @@
 
   let albums = $state<Item[]>([]);
   let tracks = $state<Item[] | null>(null);
+
+  // Page d'un artiste : ses titres populaires, sa dernière sortie, puis ses albums, ses singles et ses proches.
+  const FEW = 5;
+  let extras = $state<ArtistExtras | null>(null);
+  let extrasDone = $state(false);
+  let allPopular = $state(false);
+  const popular = $derived(extras?.popular.slice(0, allPopular ? undefined : FEW) ?? []);
+  const discs = $derived({
+    album: albums.filter((a) => !a.release),
+    single: albums.filter((a) => a.release === "single"),
+    live: albums.filter((a) => a.release === "live"),
+    compilation: albums.filter((a) => a.release === "compilation"),
+  });
+  // La plus récente, sans les compilations ; inutile quand il n'y a qu'un disque.
+  const latest = $derived(albums.length > 1 ? albums.filter((a) => a.year && a.release !== "compilation").reduce<Item | null>((a, b) => (!a || b.year! > a.year! ? b : a), null) : null);
+
+  function playPopular(track: Item) {
+    playMusic(item.ratingKey, { keys: extras!.popular.map((p) => p.ratingKey), start: track.ratingKey }).catch((e) => toast(errorText(e), true));
+  }
+
+  // Présentation : une seule ligne ; coupée, « Plus » l'ouvre en entier dans une fenêtre.
+  let bio = $state<HTMLElement>();
+  let bioOpen = $state(false);
+  let bioLong = $state(false);
+  $effect(() => {
+    if (!bio || !item.summary) return;
+    const el = bio;
+    const measure = () => (bioLong = el.scrollWidth > el.clientWidth);
+    measure();
+    const check = new ResizeObserver(measure);
+    check.observe(el);
+    return () => check.disconnect();
+  });
 
   const isArtist = $derived(item.kind === "artist");
   // Téléviseur : le fond flouté de la pochette est posé derrière toute la fenêtre, menu compris (App.svelte) :
@@ -166,6 +202,8 @@
   onMount(() => {
     if (item.kind === "artist") {
       api.children(item.ratingKey).then((a) => (albums = a), (e) => toast(errorText(e), true));
+      // Un plus : sans réponse du serveur, la page garde ses albums.
+      api.artistExtras(item.ratingKey).then((e) => (extras = e), () => {}).finally(() => (extrasDone = true));
     } else if (mix) {
       // Les titres des trois playlists à la suite ; un titre présent dans deux d'entre elles n'y est qu'une fois.
       Promise.all(mix.playlists.map((p) => api.tracks(p.key).catch(() => [] as Item[]))).then((lists) => {
@@ -180,6 +218,8 @@
 
 <svelte:window onkeydowncapture={moveKey} onpointerdown={cancelMove} />
 
+<!-- Artiste : sa grande image, nette, en haut de la page ; sans elle, sa photo floutée, comme un album. -->
+{#if isArtist && item.backdrop && !device.tv}<div class="banner" style:background-image={`url("${item.backdrop}")`}></div>{/if}
 <div class="backdrop" style:background-image={item.poster ? `url("${item.poster}")` : undefined}></div>
 
 <div class="page detail">
@@ -210,7 +250,8 @@
       {/if}
       <div class="meta">
         {#if item.year}<span>{item.year}</span>{/if}
-        {#if isArtist && albums.length}<span>{t("music.detail.albumCount", { count: albums.length })}</span>{/if}
+        {#if isArtist && albums.length > discs.single.length}<span>{t("music.detail.albumCount", { count: albums.length - discs.single.length })}</span>{/if}
+        {#if discs.single.length}<span>{t("music.detail.singleCount", { count: discs.single.length })}</span>{/if}
         {#if tracks?.length}<span>{t("music.detail.trackCount", { count: tracks.length })}</span>{/if}
         {#if totalMs}<span>{formatDuration(totalMs)}</span>{/if}
         {#each item.genres.slice(0, 3) as g}<span class="genre">{g}</span>{/each}
@@ -254,16 +295,60 @@
           </button>
         {/if}
       </div>
-      {#if item.summary}<p class="summary">{item.summary}</p>{/if}
+      {#if item.summary}
+        <div class="about">
+          <p class="summary" bind:this={bio}>{item.summary}</p>
+          <!-- Pas sur téléviseur : personne n'y lit un long texte, et ce serait un arrêt de plus à la télécommande. -->
+          {#if bioLong && !device.tv}
+            <button class="fold" aria-haspopup="dialog" onclick={() => (bioOpen = true)}>{t("music.detail.more")} <Icon name="chevronRight" size={15} /></button>
+          {/if}
+        </div>
+      {/if}
     </div>
   </div>
 
   {#if isArtist}
-    {#if albums.length}
-      <h2 class="row-title">{t("music.detail.albums")}</h2>
-      <div class="grid">
-        {#each albums as album (album.ratingKey)}<PosterCard item={album} />{/each}
-      </div>
+    <div class="tops">
+      {#if popular.length}
+        <section class="popular">
+          <h2>{extras?.ranked ? t("music.detail.popular") : t("music.detail.titles")}</h2>
+          <TrackList tracks={popular} onplay={playPopular} numbered />
+          {#if extras!.popular.length > FEW}
+            <button class="btn fold-list" aria-expanded={allPopular} onclick={() => (allPopular = !allPopular)}>{allPopular ? t("music.detail.showLess") : t("music.detail.showMore")}</button>
+          {/if}
+        </section>
+      {:else if !extrasDone}
+        <div class="skeleton" style:height="360px"></div>
+      {/if}
+      {#if latest}
+        <section class="latest">
+          <h2>{t("music.detail.latest")}</h2>
+          <button class="latest-card" onclick={() => go({ name: "item", ratingKey: latest.ratingKey })}>
+            {#if latest.poster}<img src={latest.poster} alt="" />{/if}
+            <span class="latest-text">
+              <span class="latest-title">{latest.title}</span>
+              <span class="latest-note">{t(`music.detail.release.${latest.release ?? "album"}`)} · {latest.year}</span>
+            </span>
+          </button>
+        </section>
+      {/if}
+    </div>
+    {#each [["albums", discs.album], ["singles", discs.single], ["lives", discs.live], ["compilations", discs.compilation]] as [string, Item[]][] as [name, list] (name)}
+      {#if list.length}
+        <Row title={t(`music.detail.${name}`)} large>
+          {#each list as album (album.ratingKey)}<PosterCard item={album} note={String(album.year ?? "")} />{/each}
+        </Row>
+      {/if}
+    {/each}
+    {#if extras?.similar.length}
+      <Row title={t("music.detail.similar")} large>
+        {#each extras.similar as artist (artist.ratingKey)}<PosterCard item={artist} />{/each}
+      </Row>
+    {/if}
+    {#if extras?.nearby.length}
+      <Row title={t("music.detail.nearby")} large>
+        {#each extras.nearby as artist (artist.ratingKey)}<PosterCard item={artist} />{/each}
+      </Row>
     {/if}
   {:else if !tracks}
     <div class="skeleton" style:height="240px"></div>
@@ -337,6 +422,10 @@
 
 {#if moving}<div class="move-hint" role="status">{t("playlist.moveHint")}</div>{/if}
 
+{#if bioOpen && item.summary}
+  <TextPanel eyebrow={label[item.kind] ?? ""} title={item.title} image={item.poster} round={isArtist} text={item.summary} onclose={() => (bioOpen = false)} />
+{/if}
+
 <style>
   /* Jusqu'au bord de la fenêtre, derrière le menu translucide (comme « En cours de lecture »). */
   .backdrop {
@@ -355,6 +444,122 @@
     display: none;
   }
 
+  /* L'image de l'artiste, fondue dans la page vers le bas et sous le texte. */
+  .banner {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 0;
+    height: min(62vh, 560px);
+    background-position: center 25%;
+    background-size: cover;
+    opacity: 0.42;
+    mask-image: linear-gradient(#000 25%, transparent);
+    pointer-events: none;
+  }
+
+  /* Titres populaires, et la dernière sortie à côté quand la page est assez large. */
+  .detail {
+    container: music / inline-size;
+  }
+
+  .tops {
+    display: grid;
+    gap: 28px 40px;
+  }
+
+  .tops h2 {
+    margin: 0 0 12px;
+    font-size: 19px;
+    font-weight: 600;
+  }
+
+  .popular,
+  .latest {
+    min-width: 0;
+  }
+
+  .latest-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    background: #ffffff0a;
+    color: var(--text);
+    text-align: left;
+    transition: background 0.15s;
+  }
+
+  .latest-card:hover {
+    background: #ffffff17;
+  }
+
+  .latest-card img {
+    width: 84px;
+    height: 84px;
+    aspect-ratio: 1;
+    border-radius: 20px;
+    object-fit: cover;
+  }
+
+  .latest-text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .latest-title {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .latest-note {
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
+  @container music (min-width: 840px) {
+    .tops:has(.latest) {
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+
+    .latest-card {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .latest-card img {
+      width: 100%;
+      height: auto;
+    }
+
+    .latest-text {
+      padding: 0 8px 6px;
+    }
+  }
+
+  .fold-list {
+    margin-top: 10px;
+  }
+
+  .fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    padding: 4px 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
   .detail {
     position: relative;
     z-index: 1;
@@ -364,7 +569,8 @@
   .head {
     display: flex;
     gap: 36px;
-    align-items: flex-end;
+    /* L'image part du haut du texte : un long résumé ne la fait plus descendre. */
+    align-items: flex-start;
     margin-bottom: 32px;
   }
 
@@ -507,15 +713,21 @@
     padding: 0;
   }
 
+  .about {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
   .summary {
-    display: -webkit-box;
-    margin: 18px 0 0;
+    min-width: 0;
+    margin: 0;
     overflow: hidden;
     color: var(--text-dim);
     line-height: 1.6;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-    -webkit-box-orient: vertical;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .tracks {

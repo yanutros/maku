@@ -208,6 +208,11 @@ function tracksOf(album: Item): Item[] {
     }),
   );
 }
+/** Le reste de la discographie, seulement sur la page des artistes ; le deuxième n'a que des singles. */
+const releases: Item[] = ([
+  ["Feux de Paille", 0, 2026, "single"], ["Marée Haute", 0, 2024, "single"], ["Vents Contraires", 0, 2021, "single"], ["En public au Phare", 0, 2023, "live"], ["Dix ans déjà", 0, 2025, "compilation"],
+  ["Coton", 5, 2025, "single"], ["Lanternes", 5, 2026, "single"],
+] as [string, number, number, Item["release"]][]).map(([title, a, year, release], i) => ({ ...albums[a], ratingKey: `sortie-${i}`, title, year, release, poster: cover(title, ARTISTS[a]) }));
 const playlists: Item[] = ["Chill du dimanche", "Route des vacances", "Concentration", "Soirée entre amis"].map((title) =>
   item({ kind: "playlist", title, subtitle: "24 titres", poster: cover(title, "Playlist") }),
 );
@@ -266,7 +271,7 @@ const demoLogo = (color: string, text = "LOGO CHOISI") =>
 let chosenLogo: string | null = null;
 
 function findItem(key: string): Item | undefined {
-  return [...movies, ...shows, ...collections, ...artists, ...albums, ...playlists, ...[...showSeasons.values()].flat(), ...[...seasonEpisodes.values()].flat()].find(
+  return [...movies, ...shows, ...collections, ...artists, ...albums, ...releases, ...playlists, ...[...showSeasons.values()].flat(), ...[...seasonEpisodes.values()].flat()].find(
     (i) => i.ratingKey === key,
   );
 }
@@ -333,7 +338,11 @@ function children(key: string): Item[] {
   const eps = seasonEpisodes.get(key);
   if (eps) return eps;
   const artist = artists.find((a) => a.ratingKey === key);
-  if (artist) return albums.filter((a) => a.showKey === key);
+  if (artist) {
+    // « Les Voyageurs du Soir » n'a que des singles : rien parmi les « albums » d'un serveur.
+    const own = key === artists[5].ratingKey ? [] : albums.filter((a) => a.showKey === key);
+    return [...own, ...releases.filter((a) => a.showKey === key)];
+  }
   return [];
 }
 
@@ -343,7 +352,7 @@ const removedEntries = new Set<string>();
 const movedEntries: Record<string, string[]> = {};
 
 function tracks(key: string): Item[] {
-  const album = albums.find((a) => a.ratingKey === key) ?? albums[0];
+  const album = [...albums, ...releases].find((a) => a.ratingKey === key) ?? albums[0];
   return tracksOf(album);
 }
 
@@ -1492,6 +1501,14 @@ function handle(cmd: string, a: Args): unknown {
     // Connexion et appareil d'un signalement fait pendant une vidéo ; `&serveur-muet` : le serveur ne répond pas.
     case "playback_link":
       return new URLSearchParams(location.search).has("serveur-muet") ? new Promise((r) => setTimeout(() => r({ latencyMs: null, local: false, device: "Windows" }), 800)) : { latencyMs: 23, local: true, device: "Windows" };
+    // `&sans-popularite` : un serveur qui ne connaît ni la popularité des titres, ni d'artistes proches.
+    case "artist_extras": {
+      const me = artists.findIndex((x) => x.ratingKey === a.ratingKey);
+      const popular = children(a.ratingKey).flatMap((d, i) => tracksOf(d).slice(0, 4).map((tr, j) => ({ ...tr, ratingKey: `pop-${me}-${i}-${j}`, title: i ? `${tr.title} ${i + 1}` : tr.title })));
+      const others = artists.filter((_, i) => i !== me);
+      const bare = new URLSearchParams(location.search).has("sans-popularite");
+      return { popular: popular.slice(0, 20), ranked: !bare, similar: bare ? [] : others.slice(0, 3), nearby: bare ? [] : others.slice(3) };
+    }
     case "plex_related":
       return LONG ? Array.from({ length: 30 }, (_, i) => ({ ...movies[i % movies.length], ratingKey: `similaire-${i}`, title: `${movies[i % movies.length].title} ${i + 1}` })) : null;
     // Épisodes voisins dans leur saison (bouton suivant, écran de fin).

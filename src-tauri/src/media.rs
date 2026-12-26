@@ -71,6 +71,7 @@ common! {
         fn collection_items(&self, rating_key: &str) -> Vec<Item>;
         fn related(&self, rating_key: &str) -> Vec<Item>;
         fn children(&self, rating_key: &str) -> Vec<Item>;
+        fn artist_extras(&self, rating_key: &str) -> crate::plex::ArtistExtras;
         fn search(&self, query: &str) -> Vec<Item>;
         fn search_section(&self, key: &str, kind: &str, query: &str) -> Vec<Item>;
         fn web_stream(&self, rating_key: &str, media: Option<usize>, audio: Option<u64>, subtitle: Option<u64>, max_kbps: Option<u32>, session: &str, copy_video: bool) -> WebStream;

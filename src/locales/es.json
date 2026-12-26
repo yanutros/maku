@@ -657,6 +657,20 @@
         "title": "Título",
         "album": "Álbum"
       },
+      "popular": "Canciones populares",
+      "titles": "Canciones",
+      "latest": "Último lanzamiento",
+      "singles": "Sencillos y EP",
+      "lives": "En directo",
+      "compilations": "Recopilatorios",
+      "similar": "Artistas similares",
+      "nearby": "Sonido parecido",
+      "more": "Más",
+      "showMore": "Mostrar más",
+      "showLess": "Mostrar menos",
+      "singleCount_one": "{{count}} sencillo o EP",
+      "singleCount_other": "{{count}} sencillos y EP",
+      "release": { "album": "Álbum", "single": "Sencillo o EP", "live": "En directo", "compilation": "Recopilatorio" },
       "radio": "Radio"
     }
   },

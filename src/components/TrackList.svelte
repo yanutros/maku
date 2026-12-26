@@ -1,12 +1,14 @@
 <script lang="ts">
-  // Tous les morceaux d'une bibliothèque, en lignes : pochette, titre et artiste, album, durée.
+  // Des morceaux en lignes : pochette, titre et artiste, album, durée. Ceux d'une bibliothèque, ou les plus écoutés d'un
+  // artiste, alors numérotés.
   import { formatClock, type Item } from "../lib/api";
   import { go, nav } from "../lib/nav.svelte";
   import { current } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
+  import { menuable } from "../lib/longpress";
 
-  let { tracks, onplay }: { tracks: Item[]; onplay: (track: Item) => void } = $props();
+  let { tracks, onplay, numbered = false }: { tracks: Item[]; onplay: (track: Item) => void; numbered?: boolean } = $props();
 
   const playingKey = $derived(current()?.ratingKey);
 
@@ -17,10 +19,11 @@
   }
 </script>
 
-<div class="list">
-  {#each tracks as track (track.ratingKey)}
+<div class="list" class:numbered>
+  {#each tracks as track, i (track.ratingKey)}
     <div class="track" class:playing={playingKey === track.ratingKey} data-key={track.ratingKey} oncontextmenu={(e) => openMenu(e, track)} role="group">
-      <button class="main" onclick={() => onplay(track)} aria-label={t("trackGrid.play", { title: track.title })}>
+      <button class="main" onclick={() => onplay(track)} aria-label={t("trackGrid.play", { title: track.title })} use:menuable={numbered ? track : undefined}>
+        {#if numbered}<span class="num">{i + 1}</span>{/if}
         <span class="cover">
           {#if track.poster}<img src={track.poster} alt="" loading="lazy" />{/if}
           <span class="hover"><Icon name="play" size={16} filled /></span>
@@ -71,6 +74,22 @@
     color: inherit;
     font: inherit;
     text-align: left;
+  }
+
+  /* Titres populaires d'un artiste : le rang d'abord, et des lignes sans trait, arrondies au survol. */
+  .numbered .main {
+    grid-template-columns: 28px 48px minmax(0, 1fr);
+  }
+
+  .numbered .track {
+    border-bottom: none;
+    border-radius: 999px;
+  }
+
+  .num {
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
 
   .cover {
@@ -169,6 +188,21 @@
   .dots:hover {
     background: #ffffff14;
     color: var(--text);
+  }
+
+  /* Téléviseur : une ligne, une étape ; l'appui long sur OK ouvre le menu du titre. */
+  :global(html.tv) .numbered .dots,
+  :global(html.tv) .numbered .album {
+    display: none;
+  }
+
+  :global(html.tv) .numbered .track {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+
+  :global(html.tv) .numbered .main {
+    border-radius: 999px;
+    padding-left: 8px;
   }
 
   /* Téléphone : le titre et l'artiste prennent la place de l'album (on l'ouvre par le menu ⋮). */

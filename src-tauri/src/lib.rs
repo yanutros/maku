@@ -526,6 +526,7 @@ pub fn run() {
             kavita_admin_set,
             plex_children,
             plex_related,
+            artist_extras,
             plex_rate,
             plex_remove_from_continue,
             plex_watchlisted,

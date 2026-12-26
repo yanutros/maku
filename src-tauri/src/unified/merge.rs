@@ -377,6 +377,7 @@ pub(super) mod tests {
             smart: false,
             last_played: None,
             playlist_item_id: None,
+            release: None,
             origin: Some(Origin { id: tag.into(), name: tag.into(), kind: "plex", manage: false }),
             link: Link { ids: ids.iter().map(|s| s.to_string()).collect(), ..Default::default() },
         }

@@ -524,3 +524,42 @@ async fn les_morceaux_d_une_lettre_viennent_de_chaque_serveur() {
     let artists = plex.first_characters("3", Some(8), None, &[]).await.unwrap();
     assert_eq!(artists.iter().map(|l| (l.letter.as_str(), l.size)).collect::<Vec<_>>(), [("N", 1)]);
 }
+
+/// Page d'un artiste présent sur deux serveurs : les disques des deux, et les titres de celui qui en connaît la popularité.
+#[tokio::test]
+async fn page_d_un_artiste() {
+    let artist = |key: &str, title: &str| json!({ "ratingKey": key, "type": "artist", "title": title, "librarySectionID": 6 });
+    let album = |key: &str, title: &str, format: &str| json!({ "ratingKey": key, "type": "album", "title": title, "parentTitle": "Phare", "parentRatingKey": "20", "thumb": "/t", "year": 2024, "Format": [{ "tag": format }] });
+    let track = |key: &str, title: &str, count: u32| json!({ "ratingKey": key, "type": "track", "title": title, "parentTitle": "Disque", "ratingCount": count });
+    let hubs = |id: &str, l: Vec<Value>| json!({ "MediaContainer": { "Hub": [{ "title": "Proches", "hubIdentifier": id, "Metadata": l }] } });
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("6", "artist")])),
+        ("/library/sections/6/all", list(vec![artist("20", "Phare"), artist("50", "Quai")])),
+        ("/library/sections/6/all?type=9", list(vec![album("21", "Disque", "Album")])),
+        ("/library/sections/6/all?type=10", list(vec![track("1", "Sans rang", 0)])),
+        ("/library/metadata/20", list(vec![artist("20", "Phare")])),
+        ("/library/metadata/20/children", list(vec![])),
+        ("/library/metadata/20/related", hubs("artist.similar", vec![artist("50", "Quai")])),
+        ("/library/metadata/20/nearest", json!(404)),
+    ])
+    .await;
+    let friend = Fake::start(vec![
+        ("/library/sections", sections(&[("6", "artist")])),
+        ("/library/sections/6/all", list(vec![artist("90", "Phare"), artist("95", "Quai")])),
+        ("/library/sections/6/all?type=9", list(vec![album("91", "Disque", "Album"), album("92", "Lueur", "Single")])),
+        ("/library/sections/6/all?type=10", list(vec![track("8", "Comète", 90), track("9", "Rivages", 10)])),
+        ("/library/metadata/90", list(vec![artist("90", "Phare")])),
+        ("/library/metadata/90/children", list(vec![])),
+        ("/library/metadata/90/related", hubs("artist.similar", vec![artist("95", "Quai")])),
+        ("/library/metadata/90/nearest", json!(404)),
+    ])
+    .await;
+    let u = unified(vec![home.plex("Maison"), friend.plex("Ami")]);
+    let phare = id("Maison", "20");
+    let extras = u.artist_extras(&phare).await.unwrap();
+    assert_eq!((keys(&extras.popular), extras.ranked), (vec![id("Ami", "8").as_str(), id("Ami", "9").as_str()], true));
+    // Le même proche des deux côtés n'est montré qu'une fois.
+    assert_eq!(keys(&extras.similar), [id("Maison", "50")]);
+    let discs = u.children(&phare).await.unwrap();
+    assert_eq!(discs.iter().map(|d| (d.title.as_str(), d.release)).collect::<Vec<_>>(), [("Disque", None), ("Lueur", Some("single"))]);
+}

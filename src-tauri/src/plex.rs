@@ -622,6 +622,13 @@ struct RawMetadata {
     media: Vec<RawMedia>,
     #[serde(rename = "Genre")]
     genre: Vec<RawTag>,
+    /// Album : « Single », « EP »… et « Live », « Compilation »…
+    #[serde(rename = "Format")]
+    format: Vec<RawTag>,
+    #[serde(rename = "Subformat")]
+    subformat: Vec<RawTag>,
+    /// Titre d'un artiste : le nombre d'écoutes dans le monde, d'où Plex tire ses titres populaires.
+    rating_count: Option<u64>,
     #[serde(rename = "Director")]
     director: Vec<RawTag>,
     #[serde(rename = "Writer")]
@@ -860,11 +867,44 @@ pub struct Item {
     pub last_played: Option<u64>,
     /// Titre lu dans une playlist qu'on peut modifier : son entrée dans celle-ci, pour l'en retirer.
     pub playlist_item_id: Option<String>,
+    /// Album qui n'en est pas un au sens propre : « single » (ou EP), « live », « compilation ».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub release: Option<&'static str>,
     /// Mode unifié : le serveur d'où vient le titre (absent sinon).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
     #[serde(skip)]
     pub link: Link,
+}
+
+/// Page d'un artiste, en plus de ses albums (`children`).
+#[derive(Serialize, Default)]
+pub struct ArtistExtras {
+    /// Ses titres, du plus écouté au moins écouté.
+    pub popular: Vec<Item>,
+    /// `popular` suit la popularité connue du serveur ; sinon, l'ordre vient des écoutes du compte.
+    pub ranked: bool,
+    /// Artistes de la bibliothèque qui lui ressemblent, puis ceux dont le son est proche (analyse de Plex).
+    pub similar: Vec<Item>,
+    pub nearby: Vec<Item>,
+}
+
+/// Titres gardés pour `ArtistExtras::popular`.
+pub const POPULAR: usize = 20;
+
+/// Nature d'un album d'après ses étiquettes, ou d'après le nom d'une rangée de Plex (« artist.albums.singles »).
+fn release_kind<'a>(words: impl Iterator<Item = &'a str>) -> Option<&'static str> {
+    let words = words.collect::<Vec<_>>().join(" ").to_lowercase();
+    let has = |list: &[&str]| words.split(|c: char| !c.is_alphanumeric()).any(|w| list.contains(&w));
+    if has(&["compilation", "compilations"]) {
+        Some("compilation")
+    } else if has(&["live"]) {
+        Some("live")
+    } else if has(&["single", "singles", "ep", "eps"]) {
+        Some("single")
+    } else {
+        None
+    }
 }
 
 #[derive(Serialize)]
@@ -1537,6 +1577,7 @@ impl PlexServer {
             link,
             last_played: m.last_viewed_at.map(|t| t * 1000),
             playlist_item_id: m.playlist_item_id.map(|id| id.to_string()),
+            release: release_kind(m.format.iter().chain(&m.subformat).map(|t| t.tag.as_str())).filter(|_| m.kind == "album"),
             show_title,
             show_key,
             season_key: m.parent_rating_key.clone().filter(|_| m.kind == "episode"),
@@ -2409,8 +2450,69 @@ impl PlexServer {
     pub async fn children(&self, rating_key: &str) -> Result<Vec<Item>> {
         let c = self.container(&format!("/library/metadata/{rating_key}/children")).await?;
         let mut items = self.to_items(c.metadata);
+        // Les « enfants » d'un artiste n'ont ni ses singles, ni ses EP, ni ses lives, que Plex range à part : celui qui
+        // n'a que des singles paraîtrait vide.
+        if items.first().is_none_or(|i| i.kind == "album") {
+            if let Some(section) = self.raw_metadata(rating_key).await.ok().filter(|m| m.kind == "artist").and_then(|m| m.library_section_id) {
+                items = self.artist_albums(rating_key, section, items).await;
+            }
+        }
         self.fill_album_posters(&mut items).await;
         Ok(items)
+    }
+
+    /// Tous les albums d'un artiste, du plus récent au plus ancien ; `known` : ceux déjà obtenus, gardés si la
+    /// recherche échoue ou en oublie.
+    async fn artist_albums(&self, artist: &str, section: u64, known: Vec<Item>) -> Vec<Item> {
+        let all_path = format!("/library/sections/{section}/all?type=9&artist.id={artist}&sort=originallyAvailableAt:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=500");
+        let hubs_path = format!("/library/metadata/{artist}/related?count=200");
+        let (all, hubs) = tokio::join!(self.container(&all_path), self.container(&hubs_path));
+        let hubs = hubs.map(|c| c.hub).unwrap_or_default();
+        // Les rangées de Plex disent la nature des albums dont la liste n'a pas les étiquettes.
+        let mut kinds = std::collections::HashMap::new();
+        for h in &hubs {
+            if let Some(kind) = release_kind(std::iter::once(h.hub_identifier.as_str())) {
+                kinds.extend(h.metadata.iter().filter(|m| m.kind == "album").map(|m| (m.rating_key.clone(), kind)));
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        let found = all.map(|c| self.to_items(c.metadata)).unwrap_or_default();
+        let mut items: Vec<Item> = found.into_iter().chain(known).filter(|i| i.kind == "album" && seen.insert(i.rating_key.clone())).collect();
+        for i in &mut items {
+            i.release = i.release.or_else(|| kinds.get(&i.rating_key).copied());
+        }
+        items
+    }
+
+    /// Titres populaires et artistes proches. Ce que le serveur ne donne pas reste vide : la page s'en passe.
+    pub async fn artist_extras(&self, rating_key: &str) -> Result<ArtistExtras> {
+        let m = self.raw_metadata(rating_key).await?;
+        let Some(section) = m.library_section_id.filter(|_| m.kind == "artist") else { return Ok(ArtistExtras::default()) };
+        let popular = async {
+            let all = format!("/library/sections/{section}/all?type=10&artist.id={rating_key}&X-Plex-Container-Start=0&X-Plex-Container-Size={}", POPULAR * 2);
+            // Comme Plex : un même titre une seule fois, sans les versions des lives et des compilations.
+            let ranked = self.container(&format!("{all}&group=title&album.subformat!=Compilation,Live&sort=ratingCount:desc")).await;
+            let ranked: Vec<RawMetadata> = ranked.map(|c| c.metadata).unwrap_or_default().into_iter().filter(|t| t.rating_count.unwrap_or(0) > 0).collect();
+            if !ranked.is_empty() {
+                return (ranked, true);
+            }
+            // Popularité inconnue (bibliothèque sans l'agent de Plex) : ses titres, les plus écoutés du compte d'abord.
+            let mine = self.container(&format!("{all}&sort=viewCount:desc")).await;
+            (mine.map(|c| c.metadata).unwrap_or_default(), false)
+        };
+        let related_path = format!("/library/metadata/{rating_key}/related?count=24");
+        let nearest_path = format!("/library/metadata/{rating_key}/nearest?limit=24&maxDistance=0.25");
+        let ((popular, ranked), related, nearest) = tokio::join!(popular, self.container(&related_path), self.container(&nearest_path));
+        let mut titles = std::collections::HashSet::new();
+        let popular = popular.into_iter().filter(|t| t.kind == "track" && titles.insert(t.title.to_lowercase())).take(POPULAR).collect();
+        let mut seen = std::collections::HashSet::from([rating_key.to_owned()]);
+        let mut artists = |list: Vec<RawMetadata>| -> Vec<Item> {
+            self.to_items(list.into_iter().filter(|a| a.kind == "artist" && seen.insert(a.rating_key.clone())).collect())
+        };
+        let (sonic, others): (Vec<RawHub>, Vec<RawHub>) = related.map(|c| c.hub).unwrap_or_default().into_iter().partition(|h| h.hub_identifier.to_lowercase().contains("sonic"));
+        let similar = artists(others.into_iter().flat_map(|h| h.metadata).collect());
+        let nearby = artists(sonic.into_iter().flat_map(|h| h.metadata).chain(nearest.map(|c| c.metadata).unwrap_or_default()).collect());
+        Ok(ArtistExtras { popular: self.to_items(popular), ranked, similar, nearby })
     }
 
     pub async fn search(&self, query: &str) -> Result<Vec<Item>> {
@@ -2884,6 +2986,66 @@ mod tests {
         // Musique : artistes, albums et morceaux.
         assert_eq!(keys(server.search_section("6", "artist", "phare").await.unwrap()), ["20", "21", "22"]);
         assert!(server.search_section("4/all?x=", "movie", "phare").await.is_err());
+    }
+
+    /// Page d'un artiste : ses singles, que ses « enfants » n'ont pas, la nature de chaque disque, ses titres populaires
+    /// et ses proches.
+    #[tokio::test]
+    async fn page_d_un_artiste() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "").replace("GET ", "");
+                let album = |key: &str, title: &str, more: &str| format!(r#"{{"ratingKey":"{key}","type":"album","title":"{title}","thumb":"/t"{more}}}"#);
+                let track = |key: &str, title: &str, more: &str| format!(r#"{{"ratingKey":"{key}","type":"track","title":"{title}"{more}}}"#);
+                let artist = |key: &str| format!(r#"{{"ratingKey":"{key}","type":"artist","title":"Artiste {key}","librarySectionID":6}}"#);
+                let list = |l: Vec<String>| format!(r#""Metadata":[{}]"#, l.join(","));
+                let (status, items) = match line.as_str() {
+                    // 20 : que des singles, Plex ne lui donne aucun « enfant » ; 30 : sans popularité ; 40 : liste refusée.
+                    "/library/metadata/20/children" | "/library/metadata/30/children" => ("200 OK", list(vec![])),
+                    "/library/metadata/40/children" => ("200 OK", list(vec![album("41", "Seul connu", "")])),
+                    "/library/metadata/21/children" => ("200 OK", list(vec![track("211", "Lueur", "")])),
+                    p if p.starts_with("/library/sections/6/all?type=9&artist.id=20&") => ("200 OK", list(vec![
+                        album("21", "Par étiquette", r#","Format":[{"tag":"Single"}]"#),
+                        album("22", "Par la rangée", ""),
+                        album("23", "En public", r#","Format":[{"tag":"Album"}],"Subformat":[{"tag":"Live"}]"#),
+                        album("24", "Le disque", r#","Format":[{"tag":"Album"}]"#),
+                    ])),
+                    p if p.starts_with("/library/metadata/20/related") => ("200 OK", format!(
+                        r#""Hub":[{{"hubIdentifier":"artist.albums.singles","title":"Singles","Metadata":[{}]}},{{"hubIdentifier":"artist.similar","title":"Proches","Metadata":[{},{}]}},{{"hubIdentifier":"artist.similar.sonically","title":"Son","Metadata":[{},{}]}}]"#,
+                        album("22", "Par la rangée", ""), artist("50"), artist("20"), artist("50"), artist("51"))),
+                    p if p.starts_with("/library/metadata/20/nearest") => ("200 OK", list(vec![artist("51"), artist("52")])),
+                    p if p.contains("type=10&artist.id=20&") && p.contains("sort=ratingCount:desc") => ("200 OK", list(vec![
+                        track("1", "Comète", r#","ratingCount":900"#), track("2", "comète", r#","ratingCount":800"#), track("3", "Rivages", r#","ratingCount":5"#), track("4", "Inconnu", ""),
+                    ])),
+                    p if p.contains("type=10&artist.id=30&") && p.contains("sort=ratingCount:desc") => ("200 OK", list(vec![track("5", "Sans rang", "")])),
+                    p if p.contains("type=10&artist.id=30&") && p.contains("sort=viewCount:desc") => ("200 OK", list(vec![track("6", "Le plus écouté", ""), track("5", "Sans rang", "")])),
+                    p if ["20", "30", "40"].iter().any(|k| p.split('?').next() == Some(&format!("/library/metadata/{k}"))) => ("200 OK", list(vec![artist(&p["/library/metadata/".len()..][..2])])),
+                    _ => ("500 Oups", String::new()),
+                };
+                let body = format!(r#"{{"MediaContainer":{{{items}}}}}"#);
+                let resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let keys = |list: &[Item]| list.iter().map(|i| i.rating_key.clone()).collect::<Vec<_>>();
+        let discs = server.children("20").await.unwrap();
+        assert_eq!(keys(&discs), ["21", "22", "23", "24"]);
+        assert_eq!(discs.iter().map(|d| d.release).collect::<Vec<_>>(), [Some("single"), Some("single"), Some("live"), None]);
+        // La liste complète est refusée : ce que Plex donne d'habitude reste affiché.
+        assert_eq!(keys(&server.children("40").await.unwrap()), ["41"]);
+        assert_eq!(keys(&server.children("21").await.unwrap()), ["211"]);
+        let extras = server.artist_extras("20").await.unwrap();
+        assert_eq!((keys(&extras.popular), extras.ranked), (vec!["1".to_owned(), "3".to_owned()], true));
+        // Lui-même n'est pas son proche, et personne n'est dans les deux rangées.
+        assert_eq!((keys(&extras.similar), keys(&extras.nearby)), (vec!["50".to_owned()], vec!["51".to_owned(), "52".to_owned()]));
+        let plain = server.artist_extras("30").await.unwrap();
+        assert_eq!((keys(&plain.popular), plain.ranked, plain.similar.len()), (vec!["6".to_owned(), "5".to_owned()], false, 0));
     }
 
     #[test]

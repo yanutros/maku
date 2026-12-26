@@ -6,7 +6,8 @@
   import { t } from "../lib/i18n";
 
   // `menu` : le bouton ⋮ sur la jaquette (le clic droit ouvre le menu dans tous les cas).
-  let { item, wide = false, menu = true }: { item: Item; wide?: boolean; menu?: boolean } = $props();
+  // `note` : la ligne sous le titre, à la place de l'artiste (ses albums, sur sa propre page).
+  let { item, wide = false, menu = true, note }: { item: Item; wide?: boolean; menu?: boolean; note?: string } = $props();
 
   const image = $derived(wide ? (item.thumb ?? item.backdrop ?? item.poster) : item.poster);
   const progress = $derived(
@@ -15,7 +16,9 @@
   const title = $derived(item.kind === "episode" ? (item.showTitle ?? item.title) : item.title);
   const music = $derived(isMusic(item.kind));
   const sub = $derived(
-    music
+    note !== undefined
+      ? note
+      : music
       ? (item.subtitle ?? "")
       : item.kind === "episode"
       ? `${t("posterCard.episodeCode", { season: item.parentIndex ?? 0, episode: item.index ?? 0 })}${wide && episodeTitle(item.title) ? ` — ${episodeTitle(item.title)}` : ""}`

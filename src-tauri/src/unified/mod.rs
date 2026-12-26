@@ -1047,6 +1047,40 @@ impl Unified {
     }
 }
 
+impl Unified {
+    /// Titres populaires et artistes proches d'un artiste, demandés à tous les serveurs qui l'ont.
+    pub async fn artist_extras(&self, id: &str) -> Result<crate::plex::ArtistExtras> {
+        let id = self.full(id)?;
+        // Comme pour ses albums : le temps de savoir quels serveurs l'ont aussi.
+        self.title_copies(Kind::Artist, &id, Duration::from_secs(5)).await;
+        let lists = self
+            .ask_copies(&id, |s, raw| async move {
+                let mut e = s.server.artist_extras(&raw).await?;
+                for list in [&mut e.popular, &mut e.similar, &mut e.nearby] {
+                    *list = s.stamp_all(std::mem::take(list));
+                }
+                Ok(e)
+            })
+            .await?;
+        // Un serveur qui connaît la popularité des titres passe avant les autres, dont l'ordre n'en dit rien.
+        let ranked = lists.iter().any(|(_, e)| e.ranked);
+        let (mut popular, mut similar, mut nearby) = (Vec::new(), Vec::new(), Vec::new());
+        for (rank, e) in lists {
+            if e.ranked == ranked {
+                popular.push((rank, e.popular));
+            }
+            similar.extend(e.similar.into_iter().map(|i| (rank, i)));
+            nearby.extend(e.nearby.into_iter().map(|i| (rank, i)));
+        }
+        let mut popular = titles::no_repeat(popular, |t| (None, &t.title));
+        popular.truncate(crate::plex::POPULAR);
+        let similar = self.unite_list(similar);
+        let mut nearby = self.unite_list(nearby);
+        nearby.retain(|a| !similar.iter().any(|s| s.rating_key == a.rating_key));
+        Ok(crate::plex::ArtistExtras { popular, ranked, similar, nearby })
+    }
+}
+
 /// Retient les copies d'un même titre, retrouvées ensuite par l'identifiant de n'importe laquelle.
 fn remember(links: &Mutex<Links>, copies: Vec<Twin>) {
     let group = Arc::new(copies);

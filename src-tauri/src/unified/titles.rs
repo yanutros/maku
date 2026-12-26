@@ -151,6 +151,8 @@ impl Unified {
         for copies in complete(lists) {
             let mut item = (*copies[0].item).clone();
             carry_state(&mut item, &copies);
+            // Single, live… : le serveur préféré ne le sait pas toujours.
+            item.release = item.release.or_else(|| copies.iter().find_map(|c| c.item.release));
             let place = match item.kind.as_str() {
                 "season" => Some((None, Some(id.to_owned()))),
                 "episode" => Some((Some(id.to_owned()), show.clone())),
@@ -433,7 +435,7 @@ impl Unified {
 
 /// Titres de plusieurs serveurs mis bout à bout, sans répéter le même titre du même album. La première liste garde ses
 /// propres répétitions (une playlist).
-fn no_repeat<T>(lists: Vec<(usize, Vec<T>)>, name: impl Fn(&T) -> (Option<&str>, &str)) -> Vec<T> {
+pub(super) fn no_repeat<T>(lists: Vec<(usize, Vec<T>)>, name: impl Fn(&T) -> (Option<&str>, &str)) -> Vec<T> {
     use crate::book_art::simplify;
     let mut out = Vec::new();
     let mut known: HashSet<(String, String)> = HashSet::new();

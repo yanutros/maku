@@ -70,6 +70,17 @@ export interface LoginPin {
   code: string;
 }
 
+/** Page d'un artiste, en plus de ses albums. */
+export interface ArtistExtras {
+  /** Ses titres, du plus écouté au moins écouté. */
+  popular: Item[];
+  /** `popular` suit la popularité connue du serveur ; sinon, l'ordre vient des écoutes du compte. */
+  ranked: boolean;
+  /** Artistes de la bibliothèque qui lui ressemblent, puis ceux dont le son est proche. */
+  similar: Item[];
+  nearby: Item[];
+}
+
 export interface ServerSummary {
   name: string;
   machineId: string;
@@ -247,6 +258,8 @@ export interface Item {
   lastPlayed?: number | null;
   /** Titre d'une playlist qu'on peut modifier : son entrée dans celle-ci (un même titre peut y être deux fois). */
   playlistItemId?: string | null;
+  /** Album : single (ou EP), live ou compilation ; absent pour un album ordinaire. */
+  release?: "single" | "live" | "compilation";
   /** Mode unifié : le serveur d'où vient ce titre (`manage` : un serveur Plex de l'utilisateur). */
   origin?: { id: string; name: string; kind: "plex" | "jellyfin"; manage: boolean } | null;
   /** La playlist dont la page montre ce titre : ses menus proposent de l'en retirer (lib/playlistEdit.ts). */
@@ -994,6 +1007,7 @@ export const api = {
   metadata: (ratingKey: string) => invoke<ItemDetail>("plex_metadata", { ratingKey }),
   children: (ratingKey: string) => invoke<Item[]>("plex_children", { ratingKey }),
   related: (ratingKey: string) => invoke<Item[]>("plex_related", { ratingKey }),
+  artistExtras: (ratingKey: string) => invoke<ArtistExtras>("artist_extras", { ratingKey }),
   rate: (ratingKey: string, rating: number | null) => invoke<void>("plex_rate", { ratingKey, rating }),
   removeFromContinue: (ratingKey: string) => invoke<void>("plex_remove_from_continue", { ratingKey }),
   watchlisted: (guid: string) => invoke<boolean>("plex_watchlisted", { guid }),

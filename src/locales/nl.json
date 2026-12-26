@@ -657,6 +657,20 @@
         "title": "Titel",
         "album": "Album"
       },
+      "popular": "Populaire nummers",
+      "titles": "Nummers",
+      "latest": "Nieuwste uitgave",
+      "singles": "Singles en ep's",
+      "lives": "Live",
+      "compilations": "Compilaties",
+      "similar": "Vergelijkbare artiesten",
+      "nearby": "Vergelijkbaar geluid",
+      "more": "Meer",
+      "showMore": "Meer tonen",
+      "showLess": "Minder tonen",
+      "singleCount_one": "{{count}} single of ep",
+      "singleCount_other": "{{count}} singles en ep's",
+      "release": { "album": "Album", "single": "Single of ep", "live": "Live", "compilation": "Compilatie" },
       "radio": "Radio"
     }
   },

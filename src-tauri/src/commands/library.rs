@@ -187,6 +187,12 @@ pub async fn plex_collection_items(state: State<'_, AppState>, rating_key: Strin
     Ok(state.server()?.collection_items(&rating_key).await?)
 }
 
+/// Page d'un artiste : ses titres populaires et les artistes proches (ses albums : `plex_children`).
+#[tauri::command]
+pub async fn artist_extras(state: State<'_, AppState>, rating_key: String) -> CmdResult<crate::plex::ArtistExtras> {
+    Ok(state.server()?.artist_extras(&rating_key).await?)
+}
+
 #[tauri::command]
 pub async fn plex_related(state: State<'_, AppState>, rating_key: String) -> CmdResult<Vec<Item>> {
     Ok(state.server()?.related(&rating_key).await?)

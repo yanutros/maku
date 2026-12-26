@@ -675,6 +675,11 @@ impl JellyfinServer {
             link,
             last_played: v["UserData"]["LastPlayedDate"].as_str().and_then(iso_ms),
             playlist_item_id: str_of(&v["PlaylistItemId"]),
+            // Ni Jellyfin ni Emby ne disent ce qu'est un album : six titres et moins d'une demi-heure, c'est un single ou un EP.
+            release: (kind == "album"
+                && matches!(v["ChildCount"].as_u64().or(v["RecursiveItemCount"].as_u64()), Some(1..=6))
+                && ms(&v["RunTimeTicks"]).is_none_or(|d| d < 30 * 60_000))
+            .then_some("single"),
             rating_key: id,
             kind: kind.into(),
             title: v["Name"].as_str().unwrap_or_default().into(),
@@ -1034,6 +1039,19 @@ impl JellyfinServer {
 
     pub async fn related(&self, id: &str) -> Result<Vec<Item>> {
         self.items(&format!("/Items/{id}/Similar?UserId={}&Limit=24&{FIELDS}", self.uid())).await
+    }
+
+    /// Titres d'un artiste, les plus écoutés du compte d'abord (ces serveurs n'ont pas de popularité), et artistes proches.
+    pub async fn artist_extras(&self, id: &str) -> Result<crate::plex::ArtistExtras> {
+        let popular_path = format!(
+            "/Users/{}/Items?ArtistIds={id}&IncludeItemTypes=Audio&Recursive=true&SortBy=PlayCount,SortName&SortOrder=Descending,Ascending&Limit={}&{FIELDS}",
+            self.uid(),
+            crate::plex::POPULAR
+        );
+        let (popular, similar) = tokio::join!(self.items(&popular_path), self.related(id));
+        let mut similar = similar.unwrap_or_default();
+        similar.retain(|a| a.kind == "artist" && a.rating_key != id);
+        Ok(crate::plex::ArtistExtras { popular: popular.unwrap_or_default(), similar, ..Default::default() })
     }
 
     /// Films et séries où joue une personne, du plus récent au plus ancien.
@@ -1953,6 +1971,25 @@ Connection: close
         assert_eq!(seen.lock().unwrap()[1], "POST /Playlists/p1/Items/e7/Move/3");
         assert!(server.move_in_playlist("p1", "e7/../e8", None, 0).await.is_err());
         assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn page_d_un_artiste_jellyfin() {
+        let (server, seen) = fake_library(vec!["Lueur".into()]).await;
+        let release = |kind: &str, tracks: u64, minutes: u64| server.to_item(&serde_json::json!({ "Id": "a", "Type": kind, "ChildCount": tracks, "RunTimeTicks": minutes * 600_000_000 })).release;
+        assert_eq!(release("MusicAlbum", 2, 6), Some("single"));
+        assert_eq!(release("MusicAlbum", 6, 29), Some("single"));
+        // Trop de titres, ou de longues pièces : un album.
+        assert_eq!(release("MusicAlbum", 7, 20), None);
+        assert_eq!(release("MusicAlbum", 3, 45), None);
+        assert_eq!(release("Playlist", 2, 6), None);
+        let extras = server.artist_extras("a1").await.unwrap();
+        assert_eq!((extras.popular.len(), extras.ranked), (1, false));
+        // Le faux serveur ne rend que des films : ce ne sont pas des artistes proches.
+        assert!(extras.similar.is_empty());
+        let seen = seen.lock().unwrap();
+        assert!(seen.iter().any(|l| l.starts_with("GET /Users/u1/Items?ArtistIds=a1&IncludeItemTypes=Audio&") && l.contains("SortBy=PlayCount")));
+        assert!(seen.iter().any(|l| l.starts_with("GET /Items/a1/Similar?")));
     }
 
     #[tokio::test]
