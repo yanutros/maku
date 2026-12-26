@@ -120,6 +120,8 @@ export const nav = $state({
   kavitaAdmin: false,
   /** Le Maku Server du serveur propose le calendrier des sorties (Radarr, Sonarr) : son entrée apparaît dans le menu. */
   calendar: false,
+  /** Le serveur a tout dit de ce qu'il propose (administration, demandes, calendrier, livres) : ce qui manque alors manque. */
+  menuSettled: false,
   /** Demandes Seerr en attente de validation, en pastille sur l'entrée Demandes. */
   pendingRequests: 0,
   /** Le compte Seerr connecté peut signaler un problème ; `issueManager` : il gère ceux de tout le monde. */

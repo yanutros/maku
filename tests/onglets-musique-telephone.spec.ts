@@ -52,14 +52,14 @@ test("téléphone : les onglets de la musique remplacent les rubriques dans la b
 
   // « Accueil » sort de la bibliothèque : la barre retrouve ses rubriques.
   await barre.locator("button", { hasText: "Accueil" }).click();
-  await expect(barre.locator("button span")).toHaveText(["Accueil", "Bibliothèques", "Découvrir", "Stats", "Réglages"]);
+  await expect(barre.locator("button span")).toHaveText(["Accueil", "Biblio", "Découvrir", "Stats", "Réglages"]);
   await expect(barre.locator("button.active")).toHaveText("Accueil");
 });
 
 test("téléphone : les autres bibliothèques gardent les rubriques en bas et leurs onglets en haut", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "barre du bas du téléphone");
   await ouvrir(page, info, "films");
-  await expect(page.locator("nav.tabs button.active")).toHaveText("Bibliothèques");
+  await expect(page.locator("nav.tabs button.active")).toHaveText("Biblio");
   await expect(page.locator("nav.tabs button")).toHaveCount(5);
   await expect(page.locator("main .content [role=tablist]")).toBeVisible();
 });

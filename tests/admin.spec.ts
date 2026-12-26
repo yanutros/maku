@@ -14,7 +14,7 @@ test("admin : Dashboard et Réglages serveur dans le menu, avec leurs sections (
   }
   if (appareil(info) === "telephone") {
     // Pas de menu de gauche au téléphone : l'Admin est sous les bibliothèques.
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Dashboard" }).click();
     await pageOuverte(page, info, "Dashboard");
     // Rien ne déborde de l'écran (cartes des lectures en cours, menus des graphiques).
@@ -44,7 +44,7 @@ test("admin : absent pour un utilisateur qui n'est pas administrateur, et plus d
   await expect(page.locator("button.item", { hasText: "Dashboard" })).toHaveCount(0);
   await expect(page.locator(".settings .menu button", { hasText: "Réglages du serveur" })).toHaveCount(0);
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await expect(page.locator("button.library").first()).toBeVisible();
     await expect(page.locator("button.library", { hasText: "Dashboard" })).toHaveCount(0);
   }

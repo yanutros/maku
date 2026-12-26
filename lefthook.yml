@@ -12,7 +12,7 @@ pre-commit:
       run: npx secretlint --no-glob {staged_files}
 
     - name: versions, contrat et langues
-      run: node scripts/check-version.mjs && node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/couleurs.test.mjs tests/amazon.test.mjs tests/google.test.mjs tests/microsoft.test.mjs
+      run: node scripts/check-version.mjs && node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/couleurs.test.mjs tests/amazon.test.mjs tests/google.test.mjs tests/microsoft.test.mjs tests/qualite.test.mjs tests/bulle-verre.test.mjs
 
 pre-push:
   jobs:

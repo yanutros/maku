@@ -9,7 +9,7 @@ test.beforeEach(({}, info) => test.skip(appareil(info) === "tv"));
 async function utilisateurs(page: Page, info: Parameters<typeof ouvrir>[1], options = "") {
   await ouvrir(page, info, `vide&admin&plugin${options}`);
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Dashboard" }).click();
   } else {
     await page.locator("button.item", { hasText: "Dashboard" }).click();
@@ -119,7 +119,7 @@ test("Jellyfin : un refus après un changement accepté revient au dernier état
 test("Plex : l'onglet Utilisateurs reste celui des partages Plex", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Dashboard" }).click();
   } else {
     await page.locator("button.item", { hasText: "Dashboard" }).click();

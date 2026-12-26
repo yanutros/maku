@@ -22,6 +22,7 @@
   import Libraries from "./views/Libraries.svelte";
   import Person from "./views/Person.svelte";
   import PhoneTabs from "./components/PhoneTabs.svelte";
+  import { phoneBar } from "./lib/phoneBar.svelte";
   import Discover from "./views/Discover.svelte";
   import SeerrDetail from "./views/SeerrDetail.svelte";
   import Browse from "./views/Browse.svelte";
@@ -195,6 +196,7 @@
       setup.welcome = null;
       // Le calendrier est celui de son Maku Server : il revient s'il en a un (plus bas).
       nav.calendar = false;
+      nav.menuSettled = false;
       if (!first) scopeChanged();
     }
     // Chaque serveur a sa couleur ; en changer, ou changer de serveur principal en mode unifié, change la teinte.
@@ -216,12 +218,13 @@
       profileAsked = true;
     }
     if (wanted) {
+      let kavita: Promise<unknown> = Promise.resolve();
       sections = await wanted.sections;
       // Kavita : ses bibliothèques (livres, BD, mangas) à la suite des autres, sauf au téléviseur ; chargées à part,
       // pour ne pas retarder le menu.
       if (session.kavitaUrl && !device.tv) {
         const base = sections;
-        bookSections().then((extra) => {
+        kavita = bookSections().then((extra) => {
           if (extra.length && sections === base) sections = [...base, ...extra];
         });
       } else books.libraries = [];
@@ -236,38 +239,41 @@
       setAdmin(admin ?? false);
       if (admin === null) retryAdmin(session.serverId ?? "");
       // Administrateur de Seerr : la gestion des demandes (Admin › Demandes).
-      checkSeerrManager(!!session.seerrUrl);
+      const answers: Promise<unknown>[] = [kavita, checkSeerrManager(!!session.seerrUrl)];
       // Seerr ou Tracearr sans adresse : le relais Maku Server du serveur, s'il y en a un, les fournit.
       if (!session.seerrUrl || !session.tracearrUrl) {
-        api.relayDiscover().catch(() => null).then(async (r) => {
+        answers.push(api.relayDiscover().catch(() => null).then(async (r) => {
           if (nav.serverId !== serverId) return;
           if (r?.applied) {
             session = await api.session();
-            checkSeerrManager(!!session.seerrUrl);
+            await checkSeerrManager(!!session.seerrUrl);
           }
           // Rien à l'adresse du serveur : celui que l'administrateur a désigné lui-même reste.
           setup.relay = r ?? setup.relay ?? null;
-        });
+        }));
       } else setup.fresh = false;
       // Calendrier des sorties : son entrée n'apparaît que si le Maku Server du serveur le propose (Radarr, Sonarr).
       // La plage demandée est celle que la page affichera : elle s'ouvrira sans attendre.
       const shown = calendarRange(device.phone ? "month" : "week", new Date());
-      loadCalendar(shown.from, shown.to).then((c) => {
+      answers.push(loadCalendar(shown.from, shown.to).then((c) => {
         if (nav.serverId === serverId) nav.calendar = c !== null;
-      }, () => {});
+      }, () => {}));
       // Kavita par Maku Server : le compte Kavita de l'utilisateur, si l'administrateur lui a ouvert des bibliothèques ;
       // il passe avant un Kavita saisi à la main. Ses bibliothèques sont relues si l'accès a changé.
       if (!device.tv) {
         const had = !!session.kavitaUrl;
-        api.kavitaRelay().then(async (r) => {
+        answers.push(api.kavitaRelay().then(async (r) => {
           nav.kavitaAdmin = !!r?.admin;
           if (!r?.changed && (r || !had)) return;
           session = await api.session();
           const base = sections.filter((s) => s.kind !== "book");
           if (!session.kavitaUrl) books.libraries = [];
           sections = session.kavitaUrl ? [...base, ...(await bookSections())] : base;
-        }, () => {});
+        }, () => {}));
       }
+      void Promise.allSettled(answers).then(() => {
+        if (nav.serverId === serverId) nav.menuSettled = true;
+      });
     }
   }
 
@@ -407,7 +413,8 @@
     if ((device.tv || device.phone) && !query) input.focus();
   }
 
-  // Téléphone : les rubriques des onglets n'ont pas de bouton Retour (le bouton d'Android suffit).
+  // Téléphone : les rubriques des onglets n'ont pas de bouton Retour (le bouton d'Android suffit), sauf sorties de la
+  // barre : elles s'ouvrent alors de l'onglet Bibliothèques.
   const TAB_VIEWS = ["home", "libraries", "discover", "stats", "settings"];
   // Pages Kavita : la recherche du haut (films, séries, artistes) n'y sert pas. Une bibliothèque Kavita a sa propre
   // recherche, et le bouton retour à côté de son titre : pas de barre du haut ; une série garde le retour seul, sur
@@ -531,7 +538,7 @@
         <!-- Le nom est au milieu de l'écran : les deux côtés (retour, loupe) ont la même largeur, même vides. -->
         <header class="phone-header" class:searching={nav.view.name === "search"} class:clear={nav.view.name === "stats"} class:scrolled>
           <span class="side">
-            {#if !TAB_VIEWS.includes(nav.view.name) && nav.history.length}
+            {#if nav.history.length && !(TAB_VIEWS.includes(nav.view.name) && phoneBar(sections).some((x) => x.id === nav.view.name))}
               <button class="icon-btn" onclick={back} aria-label={t("common.c1.back")}><Icon name="back" /></button>
             {/if}
           </span>
@@ -645,7 +652,7 @@
   </div>
   {#if listening && device.tv}<TvMiniPlayer />{/if}
   {#if listening && device.phone}<MusicBar />{/if}
-  {#if device.phone && !watching}<PhoneTabs />{/if}
+  {#if device.phone && !watching}<PhoneTabs {sections} />{/if}
   </div>
 {/if}
 

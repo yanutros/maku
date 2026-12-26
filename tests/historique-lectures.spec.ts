@@ -11,7 +11,7 @@ async function tableauDeBord(page: Page, info: TestInfo) {
   test.skip(["tv"].includes(appareil(info)), "pas d'administration au téléviseur");
   await ouvrir(page, info, "vide&admin");
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Dashboard" }).click();
   } else await page.locator("button.item", { hasText: "Dashboard" }).click();
   await expect(page.locator(".user").first()).toBeVisible();

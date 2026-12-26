@@ -1325,10 +1325,26 @@
   "phone": {
     "tabs": {
       "home": "Start",
-      "libraries": "Bibliotheken",
+      "libraries": "Media",
       "discover": "Ontdekken",
-      "stats": "Statistieken",
-      "settings": "Instellingen"
+      "stats": "Stats",
+      "settings": "Opties",
+      "downloads": "Downloads",
+      "calendar": "Kalender",
+      "server": "Server"
+    },
+    "bar": {
+      "title": "Knoppen van de balk",
+      "hint": "Tik op een knop of sleep hem. De rest staat bij Bibliotheken.",
+      "preview": "Voorbeeld van de navigatiebalk",
+      "replace": "Vervangen door:",
+      "fixed": "Altijd in de balk: alleen te verplaatsen.",
+      "left": "{{title}} naar links",
+      "right": "{{title}} naar rechts",
+      "reset": "Oorspronkelijke knoppen herstellen",
+      "cancel": "Annuleren",
+      "save": "Opslaan",
+      "saved": "Navigatiebalk opgeslagen"
     },
     "libraries": "Bibliotheken",
     "tools": "Hulpmiddelen",

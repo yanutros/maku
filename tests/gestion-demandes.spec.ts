@@ -16,7 +16,7 @@ test("demandes : dans Admin pour l'administrateur de Seerr, avec le nombre en at
     return;
   }
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     const entree = page.locator("button.library", { hasText: "Demandes" });
     await expect(entree.locator(".count")).toHaveText("2");
     await entree.click();

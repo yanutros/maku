@@ -1328,7 +1328,23 @@
       "libraries": "Libraries",
       "discover": "Discover",
       "stats": "Stats",
-      "settings": "Settings"
+      "settings": "Settings",
+      "downloads": "Downloads",
+      "calendar": "Calendar",
+      "server": "Server"
+    },
+    "bar": {
+      "title": "Bar buttons",
+      "hint": "Tap or drag a button. What leaves the bar goes to Libraries.",
+      "preview": "Navigation bar preview",
+      "replace": "Replace with:",
+      "fixed": "Always in the bar: you can only move it.",
+      "left": "Move {{title}} left",
+      "right": "Move {{title}} right",
+      "reset": "Restore the original buttons",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "Navigation bar saved"
     },
     "libraries": "Libraries",
     "tools": "Tools",

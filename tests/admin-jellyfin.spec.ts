@@ -13,7 +13,7 @@ const appels = (page: Page) => page.evaluate(() => (window as unknown as { __jel
 async function dashboard(page: Page, info: Info, options: string) {
   await ouvrir(page, info, `vide${options}`);
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Dashboard" }).click();
   } else {
     await page.locator("button.item", { hasText: "Dashboard" }).click();
@@ -29,7 +29,7 @@ test("Jellyfin : la catégorie Admin pour l'administrateur, avec le Dashboard se
     return;
   }
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await expect(page.locator("button.library", { hasText: "Dashboard" })).toBeVisible();
     await expect(page.locator("button.library", { hasText: "Réglages serveur" })).toHaveCount(0);
     return;
@@ -45,7 +45,7 @@ test("Jellyfin : un simple membre ne voit pas la catégorie Admin", async ({ pag
   await page.waitForTimeout(500);
   await expect(page.locator("button.item", { hasText: "Dashboard" })).toHaveCount(0);
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await expect(page.locator("button.library").first()).toBeVisible();
     await expect(page.locator("button.library", { hasText: "Dashboard" })).toHaveCount(0);
   }

@@ -383,8 +383,8 @@ test("musique : ses onglets se partagent la pilule avec l'accueil", async ({ pag
   const [barre, premiere, derniere] = [await boite(page.locator("nav.tabs")), await boite(cases.first()), await boite(cases.last())];
   expect(premiere.x - barre.x).toBeLessThan(8);
   expect(barre.x + barre.width - derniere.x - derniere.width).toBeLessThan(8);
-  // Chaque case a pris sa part de la place : aucune n'est restée à la seule largeur de son nom.
-  const marges = await cases.evaluateAll((els) => els.map((e) => e.clientWidth - e.querySelector("span")!.offsetWidth));
-  expect(Math.max(...marges) - Math.min(...marges)).toBeLessThan(12);
+  // Toutes les cases ont la même largeur, quel que soit leur nom.
+  const largeurs = await cases.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  expect(Math.max(...largeurs) - Math.min(...largeurs)).toBeLessThan(0.5);
   expect(centre(derniere)).toBeGreaterThan(centre(premiere));
 });

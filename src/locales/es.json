@@ -1325,10 +1325,26 @@
   "phone": {
     "tabs": {
       "home": "Inicio",
-      "libraries": "Bibliotecas",
+      "libraries": "Biblio",
       "discover": "Descubrir",
-      "stats": "Estadísticas",
-      "settings": "Ajustes"
+      "stats": "Stats",
+      "settings": "Ajustes",
+      "downloads": "Descargas",
+      "calendar": "Calendario",
+      "server": "Servidor"
+    },
+    "bar": {
+      "title": "Botones de la barra",
+      "hint": "Toca o arrastra un botón. Lo que sale de la barra va a Bibliotecas.",
+      "preview": "Vista previa de la barra de navegación",
+      "replace": "Cambiar por:",
+      "fixed": "Siempre en la barra: solo se puede mover.",
+      "left": "Mover {{title}} a la izquierda",
+      "right": "Mover {{title}} a la derecha",
+      "reset": "Restablecer los botones originales",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saved": "Barra de navegación guardada"
     },
     "libraries": "Bibliotecas",
     "tools": "Herramientas",

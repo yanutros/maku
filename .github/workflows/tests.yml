@@ -35,7 +35,7 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           node scripts/check-version.mjs "$TAG"
-          node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/couleurs.test.mjs tests/amazon.test.mjs tests/google.test.mjs tests/microsoft.test.mjs
+          node --test tests/versions.test.mjs tests/contrat.test.mjs tests/pont.test.mjs tests/langues.test.mjs tests/couleurs.test.mjs tests/amazon.test.mjs tests/google.test.mjs tests/microsoft.test.mjs tests/qualite.test.mjs tests/bulle-verre.test.mjs
 
       # Les contrôles du pre-commit (lefthook.yml), pour les commits faits sans lui.
       - name: Lint

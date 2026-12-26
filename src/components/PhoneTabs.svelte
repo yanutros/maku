@@ -1,39 +1,42 @@
 <script lang="ts">
-  import { goTop, nav, type View } from "../lib/nav.svelte";
-  import { t } from "../lib/i18n";
-  import Icon, { type IconName } from "./Icon.svelte";
+  import "./phoneBar.css";
+  import type { Section } from "../lib/api";
+  import { goTop, nav } from "../lib/nav.svelte";
+  import Icon from "./Icon.svelte";
   import PhoneGlass from "./PhoneGlass.svelte";
   import { pageTabs } from "../lib/pageTabs.svelte";
   import { navBar } from "../lib/navBar.svelte";
+  import { activeTab, phoneBar, widestName, type PhoneTab } from "../lib/phoneBar.svelte";
 
-  /** Barre d'onglets du téléphone, comme dans l'application Plex : les grandes rubriques en bas. */
-  const TABS: { view: View; names: string[]; icon: IconName; label: string }[] = [
-    { view: { name: "home" }, names: ["home"], icon: "home", label: t("phone.tabs.home") },
-    { view: { name: "libraries" }, names: ["libraries", "section"], icon: "library", label: t("phone.tabs.libraries") },
-    { view: { name: "discover" }, names: ["discover", "browse", "seerr"], icon: "compass", label: t("phone.tabs.discover") },
-    { view: { name: "stats" }, names: ["stats"], icon: "stats", label: t("phone.tabs.stats") },
-    { view: { name: "settings" }, names: ["settings"], icon: "settings", label: t("phone.tabs.settings") },
-  ];
+  /** Barre d'onglets du téléphone, comme dans l'application Plex : les grandes rubriques en bas, au choix (Réglages →
+   *  Interface). */
+  let { sections }: { sections: Section[] } = $props();
 
+  const widest = widestName();
+  const tabs = $derived(phoneBar(sections));
+  const home = $derived(tabs.find((x) => x.id === "home")!);
+  const active = $derived(activeTab(nav.view, tabs));
   const glass = $derived(navBar.style !== "classic");
 
-  const active = (names: string[]) => names.includes(nav.view.name);
-
-  function open(view: View) {
+  function open(tab: PhoneTab) {
     // Un onglet est une page de premier niveau : il n'empile pas les pages visitées avant lui (Retour ramène à
     // l'accueil, puis quitte), et un onglet déjà ouvert n'est pas rouvert.
-    if (nav.view.name !== view.name) goTop(view);
+    if (active !== tab.id || nav.view.name !== tab.view.name) soon(() => goTop(tab.view));
   }
+
+  let pane = $state<PhoneGlass>();
+  /** En verre, la bulle fait d'abord son trajet ; la page s'ouvre quand elle se pose. */
+  const soon = (act: () => void) => (pane ? pane.whenLanded(act) : act());
 </script>
 
 <!-- Une page à onglets (la bibliothèque musicale) pose les siens ici : ils remplacent les rubriques, et l'accueil
      reste pour en sortir. -->
 {#if pageTabs.tabs.length}
-  <nav class="tabs page-tabs" class:glass>
-    {#if glass}<PhoneGlass tinted={navBar.style === "tinted"} current={pageTabs.active} />{/if}
-    <button onclick={() => open(TABS[0].view)}>
-      <Icon name={TABS[0].icon} size={22} />
-      <span>{TABS[0].label}</span>
+  <nav class="phone-bar tabs page-tabs" class:glass style:--n={pageTabs.tabs.length + 1} style:--widest={widestName([home.label, ...pageTabs.tabs.map((x) => x.label)])}>
+    {#if glass}<PhoneGlass bind:this={pane} tinted={navBar.style === "tinted"} current={pageTabs.active} />{/if}
+    <button onclick={() => open(home)}>
+      <Icon name={home.icon} size={22} />
+      <span>{home.label}</span>
     </button>
     <div class="page-set" role="tablist">
     {#each pageTabs.tabs as tab (tab.id)}
@@ -41,7 +44,7 @@
         role="tab"
         aria-selected={pageTabs.active === tab.id}
         class:active={pageTabs.active === tab.id}
-        onclick={() => pageTabs.select(tab.id)}
+        onclick={() => soon(() => pageTabs.select(tab.id))}
       >
         <Icon name={tab.icon} size={22} />
         <span>{tab.label}</span>
@@ -50,12 +53,14 @@
     </div>
   </nav>
 {:else}
-  <nav class="tabs" class:glass>
-    {#if glass}<PhoneGlass tinted={navBar.style === "tinted"} current={nav.view.name} />{/if}
-    {#each TABS as tab (tab.icon)}
-      <button class:active={active(tab.names)} aria-current={active(tab.names) ? "page" : undefined} onclick={() => open(tab.view)}>
+  <nav class="phone-bar tabs" class:glass style:--n={tabs.length} style:--widest={widest}>
+    {#if glass}<PhoneGlass bind:this={pane} tinted={navBar.style === "tinted"} current={`${active} ${tabs.map((x) => x.id)}`} />{/if}
+    {#each tabs as tab (tab.id)}
+      <!-- Le nom court d'une rubrique est lu en entier (« Biblio » : « Bibliothèques »). -->
+      <button aria-label={tab.name !== tab.label && tab.name.startsWith(tab.label) ? tab.name : undefined} class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => open(tab)}>
         <Icon name={tab.icon} size={22} />
         <span>{tab.label}</span>
+        {#if tab.count}<span class="count" aria-label={tab.countLabel}>{tab.count}</span>{/if}
       </button>
     {/each}
   </nav>
@@ -70,15 +75,8 @@
     bottom: calc(var(--safe-bottom) + 10px);
     left: 12px;
     z-index: 30;
-    display: flex;
-    box-sizing: border-box;
     max-width: 480px;
-    height: 58px;
     margin: 0 auto;
-    padding: 4px;
-    border: 1px solid #ffffff1f;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
     backdrop-filter: blur(24px) saturate(1.5);
     box-shadow: 0 10px 28px #0009;
   }
@@ -88,38 +86,9 @@
     display: contents;
   }
 
-  /* Chaque case à la mesure de son nom : « Bibliothèques » tient en entier sur un petit écran. */
-  .tabs button {
-    display: grid;
-    flex: 1 1 auto;
-    align-content: center;
-    justify-items: center;
-    gap: 2px;
-    min-width: 0;
-    padding: 0 5px;
-    border: none;
-    border-radius: 999px;
-    background: none;
-    color: var(--text-dim);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* app.css empêche les onglets des autres barres de s'étirer. */
   .tabs .page-set button {
-    flex: 1 1 auto;
-  }
-
-  .tabs button.active {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-    color: var(--accent);
+    flex: 1 1 0;
   }
 
   /* Verre (Réglages → Interface) : PhoneGlass dessine la vitre et la pastille de l'onglet ouvert. La barre elle-même

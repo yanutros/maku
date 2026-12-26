@@ -323,6 +323,22 @@ class MainActivity : TauriActivity() {
         }
       }
 
+      /**
+       * Pendant un mouvement de l'interface, l'écran à sa cadence la plus haute. Android ne la donne que tant que le doigt
+       * touche l'écran, et retombe ensuite à 60 images par seconde, au milieu du mouvement. Rendue aussitôt après : elle
+       * coûte de la batterie.
+       */
+      @JavascriptInterface
+      fun smoothScreen(key: String, on: Boolean) {
+        if (!gate.allows(key)) return
+        runOnUiThread {
+          @Suppress("DEPRECATION")
+          val mode = window.windowManager.defaultDisplay
+          val rate = if (on) mode.supportedModes.filter { it.physicalWidth == mode.mode.physicalWidth }.maxOfOrNull { it.refreshRate } ?: 0f else 0f
+          if (window.attributes.preferredRefreshRate != rate) window.attributes = window.attributes.apply { preferredRefreshRate = rate }
+        }
+      }
+
       /** Hauteur des barres d'état et de navigation (« haut,bas », en px CSS), que la page évite. */
       @JavascriptInterface
       fun insets(key: String): String {

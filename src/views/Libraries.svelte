@@ -1,94 +1,59 @@
 <script lang="ts">
-  import { pendingLabel } from "../lib/seerrAdmin.svelte";
-  import { showDownloads } from "../lib/offline.svelte";
   import type { Section } from "../lib/api";
-  import { go, nav } from "../lib/nav.svelte";
+  import { go } from "../lib/nav.svelte";
   import { libraryColumns } from "../lib/libraryColumns.svelte";
+  import { phoneBar, phoneTabs, type PhoneTab } from "../lib/phoneBar.svelte";
   import { reorder } from "../lib/reorder";
-  import { moveShown, ordered, sidebar } from "../lib/sidebar.svelte";
+  import { moveShown } from "../lib/sidebar.svelte";
   import { t } from "../lib/i18n";
-  import Icon, { type IconName } from "../components/Icon.svelte";
+  import Icon from "../components/Icon.svelte";
 
   /**
-   * Onglet « Bibliothèques » du téléphone : les bibliothèques du serveur, dans l'ordre du menu, en pilules sur deux
-   * colonnes ou une seule. Maintenues puis glissées, elles changent de place (l'ordre est celui des Réglages).
+   * Onglet « Bibliothèques » du téléphone : tout ce qui n'est pas dans la barre de navigation (lib/phoneBar.svelte.ts),
+   * en pilules sur deux colonnes ou une seule : les outils, les bibliothèques du serveur dans l'ordre du menu, puis
+   * l'administration. Maintenues puis glissées, les bibliothèques changent de place (l'ordre est celui des Réglages).
    */
   let { sections }: { sections: Section[] } = $props();
 
-  const list = $derived(ordered(sections).filter((s) => !sidebar.hidden.includes(s.key)));
-
-  /** Téléchargements et calendrier : des outils, pas des bibliothèques. Des titres les distinguent alors des médias. */
-  const tools = $derived(showDownloads() || nav.calendar);
-
-  function icon(kind: string): IconName {
-    return kind === "movie" ? "film" : kind === "artist" ? "music" : kind === "book" ? "book" : "tv";
-  }
+  const bar = $derived(phoneBar(sections).map((x) => x.id));
+  const rest = $derived(phoneTabs(sections).filter((x) => !bar.includes(x.id)));
+  const list = $derived(rest.filter((x) => x.group === "library"));
+  /** Découvrir, téléchargements, calendrier… : pas des bibliothèques. Des titres les distinguent alors des médias. */
+  const tools = $derived(rest.filter((x) => x.group === "tool"));
+  const admin = $derived(rest.filter((x) => x.group === "admin"));
+  const keyOf = (x: PhoneTab) => x.id.slice("lib:".length);
 </script>
+
+{#snippet pill(tab: PhoneTab, index?: number)}
+  <button class="library" data-index={index} onclick={() => go(tab.view)}>
+    <span class="icon">
+      <Icon name={tab.icon} size={19} />
+      {#if tab.count}<span class="count" aria-label={tab.countLabel}>{tab.count}</span>{/if}
+    </span>
+    <span class="name">{tab.name}</span>
+  </button>
+{/snippet}
 
 <!-- Le nom de la page est dans l'en-tête du téléphone. -->
 <div class="page" class:single={libraryColumns.count === 1}>
-  {#if !list.length}
+  {#if !phoneTabs(sections).some((x) => x.group === "library")}
     <p class="muted">{t("phone.noLibraries")}</p>
   {/if}
-  {#if tools}
-  <h2 class="group">{t("phone.tools")}</h2>
-  <div class="list">
-    <!-- Téléphone Android : les téléchargements, lisibles hors ligne. -->
-    {#if showDownloads()}
-      <button class="library" onclick={() => go({ name: "downloads" })}>
-        <span class="icon"><Icon name="download" size={19} /></span>
-        <span class="name">{t("offline.title")}</span>
-      </button>
-    {/if}
-    <!-- Calendrier des sorties, quand le Maku Server du serveur le propose. -->
-    {#if nav.calendar}
-      <button class="library" onclick={() => go({ name: "calendar" })}>
-        <span class="icon"><Icon name="calendar" size={19} /></span>
-        <span class="name">{t("sidebar.calendar")}</span>
-      </button>
-    {/if}
-  </div>
-  {#if list.length}<h2 class="group">{t("phone.media")}</h2>{/if}
+  {#if tools.length}
+    <h2 class="group">{t("phone.tools")}</h2>
+    <div class="list">
+      {#each tools as tab (tab.id)}{@render pill(tab)}{/each}
+    </div>
+    {#if list.length}<h2 class="group">{t("phone.media")}</h2>{/if}
   {/if}
-  <div class="list movable" use:reorder={{ hold: 400, onmove: (from, to) => moveShown(sections, list.map((s) => s.key), from, to) }}>
-    {#each list as s, i (s.key)}
-      <button class="library" data-index={i} onclick={() => go({ name: "section", key: s.key, title: s.title, kind: s.kind })}>
-        <span class="icon"><Icon name={icon(s.kind)} size={19} /></span>
-        <span class="name">{s.title}</span>
-      </button>
-    {/each}
+  <div class="list movable" use:reorder={{ hold: 400, onmove: (from, to) => moveShown(sections, list.map(keyOf), from, to) }}>
+    {#each list as tab, i (tab.id)}{@render pill(tab, i)}{/each}
   </div>
   <!-- Admin : l'administrateur du serveur et celui de Seerr, comme dans le menu de l'ordinateur et de la tablette. -->
-  {#if nav.admin || nav.jellyfinAdmin || nav.seerrManager || nav.kavitaAdmin}
+  {#if admin.length}
     <h2 class="group">{t("sidebar.admin")}</h2>
     <div class="list">
-      {#if nav.admin || nav.jellyfinAdmin}
-      <button class="library" onclick={() => go({ name: "admin", page: "dashboard" })}>
-        <span class="icon"><Icon name="server" size={19} /></span>
-        <span class="name">{t("admin.dashboard")}</span>
-      </button>
-      {/if}
-      {#if nav.admin}
-      <button class="library" onclick={() => go({ name: "admin", page: "settings" })}>
-        <span class="icon"><Icon name="sliders" size={19} /></span>
-        <span class="name">{t("admin.serverSettings")}</span>
-      </button>
-      {/if}
-      {#if nav.seerrManager}
-        <button class="library" onclick={() => go({ name: "admin", page: "requests" })}>
-          <span class="icon">
-            <Icon name="inbox" size={19} />
-            {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
-          </span>
-          <span class="name">{t("admin.requests")}</span>
-        </button>
-      {/if}
-      {#if nav.kavitaAdmin && !nav.admin && !nav.jellyfinAdmin}
-        <button class="library" onclick={() => go({ name: "admin", page: "books" })}>
-          <span class="icon"><Icon name="book" size={19} /></span>
-          <span class="name">{t("admin.books")}</span>
-        </button>
-      {/if}
+      {#each admin as tab (tab.id)}{@render pill(tab)}{/each}
     </div>
   {/if}
 </div>

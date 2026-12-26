@@ -1,0 +1,63 @@
+/* Barre de navigation du téléphone (PhoneTabs) et son aperçu dans les Réglages (PhoneBarEditor) : une pilule, des
+   boutons tous de la même largeur (`--n` : leur nombre ; `--widest` : largeur du plus long nom, pour 1px de texte). */
+.phone-bar {
+  display: flex;
+  box-sizing: border-box;
+  height: 58px;
+  padding: 4px;
+  border: 1px solid #ffffff1f;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+  container-type: inline-size;
+}
+
+/* La taille du texte suit la largeur d'un bouton, la même pour tous : le plus long des noms de Maku tient en entier. Le
+   nom d'une bibliothèque, s'il est plus long, finit par « … ». */
+.phone-bar button {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  /* L'arrondi de la pilule reste libre autour du nom (compté dans la taille du texte). */
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font-size: clamp(8.5px, calc((100cqw / var(--n) - 19px) / var(--widest)), 11px);
+  font-weight: 600;
+}
+
+.phone-bar button > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-bar button.active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+
+/* Demandes en attente, sur le coin de l'icône. */
+.phone-bar button > .count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 5px);
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  text-shadow: none;
+}

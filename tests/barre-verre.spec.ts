@@ -113,7 +113,7 @@ test("verre : pas de pastille sur une fiche ; dans la musique, elle suit ses ong
   await posee(page, i);
   await onglet(page, i === 3 ? 2 : 3).click();
   await posee(page, i === 3 ? 2 : 3);
-  await go(page, { name: "calendar" });
+  await go(page, { name: "person", id: "1", personName: "Ada Vell", photo: null });
   await expect.poll(() => ouvert(page)).toBe(-1);
   await expect(page.locator(".tabs .spot")).toHaveClass(/gone/);
 });
@@ -157,4 +157,116 @@ test("verre : sans déformation possible (iPhone), un flou la remplace ; animati
   await onglet(page, 2).click();
   await posee(page, 2);
   expect(await page.evaluate(() => (window as unknown as { __vue?: boolean }).__vue ?? false)).toBe(false);
+});
+
+test("verre : le bouton ouvert est lui aussi une goutte de verre, bordée d'un reflet et qui courbe ce qu'il recouvre ; l'aperçu des Réglages en prend l'allure", async ({ page }, info) => {
+  await ouvrir(page, info, "reglages-interface&admin");
+  const pastille = page.locator(".tabs .spot");
+  const fonds = new Set<string>();
+  for (const style of ["clear", "tinted"]) {
+    await choisir(page, style);
+    await posee(page, 4);
+    await expect.poll(() => pastille.evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#phone-spot");
+    // Le filtre est à la mesure de la pastille.
+    const [filtre, boiteP] = await pastille.evaluate((e) => [document.querySelector(getComputedStyle(e).backdropFilter.match(/#[\w-]+/)![0])!.getAttribute("width"), e.getBoundingClientRect().width] as const);
+    expect(Math.abs(Number(filtre) - boiteP)).toBeLessThanOrEqual(1);
+    expect(await pastille.evaluate((e) => getComputedStyle(e, "::after").backgroundImage)).toContain("linear-gradient");
+    // La même dans la barre et dans l'aperçu.
+    const fond = await pastille.evaluate((e) => getComputedStyle(e).backgroundImage);
+    expect(await page.locator(".preview button.active").evaluate((e) => getComputedStyle(e).backgroundImage)).toBe(fond);
+    fonds.add(fond);
+  }
+  // Claire ou teintée : deux verres différents.
+  expect(fonds.size).toBe(2);
+  expect([...fonds].every((f) => f.startsWith("linear-gradient"))).toBe(true);
+  await choisir(page, "classic");
+  await expect(page.locator(".preview button.active")).toHaveCSS("background-image", "none");
+});
+
+test("verre : la bulle part au toucher, jouée par la puce graphique ; la page ne s'ouvre qu'une fois la bulle posée", async ({ page }, info) => {
+  await ouvrir(page, info, "vide&admin");
+  await choisir(page, "clear");
+  await posee(page, 0);
+  const vu = await page.evaluate(async () => {
+    const { nav } = await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string);
+    const [bouton, bulle] = [document.querySelectorAll<HTMLElement>("nav.tabs button")[3], document.querySelector(".tabs .lens")!];
+    const debut = performance.now();
+    bouton.click();
+    const trajets = () => bulle.getAnimations().filter((a) => !(a instanceof CSSTransition));
+    const depart = { page: nav.view.name, trajets: trajets().length, colore: bouton.classList.contains("near") };
+    const [trajet] = trajets();
+    let enVol = 0;
+    while (nav.view.name === "home") {
+      if (bulle.classList.contains("on")) enVol++;
+      await new Promise(requestAnimationFrame);
+    }
+    const [b, p] = [bouton.getBoundingClientRect(), bulle.getBoundingClientRect()];
+    // Ouverte : la bulle est rentrée, à sa place ; le même trajet finit de la poser, sans repartir.
+    const ouverte = { rentree: !bulle.classList.contains("on"), enPlace: Math.abs(b.x + b.width / 2 - p.x - p.width / 2) < 4, delai: performance.now() - debut };
+    await new Promise(requestAnimationFrame);
+    return { ...depart, ...ouverte, vole: enVol > 3, suite: trajets().length === 0 || trajets()[0] === trajet };
+  });
+  expect(vu).toMatchObject({ page: "home", trajets: 1, colore: true, vole: true, rentree: true, enPlace: true, suite: true });
+  expect(vu.delai).toBeLessThan(700);
+  await posee(page, 3);
+  await expect.poll(() => ouvert(page)).toBe(3);
+  await expect(page.locator("nav.tabs .near")).toHaveCount(0);
+});
+
+test("verre : deux onglets touchés coup sur coup, seul le dernier s'ouvre ; repris au doigt, aucun", async ({ page }, info) => {
+  await ouvrir(page, info, "vide&admin");
+  await choisir(page, "clear");
+  await posee(page, 0);
+  const vues = await page.evaluate(async () => {
+    const { nav } = await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string);
+    const boutons = document.querySelectorAll<HTMLElement>("nav.tabs button");
+    boutons[4].click();
+    await new Promise((ok) => setTimeout(ok, 60));
+    boutons[2].click();
+    const vues = new Set<string>();
+    for (const t = performance.now(); performance.now() - t < 900; await new Promise(requestAnimationFrame)) vues.add(nav.view.name);
+    return [...vues];
+  });
+  expect(vues).toEqual(["home", "discover"]);
+  await posee(page, 2);
+  // Touché, puis la barre reprise au doigt avant l'ouverture, et le geste interrompu : rien ne s'ouvre.
+  await page.evaluate(() => {
+    const [barre, boutons] = [document.querySelector("nav.tabs")!, document.querySelectorAll<HTMLElement>("nav.tabs button")];
+    boutons[4].click();
+    const b = boutons[4].getBoundingClientRect();
+    const geste = (type: string, x: number) => boutons[4].dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX: x, clientY: b.y + 20 }));
+    (barre as HTMLElement).setPointerCapture = () => {};
+    geste("pointerdown", b.x + 30);
+    geste("pointermove", b.x);
+    geste("pointercancel", b.x);
+  });
+  await page.waitForTimeout(700);
+  expect(await ouvert(page)).toBe(2);
+  await posee(page, 2);
+});
+
+test("verre : au doigt posé, l'écran passe à sa pleine cadence et la bulle est déjà dessinée ; tout est rendu ensuite", async ({ page }, info) => {
+  await ouvrir(page, info, "vide&admin");
+  await page.evaluate(() => {
+    const w = window as unknown as { __cadence: boolean[]; PlexrDevice: unknown };
+    w.__cadence = [];
+    w.PlexrDevice = { smoothScreen: (on: boolean) => w.__cadence.push(on) };
+  });
+  await choisir(page, "clear");
+  await posee(page, 0);
+  const cadence = () => page.evaluate(() => (window as unknown as { __cadence: boolean[] }).__cadence);
+  const bulle = page.locator(".tabs .lens");
+  expect(await cadence()).toEqual([]);
+  const b = (await onglet(page, 3).boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect.poll(cadence).toEqual([true]);
+  // Dessinée, mais on ne la voit pas.
+  await expect(bulle).toHaveCSS("visibility", "visible");
+  expect(Number(await bulle.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(0.01);
+  await page.mouse.up();
+  await expect.poll(() => ouvert(page)).toBe(3);
+  await posee(page, 3);
+  await expect.poll(cadence).toEqual([true, false]);
+  await expect(bulle).toHaveCSS("visibility", "hidden");
 });

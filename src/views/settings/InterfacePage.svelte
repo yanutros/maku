@@ -4,6 +4,7 @@
   import TrackSelect from "../../components/TrackSelect.svelte";
   import RatingLogo from "../../components/RatingLogo.svelte";
   import HomeEditor from "../../components/HomeEditor.svelte";
+  import PhoneBarEditor from "../../components/PhoneBarEditor.svelte";
   import { resetHome } from "../../lib/homeRows.svelte";
   import ActionButton from "./ActionButton.svelte";
   import Icon from "../../components/Icon.svelte";
@@ -222,6 +223,9 @@
     {/if}
   {/if}
 </section>
+
+<!-- Téléphone : les boutons de la barre de navigation. -->
+{#if device.phone}<PhoneBarEditor sections={[...sections, ...knownBookSections()]} />{/if}
 
 <!-- Notes des sites sur les fiches des films et des séries : celles que le serveur connaît, et Allociné. -->
 <div class="tile">

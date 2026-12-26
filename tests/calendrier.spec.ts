@@ -180,7 +180,7 @@ test("Sonarr en panne : les films restent, et la page dit que la liste est incom
 test("téléphone : le calendrier s'ouvre depuis l'onglet Bibliothèques, sur le mois en cours", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "téléphone");
   await ouvrir(page, info, "vide&calendrier");
-  await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+  await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
   await page.locator("button.library", { hasText: "Calendrier" }).click();
   await expect(page.locator(".stepper .when")).toHaveText("Novembre 2026");
   // Le nom de la page est dans l'en-tête : elle ne le répète pas.
@@ -465,7 +465,7 @@ for (const nouveau of ["n'en a pas", "ne répond pas"]) test(`changer de serveur
     if (telephone) await page.getByRole("button", { name: /Changer de serveur|Confirmer/ }).click();
   };
   const menu = async () => {
-    if (telephone) await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    if (telephone) await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     return telephone ? page.locator("button.library", { hasText: "Calendrier" }) : page.getByRole("button", { name: "Calendrier" });
   };
   const bibliotheque = telephone ? page.locator("button.library", { hasText: "Films" }) : page.locator("button.item", { hasText: "Films" });

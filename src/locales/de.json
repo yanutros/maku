@@ -1325,10 +1325,26 @@
   "phone": {
     "tabs": {
       "home": "Start",
-      "libraries": "Mediatheken",
+      "libraries": "Medien",
       "discover": "Entdecken",
       "stats": "Statistik",
-      "settings": "Einstellungen"
+      "settings": "Optionen",
+      "downloads": "Downloads",
+      "calendar": "Kalender",
+      "server": "Server"
+    },
+    "bar": {
+      "title": "Tasten der Leiste",
+      "hint": "Taste antippen oder ziehen. Der Rest steht unter Mediatheken.",
+      "preview": "Vorschau der Navigationsleiste",
+      "replace": "Ersetzen durch:",
+      "fixed": "Immer in der Leiste: lässt sich nur verschieben.",
+      "left": "{{title}} nach links",
+      "right": "{{title}} nach rechts",
+      "reset": "Ursprüngliche Tasten wiederherstellen",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "saved": "Navigationsleiste gespeichert"
     },
     "libraries": "Mediatheken",
     "tools": "Werkzeuge",

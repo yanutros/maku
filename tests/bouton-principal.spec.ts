@@ -28,7 +28,7 @@ async function unSeulTexte(rangee: Locator, noms: string[]) {
 
 async function versMangas(page: Page, info: TestInfo) {
   if (appareil(info) === "telephone") {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Mangas" }).click();
   } else await page.locator("button.item", { hasText: "Mangas" }).click();
 }

@@ -184,7 +184,7 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     await ouvrir(page, info, "vide&admin");
     const telephone = appareil(info) === "telephone";
     if (telephone) {
-      await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+      await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
       await page.locator("button.library", { hasText: "Dashboard" }).click();
     } else await page.locator("button.item", { hasText: "Dashboard" }).click();
     await expect(page.locator(".session").first()).toBeVisible();

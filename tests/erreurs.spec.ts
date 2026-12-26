@@ -20,7 +20,7 @@ test("erreurs : une bibliothèque injoignable affiche la carte, Réessayer la re
   await panne(page, ["plex_section_hubs"]);
   if (appareil(info) === "pc") await page.locator("button.item", { hasText: "Films" }).click();
   else {
-    await page.locator("nav.tabs button", { hasText: "Bibliothèques" }).click();
+    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Films" }).click();
   }
   const carte = page.locator(".error-card");
