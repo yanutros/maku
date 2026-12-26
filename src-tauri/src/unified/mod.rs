@@ -624,6 +624,11 @@ impl Unified {
         });
     }
 
+    /// Un titre vient d'être supprimé : les listes en mémoire, qui le montrent encore, seront relues.
+    pub fn forget_lists(&self) {
+        self.shared.shelves.lock().unwrap().clear();
+    }
+
     // ---------- Bibliothèques ----------
 
     pub async fn sections(&self) -> Result<Vec<Section>> {

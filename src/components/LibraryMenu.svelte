@@ -15,7 +15,7 @@
   const hidden = $derived(sidebar.hidden.includes(section.key));
 
   let height = $state(0);
-  const WIDTH = 270;
+  const WIDTH = 292;
   const left = $derived(Math.max(12, Math.min(menu.x, window.innerWidth - WIDTH - 12)));
   const top = $derived(Math.max(12, Math.min(menu.y, window.innerHeight - height - 12)));
 

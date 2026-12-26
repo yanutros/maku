@@ -143,6 +143,10 @@ export const nav = $state({
   playlistFor: null as Item | null,
   /** Titre à retirer de la playlist affichée (fenêtre de confirmation ouverte). */
   removingFor: null as Item | null,
+  /** Morceau, album ou playlist à supprimer du serveur (fenêtre de confirmation ouverte). */
+  deleting: null as Item | null,
+  /** Playlist Plex dont la fenêtre « Accorder l'accès » est ouverte. */
+  sharing: null as Item | null,
   /** Titre dont la fenêtre « Informations » est ouverte. */
   infoFor: null as Item | null,
   /** Serveur connecté : Plex note de 1 à 5 étoiles, Jellyfin et Emby seulement « J'aime ». */

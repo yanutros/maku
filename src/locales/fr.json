@@ -1133,8 +1133,8 @@
     "transcode": "Transcodage",
     "bandwidth": "{{rate}} Mb/s",
     "libraries": "Bibliothèques",
-    "scanStarted": "Analyse de « {{title}} » lancée",
-    "scan": "Rechercher les nouveaux fichiers",
+    "scanStarted": "Scan de « {{title}} » lancé",
+    "scan": "Scanner les fichiers de la bibliothèque",
     "trashEmptied": "Corbeille de « {{title}} » vidée",
     "emptyTrashHint": "Retire les éléments dont le fichier a disparu",
     "emptyTrash": "Vider la corbeille",
@@ -1491,6 +1491,27 @@
     "move": "Déplacer",
     "moveTitle": "Déplacer « {{title}} »",
     "moveHint": "Flèches : déplacer · OK : poser · Retour : annuler"
+  },
+  "deleteTitle": {
+    "track": "Supprimer ce titre ?",
+    "trackText": "Le fichier de « {{title}} » sera effacé du disque du serveur. C'est définitif.",
+    "album": "Supprimer cet album ?",
+    "albumText": "Tous les fichiers de « {{title}} » seront effacés du disque du serveur. C'est définitif.",
+    "playlist": "Supprimer cette playlist ?",
+    "playlistText": "« {{title}} » sera supprimée. Ses titres restent dans ta bibliothèque.",
+    "confirm": "Supprimer",
+    "done": "« {{title}} » : suppression faite"
+  },
+  "playlistShare": {
+    "title": "Accorder l'accès",
+    "close": "Fermer",
+    "none": "Aucun ami sur ton compte Plex : invite quelqu'un ci-dessous.",
+    "pending": "invitation en attente",
+    "who": "E-mail ou nom d'utilisateur Plex",
+    "invite": "Inviter",
+    "invited": "Invitation envoyée à {{who}}",
+    "save": "Enregistrer",
+    "saved": "Accès à « {{title}} » mis à jour"
   },
   "stars": {
     "rate": "Noter",

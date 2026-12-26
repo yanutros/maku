@@ -353,6 +353,15 @@ function children(key: string): Item[] {
 
 /** Titres retirés de leur playlist pendant la démo (leur entrée). */
 const removedEntries = new Set<string>();
+/** Morceaux supprimés pendant la démo : album et numéro, car la démo leur donne une autre clé à chaque lecture. */
+const spotOf = (tr?: Item) => `${tr?.albumKey}/${tr?.index}`;
+const deletedTracks = new Set<string>();
+/** Amis et membres de Plex Home, pour partager une playlist. */
+const people = [
+  { userId: 101, name: "Camille", username: "camille.demo", thumb: null, home: false, shareId: 501 as number | null, pending: false },
+  { userId: 102, name: "Noé", username: "noe.demo", thumb: null, home: true, shareId: null, pending: false },
+  { userId: 103, name: "Sacha", username: "sacha.demo", thumb: null, home: false, shareId: null, pending: false },
+] as { userId: number | null; name: string; username: string; thumb: string | null; home: boolean; shareId: number | null; pending: boolean }[];
 /** Ordre des playlists changé pendant la démo : leurs entrées, dans l'ordre. */
 const movedEntries: Record<string, string[]> = {};
 
@@ -1532,9 +1541,10 @@ function handle(cmd: string, a: Args): unknown {
       return children(a.ratingKey);
     // Playlist : chaque titre a son entrée, pour l'en retirer (« Concentration » est intelligente : aucun ne se retire).
     case "plex_tracks": {
+      const kept = (list: Item[]) => list.filter((tr) => !deletedTracks.has(spotOf(tr)));
       const playlist = playlists.find((p) => p.ratingKey === a.ratingKey);
-      if (!playlist || playlist.title === "Concentration") return tracks(a.ratingKey);
-      return tracks(a.ratingKey)
+      if (!playlist || playlist.title === "Concentration") return kept(tracks(a.ratingKey));
+      return kept(tracks(a.ratingKey))
         .map((tr, i) => ({ ...tr, playlistItemId: `${a.ratingKey}${i}` }))
         .filter((tr) => !removedEntries.has(tr.playlistItemId))
         .sort((x, y) => (movedEntries[a.ratingKey] ?? []).indexOf(x.playlistItemId) - (movedEntries[a.ratingKey] ?? []).indexOf(y.playlistItemId));
@@ -1545,6 +1555,27 @@ function handle(cmd: string, a: Args): unknown {
       movedEntries[a.playlist] = order;
       return null;
     }
+    case "delete_title": {
+      if (new URLSearchParams(location.search).has("suppression-refusee")) throw "Le serveur interdit de supprimer des fichiers.";
+      for (const list of [playlists, albums]) {
+        const at = list.findIndex((x) => x.ratingKey === a.ratingKey);
+        if (at >= 0) list.splice(at, 1);
+      }
+      if (givenTracks.has(a.ratingKey)) deletedTracks.add(spotOf(givenTracks.get(a.ratingKey)));
+      return null;
+    }
+    case "playlist_people":
+      return [...people].sort((x, y) => +(x.shareId === null) - +(y.shareId === null)).map((p) => ({ ...p }));
+    case "share_playlist": {
+      if (a.who?.includes("inconnu")) throw "Compte introuvable";
+      const known = people.find((p) => p.userId === a.userId && a.userId !== null);
+      if (known) Object.assign(known, { shareId: 900 + known.userId!, pending: true });
+      else people.push({ userId: null, name: a.who, username: a.who, thumb: null, home: false, shareId: 990, pending: true });
+      return null;
+    }
+    case "unshare_playlist":
+      Object.assign(people.find((p) => p.shareId === a.shareId)!, { shareId: null, pending: false });
+      return null;
     case "remove_from_playlist":
       removedEntries.add(a.entry);
       return null;

@@ -757,6 +757,17 @@ export interface ImageChoice {
   provider: string | null;
 }
 
+/** Quelqu'un avec qui une playlist Plex est (`shareId`), ou peut être, partagée. */
+export interface PlaylistPerson {
+  userId: number | null;
+  name: string;
+  username: string;
+  thumb: string | null;
+  home: boolean;
+  shareId: number | null;
+  pending: boolean;
+}
+
 export type LibraryAction = "scan" | "metadata" | "analyze" | "emptyTrash" | "delete";
 
 export interface Pref {
@@ -1008,6 +1019,12 @@ export const api = {
   setPlaylistCover: (playlist: string, url: string) => invoke<void>("set_playlist_cover", { playlist, url }),
   uploadPlaylistCover: (playlist: string, file: { data?: string; path?: string }) =>
     invoke<void>("upload_playlist_cover", { playlist, data: file.data ?? null, path: file.path ?? null }),
+  /** Morceau ou album : ses fichiers partent du disque du serveur ; playlist : ses titres restent. */
+  deleteTitle: (ratingKey: string) => invoke<void>("delete_title", { ratingKey }),
+  playlistPeople: (playlist: string) => invoke<PlaylistPerson[]>("playlist_people", { playlist }),
+  /** `userId` : un ami ou un membre de Plex Home ; sinon `who` : une adresse e-mail ou un nom d'utilisateur Plex. */
+  sharePlaylist: (playlist: string, userId: number | null, who: string | null) => invoke<void>("share_playlist", { playlist, userId, who }),
+  unsharePlaylist: (playlist: string, shareId: number) => invoke<void>("unshare_playlist", { playlist, shareId }),
   allocineRatings: (imdbId: string, show: boolean) => invoke<SiteRating[]>("allocine_ratings", { imdbId, show }),
   playbackLink: (ratingKey: string) => invoke<PlaybackLink>("playback_link", { ratingKey }),
   audioFormats: (keys: string[]) => invoke<Record<string, AudioFormat>>("audio_formats", { keys }),

@@ -1134,7 +1134,7 @@
     "bandwidth": "{{rate}} Mbit/s",
     "libraries": "Bibliotheken",
     "scanStarted": "Scan van ‘{{title}}’ gestart",
-    "scan": "Zoeken naar nieuwe bestanden",
+    "scan": "Bibliotheekbestanden scannen",
     "trashEmptied": "Prullenbak van ‘{{title}}’ geleegd",
     "emptyTrashHint": "Verwijdert items waarvan het bestand verdwenen is",
     "emptyTrash": "Prullenbak legen",
@@ -1491,6 +1491,27 @@
     "move": "Verplaatsen",
     "moveTitle": "‘{{title}}’ verplaatsen",
     "moveHint": "Pijlen: verplaatsen · OK: neerzetten · Terug: annuleren"
+  },
+  "deleteTitle": {
+    "track": "Dit nummer verwijderen?",
+    "trackText": "Het bestand van ‘{{title}}’ wordt van de schijf van de server gewist. Dit is definitief.",
+    "album": "Dit album verwijderen?",
+    "albumText": "Alle bestanden van ‘{{title}}’ worden van de schijf van de server gewist. Dit is definitief.",
+    "playlist": "Deze playlist verwijderen?",
+    "playlistText": "‘{{title}}’ wordt verwijderd. De nummers blijven in je bibliotheek.",
+    "confirm": "Verwijderen",
+    "done": "‘{{title}}’ verwijderd"
+  },
+  "playlistShare": {
+    "title": "Toegang geven",
+    "close": "Sluiten",
+    "none": "Geen vrienden in je Plex-account: nodig hieronder iemand uit.",
+    "pending": "uitnodiging in behandeling",
+    "who": "E-mail of Plex-gebruikersnaam",
+    "invite": "Uitnodigen",
+    "invited": "Uitnodiging verstuurd naar {{who}}",
+    "save": "Opslaan",
+    "saved": "Toegang tot ‘{{title}}’ bijgewerkt"
   },
   "stars": {
     "rate": "Beoordelen",

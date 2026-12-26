@@ -626,6 +626,34 @@ impl PlexServer {
         self.upload_image(playlist, "posters", bytes.to_vec()).await
     }
 
+    /// Le titre d'une playlist (et la preuve que c'en est une), pour la partager.
+    pub async fn playlist_title(&self, playlist: &str) -> Result<String> {
+        self.only_playlist(playlist).await?;
+        Ok(text(&self.metadata_value(playlist).await?.1["title"]))
+    }
+
+    /// Supprime un morceau ou un album : ses fichiers partent du disque du serveur, réservé à son propriétaire (`owner`).
+    /// Une playlist, par le compte qui l'a faite : ses titres restent. Rien d'autre ne se supprime ici.
+    pub async fn delete_title(&self, id: &str, owner: bool) -> Result<()> {
+        if !digits(id) {
+            bail!(crate::i18n::tr_with("admin.notFound", &[("id", id)]));
+        }
+        match self.metadata_value(id).await?.1["type"].as_str() {
+            Some("playlist") => self.send(Method::DELETE, &format!("/playlists/{id}")).await,
+            Some("track" | "album") if !owner => bail!(crate::i18n::tr("admin.adminOnly")),
+            Some("track" | "album") => {
+                let Err(refused) = self.send(Method::DELETE, &format!("/library/metadata/{id}")).await else { return Ok(()) };
+                // Le serveur refuse sans dire pourquoi quand son réglage « Autoriser la suppression des médias » est coupé.
+                let allowed = self.json(Method::GET, "/").await.map(|c| c["MediaContainer"]["allowMediaDeletion"].clone()).unwrap_or(Value::Bool(true));
+                if matches!(allowed, Value::Bool(true)) || allowed.as_str() == Some("1") || allowed.as_u64() == Some(1) {
+                    return Err(refused);
+                }
+                bail!(crate::i18n::tr("admin.deletionOff"))
+            }
+            _ => bail!(crate::i18n::tr("admin.notDeletable")),
+        }
+    }
+
     /// Enregistre les champs modifiés (et leur verrou) puis, s'il y a lieu, la liste des genres.
     pub async fn edit(&self, rating_key: &str, changes: Vec<FieldChange>, genres: Option<Vec<String>>) -> Result<()> {
         let (container, m) = self.metadata_value(rating_key).await?;
@@ -1197,6 +1225,48 @@ mod tests {
         let server = PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
         let players: Vec<String> = server.sessions().await.unwrap().into_iter().map(|s| s.player).collect();
         assert_eq!(players, ["Fire TV · AFTKA · Maku", "Android · Maku", "Salon · Plex for LG"]);
+    }
+
+    /// Supprimer : un morceau ou un album par le propriétaire seulement, une playlist par son adresse à elle, et rien
+    /// d'autre. Suppression coupée dans les réglages du serveur : l'erreur dit où l'autoriser.
+    #[tokio::test]
+    async fn supprimer_un_titre() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().replace(" HTTP/1.1", "");
+                let kind = match line.strip_prefix("GET /library/metadata/") {
+                    Some("9") => "playlist",
+                    Some("5") => "movie",
+                    Some("6") => "artist",
+                    Some("7") => "album",
+                    _ => "track",
+                };
+                if line.starts_with("DELETE") {
+                    log.lock().unwrap().push(line.clone());
+                }
+                let status = if line == "DELETE /library/metadata/404" { "403 Forbidden" } else { "200 OK" };
+                let body = format!(r#"{{"MediaContainer":{{"allowMediaDeletion":false,"Metadata":[{{"type":"{kind}"}}]}}}}"#);
+                let resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        server.delete_title("9", false).await.unwrap();
+        server.delete_title("7", true).await.unwrap();
+        server.delete_title("8", true).await.unwrap();
+        for (id, owner) in [("7", false), ("8", false), ("5", true), ("6", true), ("", true), ("8/../7", true), ("8?x", true)] {
+            assert!(server.delete_title(id, owner).await.is_err(), "{id} {owner}");
+        }
+        assert_eq!(*seen.lock().unwrap(), ["DELETE /playlists/9", "DELETE /library/metadata/7", "DELETE /library/metadata/8"]);
+        let off = server.delete_title("404", true).await.unwrap_err().to_string();
+        assert_eq!(off, crate::i18n::tr("admin.deletionOff"));
     }
 
     /// Modifier une playlist Plex : par son adresse à elle (aucune bibliothèque), seulement ce qui change, et rien pour

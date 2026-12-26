@@ -9,10 +9,12 @@
   import QualityChoice from "./QualityChoice.svelte";
   import { t } from "../lib/i18n";
   import { inPlaylist } from "../lib/playlistEdit";
+  import { deletable, shareable } from "../lib/titleAdmin";
   import { reportable, reportItem } from "../lib/issues";
 
   // Menu « ⋮ » d'une jaquette ou d'un titre : actions de lecture, file d'attente et playlists (musique),
-  // puis gestion (administrateur seulement : modifier, actualiser, analyser ; une playlist : modifier, par chacun).
+  // puis gestion (administrateur seulement : modifier, actualiser, analyser, supprimer un morceau ou un album ; une
+  // playlist : modifier et supprimer, par chacun).
   // Le menu se ferme avant que l'action ne s'exécute : on garde donc le contenu visé à part.
   const menu = $derived(nav.menu!);
   let item = $state(nav.menu!.item);
@@ -225,9 +227,12 @@
       <Icon name="chevronRight" size={16} /> {t("cardMenu.openDetails")}
     </button>
   {/if}
+  {#if editable(item) || deletable(item)}<div class="sep"></div>{/if}
   {#if editable(item)}
-    <div class="sep"></div>
     <button role="menuitem" onclick={edit}><Icon name="edit" size={16} /> {t("cardMenu.edit")}</button>
+  {/if}
+  {#if shareable(item)}
+    <button role="menuitem" onclick={() => ((nav.sharing = item), close())}><Icon name="user" size={16} /> {t("libraryMenu.access")}</button>
   {/if}
   {#if manages(item) && item.kind !== "playlist"}
     {#if item.kind === "movie" || item.kind === "show"}
@@ -246,6 +251,9 @@
       <button role="menuitem" onclick={() => ((nav.matching = item), close())}><Icon name="link" size={16} /> {t("fixMatch.open")}</button>
       <button role="menuitem" onclick={unmatch}><Icon name="unlink" size={16} /> {t("fixMatch.unmatch")}</button>
     {/if}
+  {/if}
+  {#if deletable(item)}
+    <button role="menuitem" class="danger" onclick={() => ((nav.deleting = item), close())}><Icon name="trash" size={16} /> {t("deleteTitle.confirm")}</button>
   {/if}
   {/if}
 </div>
@@ -309,6 +317,11 @@
 
   button :global(svg) {
     color: var(--text-dim);
+  }
+
+  .danger,
+  .danger :global(svg) {
+    color: var(--danger);
   }
 
   .rating {

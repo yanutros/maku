@@ -1134,7 +1134,7 @@
     "bandwidth": "{{rate}} Mbit/s",
     "libraries": "Mediatheken",
     "scanStarted": "Scan von „{{title}}“ gestartet",
-    "scan": "Nach neuen Dateien suchen",
+    "scan": "Mediatheksdateien scannen",
     "trashEmptied": "Papierkorb von „{{title}}“ geleert",
     "emptyTrashHint": "Entfernt Elemente, deren Datei nicht mehr existiert",
     "emptyTrash": "Papierkorb leeren",
@@ -1491,6 +1491,27 @@
     "move": "Verschieben",
     "moveTitle": "„{{title}}“ verschieben",
     "moveHint": "Pfeile: verschieben · OK: ablegen · Zurück: abbrechen"
+  },
+  "deleteTitle": {
+    "track": "Diesen Titel löschen?",
+    "trackText": "Die Datei von „{{title}}“ wird von der Festplatte des Servers gelöscht. Das ist endgültig.",
+    "album": "Dieses Album löschen?",
+    "albumText": "Alle Dateien von „{{title}}“ werden von der Festplatte des Servers gelöscht. Das ist endgültig.",
+    "playlist": "Diese Playlist löschen?",
+    "playlistText": "„{{title}}“ wird gelöscht. Ihre Titel bleiben in deiner Mediathek.",
+    "confirm": "Löschen",
+    "done": "„{{title}}“ gelöscht"
+  },
+  "playlistShare": {
+    "title": "Zugriff gewähren",
+    "close": "Schließen",
+    "none": "Keine Freunde in deinem Plex-Konto: Lade unten jemanden ein.",
+    "pending": "Einladung ausstehend",
+    "who": "E-Mail oder Plex-Benutzername",
+    "invite": "Einladen",
+    "invited": "Einladung an {{who}} gesendet",
+    "save": "Speichern",
+    "saved": "Zugriff auf „{{title}}“ aktualisiert"
   },
   "stars": {
     "rate": "Bewerten",

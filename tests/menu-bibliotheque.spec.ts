@@ -25,7 +25,7 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     await expect(choix(page)).toHaveText([
       "Masquer du menu",
       "Réorganiser",
-      "Rechercher les nouveaux fichiers",
+      "Scanner les fichiers de la bibliothèque",
       "Accorder l'accès…",
       "Modifier…",
       "Actualiser toutes les métadonnées",
@@ -99,7 +99,7 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     test.skip(["tv", "telephone"].includes(appareil(info)), "ordinateur");
     await ouvrir(page, info, "vide&admin&plugin");
     await ouvrirMenu(page, "Films");
-    const communs = ["Masquer du menu", "Réorganiser", "Rechercher les nouveaux fichiers", "Accorder l'accès…"];
+    const communs = ["Masquer du menu", "Réorganiser", "Scanner les fichiers de la bibliothèque", "Accorder l'accès…"];
     await expect(choix(page)).toHaveText([...communs, "Modifier…", "Compléter les métadonnées", "Supprimer"]);
     await ouvrir(page, info, "vide&admin&emby");
     await ouvrirMenu(page, "Films");
@@ -110,8 +110,8 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     test.skip(["tv", "telephone"].includes(appareil(info)), "ordinateur");
     await ouvrir(page, info, "vide&admin");
     await ouvrirMenu(page, "Films");
-    await choix(page).filter({ hasText: "nouveaux fichiers" }).click();
-    await expect(page.getByText(/Films.*lancée|lancée.*Films/)).toBeVisible();
+    await choix(page).filter({ hasText: "Scanner" }).click();
+    await expect(page.getByText(/Scan de « Films » lancé/)).toBeVisible();
     await ouvrirMenu(page, "Films");
     await choix(page).filter({ hasText: "corbeille" }).click();
     const fenetre = page.getByRole("alertdialog", { name: "Vider la corbeille" });

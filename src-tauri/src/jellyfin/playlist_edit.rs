@@ -37,6 +37,20 @@ impl JellyfinServer {
         Ok(v)
     }
 
+    /// Supprime un morceau, un album (leurs fichiers partent du disque) ou une playlist, si le serveur en donne le droit
+    /// au compte. Rien d'autre ne se supprime ici.
+    pub async fn delete_title(&self, id: &str) -> Result<()> {
+        known(id)?;
+        let v = self.json(&format!("/Users/{}/Items/{id}", self.uid())).await?;
+        if !matches!(v["Type"].as_str(), Some("Audio" | "MusicAlbum" | "Playlist")) {
+            bail!(crate::i18n::tr("admin.notDeletable"));
+        }
+        if v["CanDelete"].as_bool() == Some(false) {
+            bail!(crate::i18n::tr("admin.deletionDenied"));
+        }
+        self.admin_call(Method::DELETE, &format!("/Items/{id}"), None).await.map(|_| ())
+    }
+
     pub async fn playlist_info(&self, playlist: &str) -> Result<EditInfo> {
         let v = self.playlist_sheet(playlist).await?;
         let admin = self.is_admin().await?;
@@ -148,6 +162,8 @@ mod tests {
                 let answer = match line.as_str() {
                     "GET /Users/u1" => json!({ "Policy": { "IsAdministrator": admin } }).to_string(),
                     "GET /Users/u1/Items/p1" => json!({ "Id": "p1", "Type": "Playlist", "Name": "Matin", "Overview": "Doux", "Tags": ["calme"], "ImageTags": { "Primary": "t9" } }).to_string(),
+                    "GET /Users/u1/Items/a1" => json!({ "Id": "a1", "Type": "MusicAlbum", "CanDelete": true }).to_string(),
+                    "GET /Users/u1/Items/a2" => json!({ "Id": "a2", "Type": "Audio", "CanDelete": false }).to_string(),
                     "GET /Users/u1/Items/f1" => json!({ "Id": "f1", "Type": "Movie", "Name": "Phare" }).to_string(),
                     _ => String::new(),
                 };
@@ -160,6 +176,20 @@ mod tests {
         });
         let server = JellyfinServer { http: reqwest::Client::new(), base, token: "t".into(), user_id: "u1".into(), client_id: "c".into(), tracks: Default::default() };
         (server, seen)
+    }
+
+    /// Morceau, album ou playlist, quand le serveur en donne le droit ; ni un film, ni un identifiant douteux.
+    #[tokio::test]
+    async fn supprimer_un_titre() {
+        let (server, seen) = fake(true).await;
+        server.delete_title("a1").await.unwrap();
+        server.delete_title("p1").await.unwrap();
+        assert_eq!(server.delete_title("a2").await.unwrap_err().to_string(), crate::i18n::tr("admin.deletionDenied"));
+        for id in ["f1", "", "a1/../f1", "a1?x"] {
+            assert!(server.delete_title(id).await.is_err(), "{id}");
+        }
+        let lines: Vec<_> = seen.lock().unwrap().iter().map(|s| s.0.clone()).collect();
+        assert_eq!(lines, ["DELETE /Items/a1", "DELETE /Items/p1"]);
     }
 
     /// L'administrateur change tout ; ce qu'il ne touche pas repart tel quel, car le serveur remplace la fiche entière.

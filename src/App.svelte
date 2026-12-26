@@ -61,6 +61,8 @@
   import TrailerOverlay from "./components/TrailerOverlay.svelte";
   import AddToCollection from "./components/AddToCollection.svelte";
   import AddToPlaylist from "./components/AddToPlaylist.svelte";
+  import DeleteTitle from "./components/DeleteTitle.svelte";
+  import SharePlaylist from "./components/SharePlaylist.svelte";
   import RemoveFromPlaylist from "./components/RemoveFromPlaylist.svelte";
   import TrackInfo from "./components/TrackInfo.svelte";
   import QrCode from "./components/QrCode.svelte";
@@ -707,6 +709,14 @@
 
 {#if nav.removingFor}
   <RemoveFromPlaylist />
+{/if}
+
+{#if nav.deleting}
+  <DeleteTitle />
+{/if}
+
+{#if nav.sharing}
+  <SharePlaylist />
 {/if}
 
 {#if nav.infoFor}

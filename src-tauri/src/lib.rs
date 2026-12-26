@@ -30,6 +30,7 @@ mod relay;
 mod offline;
 mod overlay;
 mod plex_users;
+mod playlist_share;
 mod seerr;
 mod tracearr;
 mod subtitles;
@@ -668,6 +669,10 @@ pub fn run() {
             playlist_covers,
             set_playlist_cover,
             upload_playlist_cover,
+            delete_title,
+            playlist_people,
+            share_playlist,
+            unshare_playlist,
             media_info,
             audio_formats,
             playback_link,

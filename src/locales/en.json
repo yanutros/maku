@@ -1134,7 +1134,7 @@
     "bandwidth": "{{rate}} Mbps",
     "libraries": "Libraries",
     "scanStarted": "Scan of “{{title}}” started",
-    "scan": "Scan for new files",
+    "scan": "Scan library files",
     "trashEmptied": "Trash of “{{title}}” emptied",
     "emptyTrashHint": "Removes items whose file is gone",
     "emptyTrash": "Empty trash",
@@ -1491,6 +1491,27 @@
     "move": "Move",
     "moveTitle": "Move “{{title}}”",
     "moveHint": "Arrows: move · OK: drop · Back: cancel"
+  },
+  "deleteTitle": {
+    "track": "Delete this track?",
+    "trackText": "The file of “{{title}}” will be erased from the server's disk. This cannot be undone.",
+    "album": "Delete this album?",
+    "albumText": "All the files of “{{title}}” will be erased from the server's disk. This cannot be undone.",
+    "playlist": "Delete this playlist?",
+    "playlistText": "“{{title}}” will be deleted. Its tracks stay in your library.",
+    "confirm": "Delete",
+    "done": "“{{title}}” deleted"
+  },
+  "playlistShare": {
+    "title": "Grant access",
+    "close": "Close",
+    "none": "No friends on your Plex account: invite someone below.",
+    "pending": "invitation pending",
+    "who": "Email or Plex username",
+    "invite": "Invite",
+    "invited": "Invitation sent to {{who}}",
+    "save": "Save",
+    "saved": "Access to “{{title}}” updated"
   },
   "stars": {
     "rate": "Rate",
