@@ -387,11 +387,18 @@
     await open(id);
   }
 
+  /** Défilement : un écran de texte, sans ce que les barres en cachent. */
+  function scrollStep() {
+    const cs = getComputedStyle(viewport!);
+    const hidden = controls ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0;
+    return (viewport!.clientHeight - hidden) * 0.85;
+  }
+
   function next() {
     if (!info || loading) return;
     moved = true;
     if (settings.layout === "scroll" && viewport && !scrolledEnd) {
-      viewport.scrollBy({ top: viewport.clientHeight * 0.85 });
+      viewport.scrollBy({ top: scrollStep() });
     } else if (settings.layout === "paged" && screen < screens - 1) {
       screen += 1;
     } else if (section < info.pages - 1) {
@@ -408,7 +415,7 @@
     if (!info || loading) return;
     moved = true;
     if (settings.layout === "scroll" && viewport && viewport.scrollTop > 0) {
-      viewport.scrollBy({ top: -viewport.clientHeight * 0.85 });
+      viewport.scrollBy({ top: -scrollStep() });
     } else if (settings.layout === "paged" && screen > 0) {
       screen -= 1;
     } else if (section > 0) {

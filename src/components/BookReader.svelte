@@ -10,7 +10,8 @@
   // Sens, pages simples ou doubles et ajustement sont retenus par bibliothèque. Les PDF passent par le même lecteur
   // (Kavita en sert les pages en images). La progression part à Kavita à chaque page (avec un court délai) et à la
   // fermeture. Les barres (titre, zoom, sens de lecture ; chapitres et page) se rétractent quand la souris ne bouge
-  // plus, et reviennent au moindre mouvement.
+  // plus, et reviennent au moindre mouvement. Au doigt, elles restent jusqu'à un appui au milieu : les pages se tiennent
+  // alors entre elles, au lieu de passer derrière.
   import { smooth, span } from "../lib/motion";
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
@@ -32,6 +33,7 @@
     type PageLayout,
     type Spread,
   } from "../lib/books.svelte";
+  import { device } from "../lib/device";
   import { t } from "../lib/i18n";
   import ErrorCard from "./ErrorCard.svelte";
   import Icon from "./Icon.svelte";
@@ -62,6 +64,20 @@
     },
     () => panel || overBars || !!document.querySelector(".rb :focus-visible"),
   );
+
+  /** Téléphone et tablette, barres affichées : les pages sont entre elles. */
+  const framed = $derived((device.phone || device.tablet) && controls);
+
+  // Barres montrées ou cachées : le cadre des pages change, mais ce qu'on lit ne bouge pas à l'écran.
+  let frame: { el: HTMLElement; top: number } | null = null;
+  $effect(() => {
+    void framed;
+    const el = scroller ?? stage;
+    if (!el) return void (frame = null);
+    const { top } = el.getBoundingClientRect();
+    if (frame?.el === el && frame.top !== top) el.scrollTop += top - frame.top;
+    frame = { el, top };
+  });
 
   async function open(chapterId: number) {
     error = null;
@@ -495,6 +511,7 @@
 
 <div
   class="reader"
+  class:framed
   class:rb-idle={idle && !controls}
   role="dialog"
   aria-modal="true"
@@ -677,6 +694,13 @@
     touch-action: none;
   }
 
+  .framed :is(.stage, .strip) {
+    position: absolute;
+    top: var(--rb-top);
+    bottom: var(--rb-bottom);
+    height: auto;
+  }
+
   .stage.zoomed {
     cursor: grab;
   }
@@ -747,6 +771,7 @@
   }
 
   .strip {
+    width: 100%;
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;

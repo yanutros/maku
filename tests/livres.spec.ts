@@ -281,6 +281,78 @@ test("Largeur : la page défile, puis passe à la suivante", async ({ page }, in
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("maku.readerLayout") ?? "{}"))).toEqual({ "lib:1": { spread: "auto", fit: "width", brightness: 100 } });
 });
 
+for (const forme of ["phone", "tablet"] as const) {
+  const nom = forme === "phone" ? "téléphone" : "tablette";
+  /** Le lecteur au doigt, avec les barres d'état et de navigation de l'appareil. */
+  async function auDoigt(page: Page, info: TestInfo) {
+    await page.setViewportSize(forme === "phone" ? { width: 412, height: 839 } : { width: 820, height: 1180 });
+    await ouvrir(page, info, `accueil&kavita&device=${forme}`);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty("--inset-top", "30px");
+      document.documentElement.style.setProperty("--inset-bottom", "20px");
+    });
+    await page.evaluate(async () => {
+      const { books } = await import("/src/lib/books.svelte.ts");
+      books.reading = { chapterId: 1213, seriesId: 12, format: "images" } as unknown as typeof books.reading;
+    });
+    const lecteur = page.getByRole("dialog");
+    await expect(lecteur.getByRole("img", { name: "Page 6" })).toBeVisible();
+    return lecteur;
+  }
+  const cadre = (page: Page, sel: string) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom }; });
+  const cacher = async (page: Page, lecteur: Locator) => {
+    await page.locator(".reader :is(.stage, .strip)").click();
+    await expect(lecteur.locator(".rb")).toHaveCount(0);
+  };
+
+  for (const ajustement of ["Page entière", "Largeur", "Vertical"])
+    test(`${nom} : la BD est entre les barres, jamais derrière (${ajustement})`, async ({ page }, info) => {
+      test.skip(appareil(info) !== "pc", "l'appareil est imité, une fois");
+      const lecteur = await auDoigt(page, info);
+      await affichage(lecteur, ajustement);
+      const pages = ajustement === "Vertical" ? ".strip" : ".stage";
+      await page.waitForTimeout(300);
+      const [haut, bas, zone] = [await cadre(page, ".rb-top"), await cadre(page, ".rb-bottom"), await cadre(page, pages)];
+      expect(zone).toEqual({ haut: haut.bas, bas: bas.haut });
+      expect(haut.bas).toBeGreaterThan(30 + 40);
+      expect(await page.locator(".rb-top").evaluate((el) => getComputedStyle(el).backgroundColor), "rien ne se devine derrière").toBe("rgb(11, 13, 28)");
+      if (ajustement === "Page entière") {
+        const img = (await lecteur.getByRole("img").first().boundingBox())!;
+        expect(img.y).toBeGreaterThanOrEqual(haut.bas - 1);
+        expect(img.y + img.height).toBeLessThanOrEqual(bas.haut + 1);
+      }
+      // Panneau Affichage refermé, puis un appui au milieu : tout l'écran pour la page.
+      if (await lecteur.getByRole("group", { name: "Affichage" }).count()) await lecteur.getByRole("button", { name: "Affichage" }).click();
+      await cacher(page, lecteur);
+      expect(await cadre(page, pages)).toEqual({ haut: 0, bas: page.viewportSize()!.height });
+    });
+
+  test(`${nom} : cacher puis montrer les barres ne fait pas bouger la page lue`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "pc", "l'appareil est imité, une fois");
+    const lecteur = await auDoigt(page, info);
+    await affichage(lecteur, "Vertical");
+    const bande = page.locator(".strip");
+    await expect(lecteur.getByRole("img")).toHaveCount(20);
+    await expect.poll(() => bande.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await bande.evaluate((el) => (el.scrollTop += 137));
+    await page.waitForTimeout(300);
+    const y = () => lecteur.locator('[data-page="6"]').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const avant = await y();
+    await cacher(page, lecteur);
+    expect(Math.abs((await y()) - avant)).toBeLessThanOrEqual(1);
+    await bande.click();
+    await expect(lecteur.locator(".rb")).toHaveCount(2);
+    expect(Math.abs((await y()) - avant)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("ordinateur : les barres restent posées sur la BD, qui garde tout l'écran", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "ordinateur seulement");
+  const lecteur = await ouvrirManga(page, info);
+  await expect(lecteur.locator(".rb")).toHaveCount(2);
+  expect(await page.locator(".reader .stage").evaluate((el) => el.getBoundingClientRect().height)).toBe(page.viewportSize()!.height);
+});
+
 test("défilement vertical : toutes les pages à la suite", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   const lecteur = await ouvrirManga(page, info);
@@ -303,6 +375,37 @@ async function ouvrirLivre(page: Page, info: TestInfo) {
   await expect(lecteur.getByText(/^Section \d sur 4/)).toBeVisible();
   return lecteur;
 }
+
+test("livre EPUB en défilement : avancer d'un écran ne saute pas le texte caché par les barres", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  const lecteur = await ouvrirLivre(page, info);
+  await lecteur.getByRole("button", { name: "Affichage" }).click();
+  await lecteur.getByRole("radio", { name: "Défilement" }).click();
+  await lecteur.getByRole("button", { name: "Affichage" }).click();
+  // Les barres d'état et de navigation d'un téléphone, qui allongent celles du lecteur.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--inset-top", "30px");
+    document.documentElement.style.setProperty("--inset-bottom", "20px");
+  });
+  // Un texte bien plus long que l'écran, remonté au début.
+  const mesure = () =>
+    page.evaluate(() => {
+      const v = document.querySelector(".book")!.shadowRoot!.querySelector<HTMLElement>(".viewport")!;
+      const [haut, bas] = [document.querySelector(".rb-top")!, document.querySelector(".rb-bottom")!].map((el) => el.getBoundingClientRect());
+      return { place: v.scrollTop, visible: bas.top - haut.bottom };
+    });
+  await page.evaluate(() => {
+    const racine = document.querySelector(".book")!.shadowRoot!;
+    const p = document.createElement("p");
+    p.style.height = "9000px";
+    racine.querySelector(".book-content")!.append(p);
+    racine.querySelector<HTMLElement>(".viewport")!.scrollTop = 0;
+  });
+  await page.keyboard.press("PageDown");
+  await expect.poll(async () => (await mesure()).place).toBeGreaterThan(100);
+  const { place, visible } = await mesure();
+  expect(place).toBeLessThan(visible);
+});
 
 /** Compteur du bas : section, puis écran dans la section (« Section 2 sur 4 · 1/5 »). */
 const compteur = (lecteur: Locator) => lecteur.getByText(/^Section \d sur 4/);

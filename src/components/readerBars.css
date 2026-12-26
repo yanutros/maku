@@ -2,6 +2,11 @@
    titre et les réglages courants en boutons groupés, soulignés de la couleur d'accent ; en bas, le chapitre
    précédent, la page et le suivant. Elles glissent hors de l'écran quand la souris ne bouge plus. */
 
+:root {
+  --rb-top: calc(58px + var(--safe-top));
+  --rb-bottom: calc(57px + var(--safe-bottom));
+}
+
 .rb {
   position: absolute;
   right: 0;
@@ -18,14 +23,22 @@
 
 .rb-top {
   top: 0;
+  height: var(--rb-top);
   padding-top: calc(8px + var(--safe-top));
   border-bottom: 2px solid var(--accent);
 }
 
 .rb-bottom {
   bottom: 0;
+  height: var(--rb-bottom);
   padding-bottom: calc(8px + var(--safe-bottom));
   border-top: 1px solid #ffffff1a;
+}
+
+/* Téléphone et tablette : les barres restent tant qu'un appui ne les cache pas. La page est entre elles (BookReader), et
+   rien ne se devine derrière. */
+html:is(.phone, .tablet) .rb {
+  background: #0b0d1c;
 }
 
 /* Titre : la série en gras, puis le chapitre, sur une ligne. */
