@@ -7,11 +7,11 @@
   import CastButton from "./CastButton.svelte";
   import { t } from "../lib/i18n";
   import { device } from "../lib/device";
-  import { navBar } from "../lib/navBar.svelte";
+  import { look } from "../lib/look.svelte";
   import GlassPane from "./GlassPane.svelte";
 
   /** Classique ou en verre (Réglages → Interface) ; au téléphone, la même matière que la barre de navigation. */
-  const glass = $derived(navBar.style !== "classic");
+  const glass = $derived(look.style !== "classic");
 
   let showQueue = $state(false);
   let bar = $state<HTMLElement>();
@@ -88,10 +88,10 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="dock">
-  <div class="bar" class:glass class:tinted={navBar.style === "tinted"} class:playing={!player.paused}>
+  <div class="bar" class:glass class:playing={!player.paused}>
     <!-- Halo coloré : la pochette en cours, très floutée, sous le verre dépoli ou derrière la vitre. -->
     {#if track?.cover}<div class="halo"><div class="ambient" style:background-image={`url("${track.cover}")`}></div></div>{/if}
-    {#if glass}<GlassPane name="music-glass" tinted={navBar.style === "tinted"} radius={device.phone ? undefined : 22} />{/if}
+    {#if glass}<GlassPane name="music-glass" radius={device.phone ? undefined : 22} />{/if}
 
     <div class="now">
       <button class="cover" onclick={() => (player.expanded = !player.expanded)} aria-label={t("common.c1.nowPlaying")} title={t("common.c1.nowPlaying")}>
@@ -819,17 +819,9 @@
     opacity: 0.35;
   }
 
-  .bar.glass.tinted.playing .ambient {
-    opacity: 1;
-  }
-
   /* Ordinateur et tablette : sur toute cette largeur, c'est la page qu'on veut voir passer. */
   :global(html:not(.phone)) .bar.glass.playing .ambient {
     opacity: 0.35;
-  }
-
-  :global(html:not(.phone)) .bar.glass.tinted.playing .ambient {
-    opacity: 0.5;
   }
 
   .bar.glass .sub {
@@ -859,7 +851,7 @@
       inset 0 -3px 7px #ffffff1a;
   }
 
-  .bar.glass.tinted .ctl.play {
-    background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 55%, color-mix(in srgb, var(--accent) 22%, transparent));
+  .bar.glass .ctl.play:hover:not(:disabled) {
+    background-color: #ffffff2e;
   }
 </style>

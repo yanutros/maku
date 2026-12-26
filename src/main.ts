@@ -6,6 +6,7 @@ import { smooth } from "./lib/motion";
 // Et le secours des images que la page n'arrive pas à charger (voir imageRescue.ts).
 import "./lib/imageRescue";
 import "./app.css";
+import "./glass.css";
 
 // `?demo=<vue>` : interface de démonstration avec une bibliothèque fictive (captures du README).
 async function start() {
@@ -31,6 +32,7 @@ async function start() {
   const { applyBackground, applyTheme, lastTheme, savedBackground } = await import("./lib/theme");
   applyTheme(lastTheme());
   applyBackground(savedBackground());
+  (await import("./lib/look.svelte")).applyLook();
   setupBackButton();
   // Sur téléviseur, les flèches de la télécommande déplacent le focus d'un élément à l'autre.
   if (device.tv) {

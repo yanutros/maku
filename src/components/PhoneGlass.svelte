@@ -10,7 +10,7 @@
   import GlassPane from "./GlassPane.svelte";
 
   /** `current` change avec l'onglet ouvert, pour que la pastille le suive. */
-  let { tinted, current }: { tinted: boolean; current: string } = $props();
+  let { current }: { current: string } = $props();
 
   const LENS_HEIGHT = 58;
   const bend = canBend();
@@ -301,8 +301,8 @@
     {/each}
   </svg>
 {/if}
-<GlassPane name="phone-glass" {tinted} bind:el={pane} />
-<div class="spot" class:tinted class:gone={!shown || moving} style:backdrop-filter={filters && `url("#${filters.spot.id}")`} style:width="{spotWidth}px" bind:this={spot}></div>
+<GlassPane name="phone-glass" bind:el={pane} />
+<div class="spot" class:gone={!shown || moving} style:backdrop-filter={filters && `url("#${filters.spot.id}")`} style:width="{spotWidth}px" bind:this={spot}></div>
 <div
   class="lens"
   class:on={shown && moving}
@@ -353,10 +353,6 @@
     transition:
       opacity 0.1s,
       visibility 0.1s;
-  }
-
-  .spot.tinted {
-    background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 55%, color-mix(in srgb, var(--accent) 22%, transparent));
   }
 
   /* Cachée, elle n'a rien à calculer. */

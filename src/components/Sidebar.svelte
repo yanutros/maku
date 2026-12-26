@@ -730,7 +730,8 @@
     gap: 10px;
     width: 100%;
     margin-top: 10px;
-    padding: 8px;
+    /* La roue dentée loin de l'arrondi du bord. */
+    padding: 8px 16px 8px 8px;
     border: none;
     border-radius: 999px;
     background: #ffffff0a;
@@ -827,7 +828,7 @@
     flex: none;
     width: 36px;
     height: 36px;
-    margin-right: 6px;
+    margin-right: 10px;
     padding: 0;
     border: none;
     border-radius: 50%;

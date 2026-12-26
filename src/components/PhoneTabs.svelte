@@ -5,7 +5,7 @@
   import Icon from "./Icon.svelte";
   import PhoneGlass from "./PhoneGlass.svelte";
   import { pageTabs } from "../lib/pageTabs.svelte";
-  import { navBar } from "../lib/navBar.svelte";
+  import { look } from "../lib/look.svelte";
   import { activeTab, phoneBar, widestName, type PhoneTab } from "../lib/phoneBar.svelte";
 
   /** Barre d'onglets du téléphone, comme dans l'application Plex : les grandes rubriques en bas, au choix (Réglages →
@@ -16,7 +16,7 @@
   const tabs = $derived(phoneBar(sections));
   const home = $derived(tabs.find((x) => x.id === "home")!);
   const active = $derived(activeTab(nav.view, tabs));
-  const glass = $derived(navBar.style !== "classic");
+  const glass = $derived(look.style !== "classic");
 
   function open(tab: PhoneTab) {
     // Un onglet est une page de premier niveau : il n'empile pas les pages visitées avant lui (Retour ramène à
@@ -33,7 +33,7 @@
      reste pour en sortir. -->
 {#if pageTabs.tabs.length}
   <nav class="phone-bar tabs page-tabs" class:glass style:--n={pageTabs.tabs.length + 1} style:--widest={widestName([home.label, ...pageTabs.tabs.map((x) => x.label)])}>
-    {#if glass}<PhoneGlass bind:this={pane} tinted={navBar.style === "tinted"} current={pageTabs.active} />{/if}
+    {#if glass}<PhoneGlass bind:this={pane} current={pageTabs.active} />{/if}
     <button onclick={() => open(home)}>
       <Icon name={home.icon} size={22} />
       <span>{home.label}</span>
@@ -54,7 +54,7 @@
   </nav>
 {:else}
   <nav class="phone-bar tabs" class:glass style:--n={tabs.length} style:--widest={widest}>
-    {#if glass}<PhoneGlass bind:this={pane} tinted={navBar.style === "tinted"} current={`${active} ${tabs.map((x) => x.id)}`} />{/if}
+    {#if glass}<PhoneGlass bind:this={pane} current={`${active} ${tabs.map((x) => x.id)}`} />{/if}
     {#each tabs as tab (tab.id)}
       <!-- Le nom court d'une rubrique est lu en entier (« Biblio » : « Bibliothèques »). -->
       <button aria-label={tab.name !== tab.label && tab.name.startsWith(tab.label) ? tab.name : undefined} class:active={active === tab.id} aria-current={active === tab.id ? "page" : undefined} onclick={() => open(tab)}>

@@ -4,7 +4,7 @@ import { appareil, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(!["pc", "safari"].includes(appareil(info)), "ordinateur et tablette"));
 
-const style = (page: Page, s: string) => page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/navBar.svelte.ts" as string)).setNavBar(s), s);
+const style = (page: Page, s: string) => page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/look.svelte.ts" as string)).setLook(s), s);
 const aller = (page: Page, vue: unknown) =>
   page.evaluate(async (v) => {
     (await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = false;
@@ -16,33 +16,32 @@ const filtre = (page: Page) => vitre(page).evaluate((e) => getComputedStyle(e).b
 const pret = (page: Page, info: Parameters<typeof appareil>[0]) => expect.poll(() => filtre(page)).toContain(appareil(info) === "pc" ? "#music-glass" : "blur");
 
 for (const forme of ["", "&device=tablet"]) {
-  test(`${forme ? "tablette" : "ordinateur"} : trois barres de musique au choix, visibles aussitôt et retenues`, async ({ page }, info) => {
+  test(`${forme ? "tablette" : "ordinateur"} : deux barres de musique au choix, visibles aussitôt et retenues`, async ({ page }, info) => {
     await ouvrir(page, info, `ecoute${forme}`);
     await aller(page, { name: "settings", page: "interface" });
-    const choix = page.getByRole("combobox", { name: "Barre de musique", exact: true });
-    await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass Clair", "Liquid Glass Teinté"]);
+    const choix = page.getByRole("combobox", { name: "Style de l'interface", exact: true });
+    await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass"]);
     await expect(choix).toHaveValue("classic");
-    // Le réglage du téléphone, lui, n'est pas là.
-    await expect(page.getByRole("combobox", { name: "Navigation et musique" })).toHaveCount(0);
+    // Un seul réglage pour tout : la barre n'a pas le sien.
+    await expect(page.getByRole("combobox", { name: /musique/i })).toHaveCount(0);
     await expect(vitre(page)).toHaveCount(0);
     const avant = await page.locator(".dock .bar").boundingBox();
     const arrondi = (s: string) => page.locator(s).evaluate((e) => getComputedStyle(e).borderRadius);
     const formes = [await arrondi(".dock .bar"), await arrondi(".dock .cover")];
-    await choix.selectOption("clear");
+    await choix.selectOption("glass");
     await expect(vitre(page)).toBeVisible();
     // Même place et même forme qu'en classique : les coins, la pochette, et la vitre elle-même.
     expect(await page.locator(".dock .bar").boundingBox()).toEqual(avant);
     expect(await vitre(page).boundingBox()).toEqual(avant);
     expect([await arrondi(".dock .bar"), await arrondi(".dock .cover")]).toEqual(formes);
     expect(await arrondi(".dock .pane")).toBe(formes[0]);
-    await choix.selectOption("tinted");
-    expect(await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/navBar.svelte.ts?neuf" as string)).navBar.style)).toBe("tinted");
+    expect(await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/look.svelte.ts?neuf" as string)).look.style)).toBe("glass");
     await choix.selectOption("classic");
     await expect(vitre(page)).toHaveCount(0);
   });
 }
 
-for (const s of ["classic", "clear"]) test(`${s} : la page passe derrière la barre et sur ses côtés, sans fond ni dégradé, et sa fin reste au-dessus`, async ({ page }, info) => {
+for (const s of ["classic", "glass"]) test(`${s} : la page passe derrière la barre et sur ses côtés, sans fond ni dégradé, et sa fin reste au-dessus`, async ({ page }, info) => {
   await page.setViewportSize({ width: 1100, height: 700 });
   await ouvrir(page, info, "ecoute");
   await aller(page, { name: "home" });
@@ -92,44 +91,41 @@ test("verre : ce qui passe derrière la barre se voit à travers, et le titre re
     }, [png, barre.x + barre.width * 0.27, barre.y + 12] as const);
   };
   const ecart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-  for (const s of ["clear", "tinted"]) {
-    await style(page, s);
-    await expect.poll(() => filtre(page)).toMatch(s === "clear" ? /-2"/ : /-5"/);
-    const [noir, blanc, rouge] = [await point("#000"), await point("#fff"), await point("#f00")];
-    expect(ecart(noir, blanc), s).toBeGreaterThan(s === "clear" ? 40 : 15);
-    expect(rouge[0], s).toBeGreaterThan(noir[0] + 10);
-    const lum = blanc.map((v) => (v / 255 <= 0.04045 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-    expect(1.05 / (0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2] + 0.05), s).toBeGreaterThan(4.5);
-  }
+  await style(page, "glass");
+  await expect.poll(() => filtre(page)).toMatch(/-2"/);
+  const [noir, blanc, rouge] = [await point("#000"), await point("#fff"), await point("#f00")];
+  expect(ecart(noir, blanc)).toBeGreaterThan(40);
+  expect(rouge[0]).toBeGreaterThan(noir[0] + 10);
+  const lum = blanc.map((v) => (v / 255 <= 0.04045 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  expect(1.05 / (0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2] + 0.05)).toBeGreaterThan(4.5);
 });
 
 test("verre : la vitre suit la fenêtre qu'on redimensionne", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "la déformation n'existe que dans Chromium");
   await ouvrir(page, info, "ecoute");
-  await style(page, "clear");
+  await style(page, "glass");
   await pret(page, info);
   // Le temps de refaire le filtre (150 ms au moins), un flou le remplace : un verre trop court laisserait un bout sans rien.
-  // Une image ou deux par changement de taille : le temps que la vitre se mesure.
-  await page.evaluate(() => {
-    const w = window as unknown as { __faux: number };
-    w.__faux = 0;
+  const juste = await page.evaluate(async () => {
     const v = document.querySelector<HTMLElement>(".dock .pane")!;
-    const voir = () => {
-      const n = v.style.backdropFilter.match(/music-glass-(\d+)-/)?.[1];
-      if (n && Number(n) !== v.offsetWidth) w.__faux++;
-      suite();
-    };
-    // Juste après une image : la vitre a eu le temps de se mesurer.
-    const suite = () => requestAnimationFrame(() => setTimeout(voir));
-    suite();
+    // Prévenu juste après la vitre, qui se mesure de la même façon : pas de nombre d'images à deviner.
+    await new Promise<void>((r) => {
+      const avant = v.offsetWidth;
+      new ResizeObserver((_, o) => { if (v.offsetWidth !== avant) { o.disconnect(); setTimeout(r); } }).observe(v);
+      document.querySelector<HTMLElement>(".dock")!.style.marginRight = "120px";
+    });
+    const largeur = v.style.backdropFilter.match(/music-glass-(\d+)-/)?.[1];
+    const ok = !largeur || Number(largeur) === v.offsetWidth;
+    document.querySelector<HTMLElement>(".dock")!.style.marginRight = "";
+    return ok;
   });
+  expect(juste).toBe(true);
   for (const largeur of [1000, 1400]) {
     await page.setViewportSize({ width: largeur, height: 760 });
     const barre = (await page.locator(".dock .bar").boundingBox())!;
     await expect.poll(() => filtre(page)).toContain(`#music-glass-${Math.round(barre.width)}-`);
     expect(await page.evaluate(() => document.querySelector(getComputedStyle(document.querySelector(".dock .pane")!).backdropFilter.match(/#[\w-]+/)![0])!.getAttribute("width"))).toBe(String(Math.round(barre.width)));
   }
-  expect(await page.evaluate(() => (window as unknown as { __faux: number }).__faux)).toBeLessThanOrEqual(6);
 });
 
 test("l'enregistrement des réglages du serveur reste au-dessus de la barre", async ({ page }, info) => {
@@ -191,7 +187,7 @@ test("verre : le bord bombé suit la forme de la vitre, coins compris", async ({
 test("verre : la page est courbée sur presque toute la hauteur de la barre", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "la déformation n'existe que dans Chromium");
   await ouvrir(page, info, "ecoute");
-  await style(page, "clear");
+  await style(page, "glass");
   await pret(page, info);
   // Une ligne blanche sur fond noir passe derrière la vitre : à travers un verre plat, elle ressortirait à sa hauteur.
   const barre = (await page.locator(".dock .bar").boundingBox())!;
@@ -217,10 +213,10 @@ test("verre : la page est courbée sur presque toute la hauteur de la barre", as
       document.querySelector(".dock")!.before(d);
     }, barre.y + y);
   await ligne(-50);
-  const vide = await clarte(10);
-  // À 10 px du bord, on voit déjà ce qui est 8 px plus loin : un bord bombé plus mince n'irait pas le chercher.
-  await ligne(16);
-  expect(await clarte(10)).toBeGreaterThan(vide + 80);
+  const vide = await clarte(17);
+  // À 17 px du bord, on voit ce qui est 8 px plus loin : un bord bombé plus mince n'irait pas le chercher.
+  await ligne(22);
+  expect(await clarte(17)).toBeGreaterThan(vide + 80);
   // Au milieu, presque plat : la ligne est à sa place.
   await ligne(40);
   expect(await clarte(43)).toBeGreaterThan(vide + 80);

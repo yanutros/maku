@@ -11,7 +11,7 @@
   import Icon from "../../components/Icon.svelte";
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
-  import { NAV_BARS, navBar, setNavBar, type NavBar } from "../../lib/navBar.svelte";
+  import { look, LOOKS, setLook, type Look } from "../../lib/look.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
   import { qualityPrefs, seesQuality, setQualityEverywhere } from "../../lib/quality.svelte";
   import { api, type Section, type Session } from "../../lib/api";
@@ -133,6 +133,20 @@
       {/each}
     </div>
   </div>
+  <!-- Style de l'interface : classique, ou des vitres (« Liquid Glass »), barres de musique et de navigation comprises ; pas au téléviseur, où les flous coûtent trop. -->
+  {#if !device.tv}
+    <div class="line">
+      <div class="line-text"><strong>{t("settings.interface.style")}</strong></div>
+      <div class="field-slot">
+        <TrackSelect
+          value={look.style}
+          options={LOOKS.map((l) => ({ value: l, label: t(`settings.interface.styles.${l}`) }))}
+          label={t("settings.interface.style")}
+          onchange={(v) => setLook(v as Look)}
+        />
+      </div>
+    </div>
+  {/if}
   <div class="line">
     <div class="line-text"><strong>{t("settings.interface.language")}</strong></div>
     <div class="field-slot">
@@ -164,20 +178,6 @@
     </div>
   </div>
   {/if}
-  <!-- Barre de musique : au téléphone, le même choix vaut pour la navigation (plus bas) ; la télé a la sienne. -->
-  {#if !device.tv && !device.phone}
-    <div class="line">
-      <div class="line-text"><strong>{t("settings.interface.musicBar")}</strong></div>
-      <div class="field-slot">
-        <TrackSelect
-          value={navBar.style}
-          options={NAV_BARS.map((b) => ({ value: b, label: t(`settings.interface.navBars.${b}`) }))}
-          label={t("settings.interface.musicBar")}
-          onchange={(v) => setNavBar(v as NavBar)}
-        />
-      </div>
-    </div>
-  {/if}
   <!-- Administrateur : la note de qualité audio sur chaque titre, au lieu de ses seules informations. -->
   {#if seesQuality()}
     <label class="line">
@@ -185,19 +185,8 @@
       <input type="checkbox" class="switch" checked={qualityPrefs.everywhere} onchange={(e) => setQualityEverywhere(e.currentTarget.checked)} />
     </label>
   {/if}
-  <!-- Barre de navigation et onglet « Bibliothèques », propres au téléphone. -->
+  <!-- Onglet « Bibliothèques », propre au téléphone. -->
   {#if device.phone}
-    <div class="line">
-      <div class="line-text"><strong>{t("settings.interface.navBar")}</strong></div>
-      <div class="field-slot">
-        <TrackSelect
-          value={navBar.style}
-          options={NAV_BARS.map((b) => ({ value: b, label: t(`settings.interface.navBars.${b}`) }))}
-          label={t("settings.interface.navBar")}
-          onchange={(v) => setNavBar(v as NavBar)}
-        />
-      </div>
-    </div>
     <div class="line">
       <div class="line-text"><strong>{t("settings.interface.libraryColumns")}</strong></div>
       <div class="field-slot">

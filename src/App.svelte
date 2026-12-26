@@ -65,6 +65,7 @@
   import TrackInfo from "./components/TrackInfo.svelte";
   import QrCode from "./components/QrCode.svelte";
   import { sidebar } from "./lib/sidebar.svelte";
+  import { bendGlass } from "./lib/glassBend";
   import { device } from "./lib/device";
   import { bookLibraryId, bookSections, books } from "./lib/books.svelte";
   import BookLibrary from "./views/BookLibrary.svelte";
@@ -395,6 +396,9 @@
     if (spot) restoreSpot(content, spot);
     else content.scrollTo({ top: 0 });
   });
+
+  // Style Liquid Glass : les vitres courbent la page derrière elles.
+  $effect(bendGlass);
 
   // Téléviseur : OK sur le champ de recherche l'ouvre vide, prêt pour une nouvelle recherche. Jusque-là, la
   // recherche précédente reste (en revenant d'une fiche ou d'une demande) ; ses résultats restent affichés

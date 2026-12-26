@@ -1,0 +1,293 @@
+/* Style « Liquid Glass » de l'interface (Réglages → Interface, `data-look` posé par lib/look.svelte.ts) : menu, barre du haut,
+   boutons, panneaux, menus et dialogues deviennent des vitres. Une seule matière, réglée ici ; le style classique reste
+   dans chaque composant. Pas au téléviseur : ses puces peinent sur les flous d'arrière-plan.
+
+   Ce qui passe derrière une vitre est assombri : le texte clair se lit même devant une image blanche. */
+
+/* Filtre qui courbe la page derrière une vitre, posé par lib/glassBend.ts : à elle seule, pas à ce qu'elle contient. */
+@property --glass-bend {
+  syntax: "*";
+  inherits: false;
+}
+
+/* Les réglages de la barre de musique (GlassPane), pour toutes les vitres. */
+html[data-look]:not(.tv) {
+  --glass-blur: blur(7px) saturate(1.5) brightness(0.56);
+  --glass-shine: linear-gradient(165deg, #ffffff21, #ffffff0a 45%, #ffffff14);
+  --glass-tint: color-mix(in srgb, var(--bg-elev) 30%, transparent);
+  --glass-sheet: color-mix(in srgb, var(--bg-elev) 58%, transparent);
+  --glass-side: color-mix(in srgb, var(--bg-sidebar) 40%, transparent);
+  --glass-glow: 32%;
+  /* La lumière accroche le bord en haut à gauche et ressort en bas à droite. */
+  --glass-rim:
+    inset 1.2px 1.2px 0.8px -0.6px #ffffffd9, inset -1.2px -1.2px 0.8px -0.6px #ffffff8c, inset 0 0 0 1px #ffffff1f,
+    inset 0 1px 6px #ffffff29, inset 0 -3px 8px #ffffff12;
+}
+
+/* La page passe derrière la recherche et les onglets : le fondu du haut s'allège, juste assez pour qu'un titre ne s'y
+   mêle pas. */
+html[data-look]:not(.tv, .phone) main > header:not(.clear, .banded) {
+  background: linear-gradient(color-mix(in srgb, var(--bg) 34%, transparent), transparent);
+}
+
+/* Petites vitres : boutons, recherche, onglets et outils de la barre du haut. */
+html[data-look]:not(.tv) :is(
+  .btn:not(.primary, .danger, .kofi-btn),
+  header .search,
+  header .slot > .tabs.tabs,
+  #topbar-tools :is(.pick, .stepper),
+  #topbar-slot .seg,
+  .books :is(.search, .modes),
+  .find,
+  .toolbar .modes,
+  .actions > .ghost,
+  .now-playing .close,
+  .letters,
+  button.nav
+) {
+  border-color: var(--glass-edge, transparent);
+  background: var(--glass-shine), var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-bend, var(--glass-blur));
+  backdrop-filter: var(--glass-bend, var(--glass-blur));
+  box-shadow: var(--glass-rim), 0 4px 16px #0004;
+}
+
+/* Au survol, la vitre s'éclaire. Par ses variables, et non par un autre fond : la règle ci-dessus, plus précise à cause
+   des identifiants de la barre du haut, l'emporterait. */
+html[data-look]:not(.tv) :is(.btn:not(.primary, .danger, .kofi-btn), .pick, .actions > .ghost, .now-playing .close, .img > .play, .panel .play):hover:not(:disabled) {
+  --glass-shine: linear-gradient(165deg, #ffffff40, #ffffff1f 45%, #ffffff2e);
+  --glass-tint: #ffffff29;
+}
+
+html[data-look]:not(.tv) button.nav:hover {
+  --glass-tint: var(--accent);
+}
+
+html[data-look]:not(.tv) .btn:is(.stop, .ghost-danger):hover:not(:disabled) {
+  --glass-tint: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: #fff;
+}
+
+html[data-look]:not(.tv) :is(header .search, .books .search, .find):focus-within {
+  --glass-edge: var(--accent);
+}
+
+/* Bouton principal et onglet ouvert : un verre de la couleur du thème. Le bouton laisse voir ce qui passe derrière lui,
+   assombri : son texte est blanc, quelle que soit la couleur. */
+html[data-look]:not(.tv) :is(.btn.primary, button.resume) {
+  background: linear-gradient(170deg, #ffffff38, #ffffff00 45%, #ffffff17), color-mix(in srgb, var(--accent) 50%, transparent);
+  -webkit-backdrop-filter: var(--glass-bend, blur(7px) saturate(1.5) brightness(0.36));
+  backdrop-filter: var(--glass-bend, blur(7px) saturate(1.5) brightness(0.36));
+  color: #fff;
+  text-shadow: 0 1px 3px #0009;
+  box-shadow: inset 0 1px 0 #ffffff80, inset 0 0 0 1px #ffffff2e, inset 0 -5px 12px #ffffff1f, 0 6px 22px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+html[data-look]:not(.tv) :is(.btn.primary, button.resume):hover:not(:disabled) {
+  background: linear-gradient(170deg, #ffffff4d, #ffffff0a 45%, #ffffff24), color-mix(in srgb, var(--accent) 64%, transparent);
+}
+
+html[data-look]:not(.tv) :is(header .slot > .tabs.tabs button.active, .seg button.on, .modes button.on) {
+  background: linear-gradient(170deg, #ffffff57, #ffffff00 48%, #ffffff24), var(--accent);
+  box-shadow: inset 0 1px 0 #ffffff80, inset 0 0 0 1px #ffffff2e;
+}
+
+/* Boutons posés sur les affiches : lecture au centre, « ⋮ » et croix dans un coin. Le flou n'est posé qu'une fois
+   l'affiche survolée : une page en compte des dizaines. */
+html[data-look]:not(.tv) :is(.img > :is(.play, button.more, .forget), .has-more button.more, .panel .play) {
+  background: var(--glass-shine), var(--glass-tint);
+  box-shadow: var(--glass-rim), 0 4px 16px #0005;
+}
+
+html[data-look]:not(.tv) :is(.card:hover .img > :is(.play, button.more, .forget), .has-more:hover button.more, .has-more button.more:focus-visible, .img > :is(.play, button.more, .forget):focus-visible, .panel:hover .play) {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+html[data-look]:not(.tv) :is(.img > .play, .panel .play) {
+  border-radius: 50%;
+  filter: none;
+}
+
+html[data-look]:not(.tv) .img > .play {
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+}
+
+html[data-look]:not(.tv) :is(.img > .play, .panel .play) svg {
+  width: 28px;
+  height: 28px;
+}
+
+html[data-look]:not(.tv) :is(.img > :is(button.more, .forget), .has-more button.more):hover {
+  background: linear-gradient(170deg, #ffffff4d, #ffffff0a 45%, #ffffff24), color-mix(in srgb, var(--accent) 64%, transparent);
+  color: #fff;
+}
+
+/* Grandes vitres : le menu, les panneaux des fiches, les menus, les dialogues et les notifications. */
+html[data-look]:not(.tv) .desk {
+  border-color: transparent;
+}
+
+/* Une lueur de la couleur du thème dans la vitre du menu : sur une page unie, elle n'aurait rien à montrer. */
+html[data-look]:not(.tv) .desk::before {
+  background:
+    var(--glass-shine),
+    radial-gradient(130% 34% at 0% 0%, color-mix(in srgb, var(--accent) var(--glass-glow), transparent), transparent),
+    radial-gradient(120% 26% at 100% 100%, color-mix(in srgb, var(--accent) calc(var(--glass-glow) * 0.6), transparent), transparent),
+    var(--glass-side);
+  --glass-bend: inherit;
+  -webkit-backdrop-filter: var(--glass-bend, blur(7px) saturate(1.5) brightness(0.56));
+  backdrop-filter: var(--glass-bend, blur(7px) saturate(1.5) brightness(0.56));
+  box-shadow: var(--glass-rim), 0 10px 34px #0004;
+}
+
+/* Dans le menu, la ligne sous la souris, la page ouverte et le compte sont des gouttes de verre entières. Pas de flou à
+   elles : la vitre du menu floute déjà ce qui passe derrière. */
+html[data-look]:not(.tv) aside.desk :is(button.item:hover, .profile, .profile-card) {
+  background: var(--glass-shine), #ffffff0f;
+  box-shadow: var(--glass-rim), 0 3px 12px #0003;
+}
+
+html[data-look]:not(.tv) aside.desk .profile-card {
+  border-radius: 999px;
+}
+
+html[data-look]:not(.tv) aside.desk .profile-card .profile:not(:hover) {
+  background: none;
+  box-shadow: none;
+}
+
+html[data-look]:not(.tv) aside.desk .profile:is(:hover, .active) {
+  background: var(--glass-shine), #ffffff29;
+}
+
+html[data-look]:not(.tv) aside.desk .item.active {
+  background: linear-gradient(170deg, #ffffff38, #ffffff00 45%, #ffffff17), color-mix(in srgb, var(--accent) 42%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff80, inset 0 0 0 1px #ffffff2e, inset 0 -5px 12px #ffffff1f, 0 3px 14px color-mix(in srgb, var(--accent) 22%, transparent);
+  color: #fff;
+  text-shadow: 0 1px 3px #0009;
+}
+
+html[data-look]:not(.tv) aside.desk .item.active:hover {
+  background: linear-gradient(170deg, #ffffff4d, #ffffff0a 45%, #ffffff24), color-mix(in srgb, var(--accent) 56%, transparent);
+}
+
+html[data-look]:not(.tv) aside.desk .item.active svg {
+  color: #fff;
+}
+
+/* La goutte suffit : pas de barre lumineuse sur le côté. */
+html[data-look]:not(.tv) aside.desk .item.active::before {
+  display: none;
+}
+
+/* États des demandes et des signalements, sur leur page comme sur les affiches : un verre de leur couleur. */
+html[data-look]:not(.tv) :is(.req .state, .issue .state, .badge.ok, .badge.info) {
+  --glass-tone: var(--tone, var(--accent));
+  border-color: transparent;
+  background: linear-gradient(170deg, #ffffff33, #ffffff00 45%, #ffffff17), color-mix(in srgb, var(--glass-tone) 34%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6) brightness(0.5);
+  backdrop-filter: blur(12px) saturate(1.6) brightness(0.5);
+  box-shadow: inset 0 1px 0 #ffffff66, inset 0 0 0 1px #ffffff24, inset 0 -4px 10px #ffffff14, 0 3px 14px color-mix(in srgb, var(--glass-tone) 18%, transparent);
+  color: color-mix(in srgb, var(--glass-tone) 45%, #fff);
+}
+
+html[data-look]:not(.tv) :is(.issue .state.closed, .badge.ok) {
+  --glass-tone: var(--ok);
+}
+
+html[data-look]:not(.tv) .badge.info {
+  --glass-tone: var(--info);
+}
+
+/* « Film », « Série », en face de l'état : la même matière, sans flou (une page compte des dizaines d'affiches). */
+html[data-look]:not(.tv) .img > .type {
+  background: var(--glass-shine), #000000a6;
+  box-shadow: var(--glass-rim);
+}
+
+/* Refuser, supprimer : le même verre, en rouge. */
+html[data-look]:not(.tv) .btn.danger {
+  border-color: transparent;
+  background: linear-gradient(170deg, #ffffff38, #ffffff00 45%, #ffffff17), color-mix(in srgb, var(--danger) 55%, transparent);
+  -webkit-backdrop-filter: var(--glass-bend, blur(7px) saturate(1.5) brightness(0.36));
+  backdrop-filter: var(--glass-bend, blur(7px) saturate(1.5) brightness(0.36));
+  box-shadow: inset 0 1px 0 #ffffff80, inset 0 0 0 1px #ffffff2e, inset 0 -5px 12px #ffffff1f;
+  color: #fff;
+}
+
+html[data-look]:not(.tv) .btn.danger:hover:not(:disabled) {
+  background: linear-gradient(170deg, #ffffff4d, #ffffff0a 45%, #ffffff24), color-mix(in srgb, var(--danger) 78%, transparent);
+}
+
+html[data-look]:not(.tv) :is(.panels > .panel, .menu[role="menu"], .queue, .settings-panel, .dialog, .confirm-dialog, .stop-dialog, .savebar, .notice) {
+  border-color: transparent;
+  background: var(--glass-shine), var(--glass-sheet);
+  -webkit-backdrop-filter: var(--glass-bend, blur(18px) saturate(1.5) brightness(0.62));
+  backdrop-filter: var(--glass-bend, blur(18px) saturate(1.5) brightness(0.62));
+  box-shadow: var(--glass-rim), 0 18px 48px #0007;
+}
+
+/* Le texte secondaire s'éclaircit avec la vitre qui le porte. */
+html[data-look]:not(.tv) :is(.desk, .panels > .panel, .menu[role="menu"], .queue, .settings-panel, .dialog, .confirm-dialog, .stop-dialog, .savebar, header :is(.search, .slot), .books .search, .find, .toolbar .modes) {
+  --text-dim: #e4e6ec;
+  --text-faint: #c3c6ce;
+}
+
+/* Derrière un verre si peu flou, le texte se détache par une ombre, comme dans la barre de musique. */
+html[data-look]:not(.tv) :is(aside.desk, header :is(.search, .slot), .books .search) {
+  text-shadow: 0 0 4px #000a;
+}
+
+/* Cartes posées sur le fond uni de la page : rien à flouter derrière elles, seulement la matière et son reflet. */
+html[data-look]:not(.tv) :is(
+  .settings .card,
+  .settings .fold,
+  .settings.desk .tile,
+  .settings.desk .panel.solo > .card.list > .line,
+  header.banner, .block, .issue, .req, .session, .pref, .kpi
+) {
+  border-color: transparent;
+  background-image: linear-gradient(165deg, #ffffff17, #ffffff05 50%, #ffffff0d);
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 0 0 1px #ffffff14;
+}
+
+/* Listes déjà rangées dans une carte, ou dont chaque ligne en est une : pas de second cadre. */
+html[data-look]:not(.tv) .settings :is(.panel.solo > .card.list:not(.line), .tile .card, .fold .card).card.card.card {
+  background: none;
+  box-shadow: none;
+}
+
+/* Dialogue posé dans son voile : c'est le voile qui floute, un flou n'en traverse pas un autre. */
+html[data-look]:not(.tv) .overlay:has(> .dialog) {
+  background: #0007;
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+}
+
+html[data-look]:not(.tv) :is(header .search, .books .search, .find) input::placeholder {
+  color: #d3d6dd;
+}
+
+/* Champs et listes : creusés dans la vitre. Pour un champ, le poids d'un simple sélecteur de balise : celui d'une
+   recherche, sans fond ni bord dans sa pilule, garde ainsi le style de son composant au lieu de s'y dessiner en clair. */
+:where(html[data-look]:not(.tv)) input:not(:where([type="checkbox"], [type="radio"], [type="range"])) {
+  border-color: #ffffff1f;
+  background-color: #ffffff12;
+}
+
+html[data-look]:not(.tv) :is(select, textarea) {
+  border-color: #ffffff1f;
+  background-color: #ffffff12;
+}
+
+html[data-look]:not(.tv) :is(select, textarea):focus {
+  border-color: var(--accent);
+}
+
+/* Téléphone : un flou plus léger, pour que le défilement reste fluide. */
+html.phone[data-look] {
+  --glass-blur: blur(10px) saturate(1.6) brightness(0.58);
+}

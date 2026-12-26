@@ -5,7 +5,7 @@
   import "./phoneBar.css";
   import type { Section } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { navBar } from "../lib/navBar.svelte";
+  import { look } from "../lib/look.svelte";
   import { toast } from "../lib/nav.svelte";
   import { DEFAULT_BAR, FIXED, phoneBar, phoneTabs, savePhoneBar, widestName, type PhoneTab } from "../lib/phoneBar.svelte";
   import { reorder } from "../lib/reorder";
@@ -65,7 +65,7 @@
   {#snippet action()}<ActionButton icon="restart" label={t("phone.bar.reset")} onclick={reset} />{/snippet}
   <section class="card editor">
     <p class="muted">{t("phone.bar.hint")}</p>
-    <div class="phone-bar preview" class:glass={navBar.style !== "classic"} class:tinted={navBar.style === "tinted"} style:--n={shown.length} style:--widest={widest} role="group" aria-label={t("phone.bar.preview")} use:reorder={{ hold: 180, onmove: move }}>
+    <div class="phone-bar preview" class:glass={look.style !== "classic"} style:--n={shown.length} style:--widest={widest} role="group" aria-label={t("phone.bar.preview")} use:reorder={{ hold: 180, onmove: move }}>
       {#each shown as tab, i (tab.id)}
         <button type="button" data-index={i} class:active={i === at} aria-pressed={i === at} onclick={() => (picked = tab.id)}>
           <Icon name={tab.icon} size={22} />
@@ -127,10 +127,6 @@
       inset 0 0 0 1px #ffffff40,
       inset 0 1px 5px #ffffff3d;
     color: var(--accent-light);
-  }
-
-  .preview.glass.tinted button:global(.active) {
-    background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 55%, color-mix(in srgb, var(--accent) 22%, transparent));
   }
 
   .preview button:global(.reorder-lifted) {

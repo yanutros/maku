@@ -53,7 +53,8 @@ test("Thème rond : la liste ouverte d'un déroulant est un cadre arrondi, aux l
   await ouvrir(page, info, "reglages-interface");
   await deplier(page, "Apparence");
   test.skip(!(await page.evaluate(() => CSS.supports("appearance: base-select"))), "ce moteur garde la liste du système");
-  const liste = page.locator("select").first();
+  // Celle des langues : assez de choix pour en prendre un plus loin. Son nom change avec la langue choisie.
+  const liste = page.locator("select").filter({ has: page.locator('option[value="fr"]') });
   await liste.click();
   const choix = liste.locator("option");
   await expect(choix.first()).toBeVisible();
@@ -74,8 +75,10 @@ test("Thème rond : la liste ouverte d'un déroulant est un cadre arrondi, aux l
   }
   expect(await choix.first().evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   // Et la liste fonctionne toujours : un clic choisit.
+  const voulu = (await choix.nth(2).getAttribute("value"))!;
+  expect(await liste.inputValue()).not.toBe(voulu);
   await choix.nth(2).click();
-  await expect(liste).toHaveValue(await choix.nth(2).getAttribute("value") ?? "");
+  await expect(liste).toHaveValue(voulu);
 });
 
 // Android ouvrait sa propre fenêtre grise au milieu de l'écran, sur téléphone.

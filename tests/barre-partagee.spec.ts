@@ -6,7 +6,7 @@ test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "bas de 
 
 const nav = (page: Page) => page.locator("nav.tabs");
 const musique = (page: Page) => page.locator(".dock .bar");
-const style = (page: Page, s: string) => page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/navBar.svelte.ts" as string)).setNavBar(s), s);
+const style = (page: Page, s: string) => page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/look.svelte.ts" as string)).setLook(s), s);
 const lancer = (page: Page) =>
   page.evaluate(async () => {
     const { playMusic } = await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string);
@@ -55,7 +55,7 @@ test("lancer une musique met sa barre à la place de la navigation, à la même 
   await seule(page, "nav");
 });
 
-for (const s of ["classic", "clear"]) {
+for (const s of ["classic", "glass"]) {
   test(`${s} : un glissé passe d'une barre à l'autre, sans fin dans les deux sens, sans rien toucher au passage`, async ({ page }, info) => {
     await ouvrir(page, info, "musique");
     await style(page, s);
@@ -112,7 +112,7 @@ for (const s of ["classic", "clear"]) {
 
 test("verre : pendant l'écoute, maintenir le doigt prend la bulle ; la barre reste en place et l'onglet visé s'ouvre", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
-  await style(page, "clear");
+  await style(page, "glass");
   await glisser(page, -150);
   await seule(page, "nav");
   const centre = async (nom: string) => { const b = (await nav(page).locator("button", { hasText: nom }).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
@@ -154,20 +154,16 @@ test("la barre de musique prend la matière choisie : classique, ou en verre qui
   const vitre = page.locator(".dock .pane");
   await expect(vitre).toHaveCount(0);
   expect(await musique(page).evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("blur");
-  const fonds = new Set<string>();
-  for (const s of ["clear", "tinted"]) {
-    await style(page, s);
-    await expect.poll(() => vitre.evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#music-glass");
-    // Une vitre dans une barre déjà filtrée ne verrait plus la page.
-    expect(await musique(page).evaluate((e) => getComputedStyle(e).backdropFilter)).toBe("none");
-    // Le bouton de lecture est au-dessus de la vitre, et la lueur de la pochette derrière elle.
-    expect(await page.evaluate(() => {
-      const [v, l, h] = [".pane", ".transport", ".ambient"].map((x) => document.querySelector(`.dock ${x}`)!);
-      return [!!(v.compareDocumentPosition(l) & 4), getComputedStyle(l).position, !!(h.compareDocumentPosition(v) & 4)];
-    })).toEqual([true, "relative", true]);
-    fonds.add(await page.locator(".dock .play").evaluate((e) => getComputedStyle(e).backgroundImage));
-  }
-  expect(fonds.size).toBe(2);
+  await style(page, "glass");
+  await expect.poll(() => vitre.evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#music-glass");
+  // Une vitre dans une barre déjà filtrée ne verrait plus la page.
+  expect(await musique(page).evaluate((e) => getComputedStyle(e).backdropFilter)).toBe("none");
+  // Le bouton de lecture est au-dessus de la vitre, et la lueur de la pochette derrière elle.
+  expect(await page.evaluate(() => {
+    const [v, l, h] = [".pane", ".transport", ".ambient"].map((x) => document.querySelector(`.dock ${x}`)!);
+    return [!!(v.compareDocumentPosition(l) & 4), getComputedStyle(l).position, !!(h.compareDocumentPosition(v) & 4)];
+  })).toEqual([true, "relative", true]);
+  expect(await page.locator(".dock .play").evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("linear-gradient");
   await style(page, "classic");
   await expect(vitre).toHaveCount(0);
 });
@@ -192,29 +188,27 @@ test("la progression est détachée du bord de la barre, à l'aplomb du titre, s
 test("verre : le titre de la musique se lit sur une page et une pochette blanches", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const s of ["clear", "tinted"]) {
-    await style(page, s);
-    await expect.poll(() => page.locator(".dock .pane").evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#music-glass");
-    await page.evaluate(() => {
-      document.querySelector("#blanc")?.remove();
-      const d = Object.assign(document.createElement("div"), { id: "blanc" });
-      d.style.cssText = "position:fixed;inset:0;z-index:29;background:#fff";
-      document.querySelector(".phone-dock")!.before(d);
-      document.querySelector<HTMLElement>(".dock .ambient")!.style.backgroundImage = "linear-gradient(#fff,#fff)";
-      document.querySelector<HTMLElement>(".dock .now")!.style.opacity = "0";
-    });
-    const png = (await page.screenshot()).toString("base64");
-    const clarte = await page.evaluate(async (p) => {
-      const i = new Image();
-      i.src = `data:image/png;base64,${p}`;
-      await i.decode();
-      const c = Object.assign(document.createElement("canvas"), { width: i.width, height: i.height });
-      const g = c.getContext("2d")!;
-      g.drawImage(i, 0, 0);
-      const k = i.width / innerWidth;
-      const [r, v, b] = [...g.getImageData(100 * k, 700 * k, 1, 1).data].map((x) => (x / 255 <= 0.04045 ? x / 3294.6 : ((x / 255 + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * v + 0.0722 * b;
-    }, png);
-    expect(1.05 / (clarte + 0.05), s).toBeGreaterThan(4.5);
-  }
+  await style(page, "glass");
+  await expect.poll(() => page.locator(".dock .pane").evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#music-glass");
+  await page.evaluate(() => {
+    document.querySelector("#blanc")?.remove();
+    const d = Object.assign(document.createElement("div"), { id: "blanc" });
+    d.style.cssText = "position:fixed;inset:0;z-index:29;background:#fff";
+    document.querySelector(".phone-dock")!.before(d);
+    document.querySelector<HTMLElement>(".dock .ambient")!.style.backgroundImage = "linear-gradient(#fff,#fff)";
+    document.querySelector<HTMLElement>(".dock .now")!.style.opacity = "0";
+  });
+  const png = (await page.screenshot()).toString("base64");
+  const clarte = await page.evaluate(async (p) => {
+    const i = new Image();
+    i.src = `data:image/png;base64,${p}`;
+    await i.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: i.width, height: i.height });
+    const g = c.getContext("2d")!;
+    g.drawImage(i, 0, 0);
+    const k = i.width / innerWidth;
+    const [r, v, b] = [...g.getImageData(100 * k, 700 * k, 1, 1).data].map((x) => (x / 255 <= 0.04045 ? x / 3294.6 : ((x / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * v + 0.0722 * b;
+  }, png);
+  expect(1.05 / (clarte + 0.05)).toBeGreaterThan(4.5);
 });

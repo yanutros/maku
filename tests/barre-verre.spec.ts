@@ -1,11 +1,11 @@
-// Barre de navigation du téléphone : classique, ou en verre (clair ou teinté) au choix dans les Réglages.
+// Barre de navigation du téléphone : classique, ou en verre, au choix dans les Réglages.
 import { expect, test, type Page } from "@playwright/test";
 import { appareil, deplier, navigation, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "menu du téléphone"));
 
 const choisir = (page: Page, style: string) =>
-  page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/navBar.svelte.ts" as string)).setNavBar(s), style);
+  page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/look.svelte.ts" as string)).setLook(s), style);
 const go = (page: Page, vue: unknown) => page.evaluate(async (v) => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go(v), vue);
 const boite = async (page: Page, s: string) => (await page.locator(s).boundingBox())!;
 const onglet = (page: Page, i: number) => page.locator("nav.tabs button").nth(i);
@@ -37,29 +37,26 @@ async function posee(page: Page, i: number) {
   await expect(page.locator(".tabs .lens")).toBeHidden();
 }
 
-test("Réglages : trois barres au choix, visibles aussitôt et retenues au lancement suivant", async ({ page }, info) => {
+test("Réglages : deux barres au choix, visibles aussitôt et retenues au lancement suivant", async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface&admin");
   await deplier(page, "Apparence");
-  const choix = page.getByRole("combobox", { name: "Navigation et musique", exact: true });
-  await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass Clair", "Liquid Glass Teinté"]);
+  const choix = page.getByRole("combobox", { name: "Style de l'interface", exact: true });
+  await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass"]);
   await expect(choix).toHaveValue("classic");
   await expect(page.locator(".tabs .pane")).toHaveCount(0);
   const avant = await boite(page, "nav.tabs");
-  await choix.selectOption("clear");
+  await choix.selectOption("glass");
   await expect(page.locator(".tabs .pane")).toBeVisible();
-  const clair = await page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backgroundColor);
-  await choix.selectOption("tinted");
-  expect(await page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(clair);
   // Même place, même taille : la page ne bouge pas.
   expect(await boite(page, "nav.tabs")).toEqual(avant);
-  expect(await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/navBar.svelte.ts?neuf" as string)).navBar.style)).toBe("tinted");
+  expect(await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/look.svelte.ts?neuf" as string)).look.style)).toBe("glass");
   await choix.selectOption("classic");
   await expect(page.locator(".tabs .pane")).toHaveCount(0);
 });
 
 test("verre : ce qui passe derrière est courbé près du bord, et la pastille suit l'onglet ouvert", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
-  await choisir(page, "clear");
+  await choisir(page, "glass");
   await posee(page, 0);
   await expect.poll(() => page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#phone-glass");
   const b = await boite(page, "nav.tabs");
@@ -79,7 +76,7 @@ test("verre : ce qui passe derrière est courbé près du bord, et la pastille s
 
 test("verre : toucher un onglet l'ouvre, y glisser le doigt soulève la bulle et ouvre celui où il se lève", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
-  await choisir(page, "clear");
+  await choisir(page, "glass");
   await onglet(page, 1).click();
   await expect.poll(() => ouvert(page)).toBe(1);
   await posee(page, 1);
@@ -109,7 +106,7 @@ test("verre : toucher un onglet l'ouvre, y glisser le doigt soulève la bulle et
 test("verre : pas de pastille sur une fiche ; dans la musique, elle suit ses onglets", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   await navigation(page);
-  await choisir(page, "tinted");
+  await choisir(page, "glass");
   const i = await ouvert(page);
   expect(i).toBeGreaterThan(0);
   await posee(page, i);
@@ -122,25 +119,23 @@ test("verre : pas de pastille sur une fiche ; dans la musique, elle suit ses ong
 
 test("verre : les noms des onglets se lisent sur un fond blanc comme sur un fond noir", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
-  for (const style of ["clear", "tinted"]) {
-    await choisir(page, style);
-    await expect.poll(() => page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backdropFilter)).toMatch(style === "clear" ? /-2"/ : /-5"/);
-    for (const fond of ["#fff", "#000", "#ff0"]) {
-      await page.evaluate((f) => {
-        let d = document.querySelector<HTMLElement>("#fond-essai");
-        if (!d) {
-          d = document.createElement("div");
-          d.id = "fond-essai";
-          document.querySelector(".phone-dock")!.before(d);
-        }
-        d.style.cssText = `position:fixed;inset:0;z-index:29;background:${f}`;
-      }, fond);
-      const b = await boite(page, "nav.tabs");
-      // Au bout de la barre, sans texte : le fond seul.
-      const [r, g, bl] = (await colonne(page, b.x + b.width - 12, b.y + b.height / 2, 1))[0].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-      const contraste = 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05);
-      expect(contraste, `${style} sur ${fond}`).toBeGreaterThan(4.5);
-    }
+  await choisir(page, "glass");
+  await expect.poll(() => page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backdropFilter)).toMatch(/-2"/);
+  for (const fond of ["#fff", "#000", "#ff0"]) {
+    await page.evaluate((f) => {
+      let d = document.querySelector<HTMLElement>("#fond-essai");
+      if (!d) {
+        d = document.createElement("div");
+        d.id = "fond-essai";
+        document.querySelector(".phone-dock")!.before(d);
+      }
+      d.style.cssText = `position:fixed;inset:0;z-index:29;background:${f}`;
+    }, fond);
+    const b = await boite(page, "nav.tabs");
+    // Au bout de la barre, sans texte : le fond seul.
+    const [r, g, bl] = (await colonne(page, b.x + b.width - 12, b.y + b.height / 2, 1))[0].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    const contraste = 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05);
+    expect(contraste, `glass sur ${fond}`).toBeGreaterThan(4.5);
   }
 });
 
@@ -148,7 +143,7 @@ test("verre : sans déformation possible (iPhone), un flou la remplace ; animati
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148" }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await ouvrir(page, info, "vide&admin");
-  await choisir(page, "clear");
+  await choisir(page, "glass");
   const filtre = await page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backdropFilter);
   expect(filtre).toContain("blur");
   expect(filtre).not.toContain("url");
@@ -164,30 +159,24 @@ test("verre : sans déformation possible (iPhone), un flou la remplace ; animati
 test("verre : le bouton ouvert est lui aussi une goutte de verre, bordée d'un reflet et qui courbe ce qu'il recouvre ; l'aperçu des Réglages en prend l'allure", async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface&admin");
   const pastille = page.locator(".tabs .spot");
-  const fonds = new Set<string>();
-  for (const style of ["clear", "tinted"]) {
-    await choisir(page, style);
-    await posee(page, 4);
-    await expect.poll(() => pastille.evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#phone-spot");
-    // Le filtre est à la mesure de la pastille.
-    const [filtre, boiteP] = await pastille.evaluate((e) => [document.querySelector(getComputedStyle(e).backdropFilter.match(/#[\w-]+/)![0])!.getAttribute("width"), e.getBoundingClientRect().width] as const);
-    expect(Math.abs(Number(filtre) - boiteP)).toBeLessThanOrEqual(1);
-    expect(await pastille.evaluate((e) => getComputedStyle(e, "::after").backgroundImage)).toContain("linear-gradient");
-    // La même dans la barre et dans l'aperçu.
-    const fond = await pastille.evaluate((e) => getComputedStyle(e).backgroundImage);
-    expect(await page.locator(".preview button.active").evaluate((e) => getComputedStyle(e).backgroundImage)).toBe(fond);
-    fonds.add(fond);
-  }
-  // Claire ou teintée : deux verres différents.
-  expect(fonds.size).toBe(2);
-  expect([...fonds].every((f) => f.startsWith("linear-gradient"))).toBe(true);
+  await choisir(page, "glass");
+  await posee(page, 4);
+  await expect.poll(() => pastille.evaluate((e) => getComputedStyle(e).backdropFilter)).toContain("#phone-spot");
+  // Le filtre est à la mesure de la pastille.
+  const [filtre, boiteP] = await pastille.evaluate((e) => [document.querySelector(getComputedStyle(e).backdropFilter.match(/#[\w-]+/)![0])!.getAttribute("width"), e.getBoundingClientRect().width] as const);
+  expect(Math.abs(Number(filtre) - boiteP)).toBeLessThanOrEqual(1);
+  expect(await pastille.evaluate((e) => getComputedStyle(e, "::after").backgroundImage)).toContain("linear-gradient");
+  // La même dans la barre et dans l'aperçu.
+  const fond = await pastille.evaluate((e) => getComputedStyle(e).backgroundImage);
+  expect(await page.locator(".preview button.active").evaluate((e) => getComputedStyle(e).backgroundImage)).toBe(fond);
+  expect(fond).toContain("linear-gradient");
   await choisir(page, "classic");
   await expect(page.locator(".preview button.active")).toHaveCSS("background-image", "none");
 });
 
 test("verre : la bulle part au toucher, jouée par la puce graphique ; la page ne s'ouvre qu'une fois la bulle posée", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
-  await choisir(page, "clear");
+  await choisir(page, "glass");
   await posee(page, 0);
   const vu = await page.evaluate(async () => {
     const { nav } = await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string);
@@ -217,7 +206,7 @@ test("verre : la bulle part au toucher, jouée par la puce graphique ; la page n
 
 test("verre : deux onglets touchés coup sur coup, seul le dernier s'ouvre ; repris au doigt, aucun", async ({ page }, info) => {
   await ouvrir(page, info, "vide&admin");
-  await choisir(page, "clear");
+  await choisir(page, "glass");
   await posee(page, 0);
   const vues = await page.evaluate(async () => {
     const { nav } = await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string);
@@ -254,7 +243,7 @@ test("verre : au doigt posé, l'écran passe à sa pleine cadence et la bulle es
     w.__cadence = [];
     w.PlexrDevice = { smoothScreen: (on: boolean) => w.__cadence.push(on) };
   });
-  await choisir(page, "clear");
+  await choisir(page, "glass");
   await posee(page, 0);
   const cadence = () => page.evaluate(() => (window as unknown as { __cadence: boolean[] }).__cadence);
   const bulle = page.locator(".tabs .lens");

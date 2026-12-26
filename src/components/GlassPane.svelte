@@ -6,12 +6,13 @@
 
   /** `name` distingue le filtre de chaque vitre ; `radius` : l'arrondi de ses coins (une pilule sans lui) ; `el` :
    *  l'élément, pour qui se mesure à lui. */
-  let { name, tinted, radius, el = $bindable() }: { name: string; tinted: boolean; radius?: number; el?: HTMLDivElement } = $props();
+  let { name, radius, el = $bindable() }: { name: string; radius?: number; el?: HTMLDivElement } = $props();
 
   let size = $state({ w: 0, h: 0 });
   // Une barre plus haute est un verre plus épais : son bord bombé grandit avec elle. À petits
-  // coins, il s'étend presque jusqu'au milieu : le verre se voit sur toute la barre.
-  const glass = $derived<Glass>({ radius, rim: Math.round(size.h * (radius ? 0.42 : 1 / 3)), bend: Math.round(size.h * 0.73), blur: tinted ? 5 : 2, saturation: 1.5, tones: tinted ? "0 0.4 0.6" : "0 0.42 0.6" });
+  // coins, il s'étend presque jusqu'au milieu : le verre se voit sur toute la barre, et son liseré
+  // reste net. Pas au téléphone (pilules) : sa puce graphique est plus modeste.
+  const glass = $derived<Glass>({ radius, rim: Math.round(size.h * (radius ? 0.42 : 1 / 3)), bend: Math.round(size.h * (radius ? 1.2 : 0.73)), crisp: radius && 14, blur: 2, saturation: 1.5, tones: "0 0.42 0.6" });
 
   // Le filtre a un nom par taille : la vitre ne le prend qu'une fois prêt, et en change quand il est refait.
   let filter = $state<{ id: string; w: number; h: number; markup: string } | null>(null);
@@ -39,7 +40,7 @@
     <filter id={filter.id} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB" x="0" y="0" width={filter.w} height={filter.h}>{@html filter.markup}</filter>
   </svg>
 {/if}
-<div class="pane" class:tinted style:backdrop-filter={filter && ready ? `url("#${filter.id}")` : null} style:border-radius={radius && `${radius}px`} bind:this={el}></div>
+<div class="pane" style:backdrop-filter={filter && ready ? `url("#${filter.id}")` : null} style:border-radius={radius && `${radius}px`} bind:this={el}></div>
 
 <style>
   svg {
@@ -58,10 +59,6 @@
       0 8px 26px #0006,
       0 1px 3px #0004;
     pointer-events: none;
-  }
-
-  .pane.tinted {
-    background: color-mix(in srgb, var(--bg-elev) 64%, transparent);
   }
 
   /* Reflet du bord : la lumière vient d'en haut à gauche et ressort en bas à droite. */
