@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, errorText, formatClock } from "../lib/api";
   import { nav, toast } from "../lib/nav.svelte";
+  import { showsQuality } from "../lib/quality.svelte";
+  import QualityBadge from "./QualityBadge.svelte";
   import { current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
   import { reorder } from "../lib/reorder";
   import { device } from "../lib/device";
@@ -57,6 +59,7 @@
         {#if track?.artist && track.album}<span class="dash">—</span>{/if}
         {#if track?.album}{#if track.albumKey}<button class="link" onclick={() => openAlbum(track)}>{track.album}</button>{:else}{track.album}{/if}{/if}
       </div>
+      {#if track && showsQuality()}<div class="quality"><QualityBadge keys={track.ratingKey} detailed /></div>{/if}
       {#if lyricsPrefs.enabled}
         <div class="tabs" role="tablist">
           <button role="tab" class:on={tab === "lyrics"} aria-selected={tab === "lyrics"} onclick={() => (tab = "lyrics")}>{t("lyrics.title")}</button>
@@ -170,6 +173,10 @@
 
   .close:hover {
     background: #fff2;
+  }
+
+  .quality {
+    margin-top: 12px;
   }
 
   .track-menu {

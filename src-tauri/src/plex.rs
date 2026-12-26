@@ -889,6 +889,34 @@ pub struct ArtistExtras {
     pub nearby: Vec<Item>,
 }
 
+/// Le son d'un fichier, pour en juger la qualité (note de l'administrateur dans les listes de titres).
+#[derive(Serialize, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioFormat {
+    pub codec: Option<String>,
+    /// Débit du son seul quand le serveur le connaît : celui du fichier compte aussi la pochette qu'il contient.
+    pub bitrate_kbps: Option<u64>,
+    pub channels: Option<u64>,
+    pub sampling_rate: Option<u64>,
+    pub bit_depth: Option<u64>,
+}
+
+/// Le son d'une fiche de Plex.
+fn audio_format(m: &serde_json::Value) -> AudioFormat {
+    let media = &m["Media"][0];
+    let streams = media["Part"][0]["Stream"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let of_audio = || streams.iter().filter(|s| s["streamType"] == 2);
+    let none = serde_json::Value::Null;
+    let audio = of_audio().find(|s| s["selected"] == true).or_else(|| of_audio().next()).unwrap_or(&none);
+    AudioFormat {
+        codec: media["audioCodec"].as_str().or_else(|| audio["codec"].as_str()).map(str::to_owned),
+        bitrate_kbps: audio["bitrate"].as_u64().or_else(|| media["bitrate"].as_u64()),
+        channels: media["audioChannels"].as_u64().or_else(|| audio["channels"].as_u64()),
+        sampling_rate: audio["samplingRate"].as_u64(),
+        bit_depth: audio["bitDepth"].as_u64(),
+    }
+}
+
 /// Titres gardés pour `ArtistExtras::popular`.
 pub const POPULAR: usize = 20;
 
@@ -2152,6 +2180,17 @@ impl PlexServer {
         Ok(crate::net::link(&self.base, || with_plex_headers(self.http.get(&url), &self.client_id, None)).await)
     }
 
+    /// Le son de plusieurs titres, en une demande. Un titre que le serveur ne rend pas est absent.
+    pub async fn audio_formats(&self, keys: &[String]) -> Result<std::collections::HashMap<String, AudioFormat>> {
+        let ids: Vec<&str> = keys.iter().map(String::as_str).filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit())).collect();
+        if ids.is_empty() {
+            return Ok(Default::default());
+        }
+        let v: serde_json::Value = self.get(&format!("/library/metadata/{}", ids.join(","))).send().await?.error_for_status()?.json().await?;
+        let list = v["MediaContainer"]["Metadata"].as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(list.iter().filter_map(|m| Some((m["ratingKey"].as_str()?.to_owned(), audio_format(m)))).collect())
+    }
+
     pub async fn media_info(&self, rating_key: &str) -> Result<MediaInfo> {
         let v: serde_json::Value = self.get(&format!("/library/metadata/{rating_key}")).send().await?.error_for_status()?.json().await?;
         let m = &v["MediaContainer"]["Metadata"][0];
@@ -2990,6 +3029,41 @@ mod tests {
 
     /// Page d'un artiste : ses singles, que ses « enfants » n'ont pas, la nature de chaque disque, ses titres populaires
     /// et ses proches.
+    #[tokio::test]
+    async fn son_de_plusieurs_titres_en_une_demande() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                log.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().to_owned());
+                let body = serde_json::json!({ "MediaContainer": { "Metadata": [
+                    { "ratingKey": "1", "Media": [{ "audioCodec": "flac", "bitrate": 2408, "audioChannels": 2, "Part": [{ "Stream": [
+                        { "streamType": 4 }, { "streamType": 2, "codec": "flac", "bitrate": 2300, "samplingRate": 96000, "bitDepth": 24 } ] }] }] },
+                    // Sans détail de la piste : le débit du fichier.
+                    { "ratingKey": "2", "Media": [{ "audioCodec": "mp3", "bitrate": 320, "audioChannels": 2 }] },
+                ] } })
+                .to_string();
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let formats = server.audio_formats(&["1".into(), "2".into(), "../x".into(), "".into()]).await.unwrap();
+        assert_eq!(formats.len(), 2);
+        assert_eq!(formats["1"], AudioFormat { codec: Some("flac".into()), bitrate_kbps: Some(2300), channels: Some(2), sampling_rate: Some(96000), bit_depth: Some(24) });
+        assert_eq!(formats["2"], AudioFormat { codec: Some("mp3".into()), bitrate_kbps: Some(320), channels: Some(2), sampling_rate: None, bit_depth: None });
+        // Rien à demander : le serveur n'est pas dérangé.
+        assert!(server.audio_formats(&["../x".into()]).await.unwrap().is_empty());
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].starts_with("GET /library/metadata/1,2 "), "{}", seen[0]);
+    }
+
     #[tokio::test]
     async fn page_d_un_artiste() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};

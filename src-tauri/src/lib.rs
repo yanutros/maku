@@ -669,6 +669,7 @@ pub fn run() {
             set_playlist_cover,
             upload_playlist_cover,
             media_info,
+            audio_formats,
             playback_link,
             plex_server_libraries,
             plex_user_libraries,

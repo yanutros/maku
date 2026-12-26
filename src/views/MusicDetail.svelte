@@ -7,7 +7,9 @@
   import PosterCard from "../components/PosterCard.svelte";
   import Row from "../components/Row.svelte";
   import TextPanel from "../components/TextPanel.svelte";
+  import QualityBadge from "../components/QualityBadge.svelte";
   import TrackLink from "../components/TrackLink.svelte";
+  import { showsQuality } from "../lib/quality.svelte";
   import TrackList from "../components/TrackList.svelte";
   import Icon from "../components/Icon.svelte";
   import { t } from "../lib/i18n";
@@ -78,6 +80,8 @@
     item.kind === "playlist" || (tracks ?? []).some((tr) => tr.subtitle && tr.subtitle !== item.showTitle),
   );
   const playingKey = $derived(current()?.ratingKey);
+  // Administrateur : la qualité audio de chaque titre, et leur moyenne sous le nom de l'album.
+  const quality = $derived(!!tracks?.some(showsQuality));
 
   // Plex note de 1 à 5 étoiles ; Jellyfin et Emby n'ont que « J'aime » (menu du téléviseur).
   const stars = $derived(onPlex(item));
@@ -255,6 +259,7 @@
         {#if discs.single.length}<span>{t("music.detail.singleCount", { count: discs.single.length })}</span>{/if}
         {#if tracks?.length}<span>{t("music.detail.trackCount", { count: tracks.length })}</span>{/if}
         {#if totalMs}<span>{formatDuration(totalMs)}</span>{/if}
+        {#if quality && item.kind === "album"}<QualityBadge keys={tracks!.map((tr) => tr.ratingKey)} />{/if}
         {#each item.genres.slice(0, 3) as g}<span class="genre">{g}</span>{/each}
       </div>
       {#if stars && item.kind !== "playlist"}<div class="rating"><Stars {item} size={18} /></div>{/if}
@@ -358,10 +363,11 @@
          titre, et dessous l'artiste et l'album ; plus de numéro, de colonnes ni de durée. -->
     <div class="tracks" class:covers={item.kind === "playlist"} class:removable bind:this={list} use:reorder={{ onmove: dragged, handle: ".grip" }} data-nav-grid={moving ? "" : undefined}>
       <div class="row header">
-        <div class="track" class:artists={showArtists}>
+        <div class="track" class:artists={showArtists} class:quality>
           <span class="num">#</span>
           <span>{t("music.detail.columns.title")}</span>
           {#if showArtists}<span class="album">{t("music.detail.columns.album")}</span>{/if}
+          {#if quality}<span class="note">{t("quality.column")}</span>{/if}
           <span class="dur"><Icon name="clock" size={16} /></span>
         </div>
         {#if stars}<span class="rate"></span>{/if}
@@ -380,6 +386,7 @@
         <button
           class="track"
           class:artists={showArtists}
+          class:quality
           class:playing={playingKey === tr.ratingKey}
           onclick={() => (moving ? drop() : start({ start: tr.ratingKey }))}
           use:menuable={moving ? undefined : tr}
@@ -405,6 +412,7 @@
             </span>
           </span>
           {#if showArtists}<span class="album"><TrackLink to={moving || item.kind === "album" ? null : tr.albumKey} text={tr.albumTitle ?? ""} /></span>{/if}
+          {#if quality}<span class="note">{#if showsQuality(tr)}<QualityBadge keys={tr.ratingKey} />{/if}</span>{/if}
           <span class="dur">{tr.durationMs ? formatClock(tr.durationMs / 1000) : ""}</span>
         </button>
         {#if stars}<span class="rate" class:rated={!!tr.userRating}><Stars item={tr} /></span>{/if}
@@ -917,6 +925,19 @@
     grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 64px;
   }
 
+  .track.quality {
+    grid-template-columns: 44px minmax(0, 1fr) 72px 64px;
+  }
+
+  .track.artists.quality {
+    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 72px 64px;
+  }
+
+  .note {
+    display: grid;
+    justify-items: center;
+  }
+
   .header .track {
     min-height: 36px;
     color: var(--text-faint);
@@ -1015,6 +1036,18 @@
     grid-template-columns: 44px minmax(0, 1fr) 64px;
   }
 
+  :global(html.phone) .track.quality {
+    grid-template-columns: 44px minmax(0, 1fr) auto 52px;
+    column-gap: 8px;
+  }
+
+  /* Le nom de la colonne prendrait la place des titres : les pastilles se comprennent seules. */
+  :global(html.phone) .header .note {
+    visibility: hidden;
+    width: 44px;
+    overflow: hidden;
+  }
+
   :global(html.phone) .album {
     display: none;
   }
@@ -1039,6 +1072,10 @@
     grid-template-columns: minmax(0, 1fr);
     min-height: 68px;
     padding: 6px 8px 6px 0;
+  }
+
+  :global(html.phone) .covers .track.quality {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   :global(html.tv) .removable .track {

@@ -5,13 +5,17 @@
   import { go, nav } from "../lib/nav.svelte";
   import { current } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
+  import QualityBadge from "./QualityBadge.svelte";
   import TrackLink from "./TrackLink.svelte";
+  import { showsQuality } from "../lib/quality.svelte";
   import { t } from "../lib/i18n";
   import { menuable } from "../lib/longpress";
 
   let { tracks, onplay, numbered = false }: { tracks: Item[]; onplay: (track: Item) => void; numbered?: boolean } = $props();
 
   const playingKey = $derived(current()?.ratingKey);
+  // Administrateur : la qualité audio de chaque titre.
+  const quality = $derived(tracks.some(showsQuality));
 
   function openMenu(e: MouseEvent, item: Item) {
     e.preventDefault();
@@ -20,7 +24,7 @@
   }
 </script>
 
-<div class="list" class:numbered>
+<div class="list" class:numbered class:quality>
   {#each tracks as track, i (track.ratingKey)}
     <div class="track" class:playing={playingKey === track.ratingKey} data-key={track.ratingKey} oncontextmenu={(e) => openMenu(e, track)} role="group">
       <button class="main" onclick={() => onplay(track)} aria-label={t("trackGrid.play", { title: track.title })} use:menuable={numbered ? track : undefined}>
@@ -40,6 +44,7 @@
       {:else}
         <span class="album">{track.albumTitle ?? ""}</span>
       {/if}
+      {#if quality}<span class="note">{#if showsQuality(track)}<QualityBadge keys={track.ratingKey} />{/if}</span>{/if}
       <span class="dur">{track.durationMs ? formatClock(track.durationMs / 1000) : ""}</span>
       <button class="dots" onclick={(e) => openMenu(e, track)} aria-label={t("trackGrid.moreActions")} title={t("trackGrid.moreActions")}><Icon name="more" size={18} /></button>
     </div>
@@ -58,6 +63,15 @@
     border-bottom: 1px solid var(--border);
     content-visibility: auto;
     contain-intrinsic-height: auto 64px;
+  }
+
+  .quality .track {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 52px 52px 36px;
+  }
+
+  .note {
+    display: grid;
+    justify-items: center;
   }
 
   .track:hover {
@@ -212,6 +226,10 @@
     grid-template-columns: minmax(0, 1fr) auto 40px;
     gap: 8px;
     padding: 0;
+  }
+
+  :global(html.phone) .quality .track {
+    grid-template-columns: minmax(0, 1fr) auto auto 40px;
   }
 
   :global(html.phone) .album {

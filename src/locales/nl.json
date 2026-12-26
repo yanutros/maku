@@ -177,6 +177,7 @@
       "playerBar": "Afspeelbalk",
       "playerBarFull": "Volledig",
       "playerBarMinimal": "Minimalistisch",
+      "audioQuality": "Audiokwaliteitsscore bij nummers",
       "navBar": "Navigatiebalk",
       "navBars": { "classic": "Klassiek", "clear": "Liquid Glass helder", "tinted": "Liquid Glass getint" },
       "libraryColumns": "Tabblad Bibliotheken",
@@ -1477,6 +1478,12 @@
     "rated": "{{stars}} van 5 gegeven",
     "give": "{{stars}} van 5",
     "clear": "Beoordeling verwijderen"
+  },
+  "quality": {
+    "title": "Audiokwaliteit",
+    "column": "Kwaliteit",
+    "note": "Audiokwaliteit: {{note}} van 10",
+    "average": "Gemiddelde audiokwaliteit: {{note}} van 10"
   },
   "trackInfo": {
     "open": "Informatie bekijken",

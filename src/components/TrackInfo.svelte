@@ -3,7 +3,9 @@
   import { api, errorText, formatClock, type MediaInfo } from "../lib/api";
   import { nav, toast } from "../lib/nav.svelte";
   import { formatSize } from "../lib/offline.svelte";
+  import { seesQuality } from "../lib/quality.svelte";
   import Icon from "./Icon.svelte";
+  import QualityBadge from "./QualityBadge.svelte";
   import { locale, t } from "../lib/i18n";
 
   /**
@@ -82,6 +84,10 @@
     <p class="muted">{t("common.c1.loading")}</p>
   {:else}
     <dl>
+      {#if item.kind === "track" && seesQuality(item)}
+        <dt>{t("quality.title")}</dt>
+        <dd><QualityBadge keys={item.ratingKey} full /></dd>
+      {/if}
       {#each rows as [label, value] (label)}
         <dt>{label}</dt>
         <dd class:path={label === t("trackInfo.file")}>{value}</dd>

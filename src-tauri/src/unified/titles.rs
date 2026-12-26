@@ -221,6 +221,16 @@ impl Unified {
         s.server.media_info(&raw).await
     }
 
+    /// Chaque serveur reçoit les titres qui sont chez lui ; celui qui ne répond pas laisse les siens sans note.
+    pub async fn audio_formats(&self, keys: &[String]) -> Result<std::collections::HashMap<String, crate::plex::AudioFormat>> {
+        let mut asked: std::collections::HashMap<usize, Vec<String>> = Default::default();
+        for (rank, raw) in keys.iter().filter_map(|k| self.locate(k).ok()) {
+            asked.entry(rank).or_default().push(raw);
+        }
+        let lists = futures::future::join_all(asked.iter().map(|(&rank, raws)| async move { (rank, self.sources[rank].server.audio_formats(raws).await) })).await;
+        Ok(lists.into_iter().filter_map(|(rank, l)| Some((rank, l.ok()?))).flat_map(|(rank, l)| l.into_iter().map(move |(raw, f)| (self.sources[rank].mark(&raw), f))).collect())
+    }
+
     pub async fn trailer(&self, id: &str) -> Result<TrailerSource> {
         let (s, raw) = self.source_of(id)?;
         let mut t = s.server.trailer(&raw).await?;

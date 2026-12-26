@@ -391,6 +391,20 @@ use crate::plex::{Adjacent, CastMember, Genre, Hub, Item, ItemDetail, Page, Play
 /// Champs demandés avec chaque liste : résumé, genres, et ce qu'il faut pour les images.
 const FIELDS: &str = "Fields=Overview,Genres,ParentId,ChildCount,RecursiveItemCount,ProviderIds,DateCreated&EnableImageTypes=Primary,Backdrop,Thumb,Logo";
 
+/// Le son d'un fichier de Jellyfin ou d'Emby.
+fn audio_format(source: &Value) -> crate::plex::AudioFormat {
+    let streams = source["MediaStreams"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let of_audio = || streams.iter().filter(|s| s["Type"] == "Audio");
+    let audio = of_audio().find(|s| s["IsDefault"] == true).or_else(|| of_audio().next()).unwrap_or(&Value::Null);
+    crate::plex::AudioFormat {
+        codec: str_of(&audio["Codec"]),
+        bitrate_kbps: audio["BitRate"].as_u64().or_else(|| source["Bitrate"].as_u64()).map(|b| b / 1000),
+        channels: audio["Channels"].as_u64(),
+        sampling_rate: audio["SampleRate"].as_u64(),
+        bit_depth: audio["BitDepth"].as_u64(),
+    }
+}
+
 /// Durées Jellyfin (« ticks » de 100 ns) en millisecondes.
 fn ms(ticks: &Value) -> Option<u64> {
     ticks.as_u64().map(|t| t / 10_000).filter(|&t| t > 0)
@@ -998,6 +1012,17 @@ impl JellyfinServer {
     pub async fn playback_link(&self, _id: &str) -> Result<crate::net::Link> {
         let url = format!("{}/System/Info/Public", self.base);
         Ok(crate::net::link(&self.base, || self.http.get(&url)).await)
+    }
+
+    /// Le son de plusieurs titres, en une demande.
+    pub async fn audio_formats(&self, keys: &[String]) -> Result<std::collections::HashMap<String, crate::plex::AudioFormat>> {
+        let ids: Vec<&str> = keys.iter().map(String::as_str).filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')).collect();
+        if ids.is_empty() {
+            return Ok(Default::default());
+        }
+        let v = self.json(&format!("/Users/{}/Items?Ids={}&Fields=MediaSources&EnableImages=false&EnableUserData=false", self.uid(), ids.join(","))).await?;
+        let list = v["Items"].as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(list.iter().filter_map(|i| Some((i["Id"].as_str()?.to_owned(), audio_format(&i["MediaSources"][0])))).collect())
     }
 
     pub async fn media_info(&self, id: &str) -> Result<crate::plex::MediaInfo> {
@@ -1971,6 +1996,16 @@ Connection: close
         assert_eq!(seen.lock().unwrap()[1], "POST /Playlists/p1/Items/e7/Move/3");
         assert!(server.move_in_playlist("p1", "e7/../e8", None, 0).await.is_err());
         assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn son_d_un_fichier() {
+        use serde_json::json;
+        let f = audio_format(&json!({ "Bitrate": 1_100_000, "MediaStreams": [
+            { "Type": "EmbeddedImage" }, { "Type": "Audio", "Codec": "flac", "BitRate": 900_000, "Channels": 2, "SampleRate": 44100, "BitDepth": 16 } ] }));
+        assert_eq!(f, crate::plex::AudioFormat { codec: Some("flac".into()), bitrate_kbps: Some(900), channels: Some(2), sampling_rate: Some(44100), bit_depth: Some(16) });
+        assert_eq!(audio_format(&json!({ "Bitrate": 320_000, "MediaStreams": [{ "Type": "Audio", "Codec": "mp3" }] })).bitrate_kbps, Some(320));
+        assert_eq!(audio_format(&Value::Null), Default::default());
     }
 
     #[tokio::test]

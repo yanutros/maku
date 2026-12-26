@@ -177,6 +177,7 @@
       "playerBar": "Wiedergabeleiste",
       "playerBarFull": "Vollständig",
       "playerBarMinimal": "Minimal",
+      "audioQuality": "Audioqualitätsnote bei den Titeln",
       "navBar": "Navigationsleiste",
       "navBars": { "classic": "Klassisch", "clear": "Liquid Glass klar", "tinted": "Liquid Glass getönt" },
       "libraryColumns": "Tab „Bibliotheken“",
@@ -1477,6 +1478,12 @@
     "rated": "Mit {{stars}} von 5 bewertet",
     "give": "{{stars}} von 5",
     "clear": "Bewertung entfernen"
+  },
+  "quality": {
+    "title": "Audioqualität",
+    "column": "Qualität",
+    "note": "Audioqualität: {{note}} von 10",
+    "average": "Durchschnittliche Audioqualität: {{note}} von 10"
   },
   "trackInfo": {
     "open": "Informationen anzeigen",

@@ -231,6 +231,12 @@ pub async fn media_info(state: State<'_, AppState>, rating_key: String) -> CmdRe
     Ok(state.server()?.media_info(&rating_key).await?)
 }
 
+/// Le son des titres affichés, pour noter leur qualité.
+#[tauri::command]
+pub async fn audio_formats(state: State<'_, AppState>, keys: Vec<String>) -> CmdResult<std::collections::HashMap<String, plex::AudioFormat>> {
+    Ok(state.server()?.audio_formats(&keys).await?)
+}
+
 /// La connexion et l'appareil de la lecture en cours, pour un signalement.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]

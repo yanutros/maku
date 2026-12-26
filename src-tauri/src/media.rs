@@ -97,6 +97,7 @@ common! {
         fn set_playlist_cover(&self, playlist: &str, url: &str) -> ();
         fn upload_playlist_cover(&self, playlist: &str, bytes: &[u8]) -> ();
         fn media_info(&self, rating_key: &str) -> MediaInfo;
+        fn audio_formats(&self, keys: &[String]) -> std::collections::HashMap<String, crate::plex::AudioFormat>;
         fn playback_link(&self, rating_key: &str) -> crate::net::Link;
         fn previews(&self, rating_key: &str, media: Option<usize>) -> Option<Previews>;
         fn trailer(&self, rating_key: &str) -> TrailerSource;

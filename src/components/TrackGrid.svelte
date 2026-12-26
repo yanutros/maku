@@ -4,7 +4,9 @@
   import { go, nav, toast } from "../lib/nav.svelte";
   import { current, player, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
+  import QualityBadge from "./QualityBadge.svelte";
   import TrackLink from "./TrackLink.svelte";
+  import { showsQuality } from "../lib/quality.svelte";
   import { t } from "../lib/i18n";
 
   // « Titres du moment » : quatre titres par colonne, les colonnes défilent ; un clic lance la
@@ -68,6 +70,7 @@
             <span class="t"><TrackLink to={track.albumKey} text={track.title} /></span>
             <span class="a"><TrackLink to={track.showKey} text={track.subtitle ?? ""} /></span>
           </button>
+          {#if showsQuality(track)}<QualityBadge keys={track.ratingKey} />{/if}
           <button class="dots" onclick={(e) => openMenu(e, track)} aria-label={t("trackGrid.moreActions")}><Icon name="more" size={18} /></button>
           {#if track.albumKey}
             <button class="album" onclick={() => go({ name: "item", ratingKey: track.albumKey! })} title={track.albumTitle ?? ""} aria-label={t("trackGrid.openAlbum")}>
@@ -126,7 +129,9 @@
 
   .track {
     display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto auto;
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
     align-items: center;
     gap: 12px;
     min-width: 0;

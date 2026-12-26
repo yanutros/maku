@@ -11,6 +11,7 @@
   import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
   import { NAV_BARS, navBar, setNavBar, type NavBar } from "../../lib/navBar.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
+  import { qualityPrefs, seesQuality, setQualityEverywhere } from "../../lib/quality.svelte";
   import { api, type Section, type Session } from "../../lib/api";
   import { nav, toast } from "../../lib/nav.svelte";
   import { knownBookSections } from "../../lib/books.svelte";
@@ -159,6 +160,13 @@
       />
     </div>
   </div>
+  {/if}
+  <!-- Administrateur : la note de qualité audio sur chaque titre, au lieu de ses seules informations. -->
+  {#if seesQuality()}
+    <label class="line">
+      <div class="line-text"><strong>{t("settings.interface.audioQuality")}</strong></div>
+      <input type="checkbox" class="switch" checked={qualityPrefs.everywhere} onchange={(e) => setQualityEverywhere(e.currentTarget.checked)} />
+    </label>
   {/if}
   <!-- Barre de navigation et onglet « Bibliothèques », propres au téléphone. -->
   {#if device.phone}

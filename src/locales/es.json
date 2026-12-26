@@ -177,6 +177,7 @@
       "playerBar": "Barra de reproducción",
       "playerBarFull": "Completa",
       "playerBarMinimal": "Minimalista",
+      "audioQuality": "Nota de calidad de audio en las canciones",
       "navBar": "Barra de navegación",
       "navBars": { "classic": "Clásica", "clear": "Liquid Glass claro", "tinted": "Liquid Glass tintado" },
       "libraryColumns": "Pestaña Bibliotecas",
@@ -1477,6 +1478,12 @@
     "rated": "Valorado con {{stars}} de 5",
     "give": "{{stars}} de 5",
     "clear": "Quitar la valoración"
+  },
+  "quality": {
+    "title": "Calidad de audio",
+    "column": "Calidad",
+    "note": "Calidad de audio: {{note}} de 10",
+    "average": "Calidad de audio media: {{note}} de 10"
   },
   "trackInfo": {
     "open": "Ver la información",

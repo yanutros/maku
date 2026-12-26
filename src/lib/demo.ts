@@ -1501,6 +1501,12 @@ function handle(cmd: string, a: Args): unknown {
       return a.logo && a.logo === chosenLogo ? null : demoLogo("#f00", "EN LIGNE");
     case "plex_metadata":
       return detail(a.ratingKey);
+    // Le son des titres, du meilleur au pire selon leur place dans l'album.
+    case "audio_formats": {
+      const f = (codec: string, bitrateKbps: number, samplingRate = 44100, bitDepth: number | null = null) => ({ codec, bitrateKbps, channels: 2, samplingRate, bitDepth });
+      const all = [f("flac", 2400, 96000, 24), f("flac", 900, 44100, 16), f("mp3", 320), f("opus", 138, 48000), f("mp3", 128)];
+      return Object.fromEntries((a.keys as string[]).map((key) => [key, all[((givenTracks.get(key)?.index ?? 1) - 1) % all.length]]));
+    }
     case "media_info":
       return { container: "mkv", codec: "eac3", bitrateKbps: 18400, channels: 6, samplingRate: 48000, bitDepth: null, sizeBytes: 17.6e9, durationMs: 128 * MIN, file: "/films/secret/film.mkv", addedAt: null, playCount: null, video: "4K (HEVC Main 10 HDR)", frameRate: "24p", audio: "Français (EAC3 5.1)", subtitles: 2 };
     // Connexion et appareil d'un signalement fait pendant une vidéo ; `&serveur-muet` : le serveur ne répond pas.

@@ -563,3 +563,17 @@ async fn page_d_un_artiste() {
     let discs = u.children(&phare).await.unwrap();
     assert_eq!(discs.iter().map(|d| (d.title.as_str(), d.release)).collect::<Vec<_>>(), [("Disque", None), ("Lueur", Some("single"))]);
 }
+
+#[tokio::test]
+async fn son_des_titres_demande_au_serveur_qui_les_a() {
+    let song = |key: &str, codec: &str| json!({ "ratingKey": key, "type": "track", "Media": [{ "audioCodec": codec, "bitrate": 320 }] });
+    let home = Fake::start(vec![("/library/metadata/1,2", list(vec![song("1", "mp3"), song("2", "flac")]))]).await;
+    let friend = Fake::start(vec![("/library/metadata/1", list(vec![song("1", "opus")]))]).await;
+    let mute = Fake::start(vec![("/library/metadata/1", json!(404))]).await;
+    let u = unified(vec![home.plex("Maison"), friend.plex("Ami"), mute.plex("Muet")]);
+    let formats = u.audio_formats(&[id("Maison", "1"), id("Ami", "1"), id("Muet", "1"), id("Maison", "2")]).await.unwrap();
+    let codec = |k: String| formats.get(&k).and_then(|f| f.codec.clone());
+    assert_eq!((codec(id("Maison", "1")).as_deref(), codec(id("Maison", "2")).as_deref(), codec(id("Ami", "1")).as_deref()), (Some("mp3"), Some("flac"), Some("opus")));
+    // Un serveur qui refuse ne prive pas les autres.
+    assert_eq!(formats.len(), 3);
+}

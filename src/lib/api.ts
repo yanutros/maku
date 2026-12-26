@@ -411,6 +411,15 @@ export interface Hub {
 }
 
 /** Fichier d'un titre et son format (« Voir les informations »). */
+/** Le son d'un fichier, dont lib/quality.ts tire une note. */
+export interface AudioFormat {
+  codec: string | null;
+  bitrateKbps: number | null;
+  channels: number | null;
+  samplingRate: number | null;
+  bitDepth: number | null;
+}
+
 export interface MediaInfo {
   container: string | null;
   codec: string | null;
@@ -1001,6 +1010,7 @@ export const api = {
     invoke<void>("upload_playlist_cover", { playlist, data: file.data ?? null, path: file.path ?? null }),
   allocineRatings: (imdbId: string, show: boolean) => invoke<SiteRating[]>("allocine_ratings", { imdbId, show }),
   playbackLink: (ratingKey: string) => invoke<PlaybackLink>("playback_link", { ratingKey }),
+  audioFormats: (keys: string[]) => invoke<Record<string, AudioFormat>>("audio_formats", { keys }),
   mediaInfo: (ratingKey: string) => invoke<MediaInfo>("media_info", { ratingKey }),
   tracks: (ratingKey: string) => invoke<Item[]>("plex_tracks", { ratingKey }),
   home: () => invoke<Home>("plex_home"),
