@@ -108,3 +108,12 @@ export async function deplier(page: Page, nom: string) {
   if ((await tete.getAttribute("aria-expanded")) === "false") await tete.click();
   await expect.poll(() => page.locator(".fold.open .body").evaluate((e) => getComputedStyle(e).visibility === "visible" && !e.getAnimations().length)).toBe(true);
 }
+
+/** Au téléphone, pendant l'écoute : revient à la barre de navigation, qui partage sa place avec celle de la musique.
+ *  Ailleurs, ne fait rien. */
+export async function navigation(page: Page) {
+  if (!(await page.locator(".phone-dock").count())) return;
+  const bouton = page.getByRole("button", { name: "Afficher la navigation" });
+  if (await bouton.count()) await bouton.click();
+  await expect.poll(() => page.locator(".phone-dock .slot").first().evaluate((e) => [getComputedStyle(e).visibility, e.getBoundingClientRect().x].join(" "))).toBe("visible 0");
+}

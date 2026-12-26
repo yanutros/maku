@@ -21,7 +21,7 @@
   import Search from "./views/Search.svelte";
   import Libraries from "./views/Libraries.svelte";
   import Person from "./views/Person.svelte";
-  import PhoneTabs from "./components/PhoneTabs.svelte";
+  import PhoneDock from "./components/PhoneDock.svelte";
   import { phoneBar } from "./lib/phoneBar.svelte";
   import Discover from "./views/Discover.svelte";
   import SeerrDetail from "./views/SeerrDetail.svelte";
@@ -651,8 +651,7 @@
     </main>
   </div>
   {#if listening && device.tv}<TvMiniPlayer />{/if}
-  {#if listening && device.phone}<MusicBar />{/if}
-  {#if device.phone && !watching}<PhoneTabs {sections} />{/if}
+  {#if device.phone && !watching}<PhoneDock {sections} {listening} />{/if}
   </div>
 {/if}
 
@@ -739,7 +738,7 @@
 
 <UpdateDialog />
 
-<Toasts raised={listening} />
+<Toasts raised={listening && !device.phone} />
 
 <style>
   /* La barre musique, quand elle est affichée, prend sa hauteur sous l'application. */
@@ -925,13 +924,7 @@
     scroll-padding-bottom: var(--phone-tabs);
   }
 
-  /* Téléphone : le mini-lecteur flotte sur le bas de la page (voir MusicBar) ; la fin de la page reste au-dessus de lui. */
-  .app.listening .shell.phone .content {
-    padding-bottom: calc(var(--phone-tabs) + 72px);
-    scroll-padding-bottom: calc(var(--phone-tabs) + 72px);
-  }
-
-  /* Elle s'éteint peu à peu derrière eux : sans ce fondu, ses textes se liraient autour des pilules. */
+  /* Elle s'éteint peu à peu derrière eux : sans ce fondu, ses textes se liraient autour de la pilule. */
   .shell.phone main::after {
     content: "";
     position: absolute;
@@ -942,10 +935,6 @@
     height: calc(var(--phone-tabs) + 16px);
     background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 88%, transparent) 60%, var(--bg));
     pointer-events: none;
-  }
-
-  .app.listening .shell.phone main::after {
-    height: calc(var(--phone-tabs) + 88px);
   }
 
   /* Masqué mais conservé pendant la lecture, pour retrouver la page au retour. */

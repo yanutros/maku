@@ -1,7 +1,7 @@
 // Kavita (livres, BD, mangas) : connexion dans Services, bibliothèques avec les autres (pas au téléviseur), page
 // d'une série, lecteur d'images (sens de lecture, progression, chapitre suivant) et lecteur de livres EPUB.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, deplier, ouvrir } from "./outils";
+import { appareil, deplier, navigation, ouvrir } from "./outils";
 
 const sauvegardes = (page: Page) =>
   page.evaluate(() => (window as unknown as { __kavitaSaved: Record<string, unknown>[] }).__kavitaSaved.map((p) => ({ chapterId: p.chapterId, page: p.page })));
@@ -532,6 +532,7 @@ test("Maku Server : Dashboard › Utilisateurs, ouvrir puis retirer des biblioth
   if (appareil(info) !== "telephone") await expect(page.getByRole("navigation").getByRole("button", { name: "Mangas", exact: true })).toBeVisible();
   // Avec les comptes du serveur : plus d'entrée « Livres » à part.
   if (appareil(info) === "telephone") {
+    await navigation(page);
     await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await expect(page.locator("button.library", { hasText: "Livres" })).toHaveCount(0);
     await page.locator("button.library", { hasText: "Dashboard" }).click();
@@ -576,6 +577,7 @@ test("Maku Server : Kavita fourni, rien à saisir dans les Réglages ; pas d'ong
 
   // Kavita saisi à la main : pas d'administration des livres.
   await ouvrir(page, info, "accueil&kavita&admin");
+  await navigation(page);
   if (appareil(info) === "telephone") await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
   await expect(page.getByRole("button", { name: "Dashboard" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Livres", exact: true })).toHaveCount(0);
@@ -591,6 +593,7 @@ test("Maku Server : son Kavita remplace celui saisi à la main", async ({ page }
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   // Kavita saisi à la main à l'étape d'avant ; le relais du serveur en propose un : c'est lui qui sert.
   await ouvrir(page, info, "accueil&kavitamain&kavitarelay");
+  await navigation(page);
   if (appareil(info) === "telephone") await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
   // Sans l'administration du serveur ouvert, pas de Dashboard : les livres gardent leur entrée à eux.
   await expect(page.getByRole("button", { name: "Livres", exact: true })).toBeVisible();

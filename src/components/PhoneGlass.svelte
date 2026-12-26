@@ -6,13 +6,15 @@
   import { advance, flight, TICK, type Motion } from "../lib/glassMotion";
   import { canBend, glassFilter, mapUrl, type Glass } from "../lib/liquidGlass";
   import { reducedMotion } from "../lib/motion";
+  import { HOLD, phoneDock, smoothScreen as screen } from "../lib/phoneDock";
+  import GlassPane from "./GlassPane.svelte";
 
   /** `current` change avec l'onglet ouvert, pour que la pastille le suive. */
   let { tinted, current }: { tinted: boolean; current: string } = $props();
 
   const LENS_HEIGHT = 58;
   const bend = canBend();
-  let pane: HTMLDivElement;
+  let pane = $state() as HTMLDivElement;
   let spot: HTMLDivElement;
   let lens: HTMLDivElement;
   let size = $state({ w: 0, h: 0 });
@@ -21,23 +23,22 @@
   let moving = $state(false);
   let shown = $state(false);
 
-  const pageGlass = $derived<Glass>({ rim: 20, bend: 44, blur: tinted ? 5 : 2, saturation: 1.5, tones: tinted ? "0 0.4 0.6" : "0 0.42 0.6" });
   const lensGlass: Glass = { rim: 14, bend: 16, blur: 0.2, saturation: 1.1, zoom: 0.3 };
   /** La pastille posée : un verre plus fin, sur la vitre. */
   const SPOT_HEIGHT = 48;
   const spotGlass: Glass = { rim: 14, bend: 18, blur: 0.2, saturation: 1.35 };
 
-  // Chaque filtre a son nom : la vitre ne le prend qu'une fois prêt, et en change quand il est refait.
+  // Chaque filtre a son nom : le verre ne le prend qu'une fois prêt, et en change quand il est refait.
   interface Filter { id: string; w: number; h: number; markup: string }
-  let filters = $state<{ page: Filter; lens: Filter; spot: Filter } | null>(null);
+  let filters = $state<{ lens: Filter; spot: Filter } | null>(null);
   $effect(() => {
-    const [w, h, lw, sw, glass] = [size.w, size.h, lensWidth, Math.round(spotWidth), pageGlass];
-    if (!bend || !w || !sw) return;
+    const [lw, sw] = [lensWidth, Math.round(spotWidth)];
+    if (!bend || !sw) return;
     let stale = false;
     const build = async (id: string, fw: number, fh: number, g: Glass): Promise<Filter> =>
       ({ id, w: fw, h: fh, markup: glassFilter(await mapUrl(fw, fh, g), fw, fh, g) });
-    void Promise.all([build(`phone-glass-${w}-${h}-${glass.blur}`, w, h, glass), build(`phone-lens-${lw}`, lw, LENS_HEIGHT, lensGlass), build(`phone-spot-${sw}`, sw, SPOT_HEIGHT, spotGlass)])
-      .then(([page, lens, spot]) => { if (!stale) filters = { page, lens, spot }; }, () => {});
+    void Promise.all([build(`phone-lens-${lw}`, lw, LENS_HEIGHT, lensGlass), build(`phone-spot-${sw}`, sw, SPOT_HEIGHT, spotGlass)])
+      .then(([lens, spot]) => { if (!stale) filters = { lens, spot }; }, () => {});
     return () => { stale = true; };
   });
 
@@ -82,7 +83,6 @@
   // elle part sans à-coup. Les deux dès le doigt posé, avant l'appui.
   let ready = $state(false);
   let resting: ReturnType<typeof setTimeout> | undefined;
-  const screen = (on: boolean) => (window as { PlexrDevice?: { smoothScreen?(on: boolean): void } }).PlexrDevice?.smoothScreen?.(on);
   function prepare() {
     clearTimeout(resting);
     if (!ready) screen(true);
@@ -189,6 +189,7 @@
     const bar = pane.parentElement!;
     let start: number | null = null;
     let dragged = false;
+    let holding: ReturnType<typeof setTimeout> | undefined;
 
     const aim = (clientX: number) => {
       const x = clientX - pane.getBoundingClientRect().left;
@@ -208,22 +209,34 @@
       if (!e.isPrimary || e.button) return;
       start = e.clientX;
       dragged = false;
+      // Pendant l'écoute, un glissé change de barre (PhoneDock) : la bulle se prend en maintenant d'abord le doigt.
+      clearTimeout(holding);
+      if (phoneDock.shared) holding = setTimeout(() => {
+        phoneDock.grabbed = true;
+        grab(e);
+        aim(e.clientX);
+      }, HOLD);
       if (!reducedMotion()) prepare();
+    };
+    /** Soulève la bulle, qui suit ensuite le doigt. */
+    const grab = (e: PointerEvent) => {
+      dragged = held = true;
+      bar.setPointerCapture(e.pointerId);
+      halt();
+      waiting = null;
+      if (!shown) bubble = { x: e.clientX - pane.getBoundingClientRect().left, vx: 0, lift: 0 };
+      shown = moving = true;
+      if (reducedMotion()) return;
+      last = performance.now();
+      frame = requestAnimationFrame(follow);
     };
     const move = (e: PointerEvent) => {
       if (start === null || !e.isPrimary) return;
       if (!dragged && Math.abs(e.clientX - start) < 6) return;
       if (!dragged) {
-        dragged = held = true;
-        bar.setPointerCapture(e.pointerId);
-        halt();
-        waiting = null;
-        if (!shown) bubble = { x: e.clientX - pane.getBoundingClientRect().left, vx: 0, lift: 0 };
-        shown = moving = true;
-        if (!reducedMotion()) {
-          last = performance.now();
-          frame = requestAnimationFrame(follow);
-        }
+        clearTimeout(holding);
+        if (phoneDock.shared) return;
+        grab(e);
       }
       aim(e.clientX);
       if (reducedMotion()) {
@@ -234,6 +247,8 @@
     const up = (e: PointerEvent) => {
       if (start === null || !e.isPrimary) return;
       start = null;
+      clearTimeout(holding);
+      phoneDock.grabbed = false;
       if (!dragged) return;
       held = false;
       const chosen = near;
@@ -266,6 +281,8 @@
       halt();
       relax();
       clearTimeout(opening);
+      clearTimeout(holding);
+      phoneDock.grabbed = false;
       point();
       bar.removeEventListener("pointerdown", down);
       bar.removeEventListener("pointermove", move);
@@ -279,12 +296,12 @@
 {#if filters}
   <svg width="0" height="0" aria-hidden="true">
     <!-- eslint-disable svelte/no-at-html-tags -- le contenu est calculé ici, sans rien du serveur -->
-    {#each [filters.page, filters.lens, filters.spot] as f (f.id)}
+    {#each [filters.lens, filters.spot] as f (f.id)}
       <filter id={f.id} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB" x="0" y="0" width={f.w} height={f.h}>{@html f.markup}</filter>
     {/each}
   </svg>
 {/if}
-<div class="pane" class:tinted style:backdrop-filter={filters && `url("#${filters.page.id}")`} bind:this={pane}></div>
+<GlassPane name="phone-glass" {tinted} bind:el={pane} />
 <div class="spot" class:tinted class:gone={!shown || moving} style:backdrop-filter={filters && `url("#${filters.spot.id}")`} style:width="{spotWidth}px" bind:this={spot}></div>
 <div
   class="lens"
@@ -301,8 +318,6 @@
     position: absolute;
   }
 
-  /* Le bord de la <nav> est transparent ici : la vitre le recouvre. */
-  .pane,
   .spot,
   .lens {
     position: absolute;
@@ -310,22 +325,7 @@
     pointer-events: none;
   }
 
-  .pane {
-    inset: -1px;
-    background: color-mix(in srgb, var(--bg-elev) 30%, transparent);
-    -webkit-backdrop-filter: blur(7px) saturate(1.5) brightness(0.62);
-    backdrop-filter: blur(7px) saturate(1.5) brightness(0.62);
-    box-shadow:
-      0 8px 26px #0006,
-      0 1px 3px #0004;
-  }
-
-  .pane.tinted {
-    background: color-mix(in srgb, var(--bg-elev) 64%, transparent);
-  }
-
-  /* Reflet du bord : la lumière vient d'en haut à gauche et ressort en bas à droite. */
-  .pane::after,
+  /* Même reflet que le bord de la vitre (GlassPane). */
   .spot::after,
   .lens::after {
     content: "";
@@ -338,16 +338,6 @@
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
-  }
-
-  .pane::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow:
-      inset 0 1px 6px #ffffff29,
-      inset 0 -3px 8px #ffffff12;
   }
 
   .spot {

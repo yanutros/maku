@@ -1,7 +1,7 @@
 // Bibliothèques de films, de séries et de musique : la page ne répète pas le nom de la bibliothèque (le menu le
 // montre), et ses onglets montent sur la ligne de la recherche. De même pour les livres et les téléchargements.
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, navigation, ouvrir } from "./outils";
 
 for (const [vue, nom, onglet] of [
   ["films", "Films", "Bibliothèque"],
@@ -11,6 +11,7 @@ for (const [vue, nom, onglet] of [
   test(`${vue} : pas de titre de bibliothèque dans la page, les onglets sur la ligne de la recherche`, async ({ page }, info) => {
     const a = appareil(info);
     await ouvrir(page, info, vue);
+    await navigation(page);
     // Téléphone : les onglets de la musique sont dans la barre du bas (voir onglets-musique-telephone.spec.ts).
     // (« .shelves » : la seconde barre de la musique, voir bibliotheque-musique.spec.ts.)
     const onglets = page.locator(a === "telephone" && vue === "musique" ? "nav.tabs" : ".tabs[role=tablist]:not(.shelves)");

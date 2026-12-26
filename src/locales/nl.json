@@ -179,7 +179,7 @@
       "playerBarFull": "Volledig",
       "playerBarMinimal": "Minimalistisch",
       "audioQuality": "Audiokwaliteitsscore bij nummers",
-      "navBar": "Navigatiebalk",
+      "navBar": "Navigatie en muziek",
       "navBars": { "classic": "Klassiek", "clear": "Liquid Glass helder", "tinted": "Liquid Glass getint" },
       "libraryColumns": "Tabblad Bibliotheken",
       "twoColumns": "Twee kolommen",
@@ -1334,6 +1334,7 @@
       "calendar": "Kalender",
       "server": "Server"
     },
+    "dock": { "nav": "Navigatie tonen", "music": "Muziek tonen" },
     "bar": {
       "title": "Knoppen van de balk",
       "hint": "Tik op een knop of sleep hem. De rest staat bij Bibliotheken.",

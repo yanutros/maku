@@ -1,6 +1,6 @@
 // Retour depuis une fiche : la page d'avant se rouvre sur l'onglet qu'on y avait laissé, pas sur le premier.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { appareil, deplier, groupe, ouvrir } from "./outils";
+import { appareil, deplier, groupe, navigation, ouvrir } from "./outils";
 
 /** Le retour de l'appareil : la flèche de l'en-tête au téléphone, le bouton précédent ailleurs. */
 async function retour(page: Page, info: TestInfo) {
@@ -12,6 +12,7 @@ for (const onglet of ["Playlists", "Albums", "Artistes"]) {
   test(`musique : au retour d'une fiche, l'onglet ${onglet} est toujours ouvert`, async ({ page }, info) => {
     test.skip(appareil(info) === "tv", "au téléviseur, les onglets s'ouvrent au passage des flèches");
     await ouvrir(page, info, "musique");
+    await navigation(page);
     if (onglet !== "Playlists") await page.getByRole("tab", { name: "Bibliothèque" }).click();
     await page.getByRole("tab", { name: onglet }).click();
     const premiere = page.locator("main .content [data-key] .meta").first();

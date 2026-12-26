@@ -1,6 +1,6 @@
 // Barre de navigation du téléphone : classique, ou en verre (clair ou teinté) au choix dans les Réglages.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, deplier, ouvrir } from "./outils";
+import { appareil, deplier, navigation, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "menu du téléphone"));
 
@@ -40,7 +40,7 @@ async function posee(page: Page, i: number) {
 test("Réglages : trois barres au choix, visibles aussitôt et retenues au lancement suivant", async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface&admin");
   await deplier(page, "Apparence");
-  const choix = page.getByRole("combobox", { name: "Barre de navigation", exact: true });
+  const choix = page.getByRole("combobox", { name: "Navigation et musique", exact: true });
   await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass Clair", "Liquid Glass Teinté"]);
   await expect(choix).toHaveValue("classic");
   await expect(page.locator(".tabs .pane")).toHaveCount(0);
@@ -50,7 +50,7 @@ test("Réglages : trois barres au choix, visibles aussitôt et retenues au lance
   const clair = await page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backgroundColor);
   await choix.selectOption("tinted");
   expect(await page.locator(".tabs .pane").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(clair);
-  // Même place, même taille : la page et le mini-lecteur ne bougent pas.
+  // Même place, même taille : la page ne bouge pas.
   expect(await boite(page, "nav.tabs")).toEqual(avant);
   expect(await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/navBar.svelte.ts?neuf" as string)).navBar.style)).toBe("tinted");
   await choix.selectOption("classic");
@@ -68,7 +68,7 @@ test("verre : ce qui passe derrière est courbé près du bord, et la pastille s
   await page.evaluate((bas) => {
     const d = document.createElement("div");
     d.style.cssText = `position:fixed;inset:0;z-index:29;background:linear-gradient(#f00 ${bas - 6}px,#00f ${bas - 6}px)`;
-    document.querySelector("nav.tabs")!.before(d);
+    document.querySelector(".phone-dock")!.before(d);
     document.querySelectorAll<HTMLElement>("nav.tabs button").forEach((b) => (b.style.opacity = "0"));
   }, b.y + b.height);
   // Le dernier pixel est le reflet du bord.
@@ -108,6 +108,7 @@ test("verre : toucher un onglet l'ouvre, y glisser le doigt soulève la bulle et
 
 test("verre : pas de pastille sur une fiche ; dans la musique, elle suit ses onglets", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
+  await navigation(page);
   await choisir(page, "tinted");
   const i = await ouvert(page);
   expect(i).toBeGreaterThan(0);
@@ -130,7 +131,7 @@ test("verre : les noms des onglets se lisent sur un fond blanc comme sur un fond
         if (!d) {
           d = document.createElement("div");
           d.id = "fond-essai";
-          document.querySelector("nav.tabs")!.before(d);
+          document.querySelector(".phone-dock")!.before(d);
         }
         d.style.cssText = `position:fixed;inset:0;z-index:29;background:${f}`;
       }, fond);

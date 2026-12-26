@@ -1,4 +1,4 @@
-// Téléphone : la barre d'onglets est une pilule qui flotte sur la page, le mini-lecteur se pose dessus, et la page
+// Téléphone : la barre d'onglets est une pilule qui flotte sur la page, le mini-lecteur prend sa place, et la page
 // Bibliothèques range ses entrées en pilules sur deux colonnes.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { appareil, deplier, groupe, ouvrir } from "./outils";
@@ -42,18 +42,13 @@ test("la fin d'une page reste au-dessus de la barre, et au-dessus du mini-lecteu
   }
 });
 
-test("mini-lecteur : une pilule de la largeur de la barre, posée juste au-dessus sans la toucher", async ({ page }, info) => {
+test("mini-lecteur : une pilule à la place de la barre, et la page continue derrière elle", async ({ page }, info) => {
   await ouvrir(page, info, "accueil");
-  const [lecteur, barre] = [await boite(page.locator(".dock .bar")), await boite(page.locator("nav.tabs"))];
-  expect([lecteur.x, lecteur.width]).toEqual([barre.x, barre.width]);
-  const ecart = barre.y - lecteur.y - lecteur.height;
-  expect(ecart).toBeGreaterThanOrEqual(4);
-  expect(ecart).toBeLessThanOrEqual(10);
   expect(await page.locator(".dock .bar").evaluate((e) => parseFloat(getComputedStyle(e).borderRadius) >= e.clientHeight / 2)).toBe(true);
-  // La page continue derrière les deux, jusqu'au bas de l'écran.
   const contenu = await boite(page.locator(".content"));
   expect(Math.round(contenu.y + contenu.height)).toBe(page.viewportSize()!.height);
-  // Rien ne recouvre les onglets : chacun se touche en son milieu.
+  // Rien ne recouvre les onglets une fois revenus : chacun se touche en son milieu.
+  await page.getByRole("button", { name: "Afficher la navigation" }).click();
   await page.locator("nav.tabs button").nth(1).click();
   await expect(page.locator("nav.tabs button").nth(1)).toHaveAttribute("aria-current", "page");
 });

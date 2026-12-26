@@ -179,7 +179,7 @@
       "playerBarFull": "Full",
       "playerBarMinimal": "Minimal",
       "audioQuality": "Audio quality score on tracks",
-      "navBar": "Navigation bar",
+      "navBar": "Navigation and music",
       "navBars": { "classic": "Classic", "clear": "Liquid Glass Clear", "tinted": "Liquid Glass Tinted" },
       "libraryColumns": "Libraries tab",
       "twoColumns": "Two columns",
@@ -1334,6 +1334,7 @@
       "calendar": "Calendar",
       "server": "Server"
     },
+    "dock": { "nav": "Show navigation", "music": "Show music" },
     "bar": {
       "title": "Bar buttons",
       "hint": "Tap or drag a button. What leaves the bar goes to Libraries.",

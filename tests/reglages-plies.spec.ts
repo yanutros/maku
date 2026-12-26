@@ -77,7 +77,8 @@ test("téléphone : Services se range pareil ; une coche dit ce qui est relié, 
   const services = ["Invitation de tes utilisateurs", "Configuration rapide", "Maku Server local détecté", "Seerr", "Tracearr", "Kavita", "Logos des titres (TMDB)"];
   await expect(page.locator(".fold .name")).toHaveText(services);
   expect(await ouverts(page)).toEqual([]);
-  // Les noms tiennent, coche comprise.
+  // Les noms tiennent, coche comprise (même police partout : celle de secours de la CI est bien plus large).
+  await page.addStyleTag({ content: `body { font-family: Arial, "Liberation Sans" !important; }` });
   expect(await page.locator(".fold .name").evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth).length)).toBe(0);
   const relies = page.locator(".fold", { has: page.locator(".state") }).locator(".name");
   await expect(relies).toHaveText(["Maku Server local détecté", "Seerr", "Tracearr", "Kavita"]);

@@ -1,9 +1,10 @@
 // Fiche d'une playlist : sur téléphone, des lignes aérées (la pochette, le titre et dessous l'artiste et l'album),
 // sans colonnes ; à l'ordinateur, le tableau garde ses colonnes Titre, Album et durée.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, navigation, ouvrir } from "./outils";
 
 async function playlist(page: Page) {
+  await navigation(page);
   await page.getByRole("tab", { name: "Playlists" }).click();
   await page.locator("[data-key] .meta").first().click();
   await expect(page.locator(".tracks .row:not(.header)").first()).toBeVisible();
@@ -86,6 +87,7 @@ for (const [onglet, options, noms] of [
   test(`téléphone : les boutons de la fiche (${onglet}) sur une seule ligne, en icônes à côté de « Lire »`, async ({ page }, info) => {
     test.skip(appareil(info) !== "telephone", "téléphone");
     await ouvrir(page, info, options);
+    await navigation(page);
     if (onglet !== "Playlists") await page.getByRole("tab", { name: "Bibliothèque" }).click();
     await page.getByRole("tab", { name: onglet }).click();
     await page.locator("[data-key] .meta").first().click();

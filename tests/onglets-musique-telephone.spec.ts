@@ -1,11 +1,12 @@
 // Téléphone, bibliothèque musicale : ses onglets (Recommandé, Bibliothèque, Playlists) sont dans la barre du bas,
 // à la place des rubriques ; l'accueil y reste pour en sortir. Le haut de la page est libre.
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, navigation, ouvrir } from "./outils";
 
 test("téléphone : les onglets de la musique remplacent les rubriques dans la barre du bas", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "barre du bas du téléphone");
   await ouvrir(page, info, "musique");
+  await navigation(page);
   const barre = page.locator("nav.tabs");
   await expect(barre).toHaveCount(1);
   await expect(barre.locator("button span")).toHaveText(["Accueil", "Recommandé", "Bibliothèque", "Playlists"]);

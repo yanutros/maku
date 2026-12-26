@@ -179,7 +179,7 @@
       "playerBarFull": "Vollständig",
       "playerBarMinimal": "Minimal",
       "audioQuality": "Audioqualitätsnote bei den Titeln",
-      "navBar": "Navigationsleiste",
+      "navBar": "Navigation und Musik",
       "navBars": { "classic": "Klassisch", "clear": "Liquid Glass klar", "tinted": "Liquid Glass getönt" },
       "libraryColumns": "Tab „Bibliotheken“",
       "twoColumns": "Zwei Spalten",
@@ -1334,6 +1334,7 @@
       "calendar": "Kalender",
       "server": "Server"
     },
+    "dock": { "nav": "Navigation anzeigen", "music": "Musik anzeigen" },
     "bar": {
       "title": "Tasten der Leiste",
       "hint": "Taste antippen oder ziehen. Der Rest steht unter Mediatheken.",

@@ -1,6 +1,6 @@
 // Musique : boutons Aléatoire et Répéter du lecteur, « Écouter tout » et « Mix of Three » dans l'onglet Playlists.
 import { expect, test } from "@playwright/test";
-import { appareil, pixel, ouvrir, retour, touche } from "./outils";
+import { appareil, navigation, ouvrir, pixel, retour, touche } from "./outils";
 
 test("lecteur : Aléatoire mélange la suite, Répéter passe de la file au titre puis à rien", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "lecteur intégré (la démo n'a pas mpv)");
@@ -37,6 +37,7 @@ test("Mix of Three : trois playlists choisies lancent le mix, qui reste dans la 
   });
   const launched = () => page.evaluate(() => (window as unknown as { launched: { ratingKey: string; keys: string[] | null; shuffle: boolean }[] }).launched);
 
+  await navigation(page);
   await page.getByRole("tab", { name: "Playlists" }).click();
   await page.getByRole("button", { name: "Écouter tout" }).click();
   await expect.poll(async () => (await launched()).length).toBe(1);
@@ -57,6 +58,7 @@ test("Mix of Three : trois playlists choisies lancent le mix, qui reste dans la 
   expect(mix.shuffle).toBe(true);
 
   // Le mix est dans la rangée des playlists de l'onglet Recommandé.
+  await navigation(page);
   await page.getByRole("tab", { name: "Recommandé" }).click();
   await expect(page.locator('[data-key^="mix-"]')).toHaveCount(1);
   // Comme une playlist, sa pochette ouvre sa fiche : les titres de ses trois playlists.

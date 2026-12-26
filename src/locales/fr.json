@@ -179,7 +179,7 @@
       "playerBarFull": "Complète",
       "playerBarMinimal": "Minimaliste",
       "audioQuality": "Note de qualité audio sur les titres",
-      "navBar": "Barre de navigation",
+      "navBar": "Navigation et musique",
       "navBars": { "classic": "Classique", "clear": "Liquid Glass Clair", "tinted": "Liquid Glass Teinté" },
       "libraryColumns": "Onglet Bibliothèques",
       "twoColumns": "Deux colonnes",
@@ -1334,6 +1334,7 @@
       "calendar": "Calendrier",
       "server": "Serveur"
     },
+    "dock": { "nav": "Afficher la navigation", "music": "Afficher la musique" },
     "bar": {
       "title": "Boutons de la barre",
       "hint": "Touche ou glisse un bouton. Ce qui sort de la barre va dans Bibliothèques.",

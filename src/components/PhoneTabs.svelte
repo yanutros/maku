@@ -67,14 +67,13 @@
 {/if}
 
 <style>
-  /* Une pilule qui flotte sur le bas de la page, laquelle défile derrière elle et garde sa fin au-dessus
-     (--phone-tabs, app.css). Au-dessus aussi des fonds fixés des pages (Statistiques, fiches). */
+  /* Sa place en bas de l'écran est celle de PhoneDock, partagée avec la barre de musique. */
   .tabs {
     position: absolute;
     right: 12px;
-    bottom: calc(var(--safe-bottom) + 10px);
+    bottom: 0;
     left: 12px;
-    z-index: 30;
+    z-index: 0;
     max-width: 480px;
     margin: 0 auto;
     backdrop-filter: blur(24px) saturate(1.5);

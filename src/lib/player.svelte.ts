@@ -126,6 +126,7 @@ function reset(video: boolean) {
     shuffled: false,
     expanded: false,
     offline: "",
+    launches: player.launches + 1,
   });
   unshuffled = null;
 }

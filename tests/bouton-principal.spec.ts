@@ -1,7 +1,7 @@
 // Un seul bouton porte du texte dans une rangée d'actions : le principal (Lire, Reprendre, Continuer, Demander).
 // Les autres sont des icônes rondes, avec leur nom pour les lecteurs d'écran et en infobulle.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, navigation, ouvrir } from "./outils";
 
 async function unSeulTexte(rangee: Locator, noms: string[]) {
   await expect(rangee).toBeVisible();
@@ -28,6 +28,7 @@ async function unSeulTexte(rangee: Locator, noms: string[]) {
 
 async function versMangas(page: Page, info: TestInfo) {
   if (appareil(info) === "telephone") {
+    await navigation(page);
     await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
     await page.locator("button.library", { hasText: "Mangas" }).click();
   } else await page.locator("button.item", { hasText: "Mangas" }).click();

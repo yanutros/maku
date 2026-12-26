@@ -7,6 +7,11 @@
   import CastButton from "./CastButton.svelte";
   import { t } from "../lib/i18n";
   import { device } from "../lib/device";
+  import { navBar } from "../lib/navBar.svelte";
+  import GlassPane from "./GlassPane.svelte";
+
+  /** Téléphone : la même matière que la barre de navigation (Réglages → Interface). */
+  const glass = $derived(device.phone && navBar.style !== "classic");
 
   let showQueue = $state(false);
   let bar = $state<HTMLElement>();
@@ -83,9 +88,10 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="dock" class:expanded={player.expanded}>
-  <div class="bar" class:playing={!player.paused}>
-    <!-- Halo coloré : la pochette en cours, très floutée, derrière le verre dépoli. -->
+  <div class="bar" class:glass class:tinted={navBar.style === "tinted"} class:playing={!player.paused}>
+    <!-- Halo coloré : la pochette en cours, très floutée, sous le verre dépoli ou derrière la vitre. -->
     {#if track?.cover}<div class="ambient" style:background-image={`url("${track.cover}")`}></div>{/if}
+    {#if glass}<GlassPane name="music-glass" tinted={navBar.style === "tinted"} />{/if}
 
     <div class="now">
       <button class="cover" onclick={() => (player.expanded = !player.expanded)} aria-label={t("common.c1.nowPlaying")} title={t("common.c1.nowPlaying")}>
@@ -712,17 +718,13 @@
 
   /* ---------- Téléphone : mini-lecteur (pochette, titre, précédent / lecture / suivant) ---------- */
 
-  /* Téléphone : la carte flotte sur la page (sans rangée ni fond à elle), comme Spotify : la marge négative
-     la remonte de toute sa hauteur, au-dessus des onglets (--phone-tabs, app.css), eux aussi flottants. */
+  /* La carte tient la place de la barre de navigation, à la même taille (voir PhoneDock). */
   :global(html.phone) .dock {
-    margin-top: calc(-64px - var(--phone-tabs));
-    padding: 0 12px var(--phone-tabs);
-    pointer-events: none;
-  }
-
-  /* Seule la carte se touche : autour d'elle, c'est la page. */
-  :global(html.phone) .dock > * {
-    pointer-events: auto;
+    position: absolute;
+    inset: 0 12px;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0;
   }
 
   /* La page continue derrière la carte : pas de dégradé au-dessus d'elle. */
@@ -733,17 +735,15 @@
   /* La lueur de la pochette suit les coins de la carte du téléphone (une pilule, pas les 22 px de l'ordinateur) :
      sinon ses coins restaient sans couleur et le bord de la carte paraissait incomplet. */
   :global(html.phone) .ambient {
-    clip-path: inset(60px round 31px);
+    clip-path: inset(60px round 28px);
   }
 
   :global(html.phone) .bar {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px;
     box-sizing: border-box;
-    max-width: 480px;
-    height: 64px;
-    margin: 0 auto;
-    padding: 0 10px 0 8px;
+    height: 100%;
+    padding: 0 8px 0 6px;
     border-radius: 999px;
   }
 
@@ -774,13 +774,14 @@
     gap: 2px;
   }
 
-  /* Comme Spotify : la progression est un filet collé au bas de la carte, qui ne se touche pas
+  /* La progression est un filet sous le titre et les boutons, détaché du bord de la carte, qui ne se touche pas
      (on avance dans le morceau depuis le lecteur plein écran, en touchant la pochette). */
   :global(html.phone) .scrub {
     position: absolute;
-    right: 32px;
-    bottom: 0;
-    left: 32px;
+    right: 24px;
+    bottom: 7px;
+    /* À l'aplomb du titre, à côté de la pochette. */
+    left: 66px;
     display: block;
     pointer-events: none;
   }
@@ -805,11 +806,65 @@
     display: none;
   }
 
+  /* Remontés, pour laisser sa place au filet, et au-dessus de la vitre. */
+  :global(html.phone) :is(.meta, .transport) {
+    position: relative;
+    top: -4px;
+  }
+
   :global(html.phone) .meta {
     min-width: 0;
+    line-height: 1.25;
   }
 
   :global(html.phone) .meta .link {
     pointer-events: none;
+  }
+
+  /* Verre : GlassPane dessine la vitre, et la courbe avec la page derrière elle : la lueur de la pochette. */
+  .bar.glass {
+    overflow: visible;
+    border-color: transparent;
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .bar.glass .ambient {
+    opacity: 0.6;
+  }
+
+  .bar.glass:not(.playing) .ambient {
+    opacity: 0.35;
+  }
+
+  .bar.glass.tinted.playing .ambient {
+    opacity: 1;
+  }
+
+  .bar.glass .sub {
+    color: #ffffffd9;
+  }
+
+  .bar.glass :is(.title, .sub) {
+    text-shadow: 0 0 4px #000a;
+  }
+
+  .bar.glass .ctl :global(svg) {
+    filter: drop-shadow(0 0 2px #0009);
+  }
+
+  /* Le bouton de lecture est la goutte de verre de la barre, comme l'onglet ouvert dans la navigation. */
+  .bar.glass .ctl.play {
+    background: linear-gradient(170deg, #ffffff38, #ffffff14 55%, #ffffff24);
+    box-shadow:
+      0 2px 8px #0005,
+      inset 0 0 0 1px #ffffff30,
+      inset 0 1px 5px #ffffff3d,
+      inset 0 -3px 7px #ffffff1a;
+  }
+
+  .bar.glass.tinted .ctl.play {
+    background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 55%, color-mix(in srgb, var(--accent) 22%, transparent));
   }
 </style>

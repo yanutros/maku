@@ -88,6 +88,8 @@ export const player = $state({
   aid: null as number | null,
   sid: null as number | null,
   /** File de lecture musicale et titre en cours. */
+  /** Compte les lancements : une nouvelle file, et non le titre suivant. */
+  launches: 0,
   queue: [] as QueueTrack[],
   index: 0,
   /** Répéter la file (mpv : loop-playlist). */
