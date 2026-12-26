@@ -865,6 +865,7 @@
     "episodeCode": "S{{season}} · E{{episode}}",
     "seasonCount": "S{{season}} · {{count}} episodes",
     "available": "Available",
+    "late": "Released, not on the server yet",
     "missing": "{{name}} isn't responding: the list is incomplete.",
     "filter": {
       "label": "Release type",

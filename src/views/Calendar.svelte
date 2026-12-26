@@ -66,7 +66,8 @@
   const weekday = (d: Date) => short.format(d).replace(".", "");
   /** « S2 · E5 · 21:00 » ; un film n'a que sa durée. */
   const line = (e: CalendarEntry) => [e.line, e.time].filter(Boolean).join(" · ");
-  const label = (e: CalendarEntry) => [e.title, line(e), e.episodeTitle, e.badge ? badge(e.badge) : null, e.available ? t("calendar.available") : null].filter(Boolean).join(", ");
+  const status = (e: CalendarEntry) => (e.available ? t("calendar.available") : e.late ? t("calendar.late") : null);
+  const label = (e: CalendarEntry) => [e.title, line(e), e.episodeTitle, e.badge ? badge(e.badge) : null, status(e)].filter(Boolean).join(", ");
 
   const opens = (e: CalendarEntry) => seerr && e.tmdbId !== null;
   function open(e: CalendarEntry) {
@@ -306,6 +307,11 @@
   </div>
 {/snippet}
 
+<!-- Sur le serveur : une coche verte ; déjà sorti mais absent : une horloge orange ; à venir : rien. -->
+{#snippet mark(e: CalendarEntry)}
+  {#if e.available || e.late}<span class="mark {e.late ? "late" : "ok"}" title={status(e)}><Icon name={e.late ? "clock" : "check"} size={13} /></span>{/if}
+{/snippet}
+
 {#snippet art(e: CalendarEntry, id: string)}
   {#if e.poster && !broken[id]}
     <img src={e.poster} alt="" loading="lazy" onerror={() => (broken[id] = true)} />
@@ -359,7 +365,7 @@
                       <span class="line">{line(e)}</span>
                       {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{badge(e.badge)}</span>{/if}
                     </span>
-                    {#if e.available}<span class="ok" title={t("calendar.available")}><Icon name="check" size={13} /></span>{/if}
+                    {@render mark(e)}
                   </svelte:element>
                 {/each}
               </div>
@@ -388,7 +394,7 @@
               >
                 {@render art(e, `${c.key}/${e.key}`)}
                 {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{tag(e.badge)}</span>{/if}
-                {#if e.available}<span class="ok" title={t("calendar.available")}><Icon name="check" size={13} /></span>{/if}
+                {@render mark(e)}
                 <span class="meta">
                   <span class="title">{e.title}</span>
                   <span class="line">{line(e)}</span>
@@ -413,7 +419,7 @@
             </span>
             <span class="thumbs">
               {#each c.entries.slice(0, fit) as e (e.key)}
-                <span class="thumb" class:ready={e.available}>{@render art(e, `${c.key}/${e.key}`)}</span>
+                <span class="thumb" class:ready={e.available} class:late={e.late} title={[e.title, status(e)].filter(Boolean).join(" · ")}>{@render art(e, `${c.key}/${e.key}`)}</span>
               {/each}
             </span>
           </button>
@@ -446,6 +452,7 @@
                 this={opens(e) ? "button" : "div"}
                 class="card row"
                 class:available={e.available}
+                class:late={e.late}
                 class:film={e.kind === "movie"}
                 role={opens(e) ? undefined : "group"}
                 aria-label={label(e)}
@@ -459,7 +466,7 @@
                 </span>
                 <span class="side">
                   {#if e.time}<span class="time">{e.time}</span>{/if}
-                  {#if e.available}<span class="ok" title={t("calendar.available")}><Icon name="check" size={13} /></span>{/if}
+                  {@render mark(e)}
                 </span>
               </svelte:element>
             {:else}
@@ -742,7 +749,7 @@
     max-width: calc(100% - 40px);
   }
 
-  .ok {
+  .mark {
     display: grid;
     place-items: center;
     flex: none;
@@ -753,7 +760,12 @@
     color: #04210f;
   }
 
-  .tile .ok {
+  .mark.late {
+    background: var(--warn);
+    color: #2b1000;
+  }
+
+  .tile .mark {
     position: absolute;
     top: 7px;
     right: 7px;
@@ -861,32 +873,18 @@
     filter: saturate(0.75) brightness(0.8);
   }
 
-  /* Un jour vide ne prend qu'une petite ligne. */
+  /* Un jour vide a le même panneau, à la hauteur de sa date. */
   .slot.bare {
     align-items: center;
-    padding-block: 2px;
-    background: none;
-  }
-
-  .slot.bare.today {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
 
   .slot.bare h2 {
-    grid-auto-flow: column;
-    justify-content: center;
-    align-items: center;
     padding: 0;
-  }
-
-  .slot.bare h2 b {
-    width: 28px;
-    height: 28px;
-    font-size: 14px;
   }
 
   .slot p {
     margin: 0;
+    padding-left: 8px;
     color: var(--text-faint);
     font-size: 13px;
   }
@@ -1053,6 +1051,10 @@
 
   .row.available::before {
     background: var(--ok);
+  }
+
+  .row.late::before {
+    background: var(--warn);
   }
 
   .thumb {
@@ -1288,7 +1290,7 @@
     max-width: calc(100% - 30px);
   }
 
-  :global(html.tv) .tile .ok {
+  :global(html.tv) .tile .mark {
     right: 6px;
     width: 18px;
     height: 18px;
@@ -1366,6 +1368,11 @@
   /* Déjà sur le serveur : un liseré vert sous l'affiche. */
   .posters .thumb.ready {
     box-shadow: 0 3px 0 var(--ok);
+  }
+
+  /* Déjà sorti, mais pas sur le serveur : orange. */
+  .posters .thumb.late {
+    box-shadow: 0 3px 0 var(--warn);
   }
 
   :global(html.tv) .posters {

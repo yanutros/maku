@@ -865,6 +865,7 @@
     "episodeCode": "S{{season}} · E{{episode}}",
     "seasonCount": "S{{season}} · {{count}} afleveringen",
     "available": "Beschikbaar",
+    "late": "Uitgebracht, nog niet op de server",
     "missing": "{{name}} reageert niet: de lijst is onvolledig.",
     "filter": {
       "label": "Soort release",

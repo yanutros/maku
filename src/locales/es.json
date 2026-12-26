@@ -865,6 +865,7 @@
     "episodeCode": "S{{season}} · E{{episode}}",
     "seasonCount": "S{{season}} · {{count}} episodios",
     "available": "Disponible",
+    "late": "Ya estrenado, aún no está en el servidor",
     "missing": "{{name}} no responde: la lista está incompleta.",
     "filter": {
       "label": "Tipo de estreno",

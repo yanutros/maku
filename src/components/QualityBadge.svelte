@@ -55,7 +55,7 @@
   }
 
   .fair {
-    --tone: #f0963c;
+    --tone: var(--warn);
   }
 
   .poor {

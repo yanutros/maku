@@ -20,6 +20,8 @@
   --ok: #46c08a;
   --info: #6b9bff;
   --danger: #ef5d55;
+  /* En attente, à surveiller : miel clair, plus pâle que l'accent jaune. */
+  --warn: #ffc56b;
   --radius: 8px;
   --radius-lg: 14px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);

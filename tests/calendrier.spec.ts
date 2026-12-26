@@ -335,7 +335,7 @@ test("téléviseur : toute la semaine est à l'écran dès l'arrivée, et se par
   expect(Math.max(...bords.map((b) => b.bas))).toBeLessThanOrEqual(1080);
   expect(Math.max(...bords.map((b) => b.droite))).toBeLessThanOrEqual(1920);
   // La première sortie d'aujourd'hui est sélectionnée.
-  expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film");
+  expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film, Sorti, pas encore sur le serveur");
   // Haut et bas restent dans le jour.
   await touche(page, "ArrowDown");
   expect(await choisi(page)).toBe("Station Polaris, S2 · E6 · 21:00, Banquise");
@@ -365,7 +365,7 @@ test("téléviseur : au bout de la semaine, droite passe à la suivante et gauch
   expect(await choisi(page)).toBe("Station Polaris, S2 · E7 · 20:00, Le Phare");
   await touche(page, "ArrowLeft");
   await expect(page.locator(".stepper .when")).toHaveText("Cette semaine");
-  expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film");
+  expect(await choisi(page)).toBe("Le Cercle de Craie, 1 h 44, Film, Sorti, pas encore sur le serveur");
   // À la semaine d'aujourd'hui, gauche depuis le premier jour rejoint le menu, comme partout.
   await touche(page, "ArrowLeft", 6);
   expect(await choisi(page)).toMatch(/^Station Polaris, S2 · E5/);
@@ -556,7 +556,7 @@ test("fenêtre étroite : juste à la limite, l'affichage n'hésite pas entre pr
   await expect(page.locator(".week")).toBeVisible();
 });
 
-test("fenêtre étroite : un jour vide tient sur une petite ligne, et le mois y ramène au jour choisi", async ({ page }, info) => {
+test("fenêtre étroite : un jour vide a le même panneau que les autres, moins haut, et le mois y ramène au jour choisi", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "ordinateur");
   await page.setViewportSize({ width: 1000, height: 480 });
   await ouvrir(page, info, "calendrier");
@@ -567,7 +567,14 @@ test("fenêtre étroite : un jour vide tient sur une petite ligne, et le mois y 
   await page.getByRole("tab", { name: "Films" }).click();
   const vide = page.locator(".plan .slot.bare").first();
   await expect(vide).toContainText("Rien de prévu");
-  expect((await vide.boundingBox())!.height).toBeLessThan(44);
+  const plein = page.locator(".plan .slot:not(.bare):not(.today)").first();
+  const allure = (l: typeof vide) => l.evaluate((el) => { const s = getComputedStyle(el); const { x, width } = el.getBoundingClientRect(); return [s.backgroundColor, s.borderRadius, x, width]; });
+  expect(await allure(vide)).toEqual(await allure(plein));
+  expect((await allure(vide))[0]).not.toBe("rgba(0, 0, 0, 0)");
+  // Sa date est au même endroit et à la même taille, et il reste plus bas qu'un jour plein.
+  const date = async (l: typeof vide) => { const b = (await l.locator("h2 b").boundingBox())!; return [b.x, b.width, b.height]; };
+  expect(await date(vide)).toEqual(await date(plein));
+  expect((await vide.boundingBox())!.height).toBeLessThan((await plein.boundingBox())!.height);
 });
 
 test("fenêtre étroite : une ligne du programme ouvre la fiche du titre", async ({ page }, info) => {
@@ -622,4 +629,44 @@ test("le mois en affiches : elles sont toujours entières, et les sorties qui ne
   if (appareil(info) === "pc") expect(vues).toEqual([3, 2, 1, 1, 3]);
   // Un jour d'une seule sortie n'a pas de compteur.
   await expect(page.getByRole("button", { name: /^mardi 3 novembre/ }).locator(".more")).toHaveCount(0);
+});
+
+test("le mois : vert ce qui est sur le serveur, orange ce qui est sorti mais manque, rien pour ce qui est à venir", async ({ page }, info) => {
+  await ouvrir(page, info, "calendrier");
+  const telephone = appareil(info) === "telephone";
+  if (!telephone) await page.getByRole("button", { name: "Mois", exact: true }).click();
+  else await page.locator(".monthgrid .cell:not(.out)", { has: page.locator(".n", { hasText: /^4$/ }) }).click();
+  const etat = (titre: string) =>
+    telephone
+      ? page.locator(".agenda .row", { hasText: titre }).first().evaluate((el) => getComputedStyle(el, "::before").backgroundColor)
+      : page.locator(`.posters .thumb[title^="${titre}"]`).last().evaluate((el) => getComputedStyle(el).boxShadow);
+  const [vert, orange] = ["rgb(70, 192, 138)", "rgb(255, 197, 107)"];
+  // Un épisode diffusé il y a quatre jours, toujours absent ; un film sorti le jour même ; une sortie de la semaine suivante.
+  await expect.poll(() => etat("Les Funambules")).toContain(orange);
+  await expect.poll(() => etat("Eclipse Totale")).toContain(vert);
+  await expect.poll(() => etat("Le Cercle de Craie")).toContain(orange);
+  const venir = await etat("Mécanique Céleste");
+  expect(venir).not.toContain(orange);
+  expect(venir).not.toContain(vert);
+  if (telephone) await expect(page.locator(".agenda .row", { hasText: "Les Funambules" }).first()).toHaveAttribute("aria-label", /Sorti, pas encore sur le serveur$/);
+  else await expect(page.locator('.posters .thumb[title^="Les Funambules"]')).toHaveAttribute("title", "Les Funambules · Sorti, pas encore sur le serveur");
+});
+
+test("la semaine : une horloge orange sur ce qui est sorti mais manque, à la place de la coche verte", async ({ page }, info) => {
+  await ouvrir(page, info, "calendrier");
+  for (const width of appareil(info) === "pc" ? [1600, 1000] : [null]) {
+    if (width) await page.setViewportSize({ width, height: 1000 });
+    if (appareil(info) === "telephone") await page.locator(".monthgrid .cell:not(.out)", { has: page.locator(".n", { hasText: /^4$/ }) }).click();
+    const sortie = (titre: string) => page.locator(".card", { hasText: titre }).first();
+    const absent = sortie("Les Funambules").locator(".mark");
+    await expect(absent).toHaveAttribute("title", "Sorti, pas encore sur le serveur");
+    await expect(absent).toHaveCSS("background-color", "rgb(255, 197, 107)");
+    const la = sortie("Archipel").locator(".mark");
+    await expect(la).toHaveCSS("background-color", "rgb(70, 192, 138)");
+    // Même pastille, à la même place sur sa carte.
+    const place = async (m: typeof la) => m.evaluate((el) => { const [b, c] = [el.getBoundingClientRect(), el.closest(".card")!.getBoundingClientRect()]; return [Math.round(c.right - b.right), b.width, b.height]; });
+    expect(await place(absent)).toEqual(await place(la));
+    // L'épisode de ce soir n'est pas encore sorti.
+    await expect(page.locator(".card", { hasText: "E6" }).last().locator(".mark")).toHaveCount(0);
+  }
 });

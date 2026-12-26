@@ -40,6 +40,8 @@ export interface CalendarEntry {
   tmdbId: number | null;
   /** Tout est déjà sur le serveur. */
   available: boolean;
+  /** Déjà sorti, mais pas (ou pas en entier) sur le serveur. */
+  late: boolean;
   badge: Badge | null;
   /** « S2 · E5 », « S2 · 10 épisodes », ou la durée d'un film. */
   line: string;
@@ -164,6 +166,8 @@ function badgeOf(list: CalendarItem[]): Badge | null {
 export function groupDays(items: CalendarItem[], from: Date, to: Date, filter: Filter = "all", today = new Date()): CalendarDay[] {
   const [first, last] = [dayOf(from), dayOf(to)];
   const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+  // Un film n'a pas d'heure : il est sorti dès le début de son jour.
+  const late = (i: CalendarItem) => !i.available && (i.kind === "movie" ? i.date.slice(0, 10) <= dayOf(new Date()) : new Date(i.date).getTime() <= Date.now());
   const days = new Map<string, { movies: CalendarItem[]; shows: Map<string, CalendarItem[]> }>();
   for (const item of items) {
     if ((filter === "movies" && item.kind !== "movie") || (filter === "shows" && item.kind !== "episode")) continue;
@@ -190,6 +194,7 @@ export function groupDays(items: CalendarItem[], from: Date, to: Date, filter: F
         poster: m.poster,
         tmdbId: m.tmdbId,
         available: m.available,
+        late: late(m),
         badge: "movie",
         line: runtime(m.runtime),
         time: null,
@@ -209,6 +214,7 @@ export function groupDays(items: CalendarItem[], from: Date, to: Date, filter: F
         poster: e.poster,
         tmdbId: e.tmdbId,
         available: list.every((x) => x.available),
+        late: list.some(late),
         badge: badgeOf(list),
         line: one ? t("calendar.episodeCode", { season: e.season ?? 0, episode: e.episode ?? 0 }) : t("calendar.seasonCount", { season: e.season ?? 0, count: list.length }),
         time: clock.format(new Date(e.date)),

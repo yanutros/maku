@@ -865,6 +865,7 @@
     "episodeCode": "S{{season}} · E{{episode}}",
     "seasonCount": "S{{season}} · {{count}} Folgen",
     "available": "Verfügbar",
+    "late": "Erschienen, noch nicht auf dem Server",
     "missing": "{{name}} antwortet nicht: Die Liste ist unvollständig.",
     "filter": {
       "label": "Art der Veröffentlichung",
