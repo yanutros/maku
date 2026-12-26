@@ -11,6 +11,9 @@
   // Autre serveur ou autre profil : cet accueil n'est plus le sien.
   onScopeChange(() => (kept = null));
 
+  const TRENDING_COUNT = 20;
+  const TRENDING_PAGES = 4;
+
   /** Même contenu : l'accueil affiché n'est pas reconstruit pour rien. */
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 </script>
@@ -24,6 +27,7 @@
   import { api, errorText, type Home, type Item, type SeerrMedia, type Section } from "../lib/api";
   import { go, toast } from "../lib/nav.svelte";
   import { onPlaybackEnded } from "../lib/player.svelte";
+  import { toRequest } from "../lib/browse";
   import { arrange, availableRows, shownByDefault } from "../lib/homeRows.svelte";
   import { fromItem, fromSeerr } from "../lib/tvcards";
   import PosterCard from "../components/PosterCard.svelte";
@@ -40,7 +44,8 @@
   let { sections = [] }: { sections?: Section[] } = $props();
 
   let home = $state<Home | null>(kept?.home ?? null);
-  let trending = $state<SeerrMedia[]>(kept?.trending ?? []);
+  // Un titre demandé depuis cette page garde sa carte, avec son état ; il n'y est plus au retour.
+  let trending = $state<SeerrMedia[]>((kept?.trending ?? []).filter(toRequest));
   // Derniers ajouts des bibliothèques épinglées, chargés à la demande.
   let libItems = $state<Record<string, Item[]>>(kept?.libItems ?? {});
 
@@ -70,6 +75,25 @@
     }
   }
 
+  /**
+   * Tendances que personne n'a encore demandées. Seerr en donne vingt par page, dont une bonne part peut l'être déjà :
+   * les pages suivantes complètent la rangée, sans insister.
+   */
+  async function loadTrending() {
+    const found = new Map<string, SeerrMedia>();
+    for (let page = 1; page <= TRENDING_PAGES && found.size < TRENDING_COUNT; page++) {
+      const list = await api.seerrTrending(page).catch(() => null);
+      // Première page en échec : la rangée déjà affichée reste. Une suivante : ce qui est trouvé suffit.
+      if (!list && page === 1) return;
+      if (!list?.length) break;
+      for (const m of list) if (toRequest(m)) found.set(m.mediaType + m.tmdbId, m);
+      // Première visite : la rangée n'attend pas les pages suivantes.
+      if (!trending.length) trending = [...found.values()].slice(0, TRENDING_COUNT);
+    }
+    const next = [...found.values()].slice(0, TRENDING_COUNT);
+    if (!same(next, trending)) trending = next;
+  }
+
   const section = (id: string) => sections.find((s) => `lib:${s.key}` === id);
 
   $effect(() => {
@@ -89,13 +113,7 @@
   onMount(() => {
     load();
     // Seerr est facultatif : la rangée n'apparaît que s'il répond.
-    api.seerrTrending().then(
-      (r) => {
-        const next = r.filter((m) => m.status !== 5);
-        if (!same(next, trending)) trending = next;
-      },
-      () => {},
-    );
+    loadTrending();
     // Fin d'une lecture : mpv sur ordinateur, lecteur du système sur Android / TV.
     const unlisten = listen("player-stopped", load);
     const off = onPlaybackEnded(load);
