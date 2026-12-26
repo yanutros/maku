@@ -177,6 +177,8 @@
       "playerBar": "Afspeelbalk",
       "playerBarFull": "Volledig",
       "playerBarMinimal": "Minimalistisch",
+      "navBar": "Navigatiebalk",
+      "navBars": { "classic": "Klassiek", "clear": "Liquid Glass helder", "tinted": "Liquid Glass getint" },
       "libraryColumns": "Tabblad Bibliotheken",
       "twoColumns": "Twee kolommen",
       "oneColumn": "Eén kolom",

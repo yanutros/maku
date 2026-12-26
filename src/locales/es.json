@@ -177,6 +177,8 @@
       "playerBar": "Barra de reproducción",
       "playerBarFull": "Completa",
       "playerBarMinimal": "Minimalista",
+      "navBar": "Barra de navegación",
+      "navBars": { "classic": "Clásica", "clear": "Liquid Glass claro", "tinted": "Liquid Glass tintado" },
       "libraryColumns": "Pestaña Bibliotecas",
       "twoColumns": "Dos columnas",
       "oneColumn": "Una columna",

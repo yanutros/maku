@@ -177,6 +177,8 @@
       "playerBar": "Barre de lecture",
       "playerBarFull": "Complète",
       "playerBarMinimal": "Minimaliste",
+      "navBar": "Barre de navigation",
+      "navBars": { "classic": "Classique", "clear": "Liquid Glass Clair", "tinted": "Liquid Glass Teinté" },
       "libraryColumns": "Onglet Bibliothèques",
       "twoColumns": "Deux colonnes",
       "oneColumn": "Une colonne",

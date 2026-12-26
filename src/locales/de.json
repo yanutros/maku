@@ -177,6 +177,8 @@
       "playerBar": "Wiedergabeleiste",
       "playerBarFull": "Vollständig",
       "playerBarMinimal": "Minimal",
+      "navBar": "Navigationsleiste",
+      "navBars": { "classic": "Klassisch", "clear": "Liquid Glass klar", "tinted": "Liquid Glass getönt" },
       "libraryColumns": "Tab „Bibliotheken“",
       "twoColumns": "Zwei Spalten",
       "oneColumn": "Eine Spalte",

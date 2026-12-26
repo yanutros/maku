@@ -9,6 +9,7 @@
   import Icon from "../../components/Icon.svelte";
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
+  import { NAV_BARS, navBar, setNavBar, type NavBar } from "../../lib/navBar.svelte";
   import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
   import { api, type Section, type Session } from "../../lib/api";
   import { nav, toast } from "../../lib/nav.svelte";
@@ -159,8 +160,19 @@
     </div>
   </div>
   {/if}
-  <!-- Onglet « Bibliothèques », propre au téléphone. -->
+  <!-- Barre de navigation et onglet « Bibliothèques », propres au téléphone. -->
   {#if device.phone}
+    <div class="line">
+      <div class="line-text"><strong>{t("settings.interface.navBar")}</strong></div>
+      <div class="field-slot">
+        <TrackSelect
+          value={navBar.style}
+          options={NAV_BARS.map((b) => ({ value: b, label: t(`settings.interface.navBars.${b}`) }))}
+          label={t("settings.interface.navBar")}
+          onchange={(v) => setNavBar(v as NavBar)}
+        />
+      </div>
+    </div>
     <div class="line">
       <div class="line-text"><strong>{t("settings.interface.libraryColumns")}</strong></div>
       <div class="field-slot">
