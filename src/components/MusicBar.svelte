@@ -1,6 +1,6 @@
 <script lang="ts">
   import { formatClock } from "../lib/api";
-  import { go } from "../lib/nav.svelte";
+  import { openAlbum, openArtist } from "../lib/trackPages";
   import { cast, current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
   import { reorder } from "../lib/reorder";
   import Icon from "./Icon.svelte";
@@ -49,18 +49,6 @@
     if (player.muted && v > 0) mpv("set_property", "mute", false);
   }
 
-  function openAlbum() {
-    if (!track?.albumKey) return;
-    player.expanded = false;
-    go({ name: "item", ratingKey: track.albumKey });
-  }
-
-  function openArtist() {
-    if (!track?.artistKey) return;
-    player.expanded = false;
-    go({ name: "item", ratingKey: track.artistKey });
-  }
-
   // Raccourcis globaux tant qu'on ne tape pas dans un champ.
   function onKey(e: KeyboardEvent) {
     const target = e.target as HTMLElement;
@@ -105,12 +93,12 @@
       <!-- Téléphone : comme Spotify, toucher le titre ouvre le lecteur plein écran. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="meta" onclick={() => device.phone && (player.expanded = true)}>
-        <div class="title">{track?.title ?? t("common.c1.loading")}</div>
+        <div class="title">{#if track?.albumKey}<button class="link" onclick={() => openAlbum(track)}>{track.title}</button>{:else}{track?.title ?? t("common.c1.loading")}{/if}</div>
         <div class="sub">
           <!-- Diffusion en cours : l'appareil qui joue, à la place de l'artiste et de l'album. -->
           {#if cast.device}<span class="on-cast"><Icon name="cast" size={13} /> {t("cast.on", { name: cast.device.name })}</span>{:else}
-          {#if track?.artist}<button class="link" onclick={openArtist}>{track.artist}</button>{/if}
-          {#if track?.album}<span class="dot">·</span><button class="link" onclick={openAlbum}>{track.album}</button>{/if}
+          {#if track?.artist}<button class="link" onclick={() => openArtist(track)}>{track.artist}</button>{/if}
+          {#if track?.album}<span class="dot">·</span><button class="link" onclick={() => openAlbum(track)}>{track.album}</button>{/if}
           {/if}
         </div>
       </div>
@@ -388,6 +376,8 @@
     border: none;
     background: none;
     color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
   }
 
   .link:hover {

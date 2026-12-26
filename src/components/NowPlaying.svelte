@@ -6,6 +6,7 @@
   import Icon from "./Icon.svelte";
   import CastButton from "./CastButton.svelte";
   import { t } from "../lib/i18n";
+  import { openAlbum, openArtist } from "../lib/trackPages";
   import Lyrics from "./Lyrics.svelte";
   import { loadLyrics, lyricsPrefs } from "../lib/lyrics.svelte";
 
@@ -32,8 +33,13 @@
       <div class="cover" class:paused={player.paused}>
         {#if track?.cover}<img src={track.cover} alt="" />{:else}<Icon name="music" size={96} />{/if}
       </div>
-      <h1>{track?.title ?? ""}</h1>
-      <div class="sub">{[track?.artist, track?.album].filter(Boolean).join(" — ")}</div>
+      <!-- Le titre et l'album ouvrent l'album (ou le single), l'artiste sa page. -->
+      <h1>{#if track?.albumKey}<button class="link" onclick={() => openAlbum(track)}>{track.title}</button>{:else}{track?.title ?? ""}{/if}</h1>
+      <div class="sub">
+        {#if track?.artist}{#if track.artistKey}<button class="link" onclick={() => openArtist(track)}>{track.artist}</button>{:else}{track.artist}{/if}{/if}
+        {#if track?.artist && track.album}<span class="dash">—</span>{/if}
+        {#if track?.album}{#if track.albumKey}<button class="link" onclick={() => openAlbum(track)}>{track.album}</button>{:else}{track.album}{/if}{/if}
+      </div>
       {#if lyricsPrefs.enabled}
         <div class="tabs" role="tablist">
           <button role="tab" class:on={tab === "lyrics"} aria-selected={tab === "lyrics"} onclick={() => (tab = "lyrics")}>{t("lyrics.title")}</button>
@@ -198,6 +204,30 @@
   .sub {
     color: #fffb;
     font-size: 16px;
+  }
+
+  .link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+  }
+
+  .link:hover,
+  .link:active {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  /* Au doigt : une zone plus haute que le texte, sans changer la mise en page. */
+  :global(html.touch) .link {
+    margin: -8px 0;
+    padding: 8px 0;
   }
 
   .next {

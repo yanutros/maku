@@ -7,6 +7,7 @@
   import PosterCard from "../components/PosterCard.svelte";
   import Row from "../components/Row.svelte";
   import TextPanel from "../components/TextPanel.svelte";
+  import TrackLink from "../components/TrackLink.svelte";
   import TrackList from "../components/TrackList.svelte";
   import Icon from "../components/Icon.svelte";
   import { t } from "../lib/i18n";
@@ -394,15 +395,16 @@
           <span class="name">
             {#if item.kind === "playlist" && tr.poster}<img src={tr.poster} alt="" loading="lazy" draggable="false" />{/if}
             <span class="text">
-              <span class="t">{tr.title}</span>
+              <!-- Déjà sur son album : le titre se lance, comme le reste de la ligne. -->
+              <span class="t"><TrackLink to={moving || item.kind === "album" ? null : tr.albumKey} text={tr.title} /></span>
               {#if showArtists && tr.subtitle}
                 <!-- L'album à la suite de l'artiste : téléphone seulement (ailleurs il a sa colonne), et pas s'il
                      porte le nom du titre. -->
-                <span class="a">{tr.subtitle}{#if item.kind === "playlist" && tr.albumTitle && tr.albumTitle !== tr.title}<span class="alb">{tr.albumTitle}</span>{/if}</span>
+                <span class="a"><TrackLink to={moving ? null : tr.showKey} text={tr.subtitle} />{#if item.kind === "playlist" && tr.albumTitle && tr.albumTitle !== tr.title}<span class="alb">{tr.albumTitle}</span>{/if}</span>
               {/if}
             </span>
           </span>
-          {#if showArtists}<span class="album">{tr.albumTitle ?? ""}</span>{/if}
+          {#if showArtists}<span class="album"><TrackLink to={moving || item.kind === "album" ? null : tr.albumKey} text={tr.albumTitle ?? ""} /></span>{/if}
           <span class="dur">{tr.durationMs ? formatClock(tr.durationMs / 1000) : ""}</span>
         </button>
         {#if stars}<span class="rate" class:rated={!!tr.userRating}><Stars item={tr} /></span>{/if}

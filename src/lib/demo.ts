@@ -200,6 +200,7 @@ function tracksOf(album: Item): Item[] {
       index: i + 1,
       subtitle: album.subtitle,
       showTitle: album.subtitle,
+      showKey: album.showKey,
       albumTitle: album.title,
       albumKey: album.ratingKey,
       poster: album.poster,

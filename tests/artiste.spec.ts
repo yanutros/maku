@@ -64,7 +64,7 @@ test("titres populaires : cinq, puis tous ; en lancer un enchaîne sur les suiva
   await page.getByRole("button", { name: "Afficher moins" }).click();
   await expect(lignes).toHaveCount(5);
   const cle = await lignes.nth(2).getAttribute("data-key");
-  await lignes.nth(2).locator(".main").click();
+  await lignes.nth(2).locator(".cover").click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { ecoutes: unknown[] }).ecoutes)).toEqual([{ keys: 20, start: cle }]);
 });
 

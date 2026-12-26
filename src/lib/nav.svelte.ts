@@ -48,7 +48,8 @@ export type View =
       /** Filtres d'une collection intelligente à modifier (onglet Bibliothèque, filtres avancés ouverts). */
       smart?: { ratingKey: string; title: string; content: string } | null;
     }
-  | { name: "item"; ratingKey: string }
+  /** `playing` : ouverte depuis la musique en cours, qui se lance de n'importe quelle page. */
+  | { name: "item"; ratingKey: string; playing?: boolean }
   /** Série Kavita (livres, BD, mangas). */
   | { name: "book"; id: number }
   /** Fiche d'un « Mix of Three » (lib/mixes.svelte.ts). */

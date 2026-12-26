@@ -3,6 +3,7 @@
   import { go, nav, toast } from "../lib/nav.svelte";
   import { play, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
+  import TrackLink from "./TrackLink.svelte";
   import { t } from "../lib/i18n";
 
   // `menu` : le bouton ⋮ sur la jaquette (le clic droit ouvre le menu dans tous les cas).
@@ -77,7 +78,7 @@
   </div>
   <button class="meta" onclick={open} tabindex="-1">
     <span class="title">{title}</span>
-    {#if sub}<span class="sub">{sub}</span>{/if}
+    {#if sub}<span class="sub"><TrackLink to={note === undefined && (item.kind === "album" || item.kind === "track") ? item.showKey : null} text={sub} /></span>{/if}
   </button>
 </div>
 

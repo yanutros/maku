@@ -4,6 +4,7 @@
   import { go, nav, toast } from "../lib/nav.svelte";
   import { current, player, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
+  import TrackLink from "./TrackLink.svelte";
   import { t } from "../lib/i18n";
 
   // « Titres du moment » : quatre titres par colonne, les colonnes défilent ; un clic lance la
@@ -64,8 +65,8 @@
             </span>
           </button>
           <button class="text" onclick={() => start(track)}>
-            <span class="t">{track.title}</span>
-            <span class="a">{track.subtitle ?? ""}</span>
+            <span class="t"><TrackLink to={track.albumKey} text={track.title} /></span>
+            <span class="a"><TrackLink to={track.showKey} text={track.subtitle ?? ""} /></span>
           </button>
           <button class="dots" onclick={(e) => openMenu(e, track)} aria-label={t("trackGrid.moreActions")}><Icon name="more" size={18} /></button>
           {#if track.albumKey}

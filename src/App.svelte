@@ -5,7 +5,7 @@
   import { diag } from "./lib/player/bridge";
   import { serverChecker, setServerLost } from "./lib/serverCheck";
   import { setServerRoute } from "./lib/imageRescue";
-  import { back, go, goTop, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot, type SearchSection } from "./lib/nav.svelte";
+  import { back, go, goTop, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot, type SearchSection, type View } from "./lib/nav.svelte";
   import { topbar } from "./lib/topbar.svelte";
   import { checkSeerrManager } from "./lib/seerrAdmin.svelte";
   import { player, stop } from "./lib/player.svelte";
@@ -447,11 +447,24 @@
 
   /** La bibliothèque (ou Seerr) où cherche la barre du haut ; aucune : partout. */
   const searched = $derived.by((): SearchSection | null => {
-    const v = nav.view;
+    // Une fiche garde la bibliothèque (ou Découvrir) d'où l'on vient, même de fiche en fiche ; celles de la musique en
+    // cours, seulement si c'est une bibliothèque musicale.
+    const DETAILS = ["item", "mix", "seerr", "person"];
+    let v = nav.view;
+    let playing = false;
+    for (let i = nav.history.length - 1; DETAILS.includes(v.name) && i >= 0; i--) {
+      playing ||= v.name === "item" && !!v.playing;
+      v = nav.history[i];
+    }
+    const from = searchedOn(v);
+    return playing && from?.kind !== "artist" ? null : from;
+  });
+
+  function searchedOn(v: View): SearchSection | null {
     if (v.name === "section" && v.kind !== "book") return { key: v.key, title: v.title, kind: v.kind };
     if (session?.seerrUrl && (v.name === "discover" || v.name === "browse")) return { key: "seerr", title: t("discover.title"), kind: "seerr" };
     return (v.name === "search" && v.section) || null;
-  });
+  }
   const searchHint = $derived.by(() => {
     const title = nav.view.name === "downloads" ? t("offline.title") : searched?.title;
     return title ? t("app.searchIn", { title }) : t("app.searchPlaceholder");

@@ -136,6 +136,50 @@ test("dans la musique : artistes, albums et morceaux, sans rien de Seerr", async
   await expect(champ(page)).toHaveValue("es");
 });
 
+test("de fiche en fiche, la recherche reste dans la bibliothèque d'où l'on vient", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "la barre du haut n'existe que sur ordinateur");
+  await ouvrir(page, info, "vide");
+  await espionner(page);
+  const fiche = page.locator(".page.detail");
+  await menu(page, "Musique").click();
+  await page.locator(".card:has(.sub .link) .title").first().click();
+  await expect(fiche).toBeVisible();
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher dans Musique…");
+  // Une deuxième fiche depuis la première, puis la recherche : que de la musique.
+  await page.locator(".info > .artist").click();
+  await expect(page.locator(".detail .eyebrow").first()).toHaveText("Artiste");
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher dans Musique…");
+  await champ(page).pressSequentially("es");
+  await expect(page.getByText("Dans Musique", { exact: true })).toBeVisible();
+  expect(await appels(page, "plex_search")).toEqual([]);
+  expect(await appels(page, "seerr_search")).toEqual([]);
+
+  // Une série, de sa bibliothèque.
+  await menu(page, "Séries TV").click();
+  await page.locator("main .card .meta").first().click();
+  await expect(fiche).toBeVisible();
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher dans Séries TV…");
+  // Depuis l'accueil, une fiche cherche partout.
+  await menu(page, "Accueil").click();
+  await page.locator("main .card .meta").first().click();
+  await expect(fiche).toBeVisible();
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher un film, une série, un artiste…");
+});
+
+test("fiche ouverte depuis la musique en cours : partout si l'on était chez les films, la musique si l'on y était", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "la barre du haut n'existe que sur ordinateur");
+  await ouvrir(page, info, "musique");
+  const titre = page.locator(".dock .title .link");
+  await titre.click();
+  await expect(page.locator(".detail .eyebrow").first()).toHaveText("Album");
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher dans Musique…");
+  await menu(page, "Films").click();
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher dans Films…");
+  await titre.click();
+  await expect(page.locator(".detail .eyebrow").first()).toHaveText("Album");
+  await expect(champ(page)).toHaveAttribute("placeholder", "Rechercher un film, une série, un artiste…");
+});
+
 test("dans Découvrir : seulement Seerr, films et séries, disponibles compris", async ({ page }, info) => {
   test.skip(!["pc", "safari"].includes(appareil(info)), "la barre du haut n'existe que sur ordinateur");
   await ouvrir(page, info, "vide");

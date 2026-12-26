@@ -5,6 +5,7 @@
   import { go, nav } from "../lib/nav.svelte";
   import { current } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
+  import TrackLink from "./TrackLink.svelte";
   import { t } from "../lib/i18n";
   import { menuable } from "../lib/longpress";
 
@@ -29,8 +30,9 @@
           <span class="hover"><Icon name="play" size={16} filled /></span>
         </span>
         <span class="text">
-          <span class="t">{track.title}</span>
-          <span class="a">{track.subtitle ?? ""}</span>
+          <span class="t"><TrackLink to={track.albumKey} text={track.title} /></span>
+          <!-- Numérotés : sur la page de l'artiste, qui n'a pas à mener à elle-même. -->
+          <span class="a"><TrackLink to={numbered ? null : track.showKey} text={track.subtitle ?? ""} /></span>
         </span>
       </button>
       {#if track.albumKey}
