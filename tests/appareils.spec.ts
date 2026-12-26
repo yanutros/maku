@@ -2,7 +2,7 @@
 // ouvert, le menu d'un titre propose les mêmes actions à la TV et ailleurs, les touches de lecture des télécommandes
 // agissent, et le téléphone règle ses bibliothèques.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir, retour } from "./outils";
+import { appareil, deplier, ouvrir, retour } from "./outils";
 
 type Invoke = (cmd: string, args?: unknown) => Promise<unknown>;
 const invoke = <T>(page: Page, cmd: string, args: unknown = {}) =>
@@ -204,6 +204,7 @@ test("téléphone : un onglet n'empile pas les pages visitées avant lui", async
 test("téléphone : les Réglages rangent et masquent les bibliothèques, sans les réglages du menu latéral", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "réglages du téléphone");
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Bibliothèques du menu");
   await expect(page.locator(".libs .lib").first()).toBeVisible();
   expect(await page.locator(".libs .lib").count()).toBeGreaterThan(1);
   // Pas de menu latéral sur téléphone : rien à replier.

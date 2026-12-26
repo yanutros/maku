@@ -1,19 +1,29 @@
 <!-- Première connexion d'un administrateur dont le serveur a déjà Maku Server ou le plugin : Maku ouvre Réglages ›
      Interface, avec cette carte qui dit ce qui est relié et ce qui reste à faire. -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import type { Session } from "../../lib/api";
   import { t } from "../../lib/i18n";
   import { go } from "../../lib/nav.svelte";
   import { setup, usesPlugin } from "../../lib/setup.svelte";
   import Icon from "../../components/Icon.svelte";
+  import { openFold } from "./Fold.svelte";
 
   let { session }: { session: Session } = $props();
 
   const services = $derived([
-    { name: "Seerr", what: t("setup.ready.requests"), on: !!session.seerrUrl && !session.seerrPending, offered: !!setup.relay?.seerr },
-    { name: "Tracearr", what: t("setup.ready.stats"), on: session.tracearrConnected, offered: !!setup.relay?.tracearr },
+    { id: "seerr", name: "Seerr", what: t("setup.ready.requests"), on: !!session.seerrUrl && !session.seerrPending, offered: !!setup.relay?.seerr },
+    { id: "tracearr", name: "Tracearr", what: t("setup.ready.stats"), on: session.tracearrConnected, offered: !!setup.relay?.tracearr },
   ]);
   const status = (s: { on: boolean; offered: boolean }) => (s.on ? "on" : s.offered ? "signin" : "off");
+
+  // Au téléphone, les panneaux sont repliés : les couleurs dont parle la carte sont ouvertes.
+  onMount(() => openFold("look"));
+
+  function finish() {
+    openFold(services.find((s) => !s.on)!.id);
+    go({ name: "settings", page: "services" });
+  }
 </script>
 
 <section class="card welcome">
@@ -31,7 +41,7 @@
   </ul>
   <div class="actions">
     {#if services.some((s) => !s.on)}
-      <button class="btn primary" onclick={() => go({ name: "settings", page: "services" })}>{t("setup.ready.finish")}</button>
+      <button class="btn primary" onclick={finish}>{t("setup.ready.finish")}</button>
     {/if}
     <button class="btn" onclick={() => (setup.welcome = null)}>{t("setup.ready.done")}</button>
   </div>

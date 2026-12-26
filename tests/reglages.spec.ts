@@ -1,6 +1,6 @@
 // Réglages : plus aucune case à cocher, et sur TV haut / bas passent par chaque ligne, dans l'ordre.
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir, selectionVisible, touche } from "./outils";
+import { appareil, deplier, groupe, ouvrir, selectionVisible, touche } from "./outils";
 
 const RUBRIQUES = ["Compte", "Lecteur", "Interface", "Services"];
 
@@ -99,9 +99,10 @@ test("services : le relais Maku Server trouvé a son panneau, comme Seerr et Tra
   await ouvrir(page, info, "reglages&relay");
   if (appareil(info) === "telephone") await page.locator(".settings .menu button", { hasText: "Services" }).click();
   else await page.getByRole("tab", { name: "Services" }).click();
-  const titre = page.locator("h2.group-title", { hasText: "Maku Server local détecté" });
+  const titre = groupe(page, "Maku Server local détecté").titre;
   await expect(titre).toContainText("Connecté");
-  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Seerr et Tracearr passent par lui");
+  await deplier(page, "Maku Server local détecté");
+  await expect(groupe(page, "Maku Server local détecté").carte).toContainText("Seerr et Tracearr passent par lui");
   // Son adresse n'est pas écrite : trop longue pour un téléphone, et inutile ici.
   await expect(page.locator(".settings")).not.toContainText("serveur.local");
 });
@@ -111,17 +112,20 @@ test("services : le plugin Maku de Jellyfin a son panneau, et Seerr s'y connecte
   await ouvrir(page, info, "reglages&plugin");
   if (appareil(info) === "telephone") await page.locator(".settings .menu button", { hasText: "Services" }).click();
   else await page.getByRole("tab", { name: "Services" }).click();
-  const titre = page.locator("h2.group-title", { hasText: "Plugin Maku détecté" });
+  const titre = groupe(page, "Plugin Maku détecté").titre;
   await expect(titre).toContainText("Connecté");
-  await expect(titre.locator("xpath=following-sibling::section[1]")).toContainText("Seerr et Tracearr passent par lui");
-  await expect(page.locator("h2.group-title", { hasText: "Maku Server local détecté" })).toHaveCount(0);
+  await deplier(page, "Plugin Maku détecté");
+  await expect(groupe(page, "Plugin Maku détecté").carte).toContainText("Seerr et Tracearr passent par lui");
+  await expect(groupe(page, "Maku Server local détecté").titre).toHaveCount(0);
   // Seerr par le plugin : ni identifiant ni mot de passe, un simple « Connexion ».
-  const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
+  await deplier(page, "Seerr");
+  const seerr = groupe(page, "Seerr").carte;
   await expect(seerr).toContainText("à ton nom, sans mot de passe");
   await expect(seerr.locator("input[type=password]")).toHaveCount(0);
   await expect(seerr.getByRole("button", { name: "Connexion", exact: true })).toBeVisible();
   // Tracearr d'un compte Jellyfin : Quick Connect, sans mot de passe.
-  const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
+  await deplier(page, "Tracearr");
+  const tracearr = groupe(page, "Tracearr").carte;
   await expect(tracearr.locator("input[type=password]")).toHaveCount(0);
   await expect(tracearr.getByRole("button", { name: "Connexion" })).toBeVisible();
 });
@@ -131,10 +135,12 @@ test("services : un compte Emby se connecte à Tracearr avec son identifiant et 
   await ouvrir(page, info, "reglages&emby&tracearrlogin");
   if (appareil(info) === "telephone") await page.locator(".settings .menu button", { hasText: "Services" }).click();
   else await page.getByRole("tab", { name: "Services" }).click();
-  const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
+  await deplier(page, "Tracearr");
+  const tracearr = groupe(page, "Tracearr").carte;
   await expect(tracearr).toContainText("Avec ton compte Emby, pour 30 jours");
   // Seerr aussi parle d'Emby.
-  const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
+  await deplier(page, "Seerr");
+  const seerr = groupe(page, "Seerr").carte;
   await expect(seerr.getByRole("button", { name: "Connexion" })).toBeVisible();
   // Connecté : la notification ne parle pas de compte Plex.
   await seerr.getByLabel("Identifiant").fill("moi");
@@ -143,6 +149,7 @@ test("services : un compte Emby se connecte à Tracearr avec son identifiant et 
   const notification = page.locator(".toast").filter({ hasText: "Connecté à Seerr" });
   await expect(notification).toBeVisible();
   await expect(notification).not.toContainText("Plex");
+  await deplier(page, "Tracearr");
   await tracearr.getByLabel("Identifiant").fill("moi");
   await tracearr.locator("input[type=password]").fill("faux");
   const bouton = tracearr.getByRole("button", { name: "Connexion" });
@@ -168,6 +175,7 @@ test("interface : le fond se choisit parmi cinq teintes, et reste sur l'appareil
     await page.getByRole("tab", { name: "Interface" }).focus();
     await page.waitForTimeout(400);
   }
+  await deplier(page, "Apparence");
   const fond = page.getByRole("radiogroup", { name: "Fond" });
   const teinte = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   // Télécommande au téléviseur (sélection puis OK), clic ailleurs.
@@ -206,6 +214,7 @@ test("interface : le fond se choisit parmi cinq teintes, et reste sur l'appareil
 test("interface : les réglages reviennent au redémarrage, même si le stockage du navigateur a été vidé", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "telephone", "même mécanisme partout");
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Apparence");
   await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: "Violet" }).click();
   await page.getByRole("radiogroup", { name: "Fond" }).getByRole("radio", { name: "Marine", exact: true }).click();
   // Le temps que la copie parte vers la configuration de Maku.
@@ -223,6 +232,7 @@ test("une erreur des Réglages garde son titre, à la taille des autres", async 
   await ouvrir(page, info, "reglages");
   const lien = appareil(info) === "telephone" ? page.locator(".settings .menu button", { hasText: "Services" }) : page.getByRole("tab", { name: "Services" });
   await lien.first().click();
+  await deplier(page, "Configuration rapide");
   // Une image sans QR code : Configuration rapide répond par une carte d'erreur.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
   await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
@@ -340,6 +350,7 @@ test("interface : chaque serveur garde sa couleur", async ({ page }, info) => {
     page.evaluate(async (page) => (await import("/src/lib/nav.svelte.ts")).goTop({ name: "settings", page } as never), rubrique);
   const choisir = async (couleur: string) => {
     await reglages("interface");
+    await deplier(page, "Apparence");
     await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: couleur }).click();
   };
   const quitter = async () => {
@@ -415,6 +426,7 @@ test("choix du serveur Plex : à la couleur de Plex, pas à celle du serveur qui
     page.evaluate(async (page) => (await import("/src/lib/nav.svelte.ts")).goTop({ name: "settings", page } as never), rubrique);
   const choisir = async (couleur: string) => {
     await reglages("interface");
+    await deplier(page, "Apparence");
     await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: couleur }).click();
   };
   const quitter = async () => {
@@ -465,6 +477,7 @@ test("services : « Connexion » à droite de chaque champ, et une croix pour se
   await page.locator(".settings :is(nav.menu button, [role=tab])").filter({ hasText: "Services" }).click();
   const champs = ["Adresse de Seerr", "Adresse de Tracearr", ...(type === "tv" ? [] : ["Clé d'API Kavita"]), "Clé d'API TMDB"];
   for (const nom of champs) {
+    await deplier(page, nom.includes("TMDB") ? "TMDB" : ["Seerr", "Tracearr", "Kavita"].find((s) => nom.includes(s))!);
     const champ = page.getByLabel(nom);
     const carte = page.locator(".settings section.card").filter({ has: champ });
     const bouton = carte.getByRole("button", { name: nom.includes("TMDB") ? "Enregistrer" : "Connexion", exact: true });
@@ -476,6 +489,7 @@ test("services : « Connexion » à droite de chaque champ, et une croix pour se
   }
   // La croix, entre l'adresse et « Connexion » ; un premier appui montre ce qu'elle fait, le second déconnecte.
   const tracearr = page.locator(".settings section.card").filter({ has: page.getByLabel("Adresse de Tracearr") });
+  await deplier(page, "Tracearr");
   const croix = tracearr.getByRole("button", { name: "Se déconnecter" });
   const [c, b] = [(await croix.boundingBox())!, (await tracearr.getByRole("button", { name: "Connexion", exact: true }).boundingBox())!];
   expect(c.x + c.width).toBeLessThanOrEqual(b.x);
@@ -505,6 +519,7 @@ test("services : connexion à Tracearr en attente du navigateur, la consigne sou
   await ouvrir(page, info, "reglages&tracearrlogin");
   await page.locator(".settings :is(nav.menu button, [role=tab])").filter({ hasText: "Services" }).click();
   const tracearr = page.locator(".settings section.card").filter({ has: page.getByLabel("Adresse de Tracearr") });
+  await deplier(page, "Tracearr");
   await tracearr.getByRole("button", { name: "Connexion", exact: true }).click();
   await expect(tracearr.getByRole("status")).toContainText("dans le navigateur");
 });

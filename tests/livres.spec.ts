@@ -1,7 +1,7 @@
 // Kavita (livres, BD, mangas) : connexion dans Services, bibliothèques avec les autres (pas au téléviseur), page
 // d'une série, lecteur d'images (sens de lecture, progression, chapitre suivant) et lecteur de livres EPUB.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 const sauvegardes = (page: Page) =>
   page.evaluate(() => (window as unknown as { __kavitaSaved: Record<string, unknown>[] }).__kavitaSaved.map((p) => ({ chapterId: p.chapterId, page: p.page })));
@@ -40,6 +40,7 @@ for (const forme of ["telephone", "tablette"] as const) {
   test(`${forme} : une bibliothèque Kavita se range et se masque dans les Réglages, comme les autres`, async ({ page }, info) => {
     test.skip(appareil(info) !== (forme === "tablette" ? "pc" : "telephone"), "une fois par forme");
     await ouvrir(page, info, `reglages-interface&kavita${forme === "tablette" ? "&device=tablet" : ""}`);
+    await deplier(page, "Bibliothèques du menu");
     const noms = page.locator(".libs .lib-name");
     // À la suite de celles du serveur vidéo, avec leur icône de livre.
     await expect(noms.filter({ hasText: /^BD$/ })).toBeVisible();
@@ -86,13 +87,15 @@ test("téléphone : Kavita déconnecté, ses bibliothèques quittent la liste de
     page.evaluate(async (p) => (await import("/src/lib/nav.svelte.ts")).go({ name: "settings", page: p } as never), rubrique);
   const mangas = page.locator(".libs .lib-name").filter({ hasText: "Mangas" });
   await aller("services");
+  await deplier(page, "Kavita");
   await page.getByLabel("Adresse de Kavita").fill("http://kavita.lan:5000");
   await page.getByLabel("Clé d'API Kavita").fill("une-cle-de-test");
   await page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Connexion", exact: true }).click();
-  await expect(page.getByText("Kavita connecté")).toBeVisible();
+  await expect(page.getByText("Kavita connecté", { exact: true })).toBeVisible();
   await aller("interface");
   await expect(mangas).toHaveCount(1);
   await aller("services");
+  await deplier(page, "Kavita");
   // Une croix : un premier appui montre son texte, le second déconnecte.
   const quitter = page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Se déconnecter" });
   await quitter.click();
@@ -507,12 +510,13 @@ test("Réglages › Services : connecter Kavita", async ({ page }, info) => {
     const nav = await import("/src/lib/nav.svelte.ts");
     nav.go({ name: "settings", page: "services" });
   });
+  await deplier(page, "Kavita");
   await page.getByLabel("Adresse de Kavita").fill("http://kavita.lan:5000/home");
   const connecter = page.locator("section.card", { has: page.getByLabel("Adresse de Kavita") }).getByRole("button", { name: "Connexion", exact: true });
   await expect(connecter).toBeDisabled();
   await page.getByLabel("Clé d'API Kavita").fill("une-cle-de-test");
   await connecter.click();
-  await expect(page.getByText("Kavita connecté")).toBeVisible();
+  await expect(page.getByText("Kavita connecté", { exact: true })).toBeVisible();
   // L'adresse retenue : la racine de Kavita, sans la page d'accueil.
   await expect(page.getByLabel("Adresse de Kavita")).toHaveValue("http://kavita.lan:5000");
 });
@@ -566,6 +570,7 @@ test("Maku Server : Kavita fourni, rien à saisir dans les Réglages ; pas d'ong
     const nav = await import("/src/lib/nav.svelte.ts");
     nav.go({ name: "settings", page: "services" });
   });
+  await deplier(page, "Kavita");
   await expect(page.getByText("Fourni par Maku Server")).toBeVisible();
   await expect(page.getByLabel("Clé d'API Kavita")).toHaveCount(0);
 
@@ -593,6 +598,7 @@ test("Maku Server : son Kavita remplace celui saisi à la main", async ({ page }
     const nav = await import("/src/lib/nav.svelte.ts");
     nav.go({ name: "settings", page: "services" });
   });
+  await deplier(page, "Kavita");
   await expect(page.getByText("Fourni par Maku Server")).toBeVisible();
 });
 
@@ -945,6 +951,7 @@ test("illustrations en ligne : un interrupteur dans Services › Kavita, et rien
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavita");
   await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts")).go({ name: "settings", page: "services" }));
+  await deplier(page, "Kavita");
   const interrupteur = page.getByRole("checkbox", { name: /Illustrations en ligne/ });
   await expect(interrupteur).toBeChecked();
   await interrupteur.click();

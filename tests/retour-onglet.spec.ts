@@ -1,6 +1,6 @@
 // Retour depuis une fiche : la page d'avant se rouvre sur l'onglet qu'on y avait laissé, pas sur le premier.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, groupe, ouvrir } from "./outils";
 
 /** Le retour de l'appareil : la flèche de l'en-tête au téléphone, le bouton précédent ailleurs. */
 async function retour(page: Page, info: TestInfo) {
@@ -45,12 +45,13 @@ test("réglages : au retour de Mes statistiques, la rubrique Services est toujou
   await ouvrir(page, info, "reglages&tracearrlogin");
   const services = appareil(info) === "telephone" ? page.locator("nav.menu button", { hasText: "Services" }) : page.getByRole("tab", { name: "Services" });
   await services.click();
-  const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
+  await deplier(page, "Tracearr");
+  const tracearr = groupe(page, "Tracearr").carte;
   await tracearr.getByRole("button", { name: "Connexion" }).click();
   await expect(page.locator(".top")).toBeVisible({ timeout: 10_000 });
   // Mes statistiques est une rubrique du téléphone, sans flèche dans l'en-tête : le retour est celui de l'appareil.
   await page.goBack();
-  await expect(page.locator("h2.group-title", { hasText: "Tracearr" })).toBeVisible();
+  await expect(groupe(page, "Tracearr").titre).toBeVisible();
   if (appareil(info) === "telephone") await expect(services).toHaveClass(/active/);
   else await expect(services).toHaveAttribute("aria-selected", "true");
 });

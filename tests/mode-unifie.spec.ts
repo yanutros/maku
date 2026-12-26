@@ -1,7 +1,7 @@
 // Mode unifié (Réglages › Compte) : tous les serveurs réunis, et le choix du serveur de lecture sur une fiche.
 // Serveurs inventés de la démo (`&unifie`) : Maison, Chez Camille, Salon, et Chalet qui ne répond pas.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 /** Les demandes du mode unifié (et de lecture) envoyées à Maku, dans l'ordre. */
 const demandes = (page: Page, commande: string) =>
@@ -141,6 +141,7 @@ test("l'accueil a son ordre par défaut, et garde celui qu'on choisit sans touch
   await page.evaluate((r) => localStorage.setItem("maku.home", r), avant);
   const reglages = async () => {
     await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts" as string)).go({ name: "settings", page: "interface" }));
+    await deplier(page, "Accueil");
     await expect(page.locator(".row-line")).toHaveCount(6);
     return page.locator(".row-line").evaluateAll((l) => l.map((r) => `${r.querySelector("input")!.checked ? "+" : "-"} ${r.querySelector("span")!.textContent}`));
   };

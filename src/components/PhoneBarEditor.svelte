@@ -10,6 +10,7 @@
   import { DEFAULT_BAR, FIXED, phoneBar, phoneTabs, savePhoneBar, widestName, type PhoneTab } from "../lib/phoneBar.svelte";
   import { reorder } from "../lib/reorder";
   import ActionButton from "../views/settings/ActionButton.svelte";
+  import Fold from "../views/settings/Fold.svelte";
   import Icon from "./Icon.svelte";
 
   let { sections }: { sections: Section[] } = $props();
@@ -60,8 +61,8 @@
   }
 </script>
 
-<div class="tile">
-  <h2 class="group-title">{t("phone.bar.title")} <ActionButton icon="restart" label={t("phone.bar.reset")} onclick={reset} /></h2>
+<Fold id="bar" icon="menu" title={t("phone.bar.title")}>
+  {#snippet action()}<ActionButton icon="restart" label={t("phone.bar.reset")} onclick={reset} />{/snippet}
   <section class="card editor">
     <p class="muted">{t("phone.bar.hint")}</p>
     <div class="phone-bar preview" class:glass={navBar.style !== "classic"} class:tinted={navBar.style === "tinted"} style:--n={shown.length} style:--widest={widest} role="group" aria-label={t("phone.bar.preview")} use:reorder={{ hold: 180, onmove: move }}>
@@ -87,7 +88,7 @@
       <button type="button" class="btn primary" disabled={!changed} onclick={save}>{t("phone.bar.save")}</button>
     </div>
   </section>
-</div>
+</Fold>
 
 <style>
   .editor {

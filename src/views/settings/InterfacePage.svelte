@@ -7,6 +7,7 @@
   import PhoneBarEditor from "../../components/PhoneBarEditor.svelte";
   import { resetHome } from "../../lib/homeRows.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import Fold from "./Fold.svelte";
   import Icon from "../../components/Icon.svelte";
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
@@ -89,6 +90,7 @@
   });
 </script>
 
+<Fold id="look" icon="sliders" title={t("settings.interface.look")} bare>
 <section class="card list">
   <div class="line">
     <div class="line-text">
@@ -223,13 +225,13 @@
     {/if}
   {/if}
 </section>
+</Fold>
 
 <!-- Téléphone : les boutons de la barre de navigation. -->
 {#if device.phone}<PhoneBarEditor sections={[...sections, ...knownBookSections()]} />{/if}
 
 <!-- Notes des sites sur les fiches des films et des séries : celles que le serveur connaît, et Allociné. -->
-<div class="tile">
-<h2 class="group-title">{t("settings.ratings.title")}</h2>
+<Fold id="ratings" icon="star" title={t("settings.ratings.title")}>
 <section class="card list">
   {#each (nav.unified ? ["imdb", "rtCritic", "rtAudience", "tmdb", "community", "allocinePress", "allocineUsers"] : nav.serverKind === "plex" ? ["imdb", "rtCritic", "rtAudience", "tmdb", "allocinePress", "allocineUsers"] : ["community", "rtCritic", "allocinePress", "allocineUsers"]) as RatingSite[] as site (site)}
     <label class="line">
@@ -241,20 +243,20 @@
     </label>
   {/each}
 </section>
-</div>
+</Fold>
 
-<div class="tile">
-<h2 class="group-title">{t("settings.interface.home")} {#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetHome")} confirm onclick={resetHome} />{/if}</h2>
+<Fold id="home" icon="home" title={t("settings.interface.home")}>
+{#snippet action()}{#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetHome")} confirm onclick={resetHome} />{/if}{/snippet}
 <section class="card">
   <p class="muted">{t("settings.interface.homeHint")}</p>
   <HomeEditor reset={!device.phone} />
 </section>
-</div>
+</Fold>
 
 <!-- Téléviseur, tablette et téléphone : pas de menu à réordonner à la souris ; l'ordre et la visibilité se règlent ici. -->
 {#if listed}
-  <div class="tile">
-  <h2 class="group-title">{t("settings.interface.libraries")} {#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetMenu")} confirm onclick={resetSidebar} />{/if}</h2>
+  <Fold id="libraries" icon="library" title={t("settings.interface.libraries")}>
+  {#snippet action()}{#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetMenu")} confirm onclick={resetSidebar} />{/if}{/snippet}
   <section class="card">
     <div class="libs">
       {#each libraries as s, i (s.key)}
@@ -276,5 +278,5 @@
     </div>
     {#if !device.phone}<div><button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button></div>{/if}
   </section>
-  </div>
+  </Fold>
 {/if}

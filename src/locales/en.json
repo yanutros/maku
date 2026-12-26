@@ -145,6 +145,7 @@
       "lyricsHint": "Track details are sent to lrclib.net."
     },
     "interface": {
+      "look": "Appearance",
       "menuReset": "Menu reset",
       "themes": {
         "jaune": "Yellow",

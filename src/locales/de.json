@@ -145,6 +145,7 @@
       "lyricsHint": "Die Titeldaten gehen an lrclib.net."
     },
     "interface": {
+      "look": "Darstellung",
       "menuReset": "Menü zurückgesetzt",
       "themes": {
         "jaune": "Gelb",

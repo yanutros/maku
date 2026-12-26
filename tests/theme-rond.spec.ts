@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 // Un seul thème de formes : boutons, listes déroulantes, champs d'une ligne et badges sont ronds (pilule ou cercle),
 // jamais un rectangle aux coins à peine arrondis.
@@ -32,6 +32,7 @@ for (const vue of ["vide&admin", "fiche", "serie", "films", "seerr", "decouvrir"
 test("Thème rond : la flèche d'une liste déroulante tient à l'intérieur de l'arrondi", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "la télé a ses propres listes, sans flèche du système");
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Apparence");
   const liste = page.locator("select").first();
   await expect(liste).toBeVisible();
   const s = await liste.evaluate((el) => {
@@ -50,6 +51,7 @@ test("Thème rond : la flèche d'une liste déroulante tient à l'intérieur de 
 test("Thème rond : la liste ouverte d'un déroulant est un cadre arrondi, aux lignes en pilule", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "la télé a ses propres listes");
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Apparence");
   test.skip(!(await page.evaluate(() => CSS.supports("appearance: base-select"))), "ce moteur garde la liste du système");
   const liste = page.locator("select").first();
   await liste.click();
@@ -127,6 +129,7 @@ test("Thème rond : au téléphone, la liste d'un réglage à droite ne touche p
 test("Thème rond : fermée, une liste déroulante au libellé trop long reste sur une ligne", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "la télé a ses propres listes");
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Apparence");
   const liste = page.locator("select").first();
   await expect(liste).toBeVisible();
   const haut = (await liste.boundingBox())!.height;

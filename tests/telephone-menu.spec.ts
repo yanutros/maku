@@ -1,7 +1,7 @@
 // Téléphone : la barre d'onglets est une pilule qui flotte sur la page, le mini-lecteur se pose dessus, et la page
 // Bibliothèques range ses entrées en pilules sur deux colonnes.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, groupe, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "menu du téléphone"));
 
@@ -192,6 +192,7 @@ test("Bibliothèques : « Outils » et « Médias » séparent les téléchargem
 
 test("Bibliothèques : une seule colonne au choix dans les Réglages, retenue au lancement suivant", async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface&admin");
+  await deplier(page, "Apparence");
   await page.getByRole("combobox", { name: "Onglet Bibliothèques" }).selectOption("1");
   const entrees = page.locator("button.library");
   const uneColonne = async () => {
@@ -323,7 +324,9 @@ test("Réglages : rien ne dépasse d'une carte ni de l'écran, et les boutons d'
     await ouvrir(page, info, vue);
     for (const nom of ["Compte", "Lecteur", "Interface", "Services"]) {
       await page.locator(".settings .menu button", { hasText: nom }).click();
-      await expect(page.locator(".settings .card").first()).toBeVisible();
+      if (nom === "Interface") await deplier(page, "Apparence");
+      if (nom === "Services") await deplier(page, "Seerr");
+      await expect(page.locator(".settings .card").filter({ visible: true }).first()).toBeVisible();
       const dehors = await page.locator(".settings .card *").evaluateAll((els) =>
         els.filter((e) => {
           const [r, c] = [e.getBoundingClientRect(), e.closest(".card")!.getBoundingClientRect()];
@@ -347,9 +350,11 @@ test("Réglages : le serveur, son changement et la déconnexion sur une ligne ; 
   await ligne(page.getByText(/^Maku .*/).locator("visible=true").last(), page.getByText(/^Maku .*/).locator("visible=true").last());
   await ligne(bouton("Rechercher les mises à jour"), bouton("Notes de version"));
   await page.locator(".settings .menu button", { hasText: "Services" }).click();
+  await deplier(page, "Configuration rapide");
   await ligne(page.getByPlaceholder("MAKU-INVITE:…"), bouton("Appliquer"));
-  for (const [champ, nom] of [["Adresse de Seerr", "Connexion"], ["Clé d'API TMDB", "Enregistrer"]]) {
-    const carte = page.locator(".settings .tile", { has: page.getByRole("button", { name: nom, exact: true }) }).filter({ has: page.getByLabel(champ) }).first();
+  for (const [panneau, champ, nom] of [["Seerr", "Adresse de Seerr", "Connexion"], ["TMDB", "Clé d'API TMDB", "Enregistrer"]]) {
+    await deplier(page, panneau);
+    const { carte } = groupe(page, panneau);
     await ligne(carte.getByLabel(champ), carte.getByRole("button", { name: nom, exact: true }));
   }
 });

@@ -1,6 +1,6 @@
 // Barre de navigation du téléphone : classique, ou en verre (clair ou teinté) au choix dans les Réglages.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "menu du téléphone"));
 
@@ -39,6 +39,7 @@ async function posee(page: Page, i: number) {
 
 test("Réglages : trois barres au choix, visibles aussitôt et retenues au lancement suivant", async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface&admin");
+  await deplier(page, "Apparence");
   const choix = page.getByRole("combobox", { name: "Barre de navigation", exact: true });
   await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass Clair", "Liquid Glass Teinté"]);
   await expect(choix).toHaveValue("classic");

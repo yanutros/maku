@@ -9,6 +9,7 @@
   import Icon from "./Icon.svelte";
   import QrCode from "./QrCode.svelte";
   import RelayForm from "./RelayForm.svelte";
+  import { openFold } from "../views/settings/Fold.svelte";
 
   let { service, session, onChange }: { service: Service; session: Session; onChange: () => unknown } = $props();
 
@@ -18,7 +19,10 @@
   const step = $derived(serviceState(service, session));
   const guided = $derived(step === "add" || step === "install");
   const names = $derived({ service: service === "seerr" ? "Seerr" : "Tracearr", tool: t(usesPlugin() ? "setup.plugin" : "setup.relay") });
-  const settings = () => go({ name: "settings", page: "services" });
+  function settings() {
+    openFold(service);
+    go({ name: "settings", page: "services" });
+  }
 </script>
 
 <div class="setup" data-step={step}>

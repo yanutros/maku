@@ -2,7 +2,7 @@
 // une seule fois quand il le faut (Emby, Jellyfin sans le plugin Maku), sur la page comme sur le téléphone.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, groupe, ouvrir } from "./outils";
 
 const SEERR = "https://demandes.exemple.test";
 const TRACEARR = "https://stats.exemple.test";
@@ -25,6 +25,7 @@ async function services(page: Page, info: TestInfo, vue: string) {
   if (appareil(info) === "telephone") await page.locator(".settings .menu button", { hasText: "Services" }).click();
   else if (appareil(info) === "tv") await onglet.focus();
   else await onglet.click();
+  await deplier(page, "Configuration rapide");
   await expect(page.getByText("Configuration rapide")).toBeVisible();
 }
 
@@ -61,7 +62,7 @@ test("Emby : les adresses sont remplies, et le compte demandé une seule fois po
   await expect(page.getByLabel("Adresse de Seerr").first()).toHaveValue(SEERR);
   await expect(page.getByLabel("Adresse de Tracearr").first()).toHaveValue(TRACEARR);
   // Pas encore connecté à ce Seerr : la page ne le prétend pas.
-  await expect(page.locator("h2.group-title", { hasText: "Seerr" }).first()).not.toContainText("Connecté");
+  await expect(groupe(page, "Seerr").titre).not.toContainText("Connecté");
   // Rien n'est parti avant la saisie.
   expect((await connexions(page)).map((a) => a.cmd)).toEqual(["seerr_invited", "tracearr_configure"]);
   await expect(form.getByLabel("Identifiant")).toBeFocused();
@@ -71,7 +72,7 @@ test("Emby : les adresses sont remplies, et le compte demandé une seule fois po
   await expect(notification(page)).toBeVisible();
   await expect(form).toHaveCount(0);
   await expect(etapes(page)).toHaveText([/Seerr.*Connecté/, /Tracearr.*Connecté/]);
-  await expect(page.locator("h2.group-title", { hasText: "Seerr" }).first()).toContainText("Connecté");
+  await expect(groupe(page, "Seerr").titre).toContainText("Connecté");
   expect((await connexions(page)).slice(2)).toEqual([
     { cmd: "seerr_configure_jellyfin", args: { url: SEERR, username: "moi", password: "secret" } },
     { cmd: "tracearr_emby_login", args: { username: "moi", password: "secret" } },
@@ -112,11 +113,11 @@ test("Emby : remettre à plus tard garde les adresses", async ({ page }, info) =
   await page.getByRole("tab", { name: "Interface" }).click();
   await page.getByRole("tab", { name: "Services" }).click();
   await expect(page.getByLabel("Adresse de Seerr").first()).toHaveValue(SEERR);
-  const seerr = page.locator("h2.group-title", { hasText: "Seerr" }).first().locator("xpath=following-sibling::section[1]");
+  const seerr = groupe(page, "Seerr").carte;
   await seerr.getByLabel("Identifiant").fill("moi");
   await seerr.locator("input[type=password]").fill("secret");
   await seerr.getByRole("button", { name: "Connexion" }).click();
-  await expect(page.locator("h2.group-title", { hasText: "Seerr" }).first()).toContainText("Connecté");
+  await expect(groupe(page, "Seerr").titre).toContainText("Connecté");
 });
 
 test("Jellyfin sans le plugin : le compte n'est demandé que pour Seerr, Tracearr passe par Quick Connect", async ({ page }, info) => {

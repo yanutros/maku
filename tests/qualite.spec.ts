@@ -1,7 +1,7 @@
 // La note de qualité audio des titres, pour l'administrateur : dans leurs informations, et partout si le réglage est mis.
 // Jamais à la télé.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 type Spy = { __TAURI_INTERNALS__: { invoke: (c: string, a: { keys: string[] }, o?: unknown) => Promise<unknown> }; asked: string[][] };
 /** Note les titres dont la qualité est demandée. */
@@ -122,6 +122,7 @@ test("par défaut, la note n'est que dans les informations du titre ; le réglag
   await page.getByRole("button", { name: "Fermer" }).click();
 
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "settings", page: "interface" }));
+  await deplier(page, "Apparence");
   const reglage = page.getByRole("checkbox", { name: "Note de qualité audio sur les titres" });
   await expect(reglage).not.toBeChecked();
   await reglage.click();
@@ -133,6 +134,7 @@ test("par défaut, la note n'est que dans les informations du titre ; le réglag
 
 test("le réglage n'existe que pour l'administrateur, hors de la télé", async ({ page }, info) => {
   await ouvrir(page, info, appareil(info) === "tv" ? "reglages-interface&admin" : "reglages-interface");
+  await deplier(page, "Apparence");
   await expect(page.locator(".settings .line").first()).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Note de qualité audio sur les titres" })).toHaveCount(0);
 });

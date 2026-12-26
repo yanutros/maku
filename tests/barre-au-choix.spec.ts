@@ -1,7 +1,7 @@
 // Téléphone : les boutons de la barre de navigation, tous de la même taille, se choisissent dans Réglages → Interface.
 // Ce qui n'est pas dans la barre est dans l'onglet Bibliothèques.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "barre du téléphone"));
 
@@ -20,6 +20,7 @@ const aller = (page: Page, vue: unknown) => module(page, NAV, "void m.go(arg)", 
 
 async function reglages(page: Page, info: TestInfo, options = "&admin") {
   await ouvrir(page, info, `reglages-interface${options}`);
+  await deplier(page, "Boutons de la barre");
   await expect(apercu(page)).toBeVisible();
   await expect.poll(() => module(page, NAV, "m.nav.menuSettled")).toBe(true);
 }
@@ -28,8 +29,20 @@ for (const langue of ["fr", "en", "es", "de", "nl"])
   test(`tous les boutons ont la même taille, et chaque nom tient en entier dans l'arrondi de sa pilule (${langue})`, async ({ page }, info) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await ouvrir(page, info, "vide&admin");
-    await page.addInitScript((l) => localStorage.setItem("plexr.language", l), langue);
+    await page.addInitScript((l) => {
+      localStorage.setItem("plexr.language", l);
+      // La même police sur l'ordinateur de chacun et dans la CI (Liberation Sans a les largeurs d'Arial), un peu plus
+      // large que celle d'Android : celle de secours de Linux l'est bien plus qu'aucun téléphone.
+      const poser = () => {
+        const s = document.createElement("style");
+        s.textContent = 'body { font-family: Arial, "Liberation Sans" !important; }';
+        document.documentElement.append(s);
+      };
+      if (document.documentElement) poser();
+      else new MutationObserver((_, o) => { if (document.documentElement) { o.disconnect(); poser(); } }).observe(document, { childList: true });
+    }, langue);
     await page.reload();
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("Arial");
     await expect(page.locator("html")).toHaveAttribute("lang", langue);
     await expect.poll(() => module(page, NAV, "m.nav.menuSettled")).toBe(true);
     await module(page, NAV, "void Object.assign(m.nav, { menuSettled: false })");
@@ -54,7 +67,9 @@ for (const langue of ["fr", "en", "es", "de", "nl"])
         expect(Math.max(...vus.map((v) => v.w)) - Math.min(...vus.map((v) => v.w))).toBeLessThan(0.5);
         expect(new Set(vus.map((v) => v.h)).size).toBe(1);
         expect(new Set(vus.map((v) => v.police)).size).toBe(1);
-        expect(vus[0].police).toBeGreaterThanOrEqual(9);
+        // Au-dessus de la plus petite taille permise (phoneBar.css) : le plus long nom a trouvé sa place. Avec la police
+        // de Windows, plus étroite que celle-ci, il reste à 9 px au moins.
+        expect(vus[0].police).toBeGreaterThan(8.6);
         expect(vus.filter((v) => v.coupe || v.place < 1.5)).toEqual([]);
       }
     }

@@ -9,6 +9,7 @@
   import Icon from "../../components/Icon.svelte";
   import QrCode from "../../components/QrCode.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import Fold from "./Fold.svelte";
 
   let { session, relay }: { session: Session; relay: RelayFound | null } = $props();
 
@@ -43,7 +44,8 @@
 
   /** Choix fait pendant cette visite ; sinon, une invitation déjà partagée est réduite. */
   let chosen = $state<boolean | null>(null);
-  const open = $derived(!code || (chosen ?? !shared[id]));
+  // Au téléphone, elle est entière dans son panneau, qui se replie comme les autres.
+  const open = $derived(device.phone || !code || (chosen ?? !shared[id]));
 
   /** Partagée : l'encart reste comme il est, et sera réduit à la prochaine visite. */
   function remember() {
@@ -98,7 +100,11 @@
   }
 </script>
 
-<section class="card invite-panel" class:open aria-labelledby="invite-title">
+<Fold id="invite" icon="userPlus" title={t("settings.invite.readyTitle")} status={!!code && !!shared[id] && t("settings.invite.ready")} bare>
+<section class="card invite-panel" class:open aria-labelledby={device.phone ? undefined : "invite-title"} aria-label={device.phone ? t("settings.invite.readyTitle") : undefined}>
+  {#if device.phone}
+  <p class="muted">{t("settings.invite.setupIntro")}</p>
+  {:else}
   <div class="head">
     <span class="badge"><Icon name="userPlus" size={open ? 22 : 18} /></span>
     <div class="title">
@@ -115,6 +121,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 
   {#if open}
     <div class="steps">
@@ -149,6 +156,7 @@
     </div>
   {/if}
 </section>
+</Fold>
 
 <style>
   .invite-panel {
@@ -321,9 +329,5 @@
     justify-items: center;
     width: 100%;
     text-align: center;
-  }
-
-  :global(html.phone) .open .badge {
-    display: none;
   }
 </style>

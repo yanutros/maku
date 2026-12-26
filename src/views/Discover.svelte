@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openFold } from "./settings/Fold.svelte";
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
   import { onMount } from "svelte";
@@ -132,7 +133,7 @@
 <div class="page discover" class:rows={!error}>
   {#if error}
     <ErrorCard message={error} onretry={reloadView} />
-    <button class="btn" onclick={() => go({ name: "settings", page: "services" })}>{t("discover.configureSeerr")}</button>
+    <button class="btn" onclick={() => (openFold("seerr"), go({ name: "settings", page: "services" }))}>{t("discover.configureSeerr")}</button>
   {:else}
     {#each SOURCES as s (s.id)}
       {@const list = s.kind === "media" ? rows[s.id] : tiles[s.id]}

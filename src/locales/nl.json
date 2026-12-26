@@ -145,6 +145,7 @@
       "lyricsHint": "Trackgegevens gaan naar lrclib.net."
     },
     "interface": {
+      "look": "Weergave",
       "menuReset": "Menu hersteld",
       "themes": {
         "jaune": "Geel",

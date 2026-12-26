@@ -93,3 +93,18 @@ export async function pageOuverte(page: Page, info: TestInfo, nom: string) {
 export function ecart(a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) {
   return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
 }
+
+/** Un groupe de Réglages → Interface ou Services : son titre (celui du panneau au téléphone) et sa carte. */
+export function groupe(page: Page, nom: string) {
+  const titre = page.locator(".settings :is(.fold > h2, h2.group-title)", { hasText: nom }).first();
+  return { titre, carte: titre.locator("xpath=..").locator("section.card") };
+}
+
+/** Ouvre un panneau de Réglages → Interface ou Services, replié au téléphone ; ailleurs (ou déjà ouvert), ne fait rien. */
+export async function deplier(page: Page, nom: string) {
+  const tete = page.locator(".fold .head", { hasText: nom });
+  await page.locator(".settings .panel").waitFor();
+  if (!(await tete.count())) return;
+  if ((await tete.getAttribute("aria-expanded")) === "false") await tete.click();
+  await expect.poll(() => page.locator(".fold.open .body").evaluate((e) => getComputedStyle(e).visibility === "visible" && !e.getAnimations().length)).toBe(true);
+}

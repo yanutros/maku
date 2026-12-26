@@ -3,7 +3,7 @@
 // réglages, l'interrupteur à droite de son libellé ; au tableau de bord, l'appareil et le bouton d'arrêt ; dans les
 // stats, les trois chiffres du haut.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 type Boite = { x: number; y: number; w: number; h: number; r: number; b: number; cy: number };
 
@@ -201,6 +201,7 @@ test("téléphone : dans les réglages, l'interrupteur d'une note est à droite 
   // 375 px : à côté de la pastille du site, il ne restait pas la place de l'interrupteur.
   await page.setViewportSize({ width: 375, height: 800 });
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Notes des films et séries");
   const lignes = page.locator(".settings label.line:has(.rating-logo)");
   await lignes.first().scrollIntoViewIfNeeded();
   const n = await lignes.count();

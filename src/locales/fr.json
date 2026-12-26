@@ -145,6 +145,7 @@
       "lyricsHint": "Les infos du morceau sont envoyées à lrclib.net."
     },
     "interface": {
+      "look": "Apparence",
       "menuReset": "Menu réinitialisé",
       "themes": {
         "jaune": "Jaune",

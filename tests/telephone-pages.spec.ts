@@ -1,7 +1,7 @@
 // Téléphone : rien ne dépasse de l'écran dans les Réglages, les onglets de l'administration tiennent sur une ligne qui
 // défile, le bouton « Télécharger » a la taille de ses voisins, et les téléchargements sont rangés par dossier.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 const nav = (page: Page, code: string, arg: unknown = null) =>
   page.evaluate(
@@ -29,6 +29,7 @@ test("téléphone : dans Réglages → Interface, les rangées de l'accueil et l
   // Un téléphone étroit, comme avec des noms de bibliothèque plus longs que ceux de la démo.
   await page.setViewportSize({ width: 340, height: 800 });
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Accueil");
   await page.locator(".rows .row-line").first().scrollIntoViewIfNeeded();
   await dansLEcran(page, ".rows .row-line .tool");
   await dansLEcran(page, ".rows .row-line");

@@ -8,6 +8,7 @@
   import PasswordInput from "../../components/PasswordInput.svelte";
   import Icon from "../../components/Icon.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import Fold from "./Fold.svelte";
   import InvitePanel from "./InvitePanel.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
@@ -317,10 +318,11 @@
 
 {#if nav.admin}<InvitePanel {session} {relay} />{/if}
 
+<Fold id="setup" icon="qr" title={t("settings.invite.quickSetup")} bare>
 <section class="card list">
   <div class="line">
     <div class="line-text">
-      <strong>{t("settings.invite.quickSetup")}</strong>
+      {#if !device.phone}<strong>{t("settings.invite.quickSetup")}</strong>{/if}
       <span class="muted small">
         {device.phone ? t("settings.invite.photoHint") : device.mobile ? t("settings.invite.phoneHint") : t("settings.invite.pasteHint")}
       </span>
@@ -407,19 +409,18 @@
   {/if}
   {#if inviteError}<div class="line-body"><ErrorCard message={inviteError} /></div>{/if}
 </section>
+</Fold>
 
 <!-- Relais Maku Server trouvé : un panneau comme ceux de Seerr et Tracearr, qui passent par lui. -->
 {#if relayFound}
-  <div class="tile">
-    <h2 class="group-title">{relay?.plugin ? t("settings.services.pluginTitle") : t("settings.services.relayTitle")} <span class="ok">● {t("settings.services.connected")}</span></h2>
+  <Fold id="relay" icon="server" title={relay?.plugin ? t("settings.services.pluginTitle") : t("settings.services.relayTitle")} status={t("settings.services.connected")}>
     <section class="card">
       <p class="muted">{relay?.plugin ? t("settings.services.pluginFound") : t("settings.services.relayFound")}</p>
     </section>
-  </div>
+  </Fold>
 {/if}
 
-<div class="tile">
-<h2 class="group-title">Seerr {#if session.seerrUrl && !session.seerrPending}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
+<Fold id="seerr" icon="compass" title="Seerr" status={!!session.seerrUrl && !session.seerrPending && t("settings.services.connected")}>
 <section class="card">
   <p class="muted">
     {viaPlugin
@@ -454,10 +455,9 @@
   </div>
   {#if seerrError}<ErrorCard message={seerrError} />{/if}
 </section>
-</div>
+</Fold>
 
-<div class="tile">
-<h2 class="group-title">Tracearr {#if session.tracearrConnected}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
+<Fold id="tracearr" icon="stats" title="Tracearr" status={session.tracearrConnected && t("settings.services.connected")}>
 <section class="card">
   <p class="muted">
     {emby ? t("settings.services.tracearrIntroEmby") : session.serverKind === "jellyfin" ? t("settings.services.tracearrIntroJellyfin") : t("settings.services.tracearrIntro")}
@@ -483,11 +483,10 @@
   {#if tracearrBusy && session.serverKind !== "jellyfin"}<p class="muted small" role="status">{t("settings.services.waitingBrowser")}</p>{/if}
   {#if tracearrError}<ErrorCard message={tracearrError} />{/if}
 </section>
-</div>
+</Fold>
 
 {#if !device.tv}
-<div class="tile">
-<h2 class="group-title">Kavita {#if session.kavitaUrl}<span class="ok">● {t("settings.services.connected")}</span>{/if}</h2>
+<Fold id="kavita" icon="book" title="Kavita" status={!!session.kavitaUrl && t("settings.services.connected")}>
 <section class="card">
   <!-- Une seule description par panneau. -->
   {#if !session.kavitaRelay}<p class="muted">{t("settings.kavita.intro")}</p>{/if}
@@ -521,11 +520,10 @@
     </label>
   {/if}
 </section>
-</div>
+</Fold>
 {/if}
 
-<div class="tile">
-<h2 class="group-title">{t("settings.tmdb.title")} {#if session.tmdb}<span class="ok">● {t("settings.tmdb.active")}</span>{/if}</h2>
+<Fold id="tmdb" icon="image" title={t("settings.tmdb.title")} status={!!session.tmdb && t("settings.tmdb.active")}>
 <section class="card">
   <p class="muted">
     {t("settings.tmdb.intro")}
@@ -558,4 +556,4 @@
   </div>
   {#if tmdbError}<ErrorCard message={tmdbError} />{/if}
 </section>
-</div>
+</Fold>

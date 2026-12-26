@@ -1,6 +1,6 @@
 // Réglages › Services : l'encart de l'administrateur, pour régler Maku chez ses utilisateurs.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, groupe, ouvrir } from "./outils";
 
 const encart = (page: Page) => page.getByRole("region", { name: /Configure Maku pour tes utilisateurs|Invitation de tes utilisateurs/ });
 const seerr = (page: Page) => encart(page).getByLabel("Adresse de Seerr");
@@ -9,7 +9,8 @@ const bouton = (page: Page, name: string) => encart(page).getByRole("button", { 
 async function services(page: Page, info: TestInfo, options = "") {
   await ouvrir(page, info, "reglages" + options);
   await page.locator(".settings :is(nav.menu button, [role=tab])").filter({ hasText: "Services" }).click();
-  await expect(page.locator("h2.group-title", { hasText: "Tracearr" })).toBeVisible();
+  await expect(groupe(page, "Tracearr").titre).toBeVisible();
+  if (/admin/.test(options)) await deplier(page, "Invitation de tes utilisateurs");
 }
 
 /** Le presse-papiers, remplacé : les navigateurs de test ne l'accordent pas tous. */
@@ -26,7 +27,7 @@ const lire = (page: Page, code: string) =>
 
 test("invitation : en tête de Services pour l'administrateur, absente pour les autres", async ({ page }, info) => {
   await services(page, info, "&admin");
-  await expect(encart(page)).toContainText("Administrateur");
+  if (appareil(info) !== "telephone") await expect(encart(page)).toContainText("Administrateur");
   await expect(encart(page).getByRole("heading", { level: 3 })).toHaveText([/Les adresses de ton serveur/, /Ton invitation à partager/]);
   await expect(encart(page).getByRole("img", { name: "QR code" })).toBeVisible();
   // Safari mesure mal les blocs d'une page en colonnes : l'ordre y est celui de la page.
@@ -50,7 +51,8 @@ test("invitation : sans adresse, l'encart dit quoi remplir ; une seule suffit po
     e.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await expect(encart(page).getByRole("img", { name: "QR code" })).toBeVisible();
-  await expect(bouton(page, "Réduire")).toBeVisible();
+  // Au téléphone, c'est son panneau qui se replie.
+  if (appareil(info) !== "telephone") await expect(bouton(page, "Réduire")).toBeVisible();
 });
 
 test("invitation : copiée, elle est réduite à la visite suivante, avec ses adresses ; Modifier la rouvre", async ({ page }, info) => {
@@ -64,6 +66,14 @@ test("invitation : copiée, elle est réduite à la visite suivante, avec ses ad
   // Rien ne bouge sous le doigt : l'image peut encore être copiée.
   await expect(bouton(page, "Copier l'image")).toBeVisible();
 
+  if (appareil(info) === "telephone") {
+    // Son panneau, replié, dit qu'elle est prête ; ouvert, il a gardé les adresses.
+    await expect(groupe(page, "Invitation de tes utilisateurs").titre).toContainText("Prête");
+    await services(page, info, "&admin");
+    await expect(groupe(page, "Invitation de tes utilisateurs").titre).toContainText("Prête");
+    await expect(seerr(page)).toHaveValue("https://demandes.exemple.test/");
+    return;
+  }
   await services(page, info, "&admin");
   await expect(encart(page)).toContainText("Prête");
   await expect(seerr(page)).toHaveCount(0);
