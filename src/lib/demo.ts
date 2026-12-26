@@ -1741,11 +1741,7 @@ function handle(cmd: string, a: Args): unknown {
       return { profiles: ARR_PROFILES, rootFolders: folders, activeProfileId: a.serverId === 2 ? 3 : 1, activeDirectory: folders[0].path };
     }
     case "tracearr_dashboard":
-      // `&sansfond` : aucune image pour le fond d'ambiance de la page.
-      return {
-        ...dashboard,
-        ...(new URLSearchParams(location.search).has("sansfond") ? { topTitles: dashboard.topTitles.map((x) => ({ ...x, poster: null })), bingeArt: null } : {}),
-      };
+      return dashboard;
     case "kavita_configure":
       kavitaUrl = String(a.url ?? "").trim() ? String(a.url).trim().replace(/\/home$/, "") : null;
       return kavitaUrl;

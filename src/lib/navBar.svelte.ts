@@ -1,4 +1,4 @@
-// Barre de navigation du téléphone (Réglages → Interface) : la barre pleine (par défaut), ou une barre de verre qui
+// Barre de musique, et barre de navigation du téléphone (Réglages → Interface) : pleine (par défaut), ou en verre qui
 // courbe ce qui passe derrière elle, claire ou teintée. Le choix est gardé sur l'appareil.
 export const NAV_BARS = ["classic", "clear", "tinted"] as const;
 export type NavBar = (typeof NAV_BARS)[number];

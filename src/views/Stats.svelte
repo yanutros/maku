@@ -310,12 +310,6 @@
       {/if}
     </div>
   </div>
-  <!-- Bas de la page, au-dessus de la barre de musique : la page s'y fond dans le fond d'ambiance. La barre pose
-       d'ordinaire un dégradé vers la couleur unie du fond, qui ferait ici une bande sombre sur le fond coloré : à la
-       place, une copie du fond, collée au bas de la page et de plus en plus opaque. -->
-  {#if ambient}
-    <div class="backdrop-fade" aria-hidden="true"><div class="ambient" style:background-image={`url("${ambient}")`}></div></div>
-  {/if}
 {/if}
 
 <style>
@@ -378,31 +372,12 @@
     transform: scale(1.1);
   }
 
-  /* Collée au bas de la page (sans y prendre de place), le masque la fait apparaître peu à peu. Sa copie du fond est
-     fixée à la fenêtre comme l'original : les deux se superposent exactement. */
-  .backdrop-fade {
-    position: sticky;
-    bottom: 0;
-    display: none;
-    height: 18px;
-    margin-top: -18px;
-    pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000);
-    mask-image: linear-gradient(to bottom, transparent, #000);
-  }
-
-  /* Seulement avec la barre de musique de l'ordinateur, seule à être dans la zone de la page : ailleurs la page n'est
-     pas coupée. */
-  :global(main:has(.dock:not(.expanded))) .backdrop-fade {
-    display: block;
-  }
-
-  .backdrop-fade .ambient,
+  /* Téléphone : sous l'en-tête transparent, la page se fond dans une copie du fond, fixée à la fenêtre comme l'original :
+     les deux se superposent exactement. */
   .backdrop-fade-top .ambient {
     position: fixed;
   }
 
-  /* La même chose en haut, au téléphone, sous l'en-tête transparent. */
   .backdrop-fade-top {
     position: sticky;
     top: 0;

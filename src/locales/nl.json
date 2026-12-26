@@ -179,6 +179,7 @@
       "playerBarFull": "Volledig",
       "playerBarMinimal": "Minimalistisch",
       "audioQuality": "Audiokwaliteitsscore bij nummers",
+      "musicBar": "Muziekbalk",
       "navBar": "Navigatie en muziek",
       "navBars": { "classic": "Klassiek", "clear": "Liquid Glass helder", "tinted": "Liquid Glass getint" },
       "libraryColumns": "Tabblad Bibliotheken",

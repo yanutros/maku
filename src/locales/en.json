@@ -179,6 +179,7 @@
       "playerBarFull": "Full",
       "playerBarMinimal": "Minimal",
       "audioQuality": "Audio quality score on tracks",
+      "musicBar": "Music bar",
       "navBar": "Navigation and music",
       "navBars": { "classic": "Classic", "clear": "Liquid Glass Clear", "tinted": "Liquid Glass Tinted" },
       "libraryColumns": "Libraries tab",

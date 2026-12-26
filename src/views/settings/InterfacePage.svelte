@@ -164,6 +164,20 @@
     </div>
   </div>
   {/if}
+  <!-- Barre de musique : au téléphone, le même choix vaut pour la navigation (plus bas) ; la télé a la sienne. -->
+  {#if !device.tv && !device.phone}
+    <div class="line">
+      <div class="line-text"><strong>{t("settings.interface.musicBar")}</strong></div>
+      <div class="field-slot">
+        <TrackSelect
+          value={navBar.style}
+          options={NAV_BARS.map((b) => ({ value: b, label: t(`settings.interface.navBars.${b}`) }))}
+          label={t("settings.interface.musicBar")}
+          onchange={(v) => setNavBar(v as NavBar)}
+        />
+      </div>
+    </div>
+  {/if}
   <!-- Administrateur : la note de qualité audio sur chaque titre, au lieu de ses seules informations. -->
   {#if seesQuality()}
     <label class="line">

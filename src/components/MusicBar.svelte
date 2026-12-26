@@ -10,8 +10,8 @@
   import { navBar } from "../lib/navBar.svelte";
   import GlassPane from "./GlassPane.svelte";
 
-  /** Téléphone : la même matière que la barre de navigation (Réglages → Interface). */
-  const glass = $derived(device.phone && navBar.style !== "classic");
+  /** Classique ou en verre (Réglages → Interface) ; au téléphone, la même matière que la barre de navigation. */
+  const glass = $derived(navBar.style !== "classic");
 
   let showQueue = $state(false);
   let bar = $state<HTMLElement>();
@@ -87,11 +87,11 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="dock" class:expanded={player.expanded}>
+<div class="dock">
   <div class="bar" class:glass class:tinted={navBar.style === "tinted"} class:playing={!player.paused}>
     <!-- Halo coloré : la pochette en cours, très floutée, sous le verre dépoli ou derrière la vitre. -->
-    {#if track?.cover}<div class="ambient" style:background-image={`url("${track.cover}")`}></div>{/if}
-    {#if glass}<GlassPane name="music-glass" tinted={navBar.style === "tinted"} />{/if}
+    {#if track?.cover}<div class="halo"><div class="ambient" style:background-image={`url("${track.cover}")`}></div></div>{/if}
+    {#if glass}<GlassPane name="music-glass" tinted={navBar.style === "tinted"} radius={device.phone ? undefined : 22} />{/if}
 
     <div class="now">
       <button class="cover" onclick={() => (player.expanded = !player.expanded)} aria-label={t("common.c1.nowPlaying")} title={t("common.c1.nowPlaying")}>
@@ -213,47 +213,24 @@
 </div>
 
 <style>
-  /* La barre, une capsule de verre sous le contenu (sans fond autour : la vue « En cours de lecture »
-     passe derrière elle). */
+  /* La barre, une capsule posée sur la page, qui défile derrière elle et tout autour. La marge négative la remonte de
+     toute sa hauteur ; la fin de la page s'arrête au-dessus. */
   .dock {
     position: relative;
     z-index: 30;
+    margin-top: -104px;
     padding: 8px 14px 12px;
-  }
-
-  /* Fondu de la page au-dessus de la barre : sans lui, la page est coupée net 8 px plus haut. Un dégradé vers la
-     couleur du fond, posé sur les derniers pixels de la page : les affiches s'y éteignent peu à peu. Un simple
-     dégradé, et non un flou d'arrière-plan : sur une bande aussi fine, le flou ne s'appliquait pas partout et
-     laissait la coupure par endroits. Pas de masque sur la page non plus : il couperait aussi ses fonds plein écran
-     et ses dialogues. */
-  .dock::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(100% - 8px);
-    height: 26px;
-    /* Courbe douce jusqu'à la coupe, puis le fond plein sur les 8 px qui séparent la page de la barre. */
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in srgb, var(--bg) 18%, transparent) 4px,
-      color-mix(in srgb, var(--bg) 50%, transparent) 9px,
-      color-mix(in srgb, var(--bg) 84%, transparent) 14px,
-      var(--bg) 18px
-    );
     pointer-events: none;
   }
 
-  /* « En cours de lecture » passe derrière la barre : pas de dégradé sur elle. */
-  .dock.expanded::before {
-    display: none;
+  /* Seule la barre se touche : autour d'elle, c'est la page. */
+  .dock > * {
+    pointer-events: auto;
   }
 
-  /* Mes statistiques ont un fond d'ambiance sur toute la fenêtre : la page s'y fond elle-même (voir Stats), un
-     dégradé vers la couleur unie du fond y ferait une bande sombre. */
-  :global(main:has(.backdrop-fade)) .dock::before {
-    display: none;
+  :global(main:has(> .dock) > .content) {
+    padding-bottom: 104px;
+    scroll-padding-bottom: 104px;
   }
 
   .bar {
@@ -272,6 +249,15 @@
     box-shadow:
       0 18px 40px #0009,
       inset 0 1px 0 #ffffff14;
+  }
+
+  /* Coupe la lueur au cadre : elle n'agrandit pas la page, même quand la barre ne coupe plus rien (verre). */
+  .halo {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
   }
 
   .ambient {
@@ -727,11 +713,6 @@
     padding: 0;
   }
 
-  /* La page continue derrière la carte : pas de dégradé au-dessus d'elle. */
-  :global(html.phone) .dock::before {
-    display: none;
-  }
-
   /* La lueur de la pochette suit les coins de la carte du téléphone (une pilule, pas les 22 px de l'ordinateur) :
      sinon ses coins restaient sans couleur et le bord de la carte paraissait incomplet. */
   :global(html.phone) .ambient {
@@ -821,7 +802,7 @@
     pointer-events: none;
   }
 
-  /* Verre : GlassPane dessine la vitre, et la courbe avec la page derrière elle : la lueur de la pochette. */
+  /* Verre : la même forme qu'en classique. GlassPane dessine la vitre, et la courbe avec la page derrière elle : la lueur de la pochette. */
   .bar.glass {
     overflow: visible;
     border-color: transparent;
@@ -842,11 +823,25 @@
     opacity: 1;
   }
 
+  /* Ordinateur et tablette : sur toute cette largeur, c'est la page qu'on veut voir passer. */
+  :global(html:not(.phone)) .bar.glass.playing .ambient {
+    opacity: 0.35;
+  }
+
+  :global(html:not(.phone)) .bar.glass.tinted.playing .ambient {
+    opacity: 0.5;
+  }
+
   .bar.glass .sub {
     color: #ffffffd9;
   }
 
-  .bar.glass :is(.title, .sub) {
+  .bar.glass .t,
+  .bar.glass .extras .ctl:not(.on) {
+    color: #ffffffe6;
+  }
+
+  .bar.glass :is(.title, .sub, .t) {
     text-shadow: 0 0 4px #000a;
   }
 

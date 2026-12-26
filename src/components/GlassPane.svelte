@@ -1,23 +1,29 @@
-<!-- Vitre d'une barre du téléphone (navigation, musique), posée dans une barre en position relative : la page se courbe
+<!-- Vitre d'une barre (navigation du téléphone, musique), posée dans une barre en position relative : la page se courbe
      derrière elle, et la lumière accroche son bord. -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { canBend, glassFilter, mapUrl, type Glass } from "../lib/liquidGlass";
 
-  /** `name` distingue le filtre de chaque vitre ; `el` : l'élément, pour qui se mesure à lui. */
-  let { name, tinted, el = $bindable() }: { name: string; tinted: boolean; el?: HTMLDivElement } = $props();
+  /** `name` distingue le filtre de chaque vitre ; `radius` : l'arrondi de ses coins (une pilule sans lui) ; `el` :
+   *  l'élément, pour qui se mesure à lui. */
+  let { name, tinted, radius, el = $bindable() }: { name: string; tinted: boolean; radius?: number; el?: HTMLDivElement } = $props();
 
   let size = $state({ w: 0, h: 0 });
-  const glass = $derived<Glass>({ rim: 20, bend: 44, blur: tinted ? 5 : 2, saturation: 1.5, tones: tinted ? "0 0.4 0.6" : "0 0.42 0.6" });
+  // Une barre plus haute est un verre plus épais : son bord bombé grandit avec elle. À petits
+  // coins, il s'étend presque jusqu'au milieu : le verre se voit sur toute la barre.
+  const glass = $derived<Glass>({ radius, rim: Math.round(size.h * (radius ? 0.42 : 1 / 3)), bend: Math.round(size.h * 0.73), blur: tinted ? 5 : 2, saturation: 1.5, tones: tinted ? "0 0.4 0.6" : "0 0.42 0.6" });
 
   // Le filtre a un nom par taille : la vitre ne le prend qu'une fois prêt, et en change quand il est refait.
   let filter = $state<{ id: string; w: number; h: number; markup: string } | null>(null);
+  // Pendant qu'on redimensionne la fenêtre, un flou le remplace.
+  const ready = $derived(filter?.w === size.w && filter.h === size.h);
   $effect(() => {
     const [{ w, h }, g] = [size, glass];
     if (!canBend() || !w) return;
     let stale = false;
-    mapUrl(w, h, g).then((map) => { if (!stale) filter = { id: `${name}-${w}-${h}-${g.blur}`, w, h, markup: glassFilter(map, w, h, g) }; }, () => {});
-    return () => { stale = true; };
+    const build = () => mapUrl(w, h, g).then((map) => { if (!stale) filter = { id: `${name}-${w}-${h}-${g.blur}`, w, h, markup: glassFilter(map, w, h, g) }; }, () => {});
+    const wait = setTimeout(build, untrack(() => filter) ? 150 : 0);
+    return () => { stale = true; clearTimeout(wait); };
   });
 
   onMount(() => {
@@ -33,7 +39,7 @@
     <filter id={filter.id} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB" x="0" y="0" width={filter.w} height={filter.h}>{@html filter.markup}</filter>
   </svg>
 {/if}
-<div class="pane" class:tinted style:backdrop-filter={filter && `url("#${filter.id}")`} bind:this={el}></div>
+<div class="pane" class:tinted style:backdrop-filter={filter && ready ? `url("#${filter.id}")` : null} style:border-radius={radius && `${radius}px`} bind:this={el}></div>
 
 <style>
   svg {
