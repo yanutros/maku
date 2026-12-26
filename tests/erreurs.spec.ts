@@ -53,3 +53,16 @@ test("erreurs : un bloc du tableau de bord a sa carte, et Réessayer ne recharge
   await expect(page.locator(".error-card")).toHaveCount(0);
   await expect(page.locator(".legend").first()).toContainText("Distant");
 });
+
+test("aucune erreur interne en parcourant les pages, fiches comprises", async ({ page }, info) => {
+  const erreurs: string[] = [];
+  page.on("pageerror", (e) => erreurs.push(`${page.url()} : ${e.message.split("\n")[0]}`));
+  for (const vue of ["fiche", "series", "musique", "accueil&kavita"]) {
+    await ouvrir(page, info, vue);
+    // Puis on la quitte : c'est aussi là que ces erreurs apparaissent.
+    await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "home" }));
+    await expect(page.locator(".hero, .hero-actions, main [data-key]").first()).toBeVisible();
+    await page.waitForTimeout(200);
+  }
+  expect(erreurs).toEqual([]);
+});

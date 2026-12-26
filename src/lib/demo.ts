@@ -1521,7 +1521,7 @@ function handle(cmd: string, a: Args): unknown {
       return { popular: popular.slice(0, 20), ranked: !bare, similar: bare ? [] : others.slice(0, 3), nearby: bare ? [] : others.slice(3) };
     }
     case "plex_related":
-      return LONG ? Array.from({ length: 30 }, (_, i) => ({ ...movies[i % movies.length], ratingKey: `similaire-${i}`, title: `${movies[i % movies.length].title} ${i + 1}` })) : null;
+      return LONG ? Array.from({ length: 30 }, (_, i) => ({ ...movies[i % movies.length], ratingKey: `similaire-${i}`, title: `${movies[i % movies.length].title} ${i + 1}` })) : [];
     // Épisodes voisins dans leur saison (bouton suivant, écran de fin).
     case "plex_adjacent": {
       const eps = [...seasonEpisodes.values()].find((l) => l.some((e) => e.ratingKey === a.ratingKey)) ?? [];
