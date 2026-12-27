@@ -33,6 +33,14 @@
 
   $effect(() => onBack(leave));
 
+  // Les pages gardent sa place en bas (app.css) : leur dernière ligne peut remonter au-dessus de lui.
+  const shown = $derived(!!track);
+  $effect(() => {
+    if (!shown) return;
+    document.documentElement.classList.add("tv-listening");
+    return () => document.documentElement.classList.remove("tv-listening");
+  });
+
   function onKey(e: KeyboardEvent) {
     const buttons = [...(root?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement);

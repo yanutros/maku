@@ -220,6 +220,7 @@
         {#each data.topTitles as top (top.rank + top.title)}
           <button
             class="chart"
+            data-key={`top-${top.rank}`}
             disabled={!top.ratingKey}
             onclick={() => top.ratingKey && go({ name: "item", ratingKey: top.ratingKey })}
           >
@@ -279,6 +280,7 @@
       {#if data.allTime.biggestBinge}
         <button
           class="tile art binge"
+          data-key="binge"
           disabled={!data.bingeArt}
           onclick={() => data?.bingeArt && go({ name: "item", ratingKey: data.bingeArt.ratingKey })}
         >
@@ -296,6 +298,7 @@
       {#if data.allTime.firstPlay}
         <button
           class="tile art first"
+          data-key="first"
           disabled={!data.firstPlayArt}
           onclick={() => data?.firstPlayArt && go({ name: "item", ratingKey: data.firstPlayArt.ratingKey })}
         >

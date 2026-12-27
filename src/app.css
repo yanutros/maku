@@ -595,6 +595,11 @@ html.tv .tv-page {
   padding: 28px 48px 48px;
 }
 
+/* Petit lecteur de la musique, posé en bas à droite : la dernière ligne d'une page défile jusqu'au-dessus de lui. */
+html.tv.tv-listening .content > .page:not(.calendar) {
+  padding-bottom: 170px;
+}
+
 html.tv *:not(.update-backdrop) {
   backdrop-filter: none !important;
 }

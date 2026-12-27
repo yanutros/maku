@@ -153,3 +153,66 @@ test("artiste et album : l'image part du haut du texte", async ({ page }, info) 
     else expect(Math.abs(image.y - haut.y)).toBeLessThanOrEqual(4);
   }
 });
+
+test("le fond d'une page passe derrière le menu de gauche, sans cassure à son bord", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone" || appareil(info) === "tv", "menu à gauche, ordinateur et tablette");
+  /** Lignes où la couleur saute juste au bord du menu (caché le temps de la mesure). */
+  const cassures = async () => {
+    const x = await page.evaluate(() => Math.round(document.querySelector("main")!.getBoundingClientRect().left));
+    const png = await page.screenshot({ clip: { x: x - 4, y: 0, width: 8, height: page.viewportSize()!.height }, scale: "css" });
+    return page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      [c.width, c.height] = [img.width, img.height];
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, img.width, img.height).data;
+      let n = 0;
+      for (let y = 0; y < img.height; y++) {
+        const saut = (k: number) => Math.max(...[0, 1, 2].map((i) => Math.abs(d[(y * img.width + k) * 4 + i] - d[(y * img.width + k + 1) * 4 + i])));
+        if (saut(3) > 3 && saut(2) < 2 && saut(4) < 2) n++;
+      }
+      return n;
+    }, png.toString("base64"));
+  };
+  const verifier = async (nom: string) => {
+    await page.addStyleTag({ content: "aside, aside * { visibility: hidden !important; }" });
+    await page.waitForTimeout(1500);
+    for (const y of [0, 200]) {
+      await page.evaluate((y) => (document.querySelector("main .content")!.scrollTop = y), y);
+      await page.waitForTimeout(200);
+      expect(await cassures(), `${nom}, défilé de ${y}`).toBeLessThan(5);
+    }
+  };
+  await artiste(page, info, "Les Nuits Pastel");
+  await verifier("artiste");
+  for (const vue of ["ecoute", "fiche", "seerr", "stats"]) {
+    await ouvrir(page, info, vue);
+    await page.evaluate(async (m) => (await import(/* @vite-ignore */ m)).stop(), "/src/lib/player.svelte.ts");
+    await verifier(vue);
+  }
+});
+
+test("portrait rond d'un artiste : le bouton lecture seul, sans « ⋮ », sur sa page comme dans la bibliothèque", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "le téléviseur a ses propres cases");
+  const ronds = page.locator("main .card.round");
+  const verifier = async () => {
+    await expect(ronds.first()).toBeVisible();
+    await expect(ronds.first().locator(".play")).toBeAttached();
+    await expect(ronds.locator(".more")).toHaveCount(0);
+  };
+  await artiste(page, info, "Les Nuits Pastel");
+  await verifier();
+  // Les pochettes carrées gardent le leur, et le clic droit ouvre toujours le menu d'un artiste.
+  await expect(rangee(page, "Albums").locator(".card .more").first()).toBeAttached();
+  if (appareil(info) === "telephone") return;
+  await ronds.first().click({ button: "right" });
+  await expect(page.locator(".menu[role=menu]")).toBeVisible();
+  await ouvrir(page, info, "musique");
+  await page.evaluate(async (m) => (await import(/* @vite-ignore */ m)).stop(), "/src/lib/player.svelte.ts");
+  await page.locator('main [role="tab"]', { hasText: "Bibliothèque" }).first().click();
+  await page.locator('main [role="tab"]', { hasText: "Artistes" }).first().click();
+  await verifier();
+});

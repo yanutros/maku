@@ -63,6 +63,7 @@
     place-items: center;
     padding: 2px;
     border: none;
+    border-radius: 50%;
     background: none;
     color: var(--text-faint);
     cursor: pointer;

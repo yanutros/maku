@@ -22,7 +22,7 @@
   import { device } from "../lib/device";
   import { locale, t } from "../lib/i18n";
   import { go, reloadView } from "../lib/nav.svelte";
-  import { moveFocus } from "../lib/spatial";
+  import { focusMiniPlayer, moveFocus } from "../lib/spatial";
   import { inTopbar } from "../lib/topbar.svelte";
 
   /** Seerr est réglé : une carte ouvre la fiche du titre (résumé, bande-annonce, « Regarder dans Maku »). */
@@ -220,7 +220,7 @@
     if (el && col) {
       const cards = [...col.querySelectorAll<HTMLElement>(".card")];
       const i = cards.indexOf(el);
-      if (e.key === "ArrowDown") return void cards[i + 1]?.focus({ preventScroll: true });
+      if (e.key === "ArrowDown") return void (cards[i + 1] ? cards[i + 1].focus({ preventScroll: true }) : focusMiniPlayer());
       if (e.key === "ArrowUp" && i > 0) return void cards[i - 1].focus({ preventScroll: true });
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         const cols = [...root!.querySelectorAll<HTMLElement>(".week .col")];

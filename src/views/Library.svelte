@@ -373,6 +373,7 @@
   }
 
   function select(next: Tab) {
+    clearTimeout(tabTimer);
     tab = next;
     keepTabFocus();
     error = null;
@@ -491,7 +492,7 @@
 
 {#snippet tvHead()}
   <div class="tv-head">
-    <div class="tabs" role="tablist" data-nav-low>
+    <div class="tabs" role="tablist" data-nav-low data-tabs-auto>
       {#each TABS as tb (tb.id)}
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)} onfocus={() => focusTab(tb.id)}>{tb.label}</button>
       {/each}

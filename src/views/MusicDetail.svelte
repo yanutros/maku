@@ -36,8 +36,29 @@
   let extras = $state<ArtistExtras | null>(null);
   let extrasDone = $state(false);
   let holding = $state<Item[]>([]);
+  /** L'image de l'artiste reste en place et s'efface peu à peu quand la page défile par-dessus, comme sur une fiche. */
+  let fade = $state(0);
+  function fading(banner: HTMLElement) {
+    const scroller = banner.closest<HTMLElement>(".content");
+    if (!scroller || device.phone) return;
+    const update = () => (fade = Math.min(1, scroller.scrollTop / (window.innerHeight * 0.55)));
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    return { destroy: () => scroller.removeEventListener("scroll", update) };
+  }
+
   let allPopular = $state(false);
   const popular = $derived(extras?.popular.slice(0, allPopular ? undefined : FEW) ?? []);
+  /** Téléviseur : la sélection va au premier titre ajouté ; la liste repliée, elle reste sur le bouton, ramené à l'écran. */
+  async function foldPopular(e: MouseEvent & { currentTarget: HTMLElement }) {
+    const button = e.currentTarget;
+    allPopular = !allPopular;
+    if (!device.tv) return;
+    await tick();
+    const target = allPopular ? document.querySelectorAll<HTMLElement>(".popular .main")[FEW] : button;
+    target?.focus({ preventScroll: true });
+    if (target) reveal(target);
+  }
   const discs = $derived({
     album: albums.filter((a) => !a.release),
     single: albums.filter((a) => a.release === "single"),
@@ -230,10 +251,11 @@
 <svelte:window onkeydowncapture={moveKey} onpointerdown={cancelMove} />
 
 <!-- Artiste : sa grande image, nette, en haut de la page ; sans elle, sa photo floutée, comme un album. -->
-{#if isArtist && item.backdrop && !device.tv}<div class="banner" style:background-image={`url("${item.backdrop}")`}></div>{/if}
+{#if isArtist && item.backdrop && !device.tv}<div class="banner" style:opacity={0.42 * (1 - fade * 0.72)} style:background-image={`url("${item.backdrop}")`} use:fading></div>{/if}
 <div class="backdrop" style:background-image={item.poster ? `url("${item.poster}")` : undefined}></div>
 
-<div class="page detail">
+<!-- `data-nav-lines` : à la télécommande, haut et bas passent par chaque ligne, sans sauter celle de « Lire ». -->
+<div class="page detail" data-nav-lines>
   <div class="head">
     <div class="cover" class:round={isArtist} class:mosaic={!!mix}>
       {#if mix}
@@ -272,7 +294,7 @@
       <!-- Tout sur une ligne : « Lire » garde son nom (au téléphone, il prend la place libre) ; les autres boutons
            sont ronds et ne montrent que leur icône, comme « ⋮ ». -->
       <div class="actions">
-        <button class="btn primary big" onclick={() => start()}>
+        <button class="btn primary big" onclick={() => start()} data-nav-default>
           <Icon name="play" size={18} filled /> {t("music.detail.play")}
         </button>
         {#if item.kind !== "track"}
@@ -326,7 +348,7 @@
           <h2>{extras?.ranked ? t("music.detail.popular") : t("music.detail.titles")}</h2>
           <TrackList tracks={popular} onplay={playPopular} numbered />
           {#if extras!.popular.length > FEW}
-            <button class="btn fold-list" aria-expanded={allPopular} onclick={() => (allPopular = !allPopular)}>{allPopular ? t("music.detail.showLess") : t("music.detail.showMore")}</button>
+            <button class="btn fold-list" aria-expanded={allPopular} onclick={foldPopular}>{allPopular ? t("music.detail.showLess") : t("music.detail.showMore")}</button>
           {/if}
         </section>
       {:else if !extrasDone}
@@ -465,17 +487,22 @@
     display: none;
   }
 
-  /* L'image de l'artiste, fondue dans la page vers le bas et sous le texte. */
+  /* L'image de l'artiste, fondue dans la page vers le bas et sous le texte. Ancrée à la fenêtre : elle passe derrière
+     le menu, au lieu d'être coupée net à son bord. */
   .banner {
-    position: absolute;
+    position: fixed;
     inset: 0 0 auto;
     z-index: 0;
     height: min(62vh, 560px);
     background-position: center 25%;
     background-size: cover;
-    opacity: 0.42;
     mask-image: linear-gradient(#000 25%, transparent);
     pointer-events: none;
+  }
+
+  /* Téléphone : pas de menu à gauche ; elle commence sous l'en-tête et défile avec la page. */
+  :global(html.phone) .banner {
+    position: absolute;
   }
 
   /* Titres populaires, et la dernière sortie à côté quand la page est assez large. */
@@ -606,7 +633,7 @@
     border-radius: var(--radius-lg);
     background: var(--bg-elev);
     color: var(--text-faint);
-    box-shadow: 0 20px 50px #000c;
+    box-shadow: 0 16px 40px #000c;
   }
 
   /* Survol de la pochette : un voile et le bouton de lecture, comme dans Plex. */
@@ -696,6 +723,12 @@
     background: none;
     font-size: 18px;
     font-weight: 600;
+  }
+
+  :global(html.tv) .artist {
+    margin-left: -10px;
+    padding: 2px 10px;
+    border-radius: 999px;
   }
 
   .artist:hover {

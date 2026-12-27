@@ -219,6 +219,7 @@
       const known = new Set(items.map((i) => i.ratingKey));
       items.push(...page.items.filter((i) => !known.has(i.ratingKey) && !!known.add(i.ratingKey)));
       received += page.items.length;
+      if (memo) memo.musicLoaded = received;
       total = page.total;
       done = !page.items.length || received >= total;
     } catch (e) {
@@ -343,6 +344,7 @@
   }
 
   function select(next: Tab) {
+    clearTimeout(tabTimer);
     if (next === tab) return;
     keepTabFocus();
     tab = next;
@@ -416,8 +418,23 @@
     );
   }
 
+  /**
+   * Téléviseur : au retour d'une fiche, la liste de l'onglet est redemandée, aussi loin qu'elle l'était, pour y retrouver
+   * la case quittée (ailleurs, c'est le bas de la liste, à l'écran, qui la demande).
+   */
+  async function refill() {
+    const wanted = memo?.musicLoaded ?? 0;
+    const asked = generation;
+    do {
+      const before = received;
+      await loadMore();
+      if (received === before) return;
+    } while (asked === generation && received < wanted && !done);
+  }
+
   onMount(() => {
     loadRecommended();
+    if (device.tv && tab !== "recommended") refill();
     const offRefresh = onRefresh(() => (loadRecommended(), rereadList()));
     const observer = new IntersectionObserver(
       (entries) => {
@@ -436,7 +453,7 @@
 
 {#snippet tvHead()}
   <div class="tv-head">
-    <div class="tabs" role="tablist" data-nav-low>
+    <div class="tabs" role="tablist" data-nav-low data-tabs-auto>
       {#each TABS as tb (tb.id)}
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)} onfocus={() => focusTab(tb.id)}>{tb.label}</button>
       {/each}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api, type Section } from "../lib/api";
   import { arrange, availableRows, resetHome, saveHome, shownByDefault, type HomeRow } from "../lib/homeRows.svelte";
   import Icon from "./Icon.svelte";
@@ -28,11 +28,18 @@
     saveHome(rows.map((r) => (r.id === row.id ? { ...r, on: !r.on } : r)));
   }
 
-  function move(i: number, by: -1 | 1) {
+  let list = $state<HTMLElement>();
+
+  async function move(i: number, by: -1 | 1) {
     const next = [...rows];
     const [r] = next.splice(i, 1);
     next.splice(i + by, 0, r);
     saveHome(next);
+    // La sélection suit la rangée déplacée ; en bout de liste, elle passe à l'autre flèche.
+    await tick();
+    const [up, down] = list?.children[i + by]?.querySelectorAll<HTMLButtonElement>("button.tool") ?? [];
+    const [own, other] = by < 0 ? [up, down] : [down, up];
+    (own?.disabled ? other : own)?.focus();
   }
 
 
@@ -40,7 +47,7 @@
   let { reset = true }: { reset?: boolean } = $props();
 </script>
 
-<div class="rows">
+<div class="rows" bind:this={list}>
   {#each rows as row, i (row.id)}
     <div class="row-line" class:off={!row.on} data-nav-row>
       <label class="check">

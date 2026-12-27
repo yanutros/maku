@@ -665,7 +665,12 @@ test("la semaine : une horloge orange sur ce qui est sorti mais manque, à la pl
     await expect(la).toHaveCSS("background-color", "rgb(70, 192, 138)");
     // Même pastille, à la même place sur sa carte.
     const place = async (m: typeof la) => m.evaluate((el) => { const [b, c] = [el.getBoundingClientRect(), el.closest(".card")!.getBoundingClientRect()]; return [Math.round(c.right - b.right), b.width, b.height]; });
-    expect(await place(absent)).toEqual(await place(la));
+    // (La semaine peut se redessiner juste après un changement de largeur : la mesure est alors reprise.)
+    await expect(async () => {
+      const [a, b] = [await place(absent), await place(la)];
+      expect(a[1]).toBeGreaterThan(0);
+      expect(a).toEqual(b);
+    }).toPass({ timeout: 5000 });
     // L'épisode de ce soir n'est pas encore sorti.
     await expect(page.locator(".card", { hasText: "E6" }).last().locator(".mark")).toHaveCount(0);
   }

@@ -12,11 +12,12 @@ const FOCUSABLE = 'button:not(:disabled), a[href], input:not([type="hidden"]), s
 
 type Dir = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
-function visible(el: HTMLElement): boolean {
+/** `faded` : un bouton que sa carte ne montre qu'une fois sélectionnée compte aussi (« Demander »). */
+function visible(el: HTMLElement, faded = false): boolean {
   const r = el.getBoundingClientRect();
   if (r.width < 4 || r.height < 4) return false;
   const style = getComputedStyle(el);
-  return style.visibility !== "hidden" && style.opacity !== "0" && !el.closest("[inert], [aria-hidden='true']");
+  return style.visibility !== "hidden" && (faded || style.opacity !== "0") && !el.closest("[inert], [aria-hidden='true']");
 }
 
 function onScreen(el: HTMLElement): boolean {
@@ -37,7 +38,25 @@ function scope(): ParentNode {
 }
 
 /**
- * Zone en lignes (`data-nav-lines`, Réglages) : haut / bas passent à la ligne suivante, quelle que soit la
+ * Zone en lignes : gauche / droite restent sur la ligne. Au plus proche, la flèche sautait à une commande d'une autre
+ * ligne, parfois plus haut. Rien sur la ligne : une carte posée à côté, s'il y en a une.
+ */
+function besideInLines(current: HTMLElement, dir: Dir, candidates: HTMLElement[]): HTMLElement | null {
+  const from = current.getBoundingClientRect();
+  const beside = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return Math.min(r.bottom, from.bottom) - Math.max(r.top, from.top) >= Math.min(r.height, from.height) / 2;
+  };
+  const card = current.closest(".card");
+  const near = (el: Element) => {
+    const other = el.closest(".card");
+    return !!card && !!other && other !== card && beside(other);
+  };
+  return best(from, dir, candidates.filter(beside)) ?? best(from, dir, candidates.filter(near));
+}
+
+/**
+ * Zone en lignes (`data-nav-lines`, Réglages, album, artiste) : haut / bas passent à la ligne suivante, quelle que soit la
  * place de l'élément dans la ligne (sinon, d'une commande à droite, la flèche bas sautait les lignes dont
  * les boutons sont à gauche, et inversement). Dans la ligne, le plus proche horizontalement.
  */
@@ -311,15 +330,57 @@ export function keepTabFocus() {
   });
 }
 
+/**
+ * Bas depuis un onglet qui s'ouvre au passage (`data-tabs-auto`), avant la fin de son court délai : il s'ouvre tout de
+ * suite, puis la sélection entre dans sa page dès qu'elle a quelque chose à sélectionner. Sans cela, elle entrait dans
+ * la page de l'onglet précédent, remplacée juste après. Une autre touche arrête l'attente.
+ */
+function openTabThenEnter(tab: HTMLElement) {
+  const started = Date.now();
+  let stopped = false;
+  addEventListener("keydown", () => (stopped = true), { capture: true, once: true });
+  tab.click();
+  const enter = () => {
+    const el = document.activeElement;
+    if (stopped || (el && el !== document.body && !el.closest('[role="tablist"]'))) return;
+    const main = document.querySelector("main .content");
+    if (main && focusables(main).some((x) => !x.closest('[role="tablist"], [data-nav-low], .letters'))) moveFocus("ArrowDown");
+    else if (Date.now() - started < 5000) setTimeout(enter, 60);
+  };
+  tick().then(enter);
+}
+
+/** Fenêtre, menu ou lecteur posés par-dessus la page, petit lecteur compris (l'écran de lecture ouvert depuis lui rend la
+ *  sélection à la page). */
+const LAYER = '[role="dialog"], [role="menu"], .overlay, .tv-mini';
+/** Dernier élément sélectionné hors d'un calque : il reprend la sélection quand le calque se ferme. */
+let outside: HTMLElement | null = null;
+/** OK est enfoncé : la sélection n'entre pas encore dans le menu qui s'ouvre, la touche y validerait un choix. */
+let pressing = false;
+
+/** Premier choix d'un calque : dans un menu, sa première action (pas les étoiles, qu'un second OK remplirait). */
+function firstOf(layer: ParentNode): HTMLElement | undefined {
+  const list = focusables(layer);
+  return list.find((el) => el.getAttribute("role") === "menuitem") ?? list[0];
+}
+
 /** Sans élément sélectionné : celui de la page (`data-nav-default`), sinon le premier du contenu. */
 export function ensureFocus() {
   const current = document.activeElement as HTMLElement | null;
-  if (current && current !== document.body && current.matches(FOCUSABLE) && visible(current)) return;
+  const valid = !!current && current !== document.body && current.matches(FOCUSABLE) && visible(current);
   const layer = scope();
-  if (layer !== document) return focusables(layer)[0]?.focus({ preventScroll: true });
+  // Menu ouvert alors que la sélection est restée sur son bouton (« Plus d'actions ») : elle y entre.
+  if (valid && (layer === document || (layer as Element).getAttribute("role") !== "menu" || (layer as Element).contains(current) || pressing)) return;
+  if (layer !== document) return firstOf(layer)?.focus({ preventScroll: true });
   // Lecteur vidéo, sinon l'élément par défaut de la page, sinon le premier du contenu. Tant que la
   // page charge ses données, rien : l'élément viendra avec elles (jamais le menu de gauche).
   const player = document.querySelector<HTMLElement>(".overlay");
+  // Un calque vient de se fermer (lecteur de musique, menu, demande…) : la sélection revient d'où elle venait.
+  if (!player && outside?.isConnected && outside.matches(FOCUSABLE) && !outside.matches("input[type=text], input[type=search], textarea") && visible(outside, true)) {
+    outside.focus({ preventScroll: true });
+    if (!onScreen(outside)) reveal(outside);
+    return;
+  }
   const def = document.querySelector<HTMLElement>("[data-nav-default]");
   const area = document.querySelector("[data-nav-rows]") ?? document.querySelector("main");
   const start =
@@ -333,7 +394,7 @@ export function moveFocus(dir: Dir): boolean {
   // la flèche la fait entrer dans la fenêtre, au lieu de continuer à parcourir la page en dessous.
   const layer = scope();
   if (layer !== document && !(current && layer.contains(current))) {
-    const first = focusables(layer)[0];
+    const first = firstOf(layer);
     if (first) {
       first.focus({ preventScroll: true });
       reveal(first);
@@ -355,6 +416,10 @@ export function moveFocus(dir: Dir): boolean {
       return true;
     }
     if (dir === "ArrowRight") return true;
+  }
+  if (current && dir === "ArrowDown" && tabs?.hasAttribute("data-tabs-auto") && current.getAttribute("aria-selected") === "false") {
+    openTabThenEnter(current);
+    return true;
   }
   // Onglets au-dessus d'une page en lignes (Réglages) : bas entre dans la page, sur la ligne quittée ou la première.
   // Au plus proche, la sélection partait dans le menu de gauche quand la première commande de la page est à droite.
@@ -388,11 +453,14 @@ export function moveFocus(dir: Dir): boolean {
       : new DOMRect(window.innerWidth / 2, 0, 0, 0);
   const lines = current?.closest("[data-nav-lines]");
   const inLines = lines && (dir === "ArrowUp" || dir === "ArrowDown") ? all.filter((el) => lines.contains(el)) : [];
-  let target = inLines.length ? nextLine(from, dir, inLines) : all.length ? best(from, dir, all) : null;
-  // Haut / bas depuis la page : tant qu'elle a quelque chose dans ce sens, on y reste. Sinon, depuis une colonne de
-  // gauche, le menu (tout proche en largeur) l'emportait sur une tuile plus bas mais décalée (Mes statistiques).
-  if (target?.closest("aside") && current && !current.closest("aside") && (dir === "ArrowUp" || dir === "ArrowDown")) {
-    target = best(from, dir, all.filter((el) => !el.closest("aside"))) ?? target;
+  const sideways = dir === "ArrowLeft" || dir === "ArrowRight";
+  let target = lines && sideways ? besideInLines(current!, dir, all.filter((el) => lines.contains(el))) : inLines.length ? nextLine(from, dir, inLines) : all.length ? best(from, dir, all) : null;
+  // Rien à gauche sur la ligne : le menu.
+  if (!target && lines && dir === "ArrowLeft") target = best(from, dir, all.filter((el) => el.closest("aside")));
+  // Haut / bas depuis la page ne mènent jamais au menu de gauche : on y va par la gauche. Tout proche en largeur, il
+  // l'emportait sur une tuile décalée, et la première ligne d'une page y renvoyait.
+  if (target?.closest("aside") && current && current !== document.body && !current.closest("aside") && !sideways) {
+    target = best(from, dir, all.filter((el) => !el.closest("aside")));
   }
   // Haut depuis le premier élément d'une page descendue : on remonte d'abord tout en haut, pour revoir
   // ce qui n'a rien à sélectionner (bandeau des statistiques…), avant de quitter le contenu.
@@ -423,7 +491,12 @@ export function moveFocus(dir: Dir): boolean {
   if (into && into !== zone(current)) {
     // En entrant dans une zone : l'élément quitté, sinon celui de la page en cours (menu).
     const back = last.get(into) ?? into.querySelector<HTMLElement>('[aria-current="page"]');
-    if (back && back.isConnected && visible(back) && onScreen(back)) target = back;
+    const usable = (el: HTMLElement | null | undefined): el is HTMLElement => !!el?.isConnected && visible(el) && onScreen(el);
+    // Du menu, dans une page où l'on n'est pas encore allé : son élément par défaut (l'onglet ouvert des Réglages…), pas
+    // celui qui se trouve en face de l'entrée du menu.
+    const start = current?.closest("aside") ? document.querySelector<HTMLElement>("main [data-nav-default]") : null;
+    if (usable(back)) target = back;
+    else if (usable(start)) target = start;
   }
   target.focus({ preventScroll: true });
   reveal(target);
@@ -436,7 +509,9 @@ export function enableSpatialNavigation(skip: () => boolean) {
     const el = e.target as HTMLElement;
     const z = zone(el);
     if (z && !el.closest("[data-nav-low]")) last.set(z, el);
+    if (!el.closest(LAYER)) outside = el;
   });
+  window.addEventListener("keydown", (e) => e.key === "Enter" && (pressing = true), true);
   window.addEventListener(
     "keydown",
     (e) => {
@@ -489,5 +564,14 @@ export function enableSpatialNavigation(skip: () => boolean) {
   };
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("focusout", later);
+  window.addEventListener(
+    "keyup",
+    (e) => {
+      if (e.key !== "Enter") return;
+      pressing = false;
+      later();
+    },
+    true,
+  );
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && later());
 }

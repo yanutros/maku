@@ -1,7 +1,7 @@
 <!-- Réglages → Compte, « Mode unifié » : l'interrupteur, puis les serveurs réunis, du préféré au dernier. Désactivé tant
      que l'utilisateur ne l'a pas demandé. -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { device } from "../../lib/device";
   import ActionButton from "./ActionButton.svelte";
@@ -49,12 +49,19 @@
     }
   }
 
-  function move(server: UnifiedServer, by: number) {
+  let list = $state<HTMLElement>();
+
+  async function move(server: UnifiedServer, by: number) {
     const keys = servers.map((s) => s.key);
     const at = keys.indexOf(server.key);
     keys.splice(at, 1);
     keys.splice(at + by, 0, server.key);
-    return change(() => api.unifiedOrder(keys));
+    await change(() => api.unifiedOrder(keys));
+    // Les flèches étaient inactives pendant l'envoi : la sélection revient sur la ligne déplacée.
+    await tick();
+    const [up, down] = list?.children[servers.findIndex((s) => s.key === server.key)]?.querySelectorAll<HTMLButtonElement>(".tools button") ?? [];
+    const [own, other] = by < 0 ? [up, down] : [down, up];
+    (own?.disabled ? other : own)?.focus();
   }
 
   const condition = (s: UnifiedServer) => (!s.on ? "off" : s.refused ? "refused" : s.up ? "up" : "down");
@@ -109,7 +116,7 @@
         <ActionButton icon="restart" iconed busy={checking} label={checking ? t("settings.unified.checking") : t("settings.unified.check")} onclick={check} />
         {#if device.phone && !adding}<ActionButton icon="plus" label={t("settings.unified.add")} onclick={() => (adding = true)} />{/if}
       </div>
-      <ol>
+      <ol bind:this={list}>
         {#each servers as s, i (s.key)}
           <li class:off={!s.on}>
             <span class="rank">{i + 1}</span>

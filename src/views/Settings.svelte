@@ -13,7 +13,6 @@
   import ServicesPage from "./settings/ServicesPage.svelte";
   import { api, type RelayFound, type Session } from "../lib/api";
   import { device } from "../lib/device";
-  import { player } from "../lib/player.svelte";
   import { t } from "../lib/i18n";
 
   let { session, onChange, initialPage }: { session: Session; onChange: () => unknown; initialPage?: string } = $props();
@@ -84,12 +83,12 @@
 
 {#snippet tabs()}<BannerTabs tabs={SECTIONS} current={page} onselect={chooseTab} />{/snippet}
 
-<div class="page settings" class:desk class:over-mini={device.tv && player.active && !player.video}>
+<div class="page settings" class:desk>
   <!-- Téléviseur : gauche et droite passent d'une rubrique à l'autre, qui s'affiche au passage ; bas entre dans la page,
        haut revient à l'onglet de la rubrique ouverte. Sans le nom de la page, déjà dans le menu. -->
   {#if device.tv}
     <div class="desk-head">
-      <div class="tabs settings-tabs" role="tablist" data-nav-zone="settings-rail">
+      <div class="tabs settings-tabs" role="tablist" data-nav-zone="settings-rail" data-tabs-auto>
         {#each SECTIONS as sec (sec.id)}
           <button
             role="tab"

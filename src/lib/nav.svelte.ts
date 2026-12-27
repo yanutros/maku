@@ -39,6 +39,8 @@ export type View =
       musicShelf?: "tracks" | "artists" | "albums";
       /** Musique : la lettre choisie dans le bandeau, dont la liste ne montre que les titres. */
       musicLetter?: string | null;
+      /** Titres déjà chargés dans cet onglet. */
+      musicLoaded?: number;
       /** Catégorie ouverte (la bibliothèque filtrée sur ce genre). */
       genre?: Genre | null;
       /** Pour revenir au même endroit : jaquette sélectionnée, défilement, nombre de titres chargés. */

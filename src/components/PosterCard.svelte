@@ -6,7 +6,8 @@
   import TrackLink from "./TrackLink.svelte";
   import { t } from "../lib/i18n";
 
-  // `menu` : le bouton ⋮ sur la jaquette (le clic droit ouvre le menu dans tous les cas).
+  // `menu` : le bouton ⋮ sur la jaquette, jamais sur le portrait rond d'un artiste (le clic droit ouvre le menu dans
+  // tous les cas).
   // `note` : la ligne sous le titre, à la place de l'artiste (ses albums, sur sa propre page).
   let { item, wide = false, menu = true, note }: { item: Item; wide?: boolean; menu?: boolean; note?: string } = $props();
 
@@ -72,7 +73,7 @@
         <Icon name="play" size={40} filled />
       </button>
     {/if}
-    {#if menu}
+    {#if menu && item.kind !== "artist"}
       <button class="more" onclick={openMenu} aria-label={t("common.c1.moreActions")}><Icon name="more" size={18} /></button>
     {/if}
   </div>
@@ -194,11 +195,6 @@
     transition:
       opacity 0.2s,
       background 0.15s;
-  }
-
-  .round .more {
-    right: 14%;
-    bottom: 10%;
   }
 
   .card:hover .more,

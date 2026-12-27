@@ -1,6 +1,6 @@
 <script lang="ts">
   import { menuable } from "../lib/longpress";
-  import { focusTabs, glideTo, moveFocus, reveal } from "../lib/spatial";
+  import { focusMiniPlayer, focusTabs, glideTo, moveFocus, reveal } from "../lib/spatial";
   import type { TvCard } from "../lib/tvcards";
   import Icon from "./Icon.svelte";
   import TvArt from "./TvArt.svelte";
@@ -104,7 +104,15 @@
         return;
       }
       next = index - 1;
-    } else if (e.key === "ArrowDown") next = Math.min(index + columns, cards.length - 1);
+    } else if (e.key === "ArrowDown") {
+      next = Math.min(index + columns, cards.length - 1);
+      // Dernière ligne : le petit lecteur de la musique en cours, s'il y en a une.
+      if (Math.floor(next / columns) === Math.floor(index / columns)) {
+        e.preventDefault();
+        focusMiniPlayer();
+        return;
+      }
+    }
     else if (e.key === "ArrowUp") {
       if (index < columns) {
         e.preventDefault();

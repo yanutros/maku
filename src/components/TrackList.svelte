@@ -217,8 +217,18 @@
   }
 
   :global(html.tv) .numbered .main {
-    border-radius: 999px;
     padding-left: 8px;
+  }
+
+  /* Le cadre entoure toute la ligne, par l'intérieur : autour du seul bouton, la ligne le coupait en haut et en bas. */
+  :global(html.tv) .numbered .main:focus {
+    outline: none;
+  }
+
+  :global(html.tv) .numbered .track:has(.main:focus) {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   /* Téléphone : le titre et l'artiste prennent la place de l'album (on l'ouvre par le menu ⋮). */

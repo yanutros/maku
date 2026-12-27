@@ -865,7 +865,3 @@ html.phone .settings .group-title > .btn {
   margin: -10px 0 -10px auto;
 }
 
-/* Téléviseur, musique en cours : de quoi faire remonter la dernière ligne au-dessus du petit lecteur (TvMiniPlayer). */
-.page.settings.over-mini {
-  padding-bottom: 170px;
-}
