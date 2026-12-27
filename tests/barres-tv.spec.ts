@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 // Sur le téléviseur, le contour de l'élément sélectionné déborde de 6 px : dans une barre à plusieurs choix, il mordait
 // sur le choix voisin. Le bouton sous la télécommande se remplit donc dans sa bulle, et il est le seul à être plein.
@@ -56,6 +56,7 @@ for (const [vue, barre] of [
 test("télé : le contour d'une pastille de thème ne touche pas le liseré de la pastille choisie", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur");
   await ouvrir(page, info, "reglages-interface");
+  await deplier(page, "Apparence");
   const voisin = page.locator(".themes .theme.on + .theme").first();
   await voisin.focus();
   const bord = await voisin.evaluate((el) => {

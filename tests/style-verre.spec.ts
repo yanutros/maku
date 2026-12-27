@@ -42,6 +42,9 @@ test("le style retenu est là dès l'ouverture de Maku", async ({ page }, info) 
 test("téléviseur : ni réglage, ni vitres, même si le style avait été retenu", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur seulement");
   await ouvrir(page, info, "reglages-interface");
+  await expect(page.getByText("Langue", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Style de l'interface")).toHaveCount(0);
+  await deplier(page, "Apparence");
   await expect(page.getByText("Couleur", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Style de l'interface")).toHaveCount(0);
   const fond = () => page.locator(".btn").first().evaluate((e) => [getComputedStyle(e).backgroundImage, getComputedStyle(e).backgroundColor, getComputedStyle(e).boxShadow].join());

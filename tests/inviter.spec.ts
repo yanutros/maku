@@ -26,6 +26,7 @@ const lire = (page: Page, code: string) =>
   page.evaluate(async (c) => (await import(/* @vite-ignore */ "/src/lib/invite.ts" as string)).decodeInvite(c), code);
 
 test("invitation : en tête de Services pour l'administrateur, absente pour les autres", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "vérifié plus bas : le téléviseur ne l'a pas");
   await services(page, info, "&admin");
   if (appareil(info) !== "telephone") await expect(encart(page)).toContainText("Administrateur");
   await expect(encart(page).getByRole("heading", { level: 3 })).toHaveText([/Les adresses de ton serveur/, /Ton invitation à partager/]);
@@ -43,6 +44,7 @@ test("invitation : en tête de Services pour l'administrateur, absente pour les 
 });
 
 test("invitation : sans adresse, l'encart dit quoi remplir ; une seule suffit pour le QR code", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas d'invitation à préparer au téléviseur");
   await services(page, info, "&admin&sansservices");
   await expect(encart(page)).toContainText("Remplis une adresse");
   await expect(encart(page).getByRole("button")).toHaveCount(0);
@@ -98,15 +100,9 @@ test("invitation : déjà partagée, elle se rouvre si les adresses du serveur o
   await expect(encart(page)).toContainText("Remplis une adresse");
 });
 
-test("invitation au téléviseur : la télécommande réduit l'encart, puis le rouvre, sans perdre sa place", async ({ page }, info) => {
+test("téléviseur : pas d'invitation à préparer, même pour l'administrateur", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur");
   await services(page, info, "&admin");
-  await expect(bouton(page, "Copier le code")).toHaveCount(0);
-  await bouton(page, "Réduire").focus();
-  await page.keyboard.press("Enter");
-  await expect(bouton(page, "Modifier")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(bouton(page, "Réduire")).toBeFocused();
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
-  await expect(page.locator(":focus")).toBeInViewport();
+  await expect(page.getByText("Configuration rapide")).toBeVisible();
+  await expect(encart(page)).toHaveCount(0);
 });

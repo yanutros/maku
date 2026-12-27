@@ -1,6 +1,11 @@
 <!-- Groupe d'une page des Réglages. Au téléphone, un panneau replié sous son nom : la page tient dans l'écran, et en
-     ouvrir un referme l'autre. Ailleurs, le titre puis son contenu (`bare` : sans titre). -->
+     ouvrir un referme l'autre. Au téléviseur, une ligne qui ouvre sa propre page. Ailleurs, le titre puis son contenu
+     (`bare` : sans titre, et au téléviseur directement sur la page). -->
 <script module lang="ts">
+  import { tick } from "svelte";
+  import { device } from "../../lib/device";
+  import { reveal } from "../../lib/spatial";
+
   // Le panneau ouvert, retenu tant que Maku tourne : on le retrouve en revenant sur la page.
   let opened = $state("");
 
@@ -8,12 +13,30 @@
   export function openFold(id: string) {
     opened = id;
   }
+
+  /** Téléviseur : un groupe occupe toute la page des Réglages ; le reste de la rubrique s'efface. */
+  export const inFold = () => device.tv && !!opened;
+
+  /** Téléviseur : du groupe à la liste de la rubrique, sur la ligne qui l'avait ouvert. Faux si rien n'était ouvert. */
+  export function leaveFold(focus = true) {
+    const from = opened;
+    if (!inFold()) return false;
+    opened = "";
+    if (focus) void tick().then(() => land(document.querySelector<HTMLElement>(`[data-fold="${from}"]`)));
+    return true;
+  }
+
+  function land(el: HTMLElement | null | undefined) {
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    reveal(el);
+  }
 </script>
 
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import Icon, { type IconName } from "../../components/Icon.svelte";
-  import { device } from "../../lib/device";
+  import { t } from "../../lib/i18n";
   import { smooth } from "../../lib/motion";
 
   let { id, icon, title, bare = false, status, action, children }: { id: string; icon: IconName; title: string; bare?: boolean; /** Relié, prêt : ce qu'en dit une pastille à côté du nom. */ status?: string | false | null; action?: Snippet; children: Snippet } = $props();
@@ -44,6 +67,15 @@
     }, UNFOLD + 20);
   }
 
+  /** Téléviseur : la page du groupe s'ouvre sur son premier réglage ; pas un champ, qui sortirait le clavier. */
+  async function enter() {
+    opened = id;
+    await tick();
+    fold?.closest(".content")?.scrollTo({ top: 0 });
+    const first = ":is(button, input[type=checkbox], select, [tabindex='0']):not(:disabled)";
+    land(fold?.querySelector<HTMLElement>(`.sub-body ${first}`) ?? fold?.querySelector<HTMLElement>(".sub-back"));
+  }
+
   function scrollerOf(el: HTMLElement): HTMLElement {
     for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
     return document.documentElement;
@@ -65,8 +97,26 @@
     <!-- Replié, le contenu reste en place : un réglage commencé s'y retrouve. -->
     <div class="body" id="fold-{id}" inert={!open}><div class="inner">{@render children()}</div></div>
   </section>
+{:else if device.tv && opened && !open}
+  <!-- Un autre groupe occupe la page. -->
 {:else if bare}
   {@render children()}
+{:else if device.tv && open}
+  <div class="sub" bind:this={fold}>
+    <h2 class="sub-title">
+      <button class="btn round sub-back" onclick={() => leaveFold()} aria-label={t("common.c1.back")}><Icon name="chevronLeft" size={20} /></button>
+      {title}
+      {#if status}<span class="ok">● {status}</span>{/if}
+    </h2>
+    <div class="sub-body">{@render children()}</div>
+  </div>
+{:else if device.tv}
+  <button class="sub-row" data-fold={id} onclick={enter}>
+    <Icon name={icon} size={20} />
+    <span class="name">{title}</span>
+    {#if status}<span class="ok">● {status}</span>{/if}
+    <Icon name="chevronRight" size={20} />
+  </button>
 {:else}
   <div class="tile">
     <h2 class="group-title">{title} {#if status}<span class="ok">● {status}</span>{/if} {@render action?.()}</h2>
@@ -75,6 +125,51 @@
 {/if}
 
 <style>
+  /* Téléviseur : une ligne par groupe, en pilule ; sélectionnée, elle prend la couleur du thème comme les onglets. */
+  .sub-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    height: 58px;
+    margin-bottom: 10px;
+    padding: 0 22px;
+    border: 1px solid var(--border);
+    border-radius: 29px;
+    background: #ffffff05;
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .sub-row .ok,
+  .sub-title .ok {
+    color: var(--ok);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .sub-row:focus {
+    outline: none;
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .sub-row:focus .ok {
+    color: inherit;
+  }
+
+  .sub-title {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+    font-size: 21px;
+  }
+
   .fold {
     margin-bottom: 10px;
     border: 1px solid var(--border);

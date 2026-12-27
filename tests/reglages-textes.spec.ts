@@ -1,7 +1,7 @@
 // Réglages : des descriptions de deux lignes au plus, dans les cinq langues, quel que soit le serveur et l'appareil (au
 // téléphone, sur un petit écran de 360 px), et une seule par réglage.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 const onglets = (page: Page) => page.locator(".settings :is(nav.menu button, [role=tab])");
 const DESCRIPTIONS = ".settings :is(p.muted, span.muted.small, p.relay-note)";
@@ -48,6 +48,14 @@ for (const langue of ["fr", "en", "es", "de", "nl"])
           await expect(page.locator(".settings .seg")).toHaveCount(2); // l'ampli et l'épisode suivant
         }
         vues += lues.length;
+        // Téléviseur : chaque groupe a sa page.
+        for (const id of await page.locator("[data-fold]").evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.fold))) {
+          await page.locator(`[data-fold="${id}"]`).click();
+          const dedans = await lignes(page);
+          expect(dedans.filter((l) => l.lignes > 2)).toEqual([]);
+          vues += dedans.length;
+          await page.locator(".sub-back").click();
+        }
       }
       expect(vues).toBeGreaterThan(8);
     });
@@ -73,7 +81,10 @@ test("la couleur, la barre de lecture, les notes et les langues par défaut se p
       await expect(ligne(titre).locator(".muted")).toHaveCount(0);
     }
   };
-  await seuls(["Couleur", "Rotten Tomatoes : presse", "Rotten Tomatoes : spectateurs", "Allociné : presse", "Allociné : spectateurs"]);
+  await deplier(page, "Apparence");
+  await seuls(["Couleur"]);
+  await deplier(page, "Notes des films et séries");
+  await seuls(["Rotten Tomatoes : presse", "Rotten Tomatoes : spectateurs", "Allociné : presse", "Allociné : spectateurs"]);
   if (appareil(info) !== "tv") await seuls(["Barre de lecture"]);
   if (appareil(info) === "pc") {
     await seuls(["Menu toujours replié", "Réinitialiser le menu"]);

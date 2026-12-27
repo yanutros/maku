@@ -71,7 +71,9 @@ test("première connexion d'un administrateur, Maku Server trouvé : Réglages, 
   await connexion(page, info, "&admin&relay");
   await expect(page.locator(".welcome")).toContainText("Ton serveur est prêt pour Maku");
   await expect(page.locator(".welcome p.muted")).toHaveText("Maku Server est trouvé. Choisis tes couleurs et ton accueil.");
-  await expect(page.getByRole("radiogroup", { name: "Couleur" })).toBeVisible();
+  // Au téléviseur, les couleurs ont leur page, juste sous la carte.
+  if (appareil(info) === "tv") await expect(page.locator(".sub-row", { hasText: "Apparence" })).toBeVisible();
+  else await expect(page.getByRole("radiogroup", { name: "Couleur" })).toBeVisible();
   await page.locator(".welcome").getByRole("button", { name: "C'est bon" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".welcome")).toHaveCount(0);

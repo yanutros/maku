@@ -8,6 +8,7 @@
   import KofiLogo from "../../components/KofiLogo.svelte";
   import Icon from "../../components/Icon.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import Fold, { inFold } from "./Fold.svelte";
   import QrButton from "./QrButton.svelte";
   import UnifiedSettings from "./UnifiedSettings.svelte";
   import { revealQr } from "./qr";
@@ -107,6 +108,38 @@
   });
 </script>
 
+{#snippet about()}
+  <div class="line">
+    <div class="line-text"><strong>{t("settings.account.version", { version })}</strong></div>
+    <div class="row icons">
+      {#if !session.store}
+        <ActionButton icon="restart" iconed busy={update.checking} label={update.checking ? t("settings.account.checking") : t("settings.account.checkUpdates")} onclick={checkUpdates} />
+      {/if}
+      <ActionButton icon="library" iconed disabled={update.checking} label={t("settings.account.releaseNotes")} onclick={openNotes} />
+    </div>
+  </div>
+  <!-- Ko-fi : pas dans les versions des magasins, dont les règles interdisent les dons par un lien externe.
+       Sur téléviseur, pas de navigateur : un QR code, affiché à la demande. -->
+  {#if !session.store}
+    <div class="line">
+      <div class="line-text">
+        <strong class="kofi-title"><KofiLogo size={20} /> {t("settings.account.support")}</strong>
+        <span class="muted small">{t("settings.account.supportHint")}</span>
+      </div>
+      {#if device.tv}
+        <QrButton open={qr === "kofi"} onclick={() => toggleQr("kofi")} />
+      {:else}
+        <ActionButton icon="heart" filled class="kofi-btn" label={t("settings.account.supportButton")} onclick={() => invoke("open_url", { url: KOFI }).catch((e) => toast(errorText(e), true))} />
+      {/if}
+    </div>
+    {#if qr === "kofi"}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="qr-open" tabindex="0"><QrCode text={KOFI} size={200} /></div>
+    {/if}
+  {/if}
+{/snippet}
+
+{#if !inFold()}
 <!-- En-tête du profil, aux couleurs du thème : photo, nom, badges, et le serveur en cours. -->
 <section class="card hero">
   <div class="hero-row">
@@ -163,32 +196,11 @@
     </div>
   {/if}
   <UnifiedSettings {session} {onChange} />
-  <div class="line">
-    <div class="line-text"><strong>{t("settings.account.version", { version })}</strong></div>
-    <div class="row icons">
-      {#if !session.store}
-        <ActionButton icon="restart" iconed busy={update.checking} label={update.checking ? t("settings.account.checking") : t("settings.account.checkUpdates")} onclick={checkUpdates} />
-      {/if}
-      <ActionButton icon="library" iconed disabled={update.checking} label={t("settings.account.releaseNotes")} onclick={openNotes} />
-    </div>
-  </div>
-  <!-- Ko-fi : pas dans les versions des magasins, dont les règles interdisent les dons par un lien externe.
-       Sur téléviseur, pas de navigateur : un QR code, affiché à la demande. -->
-  {#if !session.store}
-    <div class="line">
-      <div class="line-text">
-        <strong class="kofi-title"><KofiLogo size={20} /> {t("settings.account.support")}</strong>
-        <span class="muted small">{t("settings.account.supportHint")}</span>
-      </div>
-      {#if device.tv}
-        <QrButton open={qr === "kofi"} onclick={() => toggleQr("kofi")} />
-      {:else}
-        <ActionButton icon="heart" filled class="kofi-btn" label={t("settings.account.supportButton")} onclick={() => invoke("open_url", { url: KOFI }).catch((e) => toast(errorText(e), true))} />
-      {/if}
-    </div>
-    {#if qr === "kofi"}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="qr-open" tabindex="0"><QrCode text={KOFI} size={200} /></div>
-    {/if}
-  {/if}
+  {#if !device.tv}{@render about()}{/if}
 </section>
+{/if}
+
+<!-- Téléviseur : la version et le soutien, consultés rarement, ont leur page. -->
+{#if device.tv}
+  <Fold id="about" icon="info" title={t("settings.account.about")}><section class="card list">{@render about()}</section></Fold>
+{/if}

@@ -30,6 +30,7 @@
       "checkUpdates": "Zoeken naar updates",
       "checking": "Zoeken…",
       "upToDate": "Maku is up-to-date ({{version}})",
+      "about": "Over Maku",
       "releaseNotes": "Release-opmerkingen",
       "serverKinds": "Mediaservers",
       "bothKinds": "Beide",

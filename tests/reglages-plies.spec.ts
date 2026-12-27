@@ -60,8 +60,8 @@ test("téléphone : le panneau ouvert se retrouve en revenant, et un choix comme
   await expect.poll(() => ouverts(page)).toEqual(["Boutons de la barre"]);
 });
 
-test("ordinateur, tablette et télé : les groupes restent ouverts, sous leur titre", async ({ page }, info) => {
-  test.skip(appareil(info) === "telephone", "tous les autres");
+test("ordinateur et tablette : les groupes restent ouverts, sous leur titre", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone" || appareil(info) === "tv", "tous les autres");
   await ouvrir(page, info, "reglages-interface");
   await expect(page.locator(".fold")).toHaveCount(0);
   await expect(page.getByRole("radiogroup", { name: "Couleur" })).toBeAttached();

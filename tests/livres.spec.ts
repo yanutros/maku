@@ -108,6 +108,7 @@ test("téléphone : Kavita déconnecté, ses bibliothèques quittent la liste de
 test("téléviseur : pas de Kavita non plus dans la liste des bibliothèques des Réglages", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "le téléviseur n'a pas les livres");
   await ouvrir(page, info, "reglages-interface&kavita");
+  await deplier(page, "Bibliothèques du menu");
   await expect(page.locator(".libs .lib").first()).toBeAttached();
   await expect(page.locator(".libs .lib-name").filter({ hasText: "Mangas" })).toHaveCount(0);
 });

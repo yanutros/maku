@@ -108,10 +108,14 @@
   // Plex note de 1 à 5 étoiles ; Jellyfin et Emby n'ont que « J'aime » (menu du téléviseur).
   const stars = $derived(onPlex(item));
 
-  /** Menu « ⋮ » d'un titre ou de la fiche : sous le bouton, ou à l'endroit du clic droit. */
+  /** Menu « ⋮ » d'un titre ou de la fiche : sous le bouton, ou à l'endroit du clic droit ; au téléviseur, son panneau. */
   function openMenu(e: MouseEvent, it: Item) {
     e.preventDefault();
     e.stopPropagation();
+    if (device.tv) {
+      nav.tvMenu = { item: it, here: it === item };
+      return;
+    }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const fromButton = e.type === "click";
     nav.menu = { item: it, x: fromButton ? r.left : e.clientX, y: fromButton ? r.bottom + 4 : e.clientY, here: it === item };
@@ -290,7 +294,7 @@
         {#if quality && item.kind === "album"}<QualityBadge keys={tracks!.map((tr) => tr.ratingKey)} />{/if}
         {#each item.genres.slice(0, 3) as g}<span class="genre">{g}</span>{/each}
       </div>
-      {#if stars && item.kind !== "playlist"}<div class="rating"><Stars {item} size={18} /></div>{/if}
+      {#if stars && !device.tv && item.kind !== "playlist"}<div class="rating"><Stars {item} size={18} /></div>{/if}
       <!-- Tout sur une ligne : « Lire » garde son nom (au téléphone, il prend la place libre) ; les autres boutons
            sont ronds et ne montrent que leur icône, comme « ⋮ ». -->
       <div class="actions">
@@ -312,7 +316,15 @@
         {#if canDownload() && !mix && (item.kind === "album" || item.kind === "playlist")}
           <DownloadButton {item} music />
         {/if}
-        {#if editable(item)}
+        <!-- Téléviseur : la note en un seul bouton, qui ouvre le choix des étoiles. -->
+        {#if device.tv && stars && !mix && item.kind !== "playlist"}
+          {@const mark = item.userRating ? t("tvMenu.rated", { stars: Math.round(item.userRating / 2) }) : t("tvMenu.rate")}
+          <button class="btn round big" class:on={!!item.userRating} onclick={() => (nav.tvMenu = { item, rate: true })} title={mark} aria-label={mark}>
+            <Icon name="star" size={18} filled={!!item.userRating} />
+          </button>
+        {/if}
+        <!-- Modifier demande un clavier : pas au téléviseur. -->
+        {#if editable(item) && !device.tv}
           <button class="btn round big" onclick={() => (nav.editing = item)} title={t("music.detail.editInfo")} aria-label={t("music.detail.editInfo")}>
             <Icon name="edit" size={18} />
           </button>

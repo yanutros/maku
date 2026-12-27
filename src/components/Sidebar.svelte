@@ -158,9 +158,10 @@
 >
   <!-- Bandeau fixe : il recouvre le haut de la zone qui défile, dont la molette lui parvient aussi. -->
   <div class="brand" onwheel={(e) => scroller?.scrollBy({ top: e.deltaY })}>
-    <button class="toggle" onclick={toggleCollapsed} aria-label={sidebar.collapsed ? t("sidebar.expand") : t("sidebar.collapse")} title={sidebar.collapsed ? t("sidebar.expand") : t("sidebar.collapse")}>
+    <!-- Téléviseur : le menu se déplie dès qu'on y entre ; le bouton n'y serait qu'un arrêt de plus. -->
+    {#if !device.tv}<button class="toggle" onclick={toggleCollapsed} aria-label={sidebar.collapsed ? t("sidebar.expand") : t("sidebar.collapse")} title={sidebar.collapsed ? t("sidebar.expand") : t("sidebar.collapse")}>
       <Icon name="menu" />
-    </button>
+    </button>{/if}
     {#if !sidebar.collapsed}
       <Logo size={34} bare />
       <Wordmark size={32} />
@@ -406,6 +407,12 @@
   /* Téléviseur : pas de flou d'arrière-plan, coûteux pour son processeur graphique. */
   :global(html.tv) .brand::before {
     display: none;
+  }
+
+  /* Sans bouton à sa gauche, le nom se centre dans le menu déplié. */
+  :global(html.tv) .brand {
+    justify-content: center;
+    padding-inline: 0;
   }
 
   .toggle {

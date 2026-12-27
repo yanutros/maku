@@ -6,6 +6,7 @@
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
+  import { okHeld } from "../lib/spatial";
   import { inPlaylist, startMove } from "../lib/playlistEdit";
   import { reportable, reportItem } from "../lib/issues";
 
@@ -17,6 +18,7 @@
   const menu = $derived(nav.tvMenu!);
   // Gardé à part : le panneau se ferme avant que l'action ne s'exécute.
   const item = nav.tvMenu!.item;
+  const here = !!nav.tvMenu!.here;
   const music = isMusic(item.kind);
   const started = !!item.viewOffsetMs && !item.watched;
   const remaining = item.viewOffsetMs && item.durationMs ? formatDuration(item.durationMs - item.viewOffsetMs) : null;
@@ -29,7 +31,7 @@
   const hasFile = item.kind === "track" || item.kind === "movie" || item.kind === "episode";
 
   let panel = $state<HTMLElement>();
-  let rating = $state(false);
+  let rating = $state(!!nav.tvMenu!.rate);
   let watchlisted = $state<boolean | null>(null);
   const returnTo = document.activeElement as HTMLElement | null;
 
@@ -69,14 +71,14 @@
     if (music) {
       const artist = item.kind === "track" ? item.subtitle : item.showTitle;
       if (item.kind === "album" && item.showKey) a.push({ icon: "user", label: t("tvMenu.goTo", { name: artist ?? "" }), run: () => run(() => go({ name: "item", ratingKey: item.showKey! })) });
-      a.push({ icon: "play", filled: true, label: t("tvMenu.play"), run: () => run(() => playMusic(item.ratingKey)) });
-      if (item.kind !== "track") a.push({ icon: "shuffle", label: t("tvMenu.shuffle"), run: () => run(() => playMusic(item.ratingKey, { shuffle: true })) });
+      if (!here) a.push({ icon: "play", filled: true, label: t("tvMenu.play"), run: () => run(() => playMusic(item.ratingKey)) });
+      if (!here && item.kind !== "track") a.push({ icon: "shuffle", label: t("tvMenu.shuffle"), run: () => run(() => playMusic(item.ratingKey, { shuffle: true })) });
       a.push({ icon: "playNext", label: t("queue.playNext"), run: () => run(() => addToQueue(item.ratingKey, true)) });
       a.push({ icon: "queue", label: t("queue.add"), run: () => run(() => addToQueue(item.ratingKey, false)) });
       if (item.kind !== "playlist") a.push({ icon: "playlistAdd", label: t("playlist.addTo"), run: () => ((nav.tvMenu = null), (nav.playlistFor = item)) });
       if (inPlaylist(item)) a.push({ icon: "grip", label: t("playlist.move"), run: () => (close(), startMove(item)) });
       if (inPlaylist(item)) a.push({ icon: "x", label: t("playlist.remove"), run: () => (close(), (nav.removingFor = item)) });
-      if (item.kind === "artist") a.push({ icon: "radio", label: t("music.detail.radio"), run: () => run(() => playMusic(item.ratingKey, { radio: true })) });
+      if (!here && item.kind === "artist") a.push({ icon: "radio", label: t("music.detail.radio"), run: () => run(() => playMusic(item.ratingKey, { radio: true })) });
       if (item.kind === "track" && item.albumKey) a.push({ icon: "music", label: t("tvMenu.goToAlbum"), run: () => run(() => go({ name: "item", ratingKey: item.albumKey! })) });
       if (item.kind === "track" && item.showKey) a.push({ icon: "user", label: t("tvMenu.goTo", { name: artist ?? "" }), run: () => run(() => go({ name: "item", ratingKey: item.showKey! })) });
     } else {
@@ -101,7 +103,7 @@
     if (manages(item) && (item.kind === "movie" || item.kind === "show")) {
       a.push({ icon: "library", label: t("collection.addTo"), run: () => ((nav.tvMenu = null), (nav.collectionFor = item)) });
     }
-    if (rateable) a.push({ icon: "star", label: item.userRating ? t("tvMenu.rated", { stars: Math.round(item.userRating / 2) }) : t("tvMenu.rate"), run: () => (rating = true) });
+    if (rateable && !here) a.push({ icon: "star", label: item.userRating ? t("tvMenu.rated", { stars: Math.round(item.userRating / 2) }) : t("tvMenu.rate"), run: () => (rating = true) });
     if (hasFile) a.push({ icon: "info", label: t("trackInfo.open"), run: () => ((nav.tvMenu = null), (nav.infoFor = item)) });
     if (!music) {
       if (started) a.push({ icon: "x", label: t("tvMenu.removeContinue"), run: () => run(() => api.removeFromContinue(item.ratingKey), t("tvMenu.removedContinue"), true) });
@@ -116,8 +118,16 @@
     run(() => api.rate(item.ratingKey, stars === null ? null : stars * 2), stars === null ? t("tvMenu.ratingCleared") : t("tvMenu.ratingSaved", { stars }), () => (item.userRating = stars === null ? null : stars * 2));
   }
 
+  /** Ouvert par OK encore enfoncé : la touche, que certaines télécommandes répètent, validerait la première action. */
+  let held = okHeld();
+
   // Haut / bas d'une action à l'autre ; les autres flèches restent dans le panneau.
   function onKey(e: KeyboardEvent) {
+    if (e.key === "Enter" && held) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const buttons = [...(panel?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -142,6 +152,8 @@
     if (watchGuid) api.watchlisted(watchGuid).then((w) => (watchlisted = w), () => {});
   });
 </script>
+
+<svelte:window onkeyupcapture={(e) => e.key === "Enter" && (held = false)} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="tv-menu-shade" onclick={close}></div>

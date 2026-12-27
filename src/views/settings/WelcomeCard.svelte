@@ -8,6 +8,7 @@
   import { setup, usesPlugin } from "../../lib/setup.svelte";
   import Icon from "../../components/Icon.svelte";
   import { openFold } from "./Fold.svelte";
+  import { device } from "../../lib/device";
 
   let { session }: { session: Session } = $props();
 
@@ -18,7 +19,9 @@
   const status = (s: { on: boolean; offered: boolean }) => (s.on ? "on" : s.offered ? "signin" : "off");
 
   // Au téléphone, les panneaux sont repliés : les couleurs dont parle la carte sont ouvertes.
-  onMount(() => openFold("look"));
+  onMount(() => {
+    if (device.phone) openFold("look");
+  });
 
   function finish() {
     openFold(services.find((s) => !s.on)!.id);

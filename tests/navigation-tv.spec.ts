@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { appareil, ouvrir as ouvrirDemo, retour, selectionVisible, touche } from "./outils";
+import { appareil, deplier, ouvrir as ouvrirDemo, retour, selectionVisible, touche } from "./outils";
 
 // Téléviseur : parcours à la télécommande relevés sur un vrai appareil (voir lib/spatial.ts). La sélection ne se perd
 // pas, ne saute pas de ligne, et ne part au menu de gauche que par la gauche.
@@ -83,14 +83,15 @@ test("télé : « Plus d'actions » prend la sélection sur sa première action,
   const plus = page.locator(".round-more");
   await plus.focus();
   await page.keyboard.down("Enter");
-  await expect(page.locator(".menu[role=menu]")).toBeVisible();
-  // Tant qu'OK est enfoncé, la sélection attend : la touche validerait la première action.
+  await expect(page.locator(".tv-menu[role=menu]")).toBeVisible();
+  // Tant qu'OK est enfoncé, la touche, répétée, ne valide pas la première action.
   await page.waitForTimeout(300);
-  await expect(plus).toBeFocused();
+  await page.keyboard.down("Enter");
+  await expect(page.locator(".tv-menu[role=menu]")).toBeVisible();
   await page.keyboard.up("Enter");
-  await expect(page.locator(".menu [role=menuitem]").first()).toBeFocused();
+  await expect(page.locator(".tv-menu [role=menuitem]").first()).toBeFocused();
   await retour(page);
-  await expect(page.locator(".menu[role=menu]")).toHaveCount(0);
+  await expect(page.locator(".tv-menu[role=menu]")).toHaveCount(0);
   await expect(plus).toBeFocused();
 });
 
@@ -128,7 +129,7 @@ test("télé, artiste : haut passe par la rangée de « Lire », et les cadres s
   await expect(page.locator(".popular .main").first()).toBeFocused();
   await touche(page, "ArrowUp");
   expect(await page.evaluate(() => !!document.activeElement?.closest(".actions"))).toBe(true);
-  for (const sel of [".head .stars button", "main .actions .round-more"]) await expect(page.locator(sel).first()).not.toHaveCSS("border-radius", "0px");
+  for (const sel of ["main .actions .round-more"]) await expect(page.locator(sel).first()).not.toHaveCSS("border-radius", "0px");
 });
 
 test("télé, artiste : « Afficher plus » mène au premier titre ajouté, « Afficher moins » reste à l'écran", async ({ page }, info) => {
@@ -240,6 +241,7 @@ test("télé, Réglages : une rangée de l'accueil déplacée garde la sélectio
   await ouvrir(page, info, "accueil");
   await page.locator("aside button[data-auto]", { hasText: "Réglages" }).click();
   await onglet(page, "Interface").click();
+  await deplier(page, "Accueil");
   const lignes = page.locator(".row-line");
   const n = await lignes.count();
   await lignes.nth(n - 2).locator("button.tool").last().focus();
@@ -247,4 +249,15 @@ test("télé, Réglages : une rangée de l'accueil déplacée garde la sélectio
   await expect(lignes.last().locator("button.tool").first()).toBeFocused();
   await touche(page, "Enter");
   await expect(lignes.nth(n - 2).locator("button.tool").first()).toBeFocused();
+});
+
+test("télé : au bout d'une page, la flèche ne va nulle part et n'est pas laissée à Android, qui sauterait au menu", async ({ page }, info) => {
+  await ouvrir(page, info, "accueil");
+  await page.locator("aside button[data-auto]", { hasText: "Réglages" }).click();
+  await onglet(page, "Lecteur").click();
+  const dernier = page.locator(".settings .panel :is(button, select, input):visible:enabled").last();
+  await dernier.focus();
+  const laissee = await dernier.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
+  expect(laissee).toBe(false);
+  await expect(dernier).toBeFocused();
 });

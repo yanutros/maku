@@ -96,14 +96,22 @@ export function ecart(a: { r: number; g: number; b: number }, b: { r: number; g:
 
 /** Un groupe de Réglages → Interface ou Services : son titre (celui du panneau au téléphone) et sa carte. */
 export function groupe(page: Page, nom: string) {
-  const titre = page.locator(".settings :is(.fold > h2, h2.group-title)", { hasText: nom }).first();
+  const titre = page.locator(".settings :is(.fold > h2, h2.group-title, .sub-row, .sub-title)", { hasText: nom }).first();
   return { titre, carte: titre.locator("xpath=..").locator("section.card") };
 }
 
-/** Ouvre un panneau de Réglages → Interface ou Services, replié au téléphone ; ailleurs (ou déjà ouvert), ne fait rien. */
+/** Ouvre un groupe de Réglages : replié au téléphone, sur sa propre page au téléviseur ; ailleurs (ou déjà ouvert), ne fait rien. */
 export async function deplier(page: Page, nom: string) {
   const tete = page.locator(".fold .head", { hasText: nom });
   await page.locator(".settings .panel").waitFor();
+  if (await page.locator("html.tv").count()) {
+    // Un autre groupe occupe la page : retour à la liste.
+    if ((await page.locator(".sub-back").count()) && !(await page.locator(".sub-title", { hasText: nom }).count())) await page.locator(".sub-back").click();
+    const ligne = page.locator(".sub-row", { hasText: nom });
+    await ligne.or(page.locator(".sub-title", { hasText: nom })).first().waitFor({ timeout: 1500 }).catch(() => {});
+    if (await ligne.count()) await ligne.click();
+    return;
+  }
   if (!(await tete.count())) return;
   if ((await tete.getAttribute("aria-expanded")) === "false") await tete.click();
   await expect.poll(() => page.locator(".fold.open .body").evaluate((e) => getComputedStyle(e).visibility === "visible" && !e.getAnimations().length)).toBe(true);

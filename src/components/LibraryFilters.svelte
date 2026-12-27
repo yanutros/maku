@@ -55,7 +55,9 @@
     );
   });
 
-  const flags = $derived(defs?.filters.filter((f) => f.boolean) ?? []);
+  /** Filtres qui servent à ranger la bibliothèque : inutiles au téléviseur, où rien ne se corrige. */
+  const UPKEEP = ["unmatched", "duplicate"];
+  const flags = $derived(defs?.filters.filter((f) => f.boolean && !(device.tv && UPKEEP.includes(f.id))) ?? []);
   const fields = $derived(defs?.filters.filter((f) => !f.boolean) ?? []);
   const sorts = $derived(defs?.sorts ?? []);
 

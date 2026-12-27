@@ -90,8 +90,7 @@
   });
 </script>
 
-<Fold id="look" icon="sliders" title={t("settings.interface.look")} bare>
-<section class="card list">
+{#snippet colors()}
   <div class="line">
     <div class="line-text">
       <strong>{t("settings.interface.color")}</strong>
@@ -133,6 +132,11 @@
       {/each}
     </div>
   </div>
+{/snippet}
+
+<Fold id="look" icon="sliders" title={t("settings.interface.look")} bare>
+<section class="card list">
+  {#if !device.tv}{@render colors()}{/if}
   <!-- Style de l'interface : classique, ou des vitres (« Liquid Glass »), barres de musique et de navigation comprises ; pas au téléviseur, où les flous coûtent trop. -->
   {#if !device.tv}
     <div class="line">
@@ -229,6 +233,11 @@
   {/if}
 </section>
 </Fold>
+
+<!-- Téléviseur : les couleurs ont leur page, comme les notes, l'accueil et les bibliothèques. -->
+{#if device.tv}
+  <Fold id="colors" icon="sliders" title={t("settings.interface.look")}><section class="card list">{@render colors()}</section></Fold>
+{/if}
 
 <!-- Téléphone : les boutons de la barre de navigation. -->
 {#if device.phone}<PhoneBarEditor sections={[...sections, ...knownBookSections()]} />{/if}

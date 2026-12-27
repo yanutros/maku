@@ -44,6 +44,7 @@ async function ecrire(page: Page, tele: boolean, nom: string, texte: string) {
 }
 
 test("titre et résumé, sans être administrateur", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de formulaire à remplir au téléviseur");
   await ouvrir(page, info, "musique");
   await playlist(page, { admin: false });
   await modifier(page).click();
@@ -79,6 +80,7 @@ test("seul ce qui change part au serveur", async ({ page }, info) => {
 });
 
 test("la pochette : une autre au choix, ou une image de l'appareil", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de formulaire à remplir au téléviseur");
   await ouvrir(page, info, "musique");
   await playlist(page, { admin: false });
   const avant = await pochette(page);

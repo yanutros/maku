@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { nav } from "../lib/nav.svelte";
+  import { nav, onBack } from "../lib/nav.svelte";
+  import { leaveFold } from "./settings/Fold.svelte";
   import "./settings/settings.css";
   import { onMount, tick } from "svelte";
   import Banner from "../components/Banner.svelte";
@@ -41,6 +42,8 @@
 
   function choosePage(id: string) {
     clearTimeout(previewTimer);
+    // Téléviseur : la rubrique s'ouvre sur sa liste, pas sur le groupe qu'on y avait ouvert.
+    leaveFold(false);
     if (id === page) return;
     page = id;
     if (memo) memo.current = id;
@@ -61,6 +64,16 @@
     clearTimeout(previewTimer);
     if (id !== page) previewTimer = setTimeout(() => choosePage(id), 250);
   }
+
+  // Téléviseur : Retour ferme d'abord le groupe ouvert ; en quittant les Réglages, il ne reste pas ouvert.
+  onMount(() => {
+    if (!device.tv) return;
+    const off = onBack(() => leaveFold());
+    return () => {
+      off();
+      leaveFold(false);
+    };
+  });
 
   // Relais Maku Server sur la machine du serveur, cherché dès l'ouverture des réglages (quelle que soit la
   // rubrique) : s'il a pu configurer Seerr ou Tracearr tout seul, la session est rechargée.

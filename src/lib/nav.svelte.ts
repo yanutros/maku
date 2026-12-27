@@ -106,7 +106,8 @@ export const nav = $state({
   /** Relit les bibliothèques du menu (donné par App.svelte) ; celles du serveur, ou null s'il ne répond pas. */
   refreshSections: null as (() => Promise<Section[] | null>) | null,
   /** Téléviseur : menu d'un titre (appui long sur OK ou touche Menu), en panneau à droite. */
-  tvMenu: null as { item: Item } | null,
+  /** `here` : ouvert depuis sa propre fiche, dont les boutons lisent déjà ; `rate` : droit au choix des étoiles. */
+  tvMenu: null as { item: Item; here?: boolean; rate?: boolean } | null,
   /** Élément Plex dont la fenêtre de modification est ouverte. */
   editing: null as Item | null,
   /** Film ou série dont la fenêtre « Corriger l'association » est ouverte (administrateur du serveur Plex). */

@@ -741,7 +741,8 @@
             <button class="btn round big" class:on={view.watched} onclick={toggleWatched} title={view.watched ? t("item.markUnwatched") : t("item.markWatched")}>
               <Icon name="checkCircle" size={20} />
             </button>
-            {#if managesTitle(view)}
+            <!-- Un formulaire à remplir au clavier : pas au téléviseur. -->
+            {#if managesTitle(view) && !device.tv}
               <button class="btn round big" onclick={() => (nav.editing = view)} title={t("item.editInfo")}>
                 <Icon name="edit" size={18} />
               </button>

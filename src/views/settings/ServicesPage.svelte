@@ -8,7 +8,7 @@
   import PasswordInput from "../../components/PasswordInput.svelte";
   import Icon from "../../components/Icon.svelte";
   import ActionButton from "./ActionButton.svelte";
-  import Fold from "./Fold.svelte";
+  import Fold, { leaveFold } from "./Fold.svelte";
   import InvitePanel from "./InvitePanel.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
@@ -190,6 +190,8 @@
       return;
     }
     inviteError = null;
+    // Téléviseur : la demande d'accord est sur la liste des services, pas dans le groupe ouvert.
+    leaveFold(false);
     // Une invitation précédente attendait encore un compte : la nouvelle la remplace.
     if (account) applying = null;
     closeAccount();
@@ -316,7 +318,8 @@
   });
 </script>
 
-{#if nav.admin}<InvitePanel {session} {relay} />{/if}
+<!-- Inviter se fait depuis un ordinateur ou un téléphone, où le code se copie et s'envoie. -->
+{#if nav.admin && !device.tv}<InvitePanel {session} {relay} />{/if}
 
 <Fold id="setup" icon="qr" title={t("settings.invite.quickSetup")} bare>
 <section class="card list">
@@ -412,7 +415,7 @@
 </Fold>
 
 <!-- Relais Maku Server trouvé : un panneau comme ceux de Seerr et Tracearr, qui passent par lui. -->
-{#if relayFound}
+{#if relayFound && !device.tv}
   <Fold id="relay" icon="server" title={relay?.plugin ? t("settings.services.pluginTitle") : t("settings.services.relayTitle")} status={t("settings.services.connected")}>
     <section class="card">
       <p class="muted">{relay?.plugin ? t("settings.services.pluginFound") : t("settings.services.relayFound")}</p>

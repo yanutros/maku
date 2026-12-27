@@ -357,6 +357,7 @@ const LAYER = '[role="dialog"], [role="menu"], .overlay, .tv-mini';
 let outside: HTMLElement | null = null;
 /** OK est enfoncé : la sélection n'entre pas encore dans le menu qui s'ouvre, la touche y validerait un choix. */
 let pressing = false;
+export const okHeld = () => pressing;
 
 /** Premier choix d'un calque : dans un menu, sa première action (pas les étoiles, qu'un second OK remplirait). */
 function firstOf(layer: ParentNode): HTMLElement | undefined {
@@ -523,7 +524,9 @@ export function enableSpatialNavigation(skip: () => boolean) {
       if (target.matches("input[type=text], input[type=search], textarea") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
       // Une liste déroulante s'ouvre avec OK ; dans une fiche, les flèches changent de rangée.
       if (target.matches("select") && !target.closest("[data-nav-row]")) return;
-      if (moveFocus(e.key as Dir)) e.preventDefault();
+      // Même sans rien à atteindre : laissée à Android, la touche partirait au plus proche à l'écran, souvent le menu.
+      e.preventDefault();
+      moveFocus(e.key as Dir);
     },
     true,
   );

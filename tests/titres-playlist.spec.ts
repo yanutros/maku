@@ -143,7 +143,8 @@ test("ordinateur et télé : « Lire » garde son nom, les autres boutons sont r
   await expect(page.locator(".actions > .btn.primary")).toHaveText("Lire");
   const ronds = page.locator(".actions .btn:not(.primary)");
   await expect(ronds.first()).toHaveAccessibleName("Aléatoire");
-  await expect(page.locator(".actions").getByRole("button", { name: "Modifier les informations" })).toBeVisible();
+  // Modifier demande un clavier : pas à la télé.
+  await expect(page.locator(".actions").getByRole("button", { name: "Modifier les informations" })).toHaveCount(appareil(info) === "tv" ? 0 : 1);
   if (appareil(info) !== "tv") await expect(page.locator(".actions").getByRole("button", { name: "Télécharger" })).toBeVisible();
   for (const b of await ronds.evaluateAll((els) => els.map((e) => ({ w: (e as HTMLElement).offsetWidth, h: (e as HTMLElement).offsetHeight, rayon: getComputedStyle(e).borderRadius, texte: (e as HTMLElement).innerText.trim(), bulle: (e as HTMLElement).title }))))
     expect(b).toEqual({ w: 44, h: 44, rayon: "50%", texte: "", bulle: expect.stringMatching(/./) });
