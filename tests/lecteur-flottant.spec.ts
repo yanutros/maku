@@ -120,6 +120,53 @@ test("un appui n'est pas un déplacement, et un déplacement n'est pas un appui"
   expect(await boite(page, ".float-player")).toEqual(avant);
 });
 
+test("un long titre est coupé, un titre courant se lit en entier, et rien ne dépasse de la carte", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas à la télé");
+  await ouvrir(page, info, "accueil");
+  await detacher(page);
+  await page.waitForTimeout(300);
+  const titre = (title: string, artist: string) => page.evaluate(async ([title, artist]) => {
+    Object.assign((await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).current(), { title, artist });
+  }, [title, artist]);
+  /** Ce qui sort de la carte, à gauche ou à droite, et si le titre est coupé. */
+  const mesure = () => carte(page).evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const hors = [...c.querySelectorAll(".head *, .line-slot *, .transport *")].filter((e) => {
+      const b = e.getBoundingClientRect();
+      return b.width > 0 && (b.left < r.left || b.right > r.right);
+    });
+    // Coupé par « … », pas tranché net.
+    const t = c.querySelector(".title .link")!;
+    return { hors: hors.map((e) => e.className.toString()), coupe: t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow === "ellipsis", dansLaFenetre: r.left >= 12 && r.right <= innerWidth - 12 };
+  });
+  const { width, height } = page.viewportSize()!;
+  // Aussi sur un petit téléphone.
+  for (const w of [width, ...(appareil(info) === "telephone" ? [340] : [])]) {
+    await page.setViewportSize({ width: w, height });
+    await titre("Une chanson au titre vraiment interminable, en concert", "Un orchestre au nom tout aussi interminable");
+    await expect.poll(mesure).toEqual({ hors: [], coupe: true, dansLaFenetre: true });
+  }
+  await page.setViewportSize({ width, height });
+  await titre("Les lumières du matin", "Rivage");
+  await expect.poll(mesure).toEqual({ hors: [], coupe: false, dansLaFenetre: true });
+});
+
+test("barre de musique : un long titre finit par « … », sans être tranché", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas à la télé");
+  await ouvrir(page, info, "accueil");
+  await expect(barre(page)).toBeVisible();
+  const avant = await boite(page, ".dock .bar .meta");
+  await page.evaluate(async () => {
+    Object.assign((await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).current(), { title: "Une chanson au titre vraiment interminable, enregistrée en concert un soir d'été au bord de la mer" });
+  });
+  const lien = barre(page).locator(".title .link");
+  await expect.poll(() => lien.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow)).toBe("ellipsis");
+  const [l, m] = [(await lien.boundingBox())!, await boite(page, ".dock .bar .meta")];
+  expect(l.x + l.width).toBeLessThanOrEqual(m.x + m.width + 0.5);
+  // La ligne garde sa hauteur.
+  expect(Math.abs(m.height - avant.height)).toBeLessThan(1);
+});
+
 test("les commandes de la carte : lecture, espace une seule fois, file, volume, écran de lecture, arrêt", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas à la télé");
   await ouvrir(page, info, "accueil");

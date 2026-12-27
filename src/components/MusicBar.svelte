@@ -271,13 +271,19 @@
     margin: 0 6px;
   }
 
+  /* Coupé par « … » : le cadre, lui, trancherait le bouton net. */
   .link {
+    max-width: 100%;
+    overflow: hidden;
     padding: 0;
     border: none;
     background: none;
     color: inherit;
     font: inherit;
     letter-spacing: inherit;
+    text-overflow: ellipsis;
+    vertical-align: top;
+    white-space: nowrap;
   }
 
   .link:hover {

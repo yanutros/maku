@@ -120,9 +120,11 @@
     top: calc(var(--y) * 100%);
     left: calc(var(--x) * 100%);
     display: grid;
+    /* Sans ce 0, un long titre élargirait le contenu au-delà de la carte au lieu d'être coupé. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     box-sizing: border-box;
-    width: 316px;
+    width: min(100%, 344px);
     padding: 12px 12px 8px;
     border: 1px solid #ffffff1c;
     border-radius: 22px;
@@ -138,10 +140,6 @@
     user-select: none;
     -webkit-user-select: none;
     animation: appear 0.2s var(--ease);
-  }
-
-  :global(html.phone) .float-player {
-    width: 276px;
   }
 
   @keyframes appear {
@@ -237,12 +235,18 @@
     font-size: 12.5px;
   }
 
+  /* Coupé par « … » : le cadre, lui, trancherait le bouton net. */
   .link {
+    max-width: 100%;
+    overflow: hidden;
     padding: 0;
     border: none;
     background: none;
     color: inherit;
     font: inherit;
+    text-overflow: ellipsis;
+    vertical-align: top;
+    white-space: nowrap;
   }
 
   .link:hover {
