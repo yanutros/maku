@@ -120,7 +120,7 @@ test("un appui n'est pas un déplacement, et un déplacement n'est pas un appui"
   expect(await boite(page, ".float-player")).toEqual(avant);
 });
 
-test("un long titre est coupé, un titre courant se lit en entier, et rien ne dépasse de la carte", async ({ page }, info) => {
+test("un long titre est coupé, avec assez de place pour un titre courant, et rien ne dépasse de la carte", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas à la télé");
   await ouvrir(page, info, "accueil");
   await detacher(page);
@@ -147,7 +147,9 @@ test("un long titre est coupé, un titre courant se lit en entier, et rien ne d�
     await expect.poll(mesure).toEqual({ hors: [], coupe: true, dansLaFenetre: true });
   }
   await page.setViewportSize({ width, height });
-  await titre("Les lumières du matin", "Rivage");
+  // La place du titre plutôt qu'un titre courant : sa longueur dépend de la police du système.
+  expect(await carte(page).locator(".title").evaluate((e) => e.clientWidth)).toBeGreaterThanOrEqual(155);
+  await titre("Matin", "Rivage");
   await expect.poll(mesure).toEqual({ hors: [], coupe: false, dansLaFenetre: true });
 });
 
