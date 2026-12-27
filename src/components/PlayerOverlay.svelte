@@ -597,7 +597,7 @@
     <div class="menu">
       <div class="menu-title">{t("player.quality")}</div>
       {#if player.autoConverted && !player.quality}
-        <div class="menu-note">{t("player.qualityConvertedHint")}</div>
+        <div class="menu-note">{t(player.networkConverted ? "player.networkConvertedHint" : "player.qualityConvertedHint")}</div>
       {/if}
       {#each QUALITIES as kbps (kbps)}
         <button class:selected={qualitySelected(kbps)} onclick={() => selectQuality(kbps)}>

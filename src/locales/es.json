@@ -1086,8 +1086,11 @@
     "memoryTitle": "El dispositivo se estaba quedando sin memoria",
     "memoryConverted": "El vídeo continúa, convertido por el servidor. Este archivo se convertirá siempre en este dispositivo.",
     "memoryStopped": "La reproducción se ha detenido para que el dispositivo no se bloquee.",
+    "terminatedTitle": "Reproducción detenida por el servidor",
+    "terminatedText": "Su administrador ha finalizado esta reproducción.",
     "qualityConverted": "Convertida",
     "qualityConvertedHint": "Este dispositivo no puede reproducir este archivo tal cual: el servidor lo convierte.",
+    "networkConvertedHint": "El servidor dejó de enviar este archivo: lo convierte.",
     "playOriginal": "Reproducir el archivo original"
   },
   "subtitleSearch": {

@@ -79,7 +79,7 @@ common! {
         fn web_stream(&self, rating_key: &str, media: Option<usize>, audio: Option<u64>, subtitle: Option<u64>, max_kbps: Option<u32>, session: &str, copy_video: bool) -> WebStream;
         fn stop_transcode(&self, session: &str) -> ();
         fn play_info(&self, rating_key: &str, media: Option<usize>, audio: Option<u64>, subtitle: Option<u64>) -> PlayInfo;
-        fn timeline(&self, rating_key: &str, state: &str, time_ms: u64, duration_ms: u64, session: &str) -> ();
+        fn timeline(&self, rating_key: &str, state: &str, time_ms: u64, duration_ms: u64, session: &str) -> Option<String>;
         fn set_watched(&self, rating_key: &str, watched: bool) -> ();
         fn person_items(&self, id: &str) -> Vec<Item>;
         fn rate(&self, rating_key: &str, rating: Option<f32>) -> ();

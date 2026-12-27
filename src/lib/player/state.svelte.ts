@@ -45,6 +45,8 @@ export const player = $state({
    * mémoire qui s'effondre, image figée), maintenant ou une fois précédente (voir converted.ts).
    */
   autoConverted: false,
+  /** Avec `autoConverted` : le serveur ne donnait plus le fichier (coupure) ; l'appareil, lui, sait le lire. */
+  networkConverted: false,
   /** Pistes du serveur demandées pour la vidéo en cours (identifiants Plex ou Jellyfin). */
   streams: { audioStream: null as number | null, subtitleStream: null as number | null },
   /** Version lue (voir `ItemDetail.versions`) ; 0 : la première. */

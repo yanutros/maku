@@ -226,7 +226,11 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
         }
         val decoding = isDecodingError(error.errorCode)
         DiagLog.log("✖ Erreur du lecteur ${error.errorCodeName} à ${p.currentPosition / 1000} s : ${error.message} · cause : ${error.cause}")
-        emit(JSONObject().put(if (decoding) "unsupported" else "error", error.message ?: error.errorCodeName))
+        emit(
+          JSONObject()
+            .put(if (decoding) "unsupported" else "error", error.message ?: error.errorCodeName)
+            .put("network", isNetworkError(error.errorCode)),
+        )
       }
     })
     p.addAnalyticsListener(diagnostics)

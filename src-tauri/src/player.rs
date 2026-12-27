@@ -24,7 +24,7 @@ const WATCHED_RATIO: f64 = 0.9;
 const REPORT_TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Envoi de la progression en cours, mené à côté du suivi de mpv.
-type Report<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>>;
+type Report<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send + 'a>>;
 
 /// Où va la progression d'une lecture : au serveur, ou, pour un téléchargement lu hors ligne, dans la liste des
 /// téléchargements, qui la renverra au serveur plus tard (`offline::Offline::sync`). La musique téléchargée n'en
@@ -67,15 +67,17 @@ fn watched(time_ms: u64, duration_ms: u64) -> bool {
     duration_ms > 0 && time_ms as f64 / duration_ms as f64 >= WATCHED_RATIO
 }
 
-/// Progression d'un titre envoyée au serveur, sans jamais dépasser `REPORT_TIMEOUT`.
+/// Progression d'un titre envoyée au serveur, sans jamais dépasser `REPORT_TIMEOUT`. Rend le message de l'administrateur
+/// s'il a arrêté la lecture.
 fn progress<'a>(server: &'a MediaServer, id: &'a str, rating_key: String, state: &'static str, position: f64, duration: f64) -> Report<'a> {
     let to_ms = |s: f64| (s.max(0.0) * 1000.0) as u64;
     Box::pin(async move {
         match tokio::time::timeout(REPORT_TIMEOUT, server.timeline(&rating_key, state, to_ms(position), to_ms(duration), id)).await {
-            Ok(Ok(())) => {}
+            Ok(Ok(ended)) => return ended,
             Ok(Err(e)) => eprintln!("Timeline Plex non envoyée : {}", crate::net::redact(&format!("{e:#}"))),
             Err(_) => eprintln!("Timeline Plex non envoyée : le serveur ne répond pas"),
         }
+        None
     })
 }
 
@@ -91,7 +93,7 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(3);
 pub(crate) async fn finished(server: &MediaServer, rating_key: &str, time_ms: u64, duration_ms: u64, session: &str, over: bool) -> Result<()> {
     let stop = || async {
         match tokio::time::timeout(REPORT_TIMEOUT, server.timeline(rating_key, "stopped", time_ms, duration_ms, session)).await {
-            Ok(sent) => sent,
+            Ok(sent) => sent.map(drop),
             Err(_) => bail!("le serveur ne répond pas"),
         }
     };
@@ -265,6 +267,13 @@ fn tie_to_plexr(child: &Child) {
 struct PropEvent<'a> {
     name: &'a str,
     data: &'a Value,
+}
+
+/// Lecture arrêtée par l'administrateur du serveur, avec son message.
+#[derive(Serialize, Clone)]
+struct Terminated<'a> {
+    session: &'a str,
+    text: String,
 }
 
 /// Cherche mpv : chemin des réglages, à côté de l'exécutable, puis dans le PATH.
@@ -725,8 +734,12 @@ impl<'a> Session<'a> {
                 let mut fullscreen_asked = false;
                 loop {
                     tokio::select! {
-                        _ = async { reporting.as_mut().unwrap().await }, if reporting.is_some() => {
+                        ended = async { reporting.as_mut().unwrap().await }, if reporting.is_some() => {
                             reporting = None;
+                            // La page arrête la lecture et affiche le message.
+                            if let Some(text) = ended {
+                                let _ = self.app.emit("player-terminated", Terminated { session: self.id, text });
+                            }
                         }
                         line = lines.next_line() => {
                             let Ok(Some(line)) = line else { break };
@@ -1237,6 +1250,27 @@ mod tests {
             }
         });
         base
+    }
+
+    #[tokio::test]
+    async fn arret_de_l_administrateur_rendu_avec_son_message() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            // D'abord une réponse ordinaire, puis l'arrêt.
+            for extra in ["", r#","terminationCode":2006,"terminationText":"En pause depuis trop longtemps.""#] {
+                let (mut s, _) = listener.accept().await.unwrap();
+                let _ = s.read(&mut [0u8; 4096]).await;
+                let body = format!(r#"{{"MediaContainer":{{"size":0{extra}}}}}"#);
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let _ = s.write_all((head + &body).as_bytes()).await;
+            }
+        });
+        let server = MediaServer::Plex(crate::plex::PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() });
+        let send = || progress(&server, "session", "42".into(), "playing", 12.0, 3600.0);
+        assert_eq!(send().await, None);
+        assert_eq!(send().await.as_deref(), Some("En pause depuis trop longtemps."));
     }
 
     #[tokio::test(start_paused = true)]

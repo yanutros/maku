@@ -105,6 +105,12 @@ fun subtitleMime(codec: String) = when (codec.lowercase()) {
 fun isDecodingError(errorCode: Int) =
   errorCode in 4000..4999 || errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
 
+/**
+ * Le serveur ne donne plus le fichier (réseau coupé, refus passager) : le fichier n'est pas en cause, la page le
+ * rouvre au même endroit.
+ */
+fun isNetworkError(errorCode: Int) = errorCode in 2000..2999
+
 /** Piste demandée par la page, numérotée comme dans mpv : « no » (aucune), ou un numéro à partir de 1. */
 sealed interface TrackChoice {
   data object Off : TrackChoice

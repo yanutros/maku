@@ -1086,8 +1086,11 @@
     "memoryTitle": "Het apparaat had bijna geen geheugen meer",
     "memoryConverted": "De video speelt verder, omgezet door de server. Dit bestand wordt op dit apparaat voortaan altijd omgezet.",
     "memoryStopped": "Het afspelen is gestopt zodat het apparaat niet vastloopt.",
+    "terminatedTitle": "Afspelen gestopt door de server",
+    "terminatedText": "De beheerder heeft deze weergave beëindigd.",
     "qualityConverted": "Omgezet",
     "qualityConvertedHint": "Dit apparaat kan dit bestand niet rechtstreeks afspelen: de server zet het om.",
+    "networkConvertedHint": "De server leverde dit bestand niet meer: hij zet het om.",
     "playOriginal": "Origineel bestand afspelen"
   },
   "subtitleSearch": {

@@ -1086,8 +1086,11 @@
     "memoryTitle": "Dem Gerät ging der Speicher aus",
     "memoryConverted": "Das Video läuft weiter, vom Server umgewandelt. Diese Datei wird auf diesem Gerät künftig immer umgewandelt.",
     "memoryStopped": "Die Wiedergabe wurde gestoppt, damit das Gerät nicht einfriert.",
+    "terminatedTitle": "Wiedergabe vom Server beendet",
+    "terminatedText": "Der Administrator hat diese Wiedergabe beendet.",
     "qualityConverted": "Umgewandelt",
     "qualityConvertedHint": "Dieses Gerät kann diese Datei nicht direkt abspielen: Der Server wandelt sie um.",
+    "networkConvertedHint": "Der Server lieferte diese Datei nicht mehr: Er wandelt sie um.",
     "playOriginal": "Originaldatei abspielen"
   },
   "subtitleSearch": {

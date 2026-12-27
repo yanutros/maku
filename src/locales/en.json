@@ -1086,8 +1086,11 @@
     "memoryTitle": "The device was running out of memory",
     "memoryConverted": "The video continues, converted by the server. This file will be converted from now on on this device.",
     "memoryStopped": "Playback was stopped so the device does not freeze.",
+    "terminatedTitle": "Playback stopped by the server",
+    "terminatedText": "Its administrator ended this playback.",
     "qualityConverted": "Converted",
     "qualityConvertedHint": "This device cannot play this file as is: the server converts it.",
+    "networkConvertedHint": "The server stopped sending this file: it converts it instead.",
     "playOriginal": "Play the original file"
   },
   "subtitleSearch": {

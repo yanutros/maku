@@ -1617,7 +1617,8 @@ function handle(cmd: string, a: Args): unknown {
     // Progression envoyée au serveur, et fin signalée à mpv : notées pour les tests.
     case "report_timeline":
       ((window as unknown as { __timelines?: unknown[] }).__timelines ??= []).push(a);
-      return null;
+      // `__terminated` : l'administrateur a arrêté la lecture, avec ce message.
+      return (window as unknown as { __terminated?: string }).__terminated ?? null;
     case "player_finished":
     case "player_stop":
       ((window as unknown as { __mpv?: string[] }).__mpv ??= []).push(cmd);

@@ -171,6 +171,16 @@ class PlaybackRulesTest {
   }
 
   @Test
+  fun `un fichier que le serveur ne donne plus est rouvert`() {
+    assertTrue(isNetworkError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+    assertTrue(isNetworkError(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+    assertTrue(isNetworkError(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT))
+    assertFalse(isNetworkError(PlaybackException.ERROR_CODE_DECODING_FAILED))
+    assertFalse(isNetworkError(PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED))
+    assertFalse(isNetworkError(PlaybackException.ERROR_CODE_UNSPECIFIED))
+  }
+
+  @Test
   fun `seules les erreurs de décodage demandent la conversion`() {
     assertTrue(isDecodingError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
     assertTrue(isDecodingError(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))

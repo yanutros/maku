@@ -95,6 +95,7 @@ function reset(video: boolean) {
     native: false,
     transcoded: false,
     autoConverted: false,
+    networkConverted: false,
     serverAudio: [],
     serverSubs: [],
     subSearch: null,
@@ -579,6 +580,16 @@ export function unstall(how: "retry" | "decodeAudio" | "transcode") {
   if (player.native) bridge?.videoCommand?.(how, "");
 }
 
+/**
+ * L'administrateur du serveur a arrêté cette lecture (tableau de bord, règle de pause…) : elle s'arrête, avec son message.
+ * Sans cela, le serveur refuse le fichier et la vidéo se fige.
+ */
+function terminated(text: string) {
+  diag("Maku : lecture arrêtée par l'administrateur du serveur");
+  stop();
+  notify({ kind: "error", title: t("player.terminatedTitle"), text: text || t("player.terminatedText") });
+}
+
 export function stop() {
   playTurn++;
   tellFinished();
@@ -709,9 +720,12 @@ const web = (() => {
   /** Le secours en cours ne convertit que le son (la vidéo d'origine est copiée). */
   let copyTried = false;
   let transcoding = false;
+  /** Dernière reprise après une coupure : si le serveur coupe encore dans la minute, Maku essaie autrement. */
+  let reopenedAt = -Infinity;
 
   const key = () => (player.video ? player.ratingKey : (player.queue[player.index]?.ratingKey ?? ""));
 
+  /** Envoie la progression. Si l'administrateur du serveur a arrêté cette lecture, elle s'arrête ici aussi. */
   function report(state: "playing" | "paused" | "stopped", ratingKey = key()): Promise<unknown> {
     if (!ratingKey) return Promise.resolve();
     // Téléchargement : la progression est gardée sur l'appareil et renvoyée au serveur plus tard (offline.rs).
@@ -722,13 +736,16 @@ const web = (() => {
       const watched = isFinished() || (player.duration > 0 && player.position / player.duration > 0.9);
       return invoke("offline_progress", { id: player.offline, positionMs: ms, watched }).catch(() => {});
     }
-    return invoke("report_timeline", {
+    const turn = playTurn;
+    return invoke<string | null>("report_timeline", {
       ratingKey,
       playback: state,
       timeMs: Math.round(player.position * 1000),
       durationMs: Math.round(player.duration * 1000),
       session: player.session || null,
       watched: state === "stopped" && isFinished(),
+    }).then((ended) => {
+      if (typeof ended === "string" && state !== "stopped" && turn === playTurn && player.active) terminated(ended);
     }).catch((e) => {
       diag(`Maku : progression non envoyée (${state}) : ${String(e).replace(/https?:\/\/\S+/g, "(adresse)").slice(0, 200)}`);
       // Hors du Wi-Fi sans que Maku l'ait su (page en veille au moment du changement) : l'adresse est revérifiée.
@@ -782,6 +799,8 @@ const web = (() => {
     ended?: boolean;
     unsupported?: string;
     error?: string;
+    /** Avec `error` : le serveur ne donne plus le fichier (réseau coupé, refus passager) ; l'appareil sait le lire. */
+    network?: boolean;
     stalled?: { at: number; passthrough: boolean; bitstream?: boolean } | false;
     /** La mémoire de l'appareil s'effondre, Maku restant stable (MemoryGuard, PlaybackRules.kt). */
     memory?: { free: number; dropped: number };
@@ -814,6 +833,7 @@ const web = (() => {
       diag(`Maku : ${e.unsupported !== undefined ? `format non lisible ici (${e.unsupported})` : `erreur de lecture (${e.error})`}`);
       // Fichier téléchargé : pas de serveur à qui demander une conversion.
       if (player.offline) return stop();
+      if (e.network) return void connectionLost();
       if (!fallbackTried) fallback(e.unsupported === "audio" && !player.quality);
       else if (copyTried) fallback(false);
       else stop();
@@ -835,9 +855,47 @@ const web = (() => {
 
   transcodeNow = () => void fallback(false);
 
-  async function fallback(copyVideo: boolean) {
-    // Une conversion « son seulement » qui a échoué : on l'arrête avant la conversion complète.
-    if (copyTried && player.session) invoke("stop_transcode", { session: player.session }).catch(() => {});
+  /**
+   * Le serveur ne donne plus la vidéo : ce n'est pas la faute du fichier. Il est rouvert au même endroit, avec les mêmes
+   * pistes (ses sous-titres gardent ainsi leur apparence, qu'une conversion incruste dans l'image). S'il coupe encore
+   * dans la minute, la conversion prend le relais, sans être retenue pour les lectures suivantes.
+   */
+  async function connectionLost() {
+    const { aid, sid, paused } = player;
+    const turn = playTurn;
+    // Arrêtée par l'administrateur : Plex refuse le fichier de la même façon. La réponse à la progression le dit.
+    await Promise.race([report(paused ? "paused" : "playing"), new Promise((r) => setTimeout(r, 5000))]);
+    if (turn !== playTurn || !player.native) return;
+    const again = performance.now() - reopenedAt < 60_000;
+    reopenedAt = performance.now();
+    if (!again) return void (transcoding ? fallback(copyTried, true) : reopen(aid, sid));
+    if (transcoding) stop();
+    else fallback(false, true);
+  }
+
+  async function reopen(aid: number | null, sid: number | null) {
+    const { ratingKey, mediaIndex, paused } = player;
+    const known = player.tracks.length > 0;
+    const startMs = Math.round(player.position * 1000);
+    const turn = playTurn;
+    diag(`Maku : le serveur ne donne plus le fichier, rouvert à ${Math.round(startMs / 1000)} s`);
+    try {
+      const s = await invoke<NativeInfo>("native_video", { ratingKey, ...nativeStreams, fromStart: false, startMs, mediaIndex });
+      if (turn !== playTurn || !player.native) return;
+      player.session = s.session;
+      bridge!.videoOpen!(
+        JSON.stringify({ passthrough: passthroughMode(), url: s.url, offsetMs: startMs, aid: known ? aid : s.aid, sid: known ? (sid ?? "no") : s.sid, subFiles: s.subFiles, paused }),
+      );
+    } catch (e) {
+      diag(`Maku : fichier impossible à rouvrir (${String(e).replace(/https?:\/\/\S+/g, "(adresse)").slice(0, 200)})`);
+      if (turn === playTurn) fallback(false, true);
+    }
+  }
+
+  /** `network` : après une coupure du serveur ; le fichier n'est alors pas retenu comme illisible ici. */
+  async function fallback(copyVideo: boolean, network = false) {
+    // La conversion qui a échoué est arrêtée avant la suivante.
+    if (transcoding && player.session) invoke("stop_transcode", { session: player.session }).catch(() => {});
     fallbackTried = true;
     copyTried = copyVideo;
     diag(copyVideo ? "Maku : secours, le serveur garde l'image et convertit le son" : "Maku : secours, le serveur convertit l'image et le son");
@@ -861,8 +919,11 @@ const web = (() => {
       markTranscoded();
       // Fichier que cet appareil ne lit pas tel quel : retenu, la prochaine lecture part directement en conversion. Une
       // qualité réduite choisie, ou un téléchargement, n'en disent rien.
+      // Après une coupure non plus : la prochaine lecture reprend le fichier d'origine.
       if (!player.quality && !player.offline) {
-        rememberConversion(fileKey(nav.serverId, key, player.mediaIndex), copyVideo ? "audio" : "full");
+        if (!network) rememberConversion(fileKey(nav.serverId, key, player.mediaIndex), copyVideo ? "audio" : "full");
+        // Une conversion déjà en place avant la coupure garde sa raison.
+        player.networkConverted = network && (!player.autoConverted || player.networkConverted);
         player.autoConverted = true;
       }
       bridge!.videoOpen!(JSON.stringify({ passthrough: passthroughMode(),  url: s.url, offsetMs: Math.round(player.position * 1000), aid: null, sid: "auto", subFiles: [] }));
@@ -930,6 +991,7 @@ const web = (() => {
       fallbackTried = false;
       copyTried = false;
       transcoding = false;
+      reopenedAt = -Infinity;
       bridge!.videoOpen!(JSON.stringify({ passthrough: passthroughMode(),  url: s.url, offsetMs: s.offsetMs, aid: s.aid, sid: s.sid, subFiles: s.subFiles }));
       clearInterval(reportTimer);
       reportTimer = setInterval(() => report(player.paused ? "paused" : "playing"), 10000);
@@ -946,6 +1008,7 @@ const web = (() => {
       fallbackTried = true;
       copyTried = copyVideo;
       transcoding = true;
+      reopenedAt = -Infinity;
       bridge!.videoOpen!(JSON.stringify({ passthrough: passthroughMode(),  url, offsetMs, aid: null, sid: "auto", subFiles: [] }));
       clearInterval(reportTimer);
       reportTimer = setInterval(() => report(player.paused ? "paused" : "playing"), 10000);
@@ -1181,6 +1244,11 @@ export function mediaCommand(action: string) {
     if (!player.video) toggleShuffle();
   } else if (action.startsWith("seek:")) mpv("seek", Number(action.slice(5)) / 1000, "absolute");
 }
+
+// Ordinateur (mpv) : l'administrateur du serveur a arrêté la lecture.
+listen<{ session: string; text: string }>("player-terminated", ({ payload }) => {
+  if (player.active && payload.session === player.session) terminated(payload.text);
+}).catch(() => {});
 
 listen<string>("media-command", (e) => mediaCommand(e.payload)).catch(() => {});
 

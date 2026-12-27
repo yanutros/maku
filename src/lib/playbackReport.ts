@@ -33,7 +33,7 @@ export function clockTime(seconds: number): string {
 function delivery(): string {
   if (player.offline) return t("issues.context.offline");
   if (!player.transcoded) return t("issues.context.direct");
-  if (player.autoConverted) {
+  if (player.autoConverted && !player.networkConverted) {
     const audioOnly = conversionFor(fileKey(nav.serverId, player.ratingKey, player.mediaIndex)) === "audio";
     return t(audioOnly ? "issues.context.convertedAudio" : "issues.context.convertedAuto");
   }

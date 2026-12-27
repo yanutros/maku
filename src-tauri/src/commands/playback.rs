@@ -334,7 +334,7 @@ pub async fn stop_transcode(state: State<'_, AppState>, session: String) -> CmdR
 }
 
 /// Progression envoyée par le lecteur intégré ; à l'arrêt, l'élément est marqué vu au-delà de 90 %, ou s'il est fini
-/// (`watched` : son générique est commencé).
+/// (`watched` : son générique est commencé). Rend le message de l'administrateur s'il a arrêté la lecture.
 #[tauri::command]
 pub async fn report_timeline(
     state: State<'_, AppState>,
@@ -344,11 +344,12 @@ pub async fn report_timeline(
     duration_ms: u64,
     session: Option<String>,
     watched: Option<bool>,
-) -> CmdResult<()> {
+) -> CmdResult<Option<String>> {
     let server = state.server()?;
     let session = session.unwrap_or_default();
     if playback == "stopped" {
-        return Ok(player::finished(&server, &rating_key, time_ms, duration_ms, &session, watched == Some(true)).await?);
+        player::finished(&server, &rating_key, time_ms, duration_ms, &session, watched == Some(true)).await?;
+        return Ok(None);
     }
     Ok(server.timeline(&rating_key, &playback, time_ms, duration_ms, &session).await?)
 }

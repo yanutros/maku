@@ -523,6 +523,13 @@ struct Envelope {
     media_container: MediaContainer,
 }
 
+/// Lecture arrêtée par l'administrateur : son message (vide s'il n'en a pas mis), d'après la réponse à la progression.
+fn termination(answer: &serde_json::Value) -> Option<String> {
+    let c = &answer["MediaContainer"];
+    let text = c["terminationText"].as_str().map(str::trim).unwrap_or_default();
+    (!text.is_empty() || !c["terminationCode"].is_null()).then(|| text.to_owned())
+}
+
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
 struct MediaContainer {
@@ -2870,15 +2877,19 @@ impl PlexServer {
     /// Informe le serveur de la progression (alimente « Reprendre » et « À suivre »).
     /// `session` relie la lecture à sa conversion (`web_stream`) : sans lui, Plex (et Tautulli, Tracearr)
     /// la croit lue en direct, dans la qualité du fichier d'origine.
-    pub async fn timeline(&self, rating_key: &str, state: &str, time_ms: u64, duration_ms: u64, session: &str) -> Result<()> {
-        self.get(&format!(
+    ///
+    /// Rend le message de l'administrateur s'il a arrêté cette lecture (tableau de bord de Plex, règle de Tracearr…) :
+    /// Plex le joint à sa réponse, et refuse ensuite le fichier.
+    pub async fn timeline(&self, rating_key: &str, state: &str, time_ms: u64, duration_ms: u64, session: &str) -> Result<Option<String>> {
+        let answer = self.get(&format!(
             "/:/timeline?ratingKey={rating_key}&key=%2Flibrary%2Fmetadata%2F{rating_key}&state={state}&time={time_ms}&duration={duration_ms}&identifier=com.plexapp.plugins.library"
         ))
         .header("X-Plex-Session-Identifier", session)
         .send()
         .await?
         .error_for_status()?;
-        Ok(())
+        // Une réponse vide ou illisible n'est pas un arrêt.
+        Ok(answer.json::<serde_json::Value>().await.ok().and_then(|v| termination(&v)))
     }
 
     /// Note de l'utilisateur (0 à 10), ou `None` pour la retirer.
@@ -2942,6 +2953,16 @@ fn plex_subtitles(v: &serde_json::Value, language: &str) -> Vec<crate::subtitles
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arret_demande_par_l_administrateur() {
+        let read = |c: serde_json::Value| termination(&serde_json::json!({ "MediaContainer": c }));
+        assert_eq!(read(serde_json::json!({ "size": 0 })), None);
+        assert_eq!(read(serde_json::json!({ "terminationCode": 2006, "terminationText": " En pause depuis trop longtemps. " })).as_deref(), Some("En pause depuis trop longtemps."));
+        assert_eq!(read(serde_json::json!({ "terminationCode": 2006 })).as_deref(), Some(""));
+        assert_eq!(read(serde_json::json!({ "terminationText": "Maintenance" })).as_deref(), Some("Maintenance"));
+        assert_eq!(termination(&serde_json::Value::Null), None);
+    }
 
     /// Faux serveur Plex : répond à `/identity` avec l'identifiant `id`, et garde ce qu'il a reçu.
     async fn fake_identity(id: &'static str) -> (u16, std::sync::Arc<std::sync::Mutex<String>>) {

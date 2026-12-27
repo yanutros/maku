@@ -1086,8 +1086,11 @@
     "memoryTitle": "La mémoire de l'appareil s'épuisait",
     "memoryConverted": "La vidéo continue, convertie par le serveur. Ce fichier le sera d'office sur cet appareil.",
     "memoryStopped": "La lecture est arrêtée pour que l'appareil ne se fige pas.",
+    "terminatedTitle": "Lecture arrêtée par le serveur",
+    "terminatedText": "Son administrateur a mis fin à cette lecture.",
     "qualityConverted": "Convertie",
     "qualityConvertedHint": "Cet appareil ne lit pas ce fichier tel quel : le serveur le convertit.",
+    "networkConvertedHint": "Le serveur ne donnait plus ce fichier : il le convertit.",
     "playOriginal": "Lire le fichier d'origine"
   },
   "subtitleSearch": {

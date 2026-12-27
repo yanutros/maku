@@ -384,13 +384,13 @@ impl Unified {
         }
     }
 
-    pub async fn timeline(&self, id: &str, state: &str, time_ms: u64, duration_ms: u64, session: &str) -> Result<()> {
+    pub async fn timeline(&self, id: &str, state: &str, time_ms: u64, duration_ms: u64, session: &str) -> Result<Option<String>> {
         let (s, raw) = self.playing(id)?;
-        s.server.timeline(&raw, state, time_ms, duration_ms, session).await?;
+        let ended = s.server.timeline(&raw, state, time_ms, duration_ms, session).await?;
         if state == "stopped" {
             self.refresh(vec![s.mark(&raw)]);
         }
-        Ok(())
+        Ok(ended)
     }
 
     /// Vu (ou pas) : sur ce serveur, puis sur tous ceux qui ont ce titre.

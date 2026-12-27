@@ -1533,7 +1533,7 @@ impl JellyfinServer {
     /// Le premier envoi d'une lecture est précédé de l'annonce de son début : jusqu'à Jellyfin 10.11, c'est elle seule
     /// qui date la lecture. Sans date, la série n'entre pas dans « À suivre » et le titre passe en dernier de
     /// « Reprendre » chez les autres clients. Une annonce manquée est refaite à l'envoi suivant, sans retenir celui-ci.
-    pub async fn timeline(&self, id: &str, state: &str, time_ms: u64, _duration_ms: u64, session: &str) -> Result<()> {
+    pub async fn timeline(&self, id: &str, state: &str, time_ms: u64, _duration_ms: u64, session: &str) -> Result<Option<String>> {
         let body = serde_json::json!({
             "ItemId": id,
             "PlaySessionId": session,
@@ -1553,7 +1553,7 @@ impl JellyfinServer {
         if state == "stopped" {
             ANNOUNCED.lock().unwrap().retain(|k| *k != key);
         }
-        Ok(())
+        Ok(None)
     }
 
     /// Note : Jellyfin ne connaît que « J'aime » / « Je n'aime pas » (3 étoiles et plus = j'aime).
