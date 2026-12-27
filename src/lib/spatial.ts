@@ -189,7 +189,9 @@ export function reveal(el: HTMLElement, opts: { center?: boolean; inline?: "cent
   if (sy && opts.y !== false) {
     const box = sy === document.scrollingElement ? screen : sy.getBoundingClientRect();
     const top = Math.max(box.top, screen.top);
-    const bottom = Math.min(box.bottom, screen.bottom);
+    // Le petit lecteur de la musique est posé sur le bas de la page : l'élément s'arrête au-dessus de lui.
+    const mini = el.closest(".tv-mini") ? undefined : document.querySelector(".tv-mini")?.getBoundingClientRect();
+    const bottom = Math.min(box.bottom, screen.bottom, mini && r.right > mini.left && r.left < mini.right ? mini.top : Infinity);
     const dy = delta(r.top - RING, r.bottom + RING, top, bottom, !!opts.center, Math.min(64, (bottom - top) * 0.1));
     if (Math.abs(dy) > 1) glideBy(sy, { top: dy });
   }
@@ -375,8 +377,10 @@ export function moveFocus(dir: Dir): boolean {
       return true;
     }
   }
+  // Sans le petit lecteur de la musique : on y entre par le bas de la page (focusMiniPlayer). De « Réglages », en bas du
+  // menu, il est l'élément le plus aligné : droite y menait, haut ramenait au menu, et la page restait hors d'atteinte.
   const all = [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => el !== current && el.tabIndex >= 0 && visible(el),
+    (el) => el !== current && el.tabIndex >= 0 && !el.closest(".tv-mini") && visible(el),
   );
   const from =
     current && current !== document.body
@@ -411,6 +415,8 @@ export function moveFocus(dir: Dir): boolean {
   if (dir === "ArrowUp" && lines && !inLines.some((el) => el === target) && focusTabs()) return true;
   // Rien plus bas dans la page (ou seulement le menu de gauche) : le petit lecteur de la musique en cours.
   if (dir === "ArrowDown" && current && !current.closest("aside") && (!target || zone(target) !== zone(current)) && focusMiniPlayer()) return true;
+  // Une page sans rien à sélectionner : du menu, droite va au moins au petit lecteur.
+  if (!target && dir === "ArrowRight" && current?.closest("aside")) return focusMiniPlayer();
   if (!target) return false;
   // En changeant de zone, on retrouve l'élément quitté s'il est encore à l'écran.
   const into = zone(target);
