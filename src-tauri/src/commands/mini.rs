@@ -76,6 +76,7 @@ mod shape {
 
     /// Rectangle tiré par un bord ou un coin, remis aux proportions. `edge` : le bord tenu, tel que Windows le numérote
     /// (`WMSZ_*`). Le côté opposé ne bouge pas.
+    #[cfg(any(windows, test))]
     pub fn keep(edge: u32, (left, top, right, bottom): (i32, i32, i32, i32), ratio: f64) -> (i32, i32, i32, i32) {
         const TOP: u32 = 3;
         const BOTTOM: u32 = 6;
