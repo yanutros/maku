@@ -465,6 +465,8 @@ export function moveFocus(dir: Dir): boolean {
       return true;
     }
   }
+  // Bouton après les onglets : au bout de sa ligne. Au plus proche, droite descendait au premier bouton de la page.
+  if (current?.hasAttribute("data-after-tabs") && (dir === "ArrowRight" || dir === "ArrowUp")) return true;
   // Rien de sélectionné (premier appui, ou focus posé par le WebView sur un bloc de la page) :
   // on part de l'élément par défaut de la page.
   if (!current || current === document.body || !current.matches(FOCUSABLE)) {

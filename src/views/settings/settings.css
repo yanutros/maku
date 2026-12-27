@@ -467,7 +467,11 @@
   margin: 0;
 }
 
-.settings .qr-open:focus {
+.settings .qr-open:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.settings .qr-open:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 8px;
 }

@@ -267,9 +267,12 @@
     else inviteError = t("settings.invite.noQr");
   }
 
+  /** L'invitation peut arriver du téléphone, par un QR code affiché ici. */
+  const byPhone = device.tv || device.tablet;
+
   // Tablette et téléviseur : le téléphone envoie le code par le relais, tant que la page est ouverte.
   $effect(() => {
-    if (!device.mobile || device.phone) return;
+    if (!byPhone) return;
     let closed = false;
     let unlisten: (() => void) | undefined;
     api.relayStart().then(
@@ -327,12 +330,12 @@
     <div class="line-text">
       {#if !device.phone}<strong>{t("settings.invite.quickSetup")}</strong>{/if}
       <span class="muted small">
-        {device.phone ? t("settings.invite.photoHint") : device.mobile ? t("settings.invite.phoneHint") : t("settings.invite.pasteHint")}
+        {device.tv ? t("settings.invite.phoneHint") : device.phone || device.tablet ? t("settings.invite.photoHint") : t("settings.invite.pasteHint")}
       </span>
     </div>
     {#if device.phone}
       <!-- La photo se choisit à côté du code, plus bas. -->
-    {:else if device.mobile}
+    {:else if byPhone}
       <QrButton open={qr === "invite"} onclick={() => toggleQr("invite")} />
     {:else}
       <label class="btn">
@@ -341,19 +344,22 @@
       </label>
     {/if}
   </div>
-  {#if device.mobile && !device.phone}
+  {#if byPhone}
     {#if qr === "invite"}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div class="qr-open" tabindex="0">
-        <!-- Le mode d'emploi est déjà sur la ligne, au-dessus : il n'est pas redit sous le code. -->
         {#if relayUrl}<QrCode text={relayUrl} size={device.tv ? 260 : 190} />{:else}<div class="qr-wait skeleton"></div>{/if}
+        <!-- À la télé, le mode d'emploi est déjà sur la ligne, au-dessus. -->
+        {#if !device.tv}<p class="muted">{t("settings.invite.phoneHint")}</p>{/if}
       </div>
       {#if relayError}<ErrorCard message={relayError} />{/if}
     {/if}
-  {:else}
+  {/if}
+  <!-- La télé n'a ni photos ni code à coller : son invitation arrive par le téléphone. -->
+  {#if !device.tv}
     <div class="line-body row">
       <input class="grow" bind:value={pasted} placeholder="MAKU-INVITE:…" spellcheck="false" />
-      {#if device.phone}
+      {#if device.phone || device.tablet}
         <label class="btn round" class:disabled={applying?.step === "running"} title={t("settings.invite.pickPhoto")}>
           <Icon name="image" size={18} />
           <input type="file" accept="image/*" hidden aria-label={t("settings.invite.pickPhoto")} onchange={onInviteImage} />
@@ -535,7 +541,7 @@
     </button>
   </p>
   <!-- Tablette et téléviseur : la clé se colle sur le téléphone, plutôt qu'au clavier de la télécommande. -->
-  {#if device.mobile && !device.phone && relayUrl}
+  {#if byPhone && relayUrl}
     <div class="row"><QrButton open={qr === "tmdb"} onclick={() => toggleQr("tmdb")} /></div>
     {#if qr === "tmdb"}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

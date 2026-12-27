@@ -73,8 +73,37 @@ impl Drop for Relay {
     }
 }
 
-/// Adresse de l'appareil sur le réseau local (celle de l'interface qui mène vers l'extérieur).
+/// Adresse de l'appareil sur le réseau local, celle que le téléphone peut joindre.
 fn lan_ip() -> Option<IpAddr> {
+    let networks = if_addrs::get_if_addrs().unwrap_or_default();
+    let networks = networks.iter().filter(|n| n.is_oper_up() && !n.is_p2p()).map(|n| (n.name.as_str(), n.ip()));
+    choose_ip(outgoing_ip(), networks)
+}
+
+/// VPN et bloqueurs de publicité, données mobiles, réseaux de machines virtuelles : le téléphone n'y est pas.
+const UNREACHABLE: [&str; 17] = [
+    "tun", "tap", "utun", "ppp", "wg", "ipsec", "tailscale", "zt", "rmnet", "ccmni", "pdp", "wwan", "clat", "docker", "br-", "veth", "vethernet",
+];
+
+/// L'adresse qui mène vers l'extérieur, si elle est sur le Wi-Fi ou le câble. Avec un VPN actif, c'est la sienne, que le
+/// téléphone ne peut pas joindre : celle du Wi-Fi passe alors devant, puis celle du câble, puis une autre.
+fn choose_ip<'a>(outgoing: Option<IpAddr>, networks: impl Iterator<Item = (&'a str, IpAddr)>) -> Option<IpAddr> {
+    let local: Vec<(String, IpAddr)> = networks
+        .map(|(name, ip)| (name.to_ascii_lowercase(), ip))
+        .filter(|(name, ip)| {
+            let usable = matches!(ip, IpAddr::V4(v4) if !v4.is_loopback() && !v4.is_link_local());
+            usable && !UNREACHABLE.iter().any(|prefix| name.starts_with(prefix))
+        })
+        .collect();
+    if local.iter().any(|(_, ip)| Some(*ip) == outgoing) {
+        return outgoing;
+    }
+    let rank = |name: &str| ["wl", "wi-fi", "en", "eth"].iter().position(|prefix| name.starts_with(prefix)).unwrap_or(usize::MAX);
+    local.iter().min_by_key(|(name, _)| rank(name)).map(|(_, ip)| *ip).or(outgoing)
+}
+
+/// Adresse par laquelle l'appareil sort vers Internet.
+fn outgoing_ip() -> Option<IpAddr> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     // Aucun paquet n'est envoyé : la « connexion » UDP choisit seulement l'interface de sortie.
     socket.connect("192.0.2.1:9").ok()?;
@@ -231,6 +260,38 @@ mod tests {
             tmdb_status: Mutex::new(WAITING.into()),
             journal: Mutex::new(None),
         }
+    }
+
+    /// Adresse retenue pour un appareil qui sort par `outgoing` et porte ces réseaux.
+    fn chosen(outgoing: &str, networks: &[(&str, &str)]) -> Option<String> {
+        let networks = networks.iter().map(|(name, ip)| (*name, ip.parse().unwrap()));
+        choose_ip(outgoing.parse().ok(), networks).map(|ip| ip.to_string())
+    }
+
+    #[test]
+    fn vpn_actif_l_adresse_du_wifi_est_donnee_au_telephone() {
+        // Tablette Android avec un VPN ou un bloqueur de publicité, et des données mobiles.
+        let tablette = [("lo", "127.0.0.1"), ("tun0", "198.51.100.1"), ("rmnet_data0", "198.51.100.77"), ("wlan0", "192.0.2.27")];
+        assert_eq!(chosen("198.51.100.1", &tablette).as_deref(), Some("192.0.2.27"));
+        // iPad : le VPN s'appelle « utun », le Wi-Fi « en0 ».
+        let ipad = [("utun3", "198.51.100.1"), ("pdp_ip0", "198.51.100.77"), ("en0", "192.0.2.27")];
+        assert_eq!(chosen("198.51.100.1", &ipad).as_deref(), Some("192.0.2.27"));
+        // Télé reliée par câble ; et le Wi-Fi passe devant un réseau inconnu.
+        assert_eq!(chosen("198.51.100.1", &[("tun0", "198.51.100.1"), ("eth0", "192.0.2.30")]).as_deref(), Some("192.0.2.30"));
+        assert_eq!(chosen("198.51.100.1", &[("dummy0", "203.0.113.5"), ("wlan0", "192.0.2.27")]).as_deref(), Some("192.0.2.27"));
+    }
+
+    #[test]
+    fn sans_vpn_l_adresse_de_sortie_ne_change_pas() {
+        // Câble et Wi-Fi à la fois : celui qui sert vraiment.
+        let deux = [("wlan0", "192.0.2.27"), ("eth0", "192.0.2.30")];
+        assert_eq!(chosen("192.0.2.30", &deux).as_deref(), Some("192.0.2.30"));
+        // Réseaux illisibles, ou rien d'autre que le VPN : l'adresse de sortie, faute de mieux.
+        assert_eq!(chosen("192.0.2.30", &[]).as_deref(), Some("192.0.2.30"));
+        assert_eq!(chosen("198.51.100.1", &[("tun0", "198.51.100.1"), ("wlan0", "fe80::1"), ("wlan0", "169.254.3.4")]).as_deref(), Some("198.51.100.1"));
+        assert_eq!(chosen("", &[("lo", "127.0.0.1")]), None);
+        // Un Wi-Fi sans Internet suffit : le téléphone est sur le même.
+        assert_eq!(chosen("", &[("wlan0", "192.0.2.27")]).as_deref(), Some("192.0.2.27"));
     }
 
     #[test]

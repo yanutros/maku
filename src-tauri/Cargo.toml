@@ -29,6 +29,8 @@ urlencoding = "2"
 sha2 = "0.10"
 roxmltree = "0.20"
 mdns-sd = "0.21.7"
+# Adresses de l'appareil, réseau par réseau (déjà tirée par mdns-sd).
+if-addrs = "0.15"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 # Preuve d'identité de Maku Server : vérification de sa signature Ed25519.
 ring = "0.17"

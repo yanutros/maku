@@ -2739,6 +2739,7 @@ dependencies = [
  "base64 0.22.1",
  "futures",
  "gtk",
+ "if-addrs",
  "libloading",
  "mdns-sd",
  "mpris-server",
