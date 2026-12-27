@@ -750,3 +750,83 @@ html.tv *:not(.update-backdrop) {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Téléviseur : panneau de droite (menu d'un titre, filtre, tri…) ---------- */
+
+.tv-menu-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #0009;
+}
+
+/* Panneau noir à droite, comme dans Plex. */
+.tv-menu {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  z-index: 71;
+  width: 400px;
+  padding: 40px 32px;
+  overflow-y: auto;
+  border: 1px solid #ffffff1a;
+  border-radius: 20px;
+  background: #000;
+}
+
+.tv-menu h2 {
+  margin: 0 0 36px;
+  overflow: hidden;
+  font-size: 24px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-menu button {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 28px;
+  background: none;
+  color: #fff;
+  font-size: 19px;
+  text-align: left;
+}
+
+.tv-menu button:focus {
+  outline: none;
+  background: #fff;
+  color: #000;
+}
+
+.tv-menu .stars {
+  color: var(--accent);
+  font-size: 24px;
+  letter-spacing: 4px;
+}
+
+.tv-menu .stars .off {
+  color: #ffffff33;
+}
+
+.tv-menu button:focus .stars .off {
+  color: #0003;
+}
+
+.tv-menu .text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-menu svg {
+  flex: none;
+}

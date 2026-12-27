@@ -330,21 +330,32 @@ export function keepTabFocus() {
   });
 }
 
+/** Barre (filtre et tri) que bas saute depuis les onglets : on l'atteint en remontant de la grille. */
+const SKIPPED = "[data-grid-skip]";
+
+/** Case de la grille à sélectionner : celle qu'on avait quittée, sinon la première (la liste a pu raccourcir). */
+function gridCell(): HTMLElement | null {
+  const cell = document.querySelector<HTMLElement>("main .tv-grid [data-nav-default]") ?? document.querySelector<HTMLElement>("main .tv-grid [data-index='0']");
+  return cell && visible(cell) ? cell : null;
+}
+
 /**
  * Bas depuis un onglet qui s'ouvre au passage (`data-tabs-auto`), avant la fin de son court délai : il s'ouvre tout de
  * suite, puis la sélection entre dans sa page dès qu'elle a quelque chose à sélectionner. Sans cela, elle entrait dans
  * la page de l'onglet précédent, remplacée juste après. Une autre touche arrête l'attente.
  */
-function openTabThenEnter(tab: HTMLElement) {
+function openTabThenEnter(tab: HTMLElement, opened = false) {
   const started = Date.now();
   let stopped = false;
   addEventListener("keydown", () => (stopped = true), { capture: true, once: true });
-  tab.click();
+  if (!opened) tab.click();
   const enter = () => {
     const el = document.activeElement;
     if (stopped || (el && el !== document.body && !el.closest('[role="tablist"]'))) return;
     const main = document.querySelector("main .content");
-    if (main && focusables(main).some((x) => !x.closest('[role="tablist"], [data-nav-low], .letters'))) moveFocus("ArrowDown");
+    // Filtres au-dessus d'une grille : la grille arrive après eux.
+    const wait = main?.querySelector(SKIPPED) && !gridCell();
+    if (main && !wait && focusables(main).some((x) => !x.closest('[role="tablist"], [data-nav-low], .letters'))) moveFocus("ArrowDown");
     else if (Date.now() - started < 5000) setTimeout(enter, 60);
   };
   tick().then(enter);
@@ -406,6 +417,13 @@ export function moveFocus(dir: Dir): boolean {
   // Barre sous les onglets (filtre et tri d'une bibliothèque) : haut remonte à l'onglet actif (les onglets, peu
   // prioritaires, perdaient face au menu de gauche, et la barre des onglets devenait inatteignable).
   if (dir === "ArrowUp" && current?.closest("[data-grid-bar]") && !current.closest("[role=menu]") && focusTabs()) return true;
+  // Gauche / droite y restent sur la barre : au bout, droite sautait au milieu des jaquettes ; au début, gauche va au menu.
+  const bar = current?.closest<HTMLElement>("[data-grid-bar]");
+  if (current && bar && !current.closest("[role=menu]") && (dir === "ArrowLeft" || dir === "ArrowRight")) {
+    const beside = best(current.getBoundingClientRect(), dir, focusables(bar).filter((el) => el !== current));
+    beside?.focus({ preventScroll: true });
+    if (beside || dir === "ArrowRight") return true;
+  }
   // Onglets (Recommandé, Bibliothèque…) : gauche / droite d'un onglet à l'autre ; au premier, la
   // flèche gauche rejoint le menu, au dernier la droite ne fait rien.
   const tabs = current?.closest('[role="tablist"]');
@@ -420,6 +438,15 @@ export function moveFocus(dir: Dir): boolean {
   }
   if (current && dir === "ArrowDown" && tabs?.hasAttribute("data-tabs-auto") && current.getAttribute("aria-selected") === "false") {
     openTabThenEnter(current);
+    return true;
+  }
+  // Bibliothèque : bas va droit aux jaquettes, sans passer par le filtre et le tri ; il les attend si elles chargent.
+  if (current && tabs && dir === "ArrowDown" && document.querySelector(`main ${SKIPPED}`)) {
+    const cell = gridCell();
+    if (cell) {
+      cell.focus({ preventScroll: true });
+      reveal(cell);
+    } else openTabThenEnter(current, true);
     return true;
   }
   // Onglets au-dessus d'une page en lignes (Réglages) : bas entre dans la page, sur la ligne quittée ou la première.
@@ -445,8 +472,10 @@ export function moveFocus(dir: Dir): boolean {
   }
   // Sans le petit lecteur de la musique : on y entre par le bas de la page (focusMiniPlayer). De « Réglages », en bas du
   // menu, il est l'élément le plus aligné : droite y menait, haut ramenait au menu, et la page restait hors d'atteinte.
+  // Haut / bas dans le menu de gauche y restent : de sa première entrée, haut partait dans la page.
+  const menu = dir === "ArrowUp" || dir === "ArrowDown" ? current?.closest("aside[data-nav-zone]") : null;
   const all = [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => el !== current && el.tabIndex >= 0 && !el.closest(".tv-mini") && visible(el),
+    (el) => el !== current && el.tabIndex >= 0 && !el.closest(".tv-mini") && (!menu || menu.contains(el)) && visible(el),
   );
   const from =
     current && current !== document.body
@@ -504,6 +533,20 @@ export function moveFocus(dir: Dir): boolean {
   return true;
 }
 
+/** Champs ouverts à la saisie avec OK (voir plus bas). */
+const typing = new WeakSet<HTMLInputElement>();
+
+/** Ouvre un champ à la saisie, clavier compris. */
+export function openField(el: HTMLInputElement) {
+  el.readOnly = false;
+  typing.add(el);
+  // La page peut réagir à l'ouverture du champ par OK (la recherche se vide pour une nouvelle saisie).
+  el.dispatchEvent(new Event("tvedit"));
+  // Android a déjà retiré la sélection du champ : on la lui rend, puis il ouvre le clavier.
+  el.focus({ preventScroll: true });
+  setTimeout(() => (window as { PlexrDevice?: { showKeyboard?: () => void } }).PlexrDevice?.showKeyboard?.(), 0);
+}
+
 /** Active la navigation à la télécommande. `skip()` : true quand une autre partie gère les flèches. */
 export function enableSpatialNavigation(skip: () => boolean) {
   window.addEventListener("focusin", (e) => {
@@ -520,8 +563,13 @@ export function enableSpatialNavigation(skip: () => boolean) {
       const target = e.target as HTMLElement;
       // Les grilles `data-nav-grid` (accueil TV) gèrent elles-mêmes leurs flèches.
       if (target.closest?.("[data-nav-grid]")) return;
-      // Dans un champ de saisie, gauche / droite déplacent le curseur.
-      if (target.matches("input[type=text], input[type=search], textarea") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
+      // Dans un champ ouvert à la saisie, gauche / droite déplacent le curseur tant qu'il a où aller. Sinon elles en
+      // sortent, comme les autres : la recherche encore vide n'a rien dessous, et aucune flèche ne la quittait.
+      if (target.matches("input[type=text], input[type=search], textarea") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const { value, selectionStart, selectionEnd } = target as HTMLInputElement;
+        const edge = selectionStart === selectionEnd && selectionStart === (e.key === "ArrowLeft" ? 0 : value.length);
+        if (typing.has(target as HTMLInputElement) && !edge) return;
+      }
       // Une liste déroulante s'ouvre avec OK ; dans une fiche, les flèches changent de rangée.
       if (target.matches("select") && !target.closest("[data-nav-row]")) return;
       // Même sans rien à atteindre : laissée à Android, la touche partirait au plus proche à l'écran, souvent le menu.
@@ -534,7 +582,6 @@ export function enableSpatialNavigation(skip: () => boolean) {
   // seule) ; OK les rend modifiables et ouvre le clavier. Avec `inputmode="none"`, Android garderait
   // la touche OK pour lui : la page ne la recevrait jamais.
   const TEXT = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea';
-  const typing = new WeakSet<HTMLInputElement>();
   window.addEventListener("focusin", (e) => {
     const el = e.target as HTMLInputElement;
     if (!el.matches?.(TEXT) || typing.has(el) || (el.readOnly && !el.dataset.tvLock)) return;
@@ -548,13 +595,7 @@ export function enableSpatialNavigation(skip: () => boolean) {
       const el = e.target as HTMLInputElement;
       if (e.key !== "Enter" || !el.dataset?.tvLock || typing.has(el)) return;
       e.preventDefault();
-      el.readOnly = false;
-      typing.add(el);
-      // La page peut réagir à l'ouverture du champ par OK (la recherche se vide pour une nouvelle saisie).
-      el.dispatchEvent(new Event("tvedit"));
-      // Android a déjà retiré la sélection du champ : on la lui rend, puis il ouvre le clavier.
-      el.focus({ preventScroll: true });
-      setTimeout(() => (window as { PlexrDevice?: { showKeyboard?: () => void } }).PlexrDevice?.showKeyboard?.(), 0);
+      openField(el);
     },
     true,
   );

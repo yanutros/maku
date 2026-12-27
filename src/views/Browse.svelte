@@ -180,10 +180,10 @@
   </button>
 {/snippet}
 
-{#snippet genre()}<TrackSelect value={String(f.genre ?? "")} label={t("browse.genre")} options={genreOptions} onchange={(v) => set({ genre: number(v) })} />{/snippet}
-{#snippet year()}<TrackSelect value={f.year} label={t("browse.year")} options={years} onchange={(v) => set({ year: String(v) })} />{/snippet}
-{#snippet rating()}<TrackSelect value={String(f.rating ?? "")} label={t("browse.rating")} options={ratingOptions} onchange={(v) => set({ rating: number(v) })} />{/snippet}
-{#snippet sort()}<TrackSelect value={f.sort} label={t("browse.sortBy")} options={sortOptions} onchange={(v) => set({ sort: v as DiscoverSort })} />{/snippet}
+{#snippet genre()}<TrackSelect panel value={String(f.genre ?? "")} label={t("browse.genre")} options={genreOptions} onchange={(v) => set({ genre: number(v) })} />{/snippet}
+{#snippet year()}<TrackSelect panel value={f.year} label={t("browse.year")} options={years} onchange={(v) => set({ year: String(v) })} />{/snippet}
+{#snippet rating()}<TrackSelect panel value={String(f.rating ?? "")} label={t("browse.rating")} options={ratingOptions} onchange={(v) => set({ rating: number(v) })} />{/snippet}
+{#snippet sort()}<TrackSelect panel value={f.sort} label={t("browse.sortBy")} options={sortOptions} onchange={(v) => set({ sort: v as DiscoverSort })} />{/snippet}
 
 {#snippet empty()}
   {#if error}

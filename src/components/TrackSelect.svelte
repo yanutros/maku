@@ -15,6 +15,7 @@
   import Icon from "./Icon.svelte";
   import { device } from "../lib/device";
   import { reveal } from "../lib/spatial";
+  import { holdOk, onTop } from "../lib/tvPanel";
 
   type Value = string | number;
   type Option = { value: Value; label: string };
@@ -23,7 +24,8 @@
     options,
     label,
     onchange,
-  }: { value: Value | null; options: Option[]; label: string; onchange?: (value: Value) => void } = $props();
+    panel = false,
+  }: { value: Value | null; options: Option[]; label: string; onchange?: (value: Value) => void; /** Téléviseur : les choix dans le panneau de droite, pas sous le champ. */ panel?: boolean } = $props();
 
   // Téléviseur : la liste s'ouvre sous le champ, à sa largeur, comme sur Apple TV (au lieu de la grande
   // fenêtre d'Android au milieu de l'écran). Ailleurs, la liste déroulante du système.
@@ -41,13 +43,16 @@
     reveal(el);
   }
 
+  let held = () => false;
+
   async function show() {
+    held = holdOk();
     open = true;
     closeOpen = close;
     await tick();
     focusOption(Math.max(0, options.findIndex((o) => o.value === value)));
     // Toute la liste à l'écran, si elle tient.
-    if (list) reveal(list);
+    if (list && !panel) reveal(list);
   }
 
   function close() {
@@ -63,6 +68,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (e.key === "Enter" && held()) e.preventDefault();
     const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
     if (e.key in moves) focusOption(index + moves[e.key]);
     else if (e.key === "Escape") close();
@@ -81,9 +87,11 @@
     </button>
     {#if open}
       <!-- `data-nav-grid` : la liste gère elle-même ses flèches (la navigation ordinaire la quitterait). -->
-      <div class="list" bind:this={list} role="listbox" aria-label={label} data-nav-grid tabindex="-1" onkeydown={onKey} onfocusout={(e) => !list?.contains(e.relatedTarget as Node) && e.relatedTarget !== trigger && close()}>
+      {#if panel}<div class="tv-menu-shade" use:onTop></div>{/if}
+      <div class={panel ? "tv-menu" : "list"} use:onTop={panel} bind:this={list} role="listbox" aria-label={label} data-nav-grid tabindex="-1" onkeydown={onKey} onfocusout={(e) => !list?.contains(e.relatedTarget as Node) && e.relatedTarget !== trigger && close()}>
+        {#if panel}<h2>{label}</h2>{/if}
         {#each options as o (o.value)}
-          <button role="option" class="option" class:on={o.value === value} aria-selected={o.value === value} onclick={() => choose(o)}>
+          <button role="option" class:option={!panel} class:on={o.value === value} aria-selected={o.value === value} onclick={() => choose(o)}>
             <span class="text">{o.label}</span>
             {#if o.value === value}<Icon name="check" size={16} />{/if}
           </button>

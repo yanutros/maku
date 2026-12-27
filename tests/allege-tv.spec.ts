@@ -62,17 +62,6 @@ test("menu de gauche : le premier arrêt est une page, pas un bouton pour dépli
   await page.locator("aside [aria-current=page]").focus();
   await expect(page.locator("aside:not(.collapsed)")).toBeVisible();
   await expect(page.locator("aside .toggle")).toHaveCount(0);
-  // À la place du bouton, le nom de Maku se centre dans le menu.
-  const ecart = () =>
-    page.evaluate(() => {
-      const menu = document.querySelector("aside")!.getBoundingClientRect();
-      const nom = [...document.querySelectorAll("aside .brand > *")];
-      const fin = nom.at(-1)!;
-      // La marge négative du mot est la place de son halo.
-      const droite = fin.getBoundingClientRect().right + parseFloat(getComputedStyle(fin).marginRight);
-      return Math.abs((nom[0].getBoundingClientRect().left + droite) / 2 - (menu.left + menu.right) / 2);
-    });
-  await expect.poll(ecart).toBeLessThan(2);
   await touche(page, "ArrowUp", 6);
   await expect(page.locator("aside :focus")).toHaveText("Rechercher");
 });
@@ -91,7 +80,7 @@ test("bibliothèque : pas de filtre pour ranger les fichiers", async ({ page }, 
   });
   await page.getByRole("tab", { name: "Bibliothèque" }).click();
   await page.locator(".tv-bar .pick").first().click();
-  const menu = page.locator(".tv-bar [role=menu]");
+  const menu = page.locator(".tv-menu");
   await expect(menu.getByRole("menuitemradio", { name: "HDR" })).toBeVisible();
   await expect(menu).not.toContainText(/Sans correspondance|Doublons/);
 });

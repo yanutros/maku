@@ -915,7 +915,9 @@ impl JellyfinServer {
         let list = v["Items"].as_array().cloned().unwrap_or_default();
         use futures::stream::StreamExt;
         let out: Vec<Option<Genre>> = futures::stream::iter(list.into_iter().map(|g| async move {
-            let id = g["Id"].as_str().unwrap_or_default().to_string();
+            // Un genre est désigné par son nom, comme dans les valeurs du filtre (`filter_values`) : une catégorie ouvre
+            // la bibliothèque avec ce filtre.
+            let id = g["Name"].as_str().unwrap_or_default().to_string();
             let page = self.section_items(key, 0, 4, None, Some(&id), Some("audienceRating:desc"), &[]).await.ok()?;
             (page.total > 0).then(|| Genre {
                 id: id.clone(),
@@ -1693,9 +1695,9 @@ fn chapter_markers(item: &Value) -> Vec<Marker> {
 }
 
 /// Un filtre de l'onglet Bibliothèque (noms de Plex) traduit en paramètre de Jellyfin.
-/// Genre et filtres d'une liste de bibliothèque, ajoutés à l'adresse (`&GenreIds=…&IsPlayed=false…`).
+/// Genre et filtres d'une liste de bibliothèque, ajoutés à l'adresse (`&Genres=…&IsPlayed=false…`).
 fn list_filters(genre: Option<&str>, filters: &[(String, String)]) -> String {
-    let mut query = genre.map(|g| format!("&GenreIds={g}")).unwrap_or_default();
+    let mut query = genre.map(|g| jellyfin_filter("genre", g)).unwrap_or_default();
     for (name, value) in filters {
         query.push_str(&jellyfin_filter(name, value));
     }
@@ -2072,11 +2074,20 @@ Connection: close
     }
 
     #[tokio::test]
+    async fn un_genre_est_designe_par_son_nom_comme_dans_le_filtre() {
+        let (server, seen) = fake_library(vec!["Comédie".into()]).await;
+        let genres = server.genres("lib9").await.unwrap();
+        assert_eq!((genres[0].id.as_str(), genres[0].title.as_str()), ("Comédie", "Comédie"));
+        // Ses affiches sont demandées avec ce même nom.
+        assert!(seen.lock().unwrap().iter().any(|l| l.contains("&Genres=Com%C3%A9die")));
+    }
+
+    #[tokio::test]
     async fn lettres_d_une_bibliotheque_jellyfin() {
         let titles = ["0000000003 lunes", "Abysse", "Aquilon", "Brume", "Zénith", "Écluse"].map(String::from).to_vec();
         let (server, seen) = fake_library(titles).await;
         let filters = [("unwatched".to_string(), "1".to_string())];
-        let letters = server.first_characters("lib9", None, Some("g4"), &filters).await.unwrap();
+        let letters = server.first_characters("lib9", None, Some("Comédie"), &filters).await.unwrap();
         assert_eq!(runs(&letters), [("#", 1), ("A", 2), ("B", 1), ("Z", 1), ("É", 1)]);
         // Une seule demande : la même liste que l'onglet Bibliothèque (genre, filtres, ordre du titre de tri), réduite
         // au titre de tri.
@@ -2084,7 +2095,7 @@ Connection: close
         assert_eq!(seen.len(), 1, "{seen:?}");
         let req = &seen[0];
         assert!(req.starts_with("GET /Users/u1/Items?ParentId=lib9&Recursive=true&IncludeItemTypes=Movie,Series&StartIndex=0&"), "{req}");
-        for part in ["SortBy=SortName", "SortOrder=Ascending", "GenreIds=g4", "IsPlayed=false", "Fields=SortName", "EnableImages=false", "EnableUserData=false"] {
+        for part in ["SortBy=SortName", "SortOrder=Ascending", "Genres=Com%C3%A9die", "IsPlayed=false", "Fields=SortName", "EnableImages=false", "EnableUserData=false"] {
             assert!(req.split(['?', '&']).any(|p| p == part), "{part} absent de {req}");
         }
     }

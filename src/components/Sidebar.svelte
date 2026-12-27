@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { pendingLabel } from "../lib/seerrAdmin.svelte";
   import { api, type Account, type Section } from "../lib/api";
   import { goTop, nav, type View } from "../lib/nav.svelte";
-  import { moveFocus } from "../lib/spatial";
+  import { moveFocus, openField } from "../lib/spatial";
   import { ordered, saveSidebar, sidebar } from "../lib/sidebar.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import Logo from "./Logo.svelte";
@@ -60,6 +61,15 @@
     const v = nav.view;
     if (device.tv && v.name === view.name && (v.name !== "section" || (view.name === "section" && v.key === view.key))) moveFocus("ArrowRight");
     else goTop(view);
+  }
+
+  /** Téléviseur : la recherche s'ouvre prête à la saisie, clavier compris, sans second appui sur OK. */
+  async function search() {
+    open({ name: "search", query: "" });
+    if (!device.tv) return;
+    await tick();
+    const field = document.querySelector<HTMLInputElement>('main > header input[type="search"]');
+    if (field) openField(field);
   }
 
   /**
@@ -163,8 +173,10 @@
       <Icon name="menu" />
     </button>{/if}
     {#if !sidebar.collapsed}
-      <Logo size={34} bare />
+      <Logo size={device.tv ? 30 : 34} bare />
       <Wordmark size={32} />
+    {:else if device.tv}
+      <Logo size={30} bare />
     {/if}
   </div>
 
@@ -178,7 +190,7 @@
     {/if}
     {#if !device.phone}
       <button class="item" class:active={isActive("search")}
-            aria-current={isActive("search") ? "page" : undefined} onclick={() => open({ name: "search", query: "" })} title={t("sidebar.search")}>
+            aria-current={isActive("search") ? "page" : undefined} onclick={search} title={t("sidebar.search")}>
         <Icon name="search" /> <span class="label">{t("sidebar.search")}</span>
       </button>
     {/if}
@@ -409,10 +421,12 @@
     display: none;
   }
 
-  /* Sans bouton à sa gauche, le nom se centre dans le menu déplié. */
-  :global(html.tv) .brand {
-    justify-content: center;
-    padding-inline: 0;
+  /* Le logo dans la colonne des icônes, à la même place menu replié ou déplié ; le nom dans celle des textes. */
+  :global(html.tv) .brand,
+  :global(html.tv) .collapsed .brand {
+    justify-content: flex-start;
+    gap: 7px;
+    padding-inline: 15px 0;
   }
 
   .toggle {
@@ -691,7 +705,7 @@
     padding-left: 0;
   }
 
-  /* ---------- Ordinateur : panneau flottant (Apple), page active en barre lumineuse (Netflix) ---------- */
+  /* ---------- Ordinateur : panneau flottant (Apple), page active sur une lueur, sans barre au bord ---------- */
 
   /* Au-dessus de « En cours de lecture », dont le fond passe derrière le panneau translucide. */
   .desk {
@@ -736,18 +750,6 @@
     background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 20%, transparent), transparent 85%);
     box-shadow: none;
     font-weight: 600;
-  }
-
-  .desk .item.active::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 9px;
-    bottom: 9px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
-    box-shadow: 0 0 12px var(--accent);
   }
 
   .desk .group {
@@ -907,14 +909,17 @@
     width: 58px;
     max-height: calc(100% - 32px);
     margin: 0 0 0 10px;
-    padding: 12px 0;
+    padding: 0;
     border-radius: 29px;
   }
 
-  /* Pas de bandeau dans la pilule : sa zone de défilement n'a rien à laisser passer dessous. */
+  /* Pas de bandeau dans la pilule : sa zone de défilement n'a rien à laisser passer dessous. La marge du haut et du bas
+     est dans cette zone, arrondie elle aussi : autour d'elle, ses coins rognaient l'anneau de la première et de la
+     dernière icône. */
   .pill .scroll {
     margin-top: 0;
-    padding: 0;
+    padding: 12px 0;
+    scroll-padding: 12px 0;
     mask-image: none;
   }
 
@@ -947,11 +952,6 @@
     background: var(--accent);
     box-shadow: none;
     color: var(--accent-text);
-  }
-
-  /* Le rond suffit : pas de barre lumineuse sur le côté. */
-  .pill .item.active::before {
-    display: none;
   }
 
   .pill .item.active :global(svg) {

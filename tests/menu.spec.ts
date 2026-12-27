@@ -18,6 +18,46 @@ test("TV : la pilule ne se déplie pas, ses icônes restent espacées", async ({
   for (const e of ecarts) expect(e, "deux icônes de la pilule se touchent").toBeGreaterThanOrEqual(10);
 });
 
+for (const hauteur of [720, 420])
+  test(`TV : l'anneau de la première et de la dernière icône de la pilule est entier (écran de ${hauteur} px)`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "tv", "téléviseur");
+    // En 420 px, la pilule ne tient pas en hauteur et défile.
+    await page.setViewportSize({ width: 1280, height: hauteur });
+    await ouvrir(page, info, "reglages", { simple: true });
+    const zone = page.locator("aside.pill .scroll");
+    expect(await zone.evaluate((e) => e.scrollHeight > e.clientHeight + 1)).toBe(hauteur === 420);
+    // Points de l'anneau (bord extérieur) hors de la zone de défilement, qui est arrondie et coupe ce qui dépasse.
+    const rognes = () =>
+      zone.evaluate((z) => {
+        const a = document.activeElement as HTMLElement;
+        if (!z.contains(a)) return -1;
+        const s = getComputedStyle(a);
+        const b = a.getBoundingClientRect();
+        const r = b.width / 2 + parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+        const c = z.getBoundingClientRect();
+        const coin = Math.min(parseFloat(getComputedStyle(z).borderTopLeftRadius), c.width / 2);
+        let dehors = 0;
+        for (let i = 0; i < 72; i++) {
+          const x = b.left + b.width / 2 + r * Math.cos((i * Math.PI) / 36);
+          const y = b.top + b.height / 2 + r * Math.sin((i * Math.PI) / 36);
+          const dx = Math.max(c.left + coin - x, x - (c.right - coin), 0);
+          const dy = Math.max(c.top + coin - y, y - (c.bottom - coin), 0);
+          if (Math.hypot(dx, dy) > coin + 0.5) dehors++;
+        }
+        return dehors;
+      });
+    const icones = zone.locator("button:visible");
+    await icones.first().focus();
+    // Jusqu'en bas à la télécommande, puis jusqu'en haut ; deux appuis de trop ne font pas sortir du menu.
+    const n = (await icones.count()) + 1;
+    await touche(page, "ArrowDown", n);
+    await expect(icones.last()).toBeFocused();
+    await expect.poll(rognes).toBe(0);
+    await touche(page, "ArrowUp", n);
+    await expect(icones.first()).toBeFocused();
+    await expect.poll(rognes).toBe(0);
+  });
+
 test("menu de gauche : le logo et le bouton replier/déplier restent en haut quand le menu défile", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "menu d'ordinateur");
   // Fenêtre basse : le menu ne tient pas en hauteur et défile.

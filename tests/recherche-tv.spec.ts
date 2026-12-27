@@ -64,3 +64,49 @@ test("TV : dans les résultats, droite s'arrête au bout de la rangée et gauche
   await touche(page, "ArrowLeft");
   expect(await dansMenu(page)).toBe(true);
 });
+
+for (const simple of [true, false])
+  test(`TV : la recherche ouverte du menu, encore vide, se quitte à la flèche gauche (menu ${simple ? "simplifié" : "normal"})`, async ({ page }, info) => {
+    test.skip(appareil(info) !== "tv", "télécommande");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await ouvrir(page, info, "vide", { simple });
+    const loupe = page.locator("aside [title=Rechercher]");
+    await loupe.focus();
+    await touche(page, "Enter");
+    await expect(champ(page)).toBeFocused();
+    // Rien dessous ni à droite : la sélection reste sur le champ.
+    await touche(page, "ArrowDown", 2);
+    await touche(page, "ArrowRight");
+    await expect(champ(page)).toBeFocused();
+    // Gauche rejoint le menu, en passant au plus par le bouton Retour.
+    await touche(page, "ArrowLeft", 2);
+    expect(await dansMenu(page)).toBe(true);
+  });
+
+test("TV : pendant la saisie, gauche et droite déplacent le curseur, et n'en sortent qu'au bout du texte", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "télécommande");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await ouvrir(page, info, "vide");
+  await page.locator("aside [title=Rechercher]").focus();
+  // La loupe ouvre le champ prêt à la saisie, et le clavier d'Android une seule fois.
+  await page.evaluate(() => {
+    const w = window as unknown as { claviers: number; PlexrDevice: object };
+    w.claviers = 0;
+    w.PlexrDevice = { showKeyboard: () => w.claviers++ };
+  });
+  await touche(page, "Enter");
+  await expect(champ(page)).toBeFocused();
+  await expect(champ(page)).toHaveJSProperty("readOnly", false);
+  expect(await page.evaluate(() => (window as unknown as { claviers: number }).claviers)).toBe(1);
+  await page.keyboard.type("la");
+  const curseur = () => champ(page).evaluate((e: HTMLInputElement) => e.selectionStart);
+  await touche(page, "ArrowLeft");
+  expect(await curseur()).toBe(1);
+  await touche(page, "ArrowRight");
+  expect(await curseur()).toBe(2);
+  await touche(page, "ArrowLeft", 2);
+  expect(await curseur()).toBe(0);
+  await expect(champ(page)).toBeFocused();
+  await touche(page, "ArrowLeft", 2);
+  expect(await dansMenu(page)).toBe(true);
+});

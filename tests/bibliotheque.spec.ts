@@ -52,7 +52,10 @@ test("bibliothèque TV : haut depuis la grille mène au filtre, le menu se parco
   // Haut depuis la barre : retour à l'onglet actif (il était devenu inatteignable).
   await touche(page, "ArrowUp");
   await expect(page.locator(":focus")).toHaveText("Bibliothèque");
+  // Bas : droit aux jaquettes ; haut ramène au filtre et au tri.
   await touche(page, "ArrowDown");
+  await expect(page.locator(":focus")).toHaveAttribute("data-index", "0");
+  await touche(page, "ArrowUp");
   await expect(page.locator(":focus")).toHaveText(/Tout|Par Titre/);
   if (!/Tout/.test((await page.locator(":focus").textContent()) ?? "")) await touche(page, "ArrowLeft");
   await expect(page.locator(":focus")).toHaveText(/Tout/);
@@ -407,4 +410,63 @@ test("bibliothèque TV : les cases sont rangées par blocs de quatre lignes, san
     return [haut(20) - haut(14), haut(26) - haut(20)];
   });
   expect(Math.abs(entre - dans)).toBeLessThan(0.5);
+});
+
+test("une catégorie ouvre la bibliothèque avec le filtre de genre de la barre, qui se retire", async ({ page }, info) => {
+  const tele = appareil(info) === "tv";
+  await ouvrir(page, info, "films");
+  await page.evaluate(async () => (await import("/src/lib/player.svelte.ts")).stop());
+  // Un autre genre déjà gardé pour cette bibliothèque : la catégorie le remplace au lieu de s'y ajouter.
+  await page.getByRole("tab", { name: "Bibliothèque" }).click();
+  const choisir = async (genre: string) => {
+    await page.getByRole("button", { name: "Tout" }).first().click();
+    await page.getByRole("menuitem", { name: "Genre" }).click();
+    await page.getByRole("menuitemradio", { name: genre }).click();
+  };
+  await choisir("Aventure");
+  const pastille = page.locator(".bar .chip");
+  await expect(pastille).toHaveText("Genre : Aventure");
+
+  await page.getByRole("tab", { name: "Catégories" }).click();
+  await page.locator("main").getByRole("button", { name: /^Drame/ }).click();
+  await expect(page.getByRole("tab", { name: "Bibliothèque" })).toHaveAttribute("aria-selected", "true");
+  await expect(pastille).toHaveText("Genre : Drame");
+  await expect(page.getByText("Aventure", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retirer le filtre" })).toHaveCount(1);
+  const titres = page.locator(tele ? "[data-index]" : ".grid [data-key]");
+  await expect(titres.first()).toBeVisible();
+  const drames = await titres.count();
+  // Ouvrir une catégorie ne touche pas au choix gardé.
+  const garde = () => page.evaluate(() => (Object.values(JSON.parse(localStorage.getItem("maku.libraryView")!))[0] as { value: { id: string } | null }).value?.id ?? null);
+  expect(await garde()).toBe("Aventure");
+
+  // D'une fiche, on revient à la même catégorie.
+  await titres.first().click();
+  await expect(titres).toHaveCount(0);
+  await page.goBack();
+  await expect(pastille).toHaveText("Genre : Drame");
+  await expect(titres).toHaveCount(drames);
+
+  if (tele) {
+    // À la télécommande : haut depuis la première jaquette, puis droite jusqu'à la croix.
+    await expect(page.locator(":focus")).toHaveAttribute("data-index", "0");
+    // La page rend d'abord la sélection à la jaquette quittée.
+    await page.waitForTimeout(1500);
+    await touche(page, "ArrowUp");
+    // Au bout de la barre, droite y reste.
+    await touche(page, "ArrowRight", 4);
+    await expect(page.locator(":focus")).toHaveAccessibleName("Retirer le filtre");
+    await touche(page, "Enter");
+    await expect(page.locator(":focus")).toHaveText(/Tout/);
+  } else await page.getByRole("button", { name: "Retirer le filtre" }).click();
+  await expect(pastille).toHaveCount(0);
+  await expect.poll(() => titres.count()).toBeGreaterThan(drames);
+  expect(await garde()).toBeNull();
+
+  // Le filtre retiré l'est aussi au retour d'une fiche.
+  await titres.first().click();
+  await expect(titres).toHaveCount(0);
+  await page.goBack();
+  await expect(titres.first()).toBeVisible();
+  await expect(pastille).toHaveCount(0);
 });

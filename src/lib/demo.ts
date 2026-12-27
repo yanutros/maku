@@ -256,12 +256,12 @@ function hubs(key: string): Hub[] {
 function genres(key: string): Genre[] {
   const pool = key === "2" ? shows : movies;
   const names = [...new Set(pool.flatMap((m) => m.genres))];
-  return names.map((title, i) => {
+  return names.map((title) => {
     const list = pool.filter((m) => m.genres.includes(title));
     const filler = pool.filter((m) => !list.includes(m));
     const shown = [...list, ...filler].slice(0, 3);
     return {
-      id: String(i),
+      id: title,
       title,
       count: list.length * 23 + 7,
       posters: shown.map((m) => m.poster!),

@@ -6,7 +6,7 @@
   import { addToQueue, play, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
-  import { okHeld } from "../lib/spatial";
+  import { holdOk } from "../lib/tvPanel";
   import { inPlaylist, startMove } from "../lib/playlistEdit";
   import { reportable, reportItem } from "../lib/issues";
 
@@ -119,11 +119,11 @@
   }
 
   /** Ouvert par OK encore enfoncé : la touche, que certaines télécommandes répètent, validerait la première action. */
-  let held = okHeld();
+  const held = holdOk();
 
   // Haut / bas d'une action à l'autre ; les autres flèches restent dans le panneau.
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Enter" && held) {
+    if (e.key === "Enter" && held()) {
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -153,11 +153,9 @@
   });
 </script>
 
-<svelte:window onkeyupcapture={(e) => e.key === "Enter" && (held = false)} />
-
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="tv-menu-shade" onclick={close}></div>
-<div class="tv-menu" bind:this={panel} onkeydowncapture={onKey} role="menu" aria-label={menu.item.title}>
+<div class="tv-menu" data-own-keys bind:this={panel} onkeydowncapture={onKey} role="menu" aria-label={menu.item.title}>
   <h2>{item.kind === "episode" ? (item.showTitle ?? item.title) : item.title}</h2>
   {#if rating}
     {#each [5, 4, 3, 2, 1] as stars (stars)}
@@ -174,71 +172,3 @@
     {/each}
   {/if}
 </div>
-
-<style>
-  .tv-menu-shade {
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-    background: #0009;
-  }
-
-  /* Panneau noir à droite, comme dans Plex. */
-  .tv-menu {
-    position: fixed;
-    top: 24px;
-    right: 24px;
-    bottom: 24px;
-    z-index: 71;
-    width: 400px;
-    padding: 40px 32px;
-    overflow-y: auto;
-    border: 1px solid #ffffff1a;
-    border-radius: 20px;
-    background: #000;
-  }
-
-  h2 {
-    margin: 0 0 36px;
-    overflow: hidden;
-    font-size: 24px;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  button {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    width: 100%;
-    margin-bottom: 6px;
-    padding: 12px 18px;
-    border: none;
-    border-radius: 28px;
-    background: none;
-    color: #fff;
-    font-size: 19px;
-    text-align: left;
-  }
-
-  button:focus {
-    outline: none;
-    background: #fff;
-    color: #000;
-  }
-
-  .stars {
-    color: var(--accent);
-    font-size: 24px;
-    letter-spacing: 4px;
-  }
-
-  .stars .off {
-    color: #ffffff33;
-  }
-
-  button:focus .stars .off {
-    color: #0003;
-  }
-</style>

@@ -379,6 +379,7 @@ export interface Page {
 }
 
 export interface Genre {
+  /** Le même que dans les valeurs du filtre « genre » (`filterValues`). */
   id: string;
   title: string;
   count: number;

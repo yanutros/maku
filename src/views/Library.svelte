@@ -23,7 +23,6 @@
   import LetterBar, { letterOf } from "../components/LetterBar.svelte";
   import { go, nav, onRefresh, toast } from "../lib/nav.svelte";
   import { play } from "../lib/player.svelte";
-  import Icon from "../components/Icon.svelte";
   import TvRows from "../components/TvRows.svelte";
   import TvGrid from "../components/TvGrid.svelte";
   import { glideTo, keepTabFocus } from "../lib/spatial";
@@ -31,7 +30,7 @@
   import { fromItem, type TvCard } from "../lib/tvcards";
   import { t } from "../lib/i18n";
   import LibraryFilters from "../components/LibraryFilters.svelte";
-  import { loadView, parseSmart, saveView, viewFilters, viewSort } from "../lib/libraryView.svelte";
+  import { loadView, parseSmart, saveView, viewFilters, viewSort, type LibraryView } from "../lib/libraryView.svelte";
 
   let {
     sectionKey,
@@ -55,6 +54,13 @@
     /** Collection intelligente dont on modifie les filtres (depuis sa fiche). */
     smart?: { ratingKey: string; title: string; content: string } | null;
   } = $props();
+
+  /** Jaquette à retrouver au retour d'une fiche : pour l'onglet qu'on avait quitté seulement. Un autre onglet s'ouvre sur
+   *  sa première jaquette, pas sur la dernière sélectionnée dans le précédent (`initialFocus` la suit, voir memo). */
+  // svelte-ignore state_referenced_locally
+  let returnKey = $state(initialFocus);
+  /** Page installée : un changement d'onglet vient désormais de l'utilisateur, pas du retour à la page. */
+  let settled = false;
 
   // La page telle qu'elle est dans l'historique : l'onglet, la catégorie, la jaquette sélectionnée,
   // le défilement et le nombre de titres chargés y sont notés au fil de la navigation, pour revenir
@@ -116,7 +122,6 @@
   let items = $state<Item[]>([]);
   let total = $state(0);
   let loading = $state(false);
-  let genre = $state<Genre | null>(null);
   let sentinel = $state<HTMLElement>();
   // Filtre et tri (films et séries), gardés pour la prochaine visite. Chaque changement repart de zéro :
   // `generation` écarte une page arrivée pour l'ancien choix.
@@ -124,7 +129,10 @@
   // Collection intelligente à modifier : ses filtres et son ordre, sans toucher au choix gardé pour la bibliothèque.
   // svelte-ignore state_referenced_locally
   const editing = smart ? { ratingKey: smart.ratingKey, title: smart.title } : null;
-  function startView() {
+  function startView(): LibraryView {
+    // Une catégorie est le filtre de genre de la barre, à la place de la valeur gardée. Le choix gardé, lui, ne change
+    // que si l'on touche ensuite au filtre ou au tri.
+    if (initialGenre) return { ...loadView(sectionKey), value: { field: "genre", id: initialGenre.id, title: genreLabel(initialGenre.title) } };
     if (!smart) return loadView(sectionKey);
     const { filter, sort, desc } = parseSmart(smart.content);
     return { flag: null, value: null, sort, desc, advanced: filter };
@@ -191,7 +199,7 @@
   }
 
   // --- Bandeau des lettres de l'onglet Bibliothèque (ordinateur) ---
-  // La liste arrive par pages : le serveur dit combien de titres commencent par chaque lettre (avec le genre et les
+  // La liste arrive par pages : le serveur dit combien de titres commencent par chaque lettre (avec les
   // filtres choisis), d'où la place de chaque lettre dans la liste. Seulement par ordre de titre, comme dans Plex.
   let titleLetters = $state<{ letter: string; size: number }[] | null>(null);
   const byTitle = $derived(!filterable || !view.sort || view.sort === "titleSort");
@@ -214,7 +222,7 @@
     titleLetters = null;
     if (!titleLettersHere) return;
     const forGeneration = generation;
-    api.firstCharacters(sectionKey, genre?.id ?? null, filterable ? viewFilters(view) : []).then(
+    api.firstCharacters(sectionKey, null, filterable ? viewFilters(view) : []).then(
       (l) => {
         if (forGeneration === generation) titleLetters = l;
       },
@@ -287,7 +295,7 @@
     const forGeneration = generation;
     const filters = filterable ? viewFilters(view) : [];
     try {
-      const page = await api.sectionItems(sectionKey, items.length, size, null, genre?.id ?? null, filterable ? viewSort(view) : null, filters);
+      const page = await api.sectionItems(sectionKey, items.length, size, null, null, filterable ? viewSort(view) : null, filters);
       if (forGeneration !== generation) return;
       items.push(...page.items);
       total = page.total;
@@ -306,7 +314,7 @@
     const next: Item[] = [];
     try {
       while (next.length < shown) {
-        const page = await api.sectionItems(sectionKey, next.length, Math.min(500, shown - next.length), null, genre?.id ?? null, filterable ? viewSort(view) : null, filters);
+        const page = await api.sectionItems(sectionKey, next.length, Math.min(500, shown - next.length), null, null, filterable ? viewSort(view) : null, filters);
         if (forGeneration !== generation) return;
         if (!page.items.length) break;
         next.push(...page.items);
@@ -336,7 +344,6 @@
   function openBatch() {
     const filters = viewFilters(view);
     const sort = viewSort(view);
-    const forGenre = genre?.id ?? null;
     nav.collectionBatch = {
       sectionKey,
       kind,
@@ -344,7 +351,7 @@
       keys: async () => {
         const keys: string[] = [];
         for (let start = 0; start < 100_000; start += 500) {
-          const page = await api.sectionItems(sectionKey, start, 500, null, forGenre, sort, filters);
+          const page = await api.sectionItems(sectionKey, start, 500, null, null, sort, filters);
           keys.push(...page.items.map((i) => i.ratingKey));
           if (!page.items.length || keys.length >= page.total) break;
         }
@@ -358,7 +365,11 @@
     if (!editing) saveView(sectionKey, view);
     resetLibrary();
     error = null;
-    if (memo) memo.loaded = 0;
+    if (memo) {
+      memo.loaded = 0;
+      // Le choix est gardé pour la bibliothèque : au retour, il vaut à la place de la catégorie.
+      memo.genre = null;
+    }
     document.querySelector(".content")?.scrollTo({ top: 0 });
     loadMore();
     loadLetters();
@@ -374,15 +385,13 @@
 
   function select(next: Tab) {
     clearTimeout(tabTimer);
+    if (settled && next !== tab) returnKey = null;
     tab = next;
     keepTabFocus();
     error = null;
     // Un autre onglet repart du haut (sans quoi, sur téléviseur, sa première rangée resterait coupée).
-    if (!initialFocus) document.querySelector(".content")?.scrollTo({ top: 0 });
-    if (memo) {
-      memo.tab = next;
-      if (next !== "library") memo.genre = null;
-    }
+    if (!returnKey) document.querySelector(".content")?.scrollTo({ top: 0 });
+    if (memo) memo.tab = next;
     if (next === "library" && !items.length) loadMore();
     if (next === "library" && !titleLetters) loadLetters();
     if (next === "collections" && !collections) loadCollections();
@@ -398,15 +407,6 @@
   // revient à la liste des catégories, sur la catégorie choisie.
   function openGenre(g: Genre) {
     go({ name: "section", key: sectionKey, title, kind, tab: "library", genre: g });
-  }
-
-  /** Affiche sur place la bibliothèque, filtrée sur un genre ou non. */
-  function showGenre(g: Genre | null) {
-    genre = g;
-    resetLibrary();
-    select("library");
-    if (memo) memo.genre = g;
-    loadMore();
   }
 
   /** Au retour d'une fiche : recharge autant de titres qu'avant, puis remet le défilement et la sélection. */
@@ -445,8 +445,8 @@
   }
 
   onMount(() => {
-    if (initialGenre) showGenre(initialGenre);
-    else if (initialTab !== "recommended") select(initialTab);
+    if (initialTab !== "recommended") select(initialTab);
+    settled = true;
     if (initialLoaded || initialScroll || initialFocus) restore();
     // Ce qu'on fait sur la page est noté dans l'historique au fur et à mesure.
     const scroller = document.querySelector<HTMLElement>(".content");
@@ -497,11 +497,6 @@
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)} onfocus={() => focusTab(tb.id)}>{tb.label}</button>
       {/each}
     </div>
-    {#if tab === "library" && genre}
-      <button class="filter tv-filter" onclick={() => showGenre(null)} data-nav-low>
-        {genreLabel(genre.title)} <Icon name="x" size={14} />
-      </button>
-    {/if}
     {#if tab === "library" && total}<span class="muted">{t("library.titleCount", { count: total })}</span>{/if}
   </div>
 {/snippet}
@@ -520,16 +515,16 @@
       {#if tab === "library"}
         <!-- Sur sa propre ligne : à droite des onglets, on ne l'atteindrait pas (un onglet s'ouvre dès qu'on y passe). -->
         {#if filterable}
-          <div class="tv-bar" data-grid-bar><LibraryFilters {sectionKey} {kind} {editing} bind:view onchange={changeView} /></div>
+          <div class="tv-bar" data-grid-bar data-grid-skip={items.length || loading ? "" : undefined}><LibraryFilters {sectionKey} {kind} {editing} bind:view onchange={changeView} /></div>
         {/if}
-        <TvGrid bind:this={tvGrid} cards={tvItems} onEnd={loadMore} initialKey={initialFocus} onRightEdge={enterLetters} />
+        <TvGrid bind:this={tvGrid} cards={tvItems} onEnd={loadMore} initialKey={returnKey} onRightEdge={enterLetters} />
         {#if showTitleLetters}
           <LetterBar bind:this={tvLetters} has={(l) => letterOffsets.has(l)} jump={jumpToTitle} onleave={() => tvGrid?.select()} />
         {/if}
       {:else if tab === "collections"}
-        <TvGrid cards={tvCollections} initialKey={initialFocus} />
+        <TvGrid cards={tvCollections} initialKey={returnKey} />
       {:else}
-        <TvGrid cards={tvGenres} initialKey={initialFocus} />
+        <TvGrid cards={tvGenres} initialKey={returnKey} />
       {/if}
     </div>
   {/if}
@@ -570,12 +565,6 @@
   {:else if tab === "library"}
     {#if filterable}
       <LibraryFilters {sectionKey} {kind} {editing} {total} onbatch={openBatch} bind:view onchange={changeView} />
-    {/if}
-    {#if genre}
-      <div class="filter">
-        <span>{t("library.genreFilter")} <strong>{genreLabel(genre.title)}</strong></span>
-        <button class="chip-x" onclick={() => showGenre(null)} aria-label={t("library.removeFilter")}><Icon name="x" size={14} /></button>
-      </div>
     {/if}
     <div class="grid" class:lettered={showTitleLetters} data-total={total}>
       {#each items as item (item.ratingKey)}<PosterCard {item} />{/each}
@@ -623,12 +612,6 @@
   /* Place à droite pour le bandeau des lettres, qui ne doit pas couvrir la dernière colonne. */
   :global(html.tv) .tv-page.lettered {
     padding-right: 72px;
-  }
-
-  .tv-filter {
-    margin: 0;
-    color: var(--text);
-    font: inherit;
   }
 
   .poster-skeleton {
@@ -699,33 +682,6 @@
     margin: 32px 0 14px;
     font-size: 22px;
     font-weight: 700;
-  }
-
-  .filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-    padding: 6px 8px 6px 14px;
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    background: var(--bg-elev);
-  }
-
-  .chip-x {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: #ffffff14;
-  }
-
-  .chip-x:hover {
-    background: var(--accent);
-    color: var(--accent-text);
   }
 
   .categories {

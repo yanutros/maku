@@ -16,6 +16,7 @@
   import { device } from "../lib/device";
   import { nav } from "../lib/nav.svelte";
   import { reveal } from "../lib/spatial";
+  import { holdOk, onTop } from "../lib/tvPanel";
   import { inTopbar } from "../lib/topbar.svelte";
   import { find, t } from "../lib/i18n";
   import { viewSort, type LibraryView, type SmartFilter } from "../lib/libraryView.svelte";
@@ -88,10 +89,14 @@
     return q ? (values ?? []).filter((v) => v.title.toLocaleLowerCase().includes(q)) : (values ?? []);
   });
 
+  /** Téléviseur : OK encore enfoncé depuis l'ouverture (voir holdOk). */
+  let held = () => false;
+
   async function focusMenu() {
+    held = holdOk();
     await tick();
     // Le menu reste dans l'écran (téléphone : le tri, à droite, dépasserait du bord).
-    if (menu && !menu.style.left) {
+    if (menu && !device.tv && !menu.style.left) {
       const over = menu.getBoundingClientRect().right - (window.innerWidth - 12);
       if (over > 0) menu.style.left = `${-over}px`;
     }
@@ -155,12 +160,21 @@
     close();
   }
 
+  /** Le filtre retiré emporte son bouton : au téléviseur, la sélection passe à celui des filtres. */
+  function dropValue() {
+    apply({ value: null });
+    if (device.tv) filterBtn?.focus({ preventScroll: true });
+  }
+
   /** Un ordre de tri ; le même une seconde fois inverse son sens, comme dans Plex. */
   function pickSort(key: string, desc: boolean) {
     if (key === currentSort) apply({ sort: key, desc: !view.desc });
     else apply({ sort: key, desc });
     close();
   }
+
+  /** Téléviseur : le panneau de droite, comme le menu d'un titre ; ailleurs, une liste sous le bouton. */
+  const look = device.tv ? "tv-menu" : "menu";
 
   const creatable = $derived(!!defs?.fields.length && nav.admin && !device.tv && !device.mobile && !device.phone);
 
@@ -176,6 +190,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (e.key === "Enter" && held()) e.preventDefault();
     if (e.key === "Escape") {
       e.preventDefault();
       close();
@@ -189,7 +204,7 @@
 <div class="bar" class:tv={device.tv} use:inTopbar={"tools"}>
   {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="backdrop" onclick={close}></div>
+    <div class={device.tv ? "tv-menu-shade" : "backdrop"} onclick={close} use:onTop={device.tv}></div>
   {/if}
   <div class="drop">
     <button bind:this={filterBtn} class="pick" class:on={!!view.flag} aria-haspopup="menu" aria-expanded={open === "filter"} onclick={() => show("filter")}>
@@ -199,7 +214,8 @@
     </button>
     {#if open === "filter"}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="menu" role="menu" tabindex="-1" bind:this={menu} onkeydown={onKey}>
+      <div class={look} role="menu" tabindex="-1" bind:this={menu} onkeydown={onKey} use:onTop={device.tv}>
+        {#if device.tv && !field}<h2>{t("library.filters.filterTitle")}</h2>{/if}
         {#if !field}
           <button role="menuitemradio" aria-checked={!view.flag && !view.value} onclick={() => pickFlag(null)}>
             <span class="text">{t("library.filters.all")}</span>
@@ -257,7 +273,8 @@
       </button>
       {#if open === "sort"}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="menu" role="menu" tabindex="-1" bind:this={menu} onkeydown={onKey}>
+        <div class={look} role="menu" tabindex="-1" bind:this={menu} onkeydown={onKey} use:onTop={device.tv}>
+          {#if device.tv}<h2>{t("library.filters.sortTitle")}</h2>{/if}
           {#each sorts as s (s.key)}
             {@const on = s.key === currentSort}
             <button role="menuitemradio" aria-checked={on} onclick={() => pickSort(s.key, s.desc)}>
@@ -276,7 +293,7 @@
   {#if view.value}
     <span class="chip">
       <span>{fieldTitle(view.value.field)} : <strong>{view.value.title}</strong></span>
-      <button class="chip-x" onclick={() => apply({ value: null })} aria-label={t("library.removeFilter")}><Icon name="x" size={13} /></button>
+      <button class="chip-x" onclick={dropValue} aria-label={t("library.removeFilter")}><Icon name="x" size={13} /></button>
     </span>
   {/if}
   <!-- Plex, administrateur, sur ordinateur seulement : ranger les titres affichés dans une collection (ordinaire),
@@ -508,16 +525,6 @@
   }
 
   /* Téléviseur : la sélection se voit en couleur du thème, comme les autres listes. */
-  .tv .menu {
-    width: 340px;
-  }
-
-  .tv .menu button {
-    font-size: 16px;
-    padding: 10px 12px;
-  }
-
-  .tv .menu button:focus,
   .tv .pick:focus,
   .tv .chip-x:focus {
     outline: none;
@@ -525,9 +532,7 @@
     color: var(--accent-text);
   }
 
-  .tv .menu button:focus :global(svg),
-  .tv .pick:focus :global(svg),
-  .tv .menu button:focus .value {
+  .tv .pick:focus :global(svg) {
     color: var(--accent-text);
   }
 </style>
