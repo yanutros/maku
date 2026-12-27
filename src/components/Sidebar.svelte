@@ -2,6 +2,7 @@
   import { pendingLabel } from "../lib/seerrAdmin.svelte";
   import { api, type Account, type Section } from "../lib/api";
   import { goTop, nav, type View } from "../lib/nav.svelte";
+  import { moveFocus } from "../lib/spatial";
   import { ordered, saveSidebar, sidebar } from "../lib/sidebar.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import Logo from "./Logo.svelte";
@@ -54,8 +55,25 @@
     nav.libraryMenu = { section, ...(e.type === "click" ? { x: left, y: bottom + 4 } : { x: e.clientX, y: e.clientY }) };
   }
 
+  /** Page du menu. Téléviseur, sur l'entrée de la page déjà affichée (ouverte au passage, le plus souvent) : OK y entre. */
   function open(view: View) {
-    goTop(view);
+    const v = nav.view;
+    if (device.tv && v.name === view.name && (v.name !== "section" || (view.name === "section" && v.key === view.key))) moveFocus("ArrowRight");
+    else goTop(view);
+  }
+
+  /**
+   * Téléviseur : la page s'ouvre dès qu'on s'arrête sur son entrée (`data-auto`), sans appuyer sur OK, comme les onglets
+   * d'une bibliothèque ; la sélection reste dans le menu. Le délai évite de charger chaque page traversée. En arrivant
+   * de la page, rien ne s'ouvre : on ne quitte pas une fiche en effleurant le menu.
+   */
+  let autoTimer: ReturnType<typeof setTimeout> | undefined;
+  function preview(e: FocusEvent & { currentTarget: HTMLElement }) {
+    const entry = (e.target as HTMLElement).closest<HTMLElement>("[data-auto]");
+    if (!entry || !e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    autoTimer = setTimeout(() => {
+      if (document.activeElement === entry && entry.getAttribute("aria-current") !== "page") entry.click();
+    }, 450);
   }
 
   /** Zone du menu qui défile, sous le bandeau du bouton et du logo. */
@@ -108,7 +126,7 @@
       class:sub
       class:active={isActive("section", s.key)}
       aria-current={isActive("section", s.key) ? "page" : undefined}
-      onclick={() => open({ name: "section", key: s.key, title: s.title, kind: s.kind })}
+      data-auto onclick={() => open({ name: "section", key: s.key, title: s.title, kind: s.kind })}
       title={s.title}
     >
       <Icon name={icon(s.kind)} />
@@ -127,8 +145,16 @@
   class:pill
   class:scrolled
   data-nav-zone
-  onfocusin={() => device.tv && !pill && (sidebar.collapsed = false)}
-  onfocusout={(e) => device.tv && !e.currentTarget.contains(e.relatedTarget as Node) && (sidebar.collapsed = true)}
+  onfocusin={(e) => {
+    if (!device.tv) return;
+    if (!pill) sidebar.collapsed = false;
+    preview(e);
+  }}
+  onfocusout={(e) => {
+    if (!device.tv) return;
+    clearTimeout(autoTimer);
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) sidebar.collapsed = true;
+  }}
 >
   <!-- Bandeau fixe : il recouvre le haut de la zone qui défile, dont la molette lui parvient aussi. -->
   <div class="brand" onwheel={(e) => scroller?.scrollBy({ top: e.deltaY })}>
@@ -156,7 +182,7 @@
       </button>
     {/if}
     <button class="item" class:active={isActive("home")}
-            aria-current={isActive("home") ? "page" : undefined} data-nav-home onclick={() => open({ name: "home" })} title={t("sidebar.home")}>
+            aria-current={isActive("home") ? "page" : undefined} data-nav-home data-auto onclick={() => open({ name: "home" })} title={t("sidebar.home")}>
       <Icon name="home" /> <span class="label">{t("sidebar.home")}</span>
     </button>
     <!-- Tablette Android : les téléchargements, lisibles hors ligne. -->
@@ -221,18 +247,18 @@
 
     <div class="group"><span>{t("sidebar.requests")}</span></div>
     <button class="item" class:active={isActive("discover") || isActive("browse") || isActive("seerr")}
-            aria-current={(isActive("discover") || isActive("browse") || isActive("seerr")) ? "page" : undefined} onclick={() => open({ name: "discover" })} title={t("sidebar.discover")}>
+            aria-current={(isActive("discover") || isActive("browse") || isActive("seerr")) ? "page" : undefined} data-auto onclick={() => open({ name: "discover" })} title={t("sidebar.discover")}>
       <Icon name="compass" /> <span class="label">{t("sidebar.discover")}</span>
     </button>
     {#if nav.calendar}
       <button class="item" class:active={isActive("calendar")}
-              aria-current={isActive("calendar") ? "page" : undefined} onclick={() => open({ name: "calendar" })} title={t("sidebar.calendar")}>
+              aria-current={isActive("calendar") ? "page" : undefined} data-auto onclick={() => open({ name: "calendar" })} title={t("sidebar.calendar")}>
         <Icon name="calendar" /> <span class="label">{t("sidebar.calendar")}</span>
       </button>
     {/if}
     <div class="group"><span>Tracearr</span></div>
     <button class="item" class:active={isActive("stats")}
-            aria-current={isActive("stats") ? "page" : undefined} onclick={() => open({ name: "stats" })} title={t("sidebar.stats")}>
+            aria-current={isActive("stats") ? "page" : undefined} data-auto onclick={() => open({ name: "stats" })} title={t("sidebar.stats")}>
       <Icon name="stats" /> <span class="label">{t("sidebar.stats")}</span>
     </button>
     <!-- Admin : l'administrateur du serveur (Dashboard, Réglages serveur) et celui de Seerr (Demandes), partout sauf
@@ -281,13 +307,13 @@
         </span>
       </button>
       <button class="gear-btn" class:active={isActive("settings")}
-              aria-current={isActive("settings") ? "page" : undefined} onclick={() => open({ name: "settings" })} title={t("sidebar.settings")}>
+              aria-current={isActive("settings") ? "page" : undefined} data-auto onclick={() => open({ name: "settings" })} title={t("sidebar.settings")}>
         <Icon name="settings" size={17} />
       </button>
     </div>
   {:else if desk}
     <button class="profile" class:active={isActive("settings")}
-            aria-current={isActive("settings") ? "page" : undefined} onclick={() => open({ name: "settings" })} title={t("sidebar.settings")}>
+            aria-current={isActive("settings") ? "page" : undefined} data-auto onclick={() => open({ name: "settings" })} title={t("sidebar.settings")}>
       {#if account?.thumb}<img class="avatar" src={account.thumb} alt="" />{:else}<span class="avatar"><Icon name="user" size={16} /></span>{/if}
       <span class="label">
         {account?.username ?? t("sidebar.settings")}
@@ -297,7 +323,7 @@
     </button>
   {:else}
     <button class="item settings" class:active={isActive("settings")}
-              aria-current={isActive("settings") ? "page" : undefined} onclick={() => open({ name: "settings" })} title={t("sidebar.settings")}>
+              aria-current={isActive("settings") ? "page" : undefined} data-auto onclick={() => open({ name: "settings" })} title={t("sidebar.settings")}>
       <Icon name="settings" />
       <span class="label">
         {t("sidebar.settings")}
