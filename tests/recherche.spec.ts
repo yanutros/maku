@@ -127,6 +127,14 @@ test("dans la musique : artistes, albums et morceaux, sans rien de Seerr", async
   await champ(page).pressSequentially("es");
   await expect(rangees(page)).toHaveText(["Artistes", "Albums", "Morceaux"]);
   await expect(page.getByText("Demande-le")).toHaveCount(0);
+  // Pas de « ⋮ » sur les résultats ; le clic droit ouvre le même menu.
+  const cartes = page.locator("main section .card");
+  await expect(cartes.locator(".play").first()).toBeAttached();
+  await expect(cartes.locator(".more")).toHaveCount(0);
+  await cartes.first().click({ button: "right" });
+  await expect(page.locator(".menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".menu")).toHaveCount(0);
   expect(await appels(page, "seerr_search")).toEqual([]);
   // D'une fiche, retour retrouve la recherche dans la bibliothèque, texte compris.
   await page.locator("main section .card .meta").first().click();
@@ -134,6 +142,54 @@ test("dans la musique : artistes, albums et morceaux, sans rien de Seerr", async
   await page.getByRole("button", { name: "Retour" }).first().click();
   await expect(page.getByText("Dans Musique", { exact: true })).toBeVisible();
   await expect(champ(page)).toHaveValue("es");
+});
+
+test("dans la musique, « Apparaît dans » : les playlists d'un morceau, même sans autre résultat", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "la barre du haut d'une bibliothèque n'existe que sur ordinateur");
+  await ouvrir(page, info, "vide");
+  await espionner(page);
+  await menu(page, "Musique").click();
+  await champ(page).fill("lueur");
+  await expect(rangees(page)).toHaveText(["Morceaux", "Apparaît dans"]);
+  expect((await appels(page, "plex_playlists_with")).at(-1)).toMatchObject({ key: "3", query: "lueur" });
+  const rangee = page.locator("main section").filter({ hasText: "Apparaît dans" });
+  await rangee.locator(".card .meta").first().click();
+  await expect(page.locator(".page.detail")).toBeVisible();
+  // Rien nulle part : la phrase habituelle, sans rangée vide.
+  await champ(page).fill("zzz");
+  await expect(page.getByText("Aucun résultat pour « zzz ».")).toBeVisible();
+  await expect(rangees(page)).toHaveCount(0);
+  // Partout ou chez les films : aucune playlist demandée.
+  const avant = (await appels(page, "plex_playlists_with")).length;
+  await menu(page, "Films").click();
+  await champ(page).fill("es");
+  await expect(page.getByText("Dans Films", { exact: true })).toBeVisible();
+  expect((await appels(page, "plex_playlists_with")).length).toBe(avant);
+});
+
+test("« Apparaît dans » seule, en retard ou refusée", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "la barre du haut d'une bibliothèque n'existe que sur ordinateur");
+  const vide = page.getByText("Aucun résultat pour", { exact: false });
+  // Un artiste de compilation : aucune page à son nom, mais une playlist.
+  await ouvrir(page, info, "vide");
+  await menu(page, "Musique").click();
+  await champ(page).fill("invités");
+  await expect(rangees(page)).toHaveText(["Apparaît dans"]);
+  await expect(vide).toHaveCount(0);
+  // Les playlists se font attendre : « Aucun résultat » ne s'affiche pas trop tôt.
+  await ouvrir(page, info, "vide&playlists=lentes");
+  await menu(page, "Musique").click();
+  await champ(page).fill("zzz");
+  await expect(page.getByText("Recherche…", { exact: true })).toBeVisible();
+  await expect(vide).toHaveCount(0);
+  await expect(vide).toBeVisible();
+  // Le serveur les refuse : le reste s'affiche, et la recherche se termine.
+  await ouvrir(page, info, "vide&playlists=hs");
+  await menu(page, "Musique").click();
+  await champ(page).fill("lueur");
+  await expect(rangees(page)).toHaveText(["Morceaux"]);
+  await champ(page).fill("zzz");
+  await expect(vide).toBeVisible();
 });
 
 test("de fiche en fiche, la recherche reste dans la bibliothèque d'où l'on vient", async ({ page }, info) => {

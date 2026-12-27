@@ -22,7 +22,7 @@ const rangee = (page: Page, nom: string) => page.locator(".detail section", { ha
 
 test("artiste : titres populaires, dernière sortie, puis chaque sorte de disque et les artistes proches", async ({ page }, info) => {
   await artiste(page, info, "Les Nuits Pastel");
-  await expect(titres(page)).toHaveText(["Titres populaires", "Dernière sortie", "Albums", "Singles et EP", "Lives", "Compilations", "Artistes similaires", "Au son proche"]);
+  await expect(titres(page)).toHaveText(["Titres populaires", "Dernière sortie", "Albums", "Singles et EP", "Lives", "Compilations", "Apparaît dans", "Artistes similaires", "Au son proche"]);
   await expect(rangee(page, "Albums").locator(".card .title")).toHaveText(["Lumières de Juin"]);
   // Du plus récent au plus ancien, avec l'année à la place du nom de l'artiste.
   await expect(rangee(page, "Singles et EP").locator(".card .title")).toHaveText(["Feux de Paille", "Marée Haute", "Vents Contraires"]);
@@ -44,6 +44,17 @@ test("artiste : titres populaires, dernière sortie, puis chaque sorte de disque
   expect(carte.x + carte.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await sortie.click();
   await expect(page.getByRole("heading", { name: "Feux de Paille", level: 1 })).toBeVisible();
+});
+
+test("« Apparaît dans » : ses playlists, qui s'ouvrent ; aucune rangée pour un artiste qui n'est dans aucune", async ({ page }, info) => {
+  await artiste(page, info, "Les Nuits Pastel");
+  const cartes = rangee(page, "Apparaît dans").locator(".card");
+  await expect(cartes.locator(".title")).toHaveText(["Chill du dimanche", "Route des vacances", "Concentration", "Soirée entre amis"]);
+  await cartes.first().locator(".meta").click();
+  await expect(page.getByRole("heading", { name: "Chill du dimanche", level: 1 })).toBeVisible();
+  await artiste(page, info, "Mira Solène");
+  await expect(rangee(page, "Artistes similaires")).toBeVisible();
+  await expect(titres(page).getByText("Apparaît dans")).toHaveCount(0);
 });
 
 test("artiste qui n'a que des singles : la page n'est pas vide", async ({ page }, info) => {
@@ -70,7 +81,7 @@ test("titres populaires : cinq, puis tous ; en lancer un enchaîne sur les suiva
 
 test("serveur sans popularité ni artistes proches : « Titres », et pas de rangée vide", async ({ page }, info) => {
   await artiste(page, info, "Les Nuits Pastel", "&sans-popularite");
-  await expect(titres(page)).toHaveText(["Titres", "Dernière sortie", "Albums", "Singles et EP", "Lives", "Compilations"]);
+  await expect(titres(page)).toHaveText(["Titres", "Dernière sortie", "Albums", "Singles et EP", "Lives", "Compilations", "Apparaît dans"]);
 });
 
 const LONG = "Une longue histoire de tournées et de studios. ".repeat(60) + "\nFin de l'histoire.";

@@ -366,6 +366,7 @@
     "artists": "Artiesten",
     "albums": "Albums",
     "tracks": "Nummers",
+    "appearsIn": "Komt voor in",
     "searching": "Zoeken…",
     "noResults": "Geen resultaten voor ‘{{query}}’.",
     "notInLibrary": "Niet in de bibliotheek? Vraag het aan",

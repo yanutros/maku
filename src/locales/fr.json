@@ -366,6 +366,7 @@
     "artists": "Artistes",
     "albums": "Albums",
     "tracks": "Morceaux",
+    "appearsIn": "Apparaît dans",
     "searching": "Recherche…",
     "noResults": "Aucun résultat pour « {{query}} ».",
     "notInLibrary": "Pas dans la bibliothèque ? Demande-le",

@@ -4,6 +4,7 @@
 //! d'authentification (envoyé sous les deux noms), Quick Connect (Jellyfin seulement), les miniatures
 //! d'aperçu (Jellyfin seulement) et les marqueurs d'intro (segments chez Jellyfin, chapitres chez Emby).
 
+use crate::playlist_search::{Names, Wanted};
 use anyhow::{anyhow, bail, Result};
 use reqwest::header::{HeaderMap, HeaderValue};
 use reqwest::{Client, RequestBuilder};
@@ -932,6 +933,31 @@ impl JellyfinServer {
 
     pub async fn playlists(&self, _section: &str) -> Result<Vec<Item>> {
         self.items(&format!("/Users/{}/Items?IncludeItemTypes=Playlist&Recursive=true&MediaTypes=Audio&{FIELDS}", self.uid())).await
+    }
+
+    /// Playlists où figure un artiste ou un morceau cherché (voir `playlist_search`).
+    pub async fn playlists_with(&self, section: &str, query: &str) -> Result<Vec<Item>> {
+        self.holding(self.playlists(section).await?, Wanted::Text(query)).await
+    }
+
+    /// Toutes les playlists audio où figure cet artiste.
+    pub async fn artist_playlists(&self, name: &str) -> Result<Vec<Item>> {
+        self.holding(self.playlists("").await?, Wanted::Artist(name)).await
+    }
+
+    async fn holding(&self, playlists: Vec<Item>, wanted: Wanted<'_>) -> Result<Vec<Item>> {
+        let account = format!("{} {}", self.base, self.uid());
+        let load = |id: String| async move {
+            let v = self.json(&format!("/Playlists/{id}/Items?UserId={}&EnableImages=false&EnableUserData=false", self.uid())).await?;
+            let mut names = Names::default();
+            for i in v["Items"].as_array().into_iter().flatten() {
+                names.titles.extend(str_of(&i["Name"]));
+                names.artists.extend(str_of(&i["AlbumArtist"]));
+                names.artists.extend(i["Artists"].as_array().into_iter().flatten().filter_map(str_of));
+            }
+            Ok(names)
+        };
+        Ok(crate::playlist_search::holding(&account, wanted, playlists, load).await)
     }
 
     // ---------- Collections : « Ajouter à la collection » ----------

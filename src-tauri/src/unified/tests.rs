@@ -434,6 +434,62 @@ async fn une_playlist_recoit_la_copie_de_son_serveur() {
     assert!(!friend.asked("PUT"));
 }
 
+/// « Apparaît dans » : par le titre, l'artiste de l'album ou celui du morceau (compilations), chez Plex et chez Jellyfin.
+#[tokio::test]
+async fn les_playlists_ou_figure_un_artiste_ou_un_morceau() {
+    let playlist = |key: &str, n: u32| json!({ "ratingKey": key, "type": "playlist", "title": "Favoris", "leafCount": n });
+    let track = |title: &str, artist: &str, own: &str| json!({ "type": "track", "title": title, "grandparentTitle": artist, "originalTitle": own });
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("3", "artist")])),
+        ("/playlists?playlistType=audio&sectionID=3", list(vec![playlist("30", 1), playlist("31", 1), playlist("32", 1), playlist("33", 2)])),
+        ("/playlists?playlistType=audio", list(vec![playlist("30", 1), playlist("31", 1), playlist("32", 1)])),
+        ("/playlists/30/items", list(vec![track("Pluie", "Hérons du Nord", "")])),
+        ("/playlists/31/items", list(vec![track("Autre", "Divers", "Les Hérons")])),
+        ("/playlists/32/items", list(vec![track("Cherche", "Lune", "")])),
+        ("/playlists/33/items", json!(500)),
+    ])
+    .await;
+    let friend = Fake::start(vec![
+        ("/Users/u/Views", json!({ "Items": [{ "Id": "m", "Name": "Musique", "CollectionType": "music" }] })),
+        ("/Users/u/Items", json!({ "Items": [{ "Id": "40", "Type": "Playlist", "Name": "Soir" }, { "Id": "41", "Type": "Playlist", "Name": "Matin" }, { "Id": "42", "Type": "Playlist", "Name": "Midi" }] })),
+        ("/Playlists/40/Items", json!({ "Items": [{ "Name": "Héron blanc", "AlbumArtist": "Lune" }] })),
+        ("/Playlists/41/Items", json!({ "Items": [{ "Name": "Brume", "AlbumArtist": "Divers", "Artists": ["Lune", "Heron"] }] })),
+        ("/Playlists/42/Items", json!({ "Items": [{ "Name": "Brume", "AlbumArtist": "Lune", "Artists": ["Lune"] }] })),
+    ])
+    .await;
+    let plex = home.plex("maison");
+    let found = plex.server.playlists_with("3", "heron").await.unwrap();
+    // Une playlist illisible (33) n'empêche pas de montrer les autres.
+    assert_eq!(keys(&found), ["30", "31"]);
+    // La recherche suivante ne relit que celle qui n'avait pas répondu.
+    home.seen.lock().unwrap().clear();
+    assert_eq!(keys(&plex.server.playlists_with("3", "lune").await.unwrap()), ["32"]);
+    assert_eq!(home.seen.lock().unwrap().iter().filter(|l| l.contains("/items")).count(), 1);
+
+    let u = unified(vec![plex, friend.jellyfin("ami")]);
+    let all = u.playlists_with("u:artist", "heron").await.unwrap();
+    assert_eq!(keys(&all), [id("maison", "30"), id("maison", "31"), id("ami", "40"), id("ami", "41")]);
+    assert!(all[2].subtitle.as_deref().unwrap().ends_with("ami"));
+
+    // Page d'un artiste : lui seul, pas ceux dont le nom contient le sien, ni un morceau qui porte son nom.
+    assert_eq!(keys(&u.artist_playlists("Les Hérons").await.unwrap()), [id("maison", "31")]);
+    assert!(u.artist_playlists("Pluie").await.unwrap().is_empty() && u.artist_playlists("Héron blanc").await.unwrap().is_empty());
+    assert_eq!(keys(&u.artist_playlists("Héron").await.unwrap()), [id("ami", "41")]);
+    assert_eq!(keys(&u.artist_playlists("Lune").await.unwrap()), [id("maison", "32"), id("ami", "40"), id("ami", "41"), id("ami", "42")]);
+}
+
+/// Un titre ajouté à une playlist change son nombre de titres : elle est relue tout de suite.
+#[tokio::test]
+async fn une_playlist_qui_change_est_relue() {
+    let answer = |n: usize| {
+        let mut playlist = merge::tests::item("a", "50", "playlist", "Favoris", None, &[]);
+        playlist.subtitle = Some(format!("{n} titres"));
+        crate::playlist_search::holding("essai", crate::playlist_search::Wanted::Text("orage"), vec![playlist], move |_| async move { Ok(crate::playlist_search::Names { titles: ["Pluie", "Orage"][..n].iter().map(|t| t.to_string()).collect(), ..Default::default() }) })
+    };
+    assert_eq!(answer(1).await.len(), 0);
+    assert_eq!(answer(2).await.len(), 1);
+}
+
 /// Modifier une playlist : chez le serveur qui l'a, et lui seul.
 #[tokio::test]
 async fn une_playlist_se_modifie_chez_son_serveur() {

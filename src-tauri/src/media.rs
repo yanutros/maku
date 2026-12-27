@@ -62,6 +62,8 @@ common! {
         fn genres(&self, key: &str) -> Vec<Genre>;
         fn section_hubs(&self, key: &str) -> Vec<Hub>;
         fn playlists(&self, section: &str) -> Vec<Item>;
+        fn playlists_with(&self, section: &str, query: &str) -> Vec<Item>;
+        fn artist_playlists(&self, name: &str) -> Vec<Item>;
         fn adjacent(&self, rating_key: &str) -> Adjacent;
         fn tracks(&self, rating_key: &str) -> Vec<Item>;
         fn queue(&self, rating_key: &str) -> Vec<QueueTrack>;

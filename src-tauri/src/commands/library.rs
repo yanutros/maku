@@ -105,6 +105,18 @@ pub async fn plex_playlists(state: State<'_, AppState>, key: String) -> CmdResul
     Ok(state.server()?.playlists(&key).await?)
 }
 
+/// « Apparaît dans » : les playlists où figure un artiste ou un morceau cherché.
+#[tauri::command]
+pub async fn plex_playlists_with(state: State<'_, AppState>, key: String, query: String) -> CmdResult<Vec<Item>> {
+    Ok(state.server()?.playlists_with(&key, &query).await?)
+}
+
+/// La même rangée sur la page d'un artiste : toutes les playlists où il figure, d'après son nom.
+#[tauri::command]
+pub async fn artist_playlists(state: State<'_, AppState>, name: String) -> CmdResult<Vec<Item>> {
+    Ok(state.server()?.artist_playlists(&name).await?)
+}
+
 #[tauri::command]
 pub async fn plex_tracks(state: State<'_, AppState>, rating_key: String) -> CmdResult<Vec<Item>> {
     Ok(state.server()?.tracks(&rating_key).await?)

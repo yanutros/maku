@@ -1586,6 +1586,19 @@ function handle(cmd: string, a: Args): unknown {
       const all = a.kind === "artist" ? [...artists, ...albums, ...tracksOf(albums[0])] : wanted;
       return all.filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
     }
+    // Un artiste présent seulement sur une compilation (« Invités ») n'a pas de page. `&playlists=hs` : le serveur refuse ;
+    // `&playlists=lentes` : il répond après le reste.
+    case "plex_playlists_with": {
+      const mode = new URLSearchParams(location.search).get("playlists");
+      if (mode === "hs") throw new Error("Le serveur ne répond pas");
+      if (mode === "lentes") return new Promise((r) => setTimeout(() => r([]), 1500));
+      if (String(a.query) === "invités") return [playlists[0]];
+      const q = ` ${String(a.query).trim().toLowerCase()}`;
+      const holds = (p: Item) => (handle("plex_tracks", { ratingKey: p.ratingKey }) as Item[]).some((tr) => [tr.title, tr.subtitle].some((n) => ` ${n ?? ""}`.toLowerCase().includes(q)));
+      return playlists.filter(holds);
+    }
+    case "artist_playlists":
+      return playlists.filter((p) => (handle("plex_tracks", { ratingKey: p.ratingKey }) as Item[]).some((tr) => tr.subtitle === a.name));
     case "play":
       return { session: "demo", title: findItem(a.ratingKey)?.title ?? "", subtitle: null };
     case "release_notes": {

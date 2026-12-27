@@ -35,6 +35,7 @@
   const FEW = 5;
   let extras = $state<ArtistExtras | null>(null);
   let extrasDone = $state(false);
+  let holding = $state<Item[]>([]);
   let allPopular = $state(false);
   const popular = $derived(extras?.popular.slice(0, allPopular ? undefined : FEW) ?? []);
   const discs = $derived({
@@ -209,6 +210,7 @@
       api.children(item.ratingKey).then((a) => (albums = a), (e) => toast(errorText(e), true));
       // Un plus : sans réponse du serveur, la page garde ses albums.
       api.artistExtras(item.ratingKey).then((e) => (extras = e), () => {}).finally(() => (extrasDone = true));
+      api.artistPlaylists(item.title).then((p) => (holding = p), () => {});
     } else if (mix) {
       // Les titres des trois playlists à la suite ; un titre présent dans deux d'entre elles n'y est qu'une fois.
       Promise.all(mix.playlists.map((p) => api.tracks(p.key).catch(() => [] as Item[]))).then((lists) => {
@@ -346,6 +348,11 @@
         </Row>
       {/if}
     {/each}
+    {#if holding.length}
+      <Row title={t("search.appearsIn")} large>
+        {#each holding as playlist (playlist.ratingKey)}<PosterCard item={playlist} />{/each}
+      </Row>
+    {/if}
     {#if extras?.similar.length}
       <Row title={t("music.detail.similar")} large>
         {#each extras.similar as artist (artist.ratingKey)}<PosterCard item={artist} />{/each}

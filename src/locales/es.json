@@ -366,6 +366,7 @@
     "artists": "Artistas",
     "albums": "Álbumes",
     "tracks": "Canciones",
+    "appearsIn": "Aparece en",
     "searching": "Buscando…",
     "noResults": "No hay resultados para «{{query}}».",
     "notInLibrary": "¿No está en la biblioteca? Solicítalo",

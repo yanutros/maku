@@ -22,6 +22,7 @@ use futures::stream::{FuturesUnordered, StreamExt};
 use serde::Serialize;
 
 use index::{unite, Kind, Merged, Shelves, View};
+pub use merge::words;
 use merge::{carry_state, genre_id, weave, Grouper, Twin};
 
 use crate::i18n::tr;
@@ -960,6 +961,18 @@ impl Unified {
     pub async fn playlists(&self, section: &str) -> Result<Vec<Item>> {
         let lists = self.ask_libraries(section, |s, key| async move { Ok(s.stamp_all(s.server.playlists(&key).await?)) }).await?;
         Ok(self.playlist_rows(lists.into_iter().flat_map(|(rank, l)| l.into_iter().flatten().map(move |i| (rank, i))).collect()))
+    }
+
+    /// Playlists de chaque serveur où figure un artiste ou un morceau cherché.
+    pub async fn playlists_with(&self, section: &str, query: &str) -> Result<Vec<Item>> {
+        let lists = self.ask_libraries(section, |s, key| async move { Ok(s.stamp_all(s.server.playlists_with(&key, query).await?)) }).await?;
+        Ok(self.playlist_rows(lists.into_iter().flat_map(|(rank, l)| l.into_iter().flatten().map(move |i| (rank, i))).collect()))
+    }
+
+    /// Playlists de tous les serveurs où figure cet artiste : son nom est le seul repère commun.
+    pub async fn artist_playlists(&self, name: &str) -> Result<Vec<Item>> {
+        let lists = self.ask_all(|s| async move { Ok(s.stamp_all(s.server.artist_playlists(name).await?)) }).await?;
+        Ok(self.playlist_rows(flat(lists)))
     }
 
     pub async fn collections(&self, key: &str) -> Result<Vec<Item>> {

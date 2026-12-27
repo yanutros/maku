@@ -216,8 +216,14 @@ pub fn sort_key(item: &Item) -> String {
         Some(s) => s.to_lowercase(),
         None => without_article(&item.title.to_lowercase()),
     };
-    let mut key = String::with_capacity(name.len());
-    for c in name.chars().map(fold) {
+    words(&name)
+}
+
+/// Un texte réduit à ses mots : minuscules, sans accents ni ponctuation. Rien que des signes : le texte tel quel.
+pub fn words(text: &str) -> String {
+    let text = text.to_lowercase();
+    let mut key = String::with_capacity(text.len());
+    for c in text.chars().map(fold) {
         if c.is_alphanumeric() {
             key.push(c);
         } else if !key.is_empty() && !key.ends_with(' ') {
@@ -225,7 +231,7 @@ pub fn sort_key(item: &Item) -> String {
         }
     }
     let key = key.trim_end();
-    if key.is_empty() { name } else { key.to_owned() }
+    if key.is_empty() { text } else { key.to_owned() }
 }
 
 fn without_article(title: &str) -> String {

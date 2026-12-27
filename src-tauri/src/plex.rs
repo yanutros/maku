@@ -1,3 +1,4 @@
+use crate::playlist_search::{Names, Wanted};
 use anyhow::{anyhow, bail, Result};
 use futures::future::join_all;
 use reqwest::{Client, RequestBuilder};
@@ -2013,6 +2014,39 @@ impl PlexServer {
             .metadata;
         list.sort_by_key(|m| m.smart);
         Ok(self.to_items(list))
+    }
+
+    /// Playlists de la bibliothèque où figure un artiste ou un morceau cherché (voir `playlist_search`).
+    pub async fn playlists_with(&self, section: &str, query: &str) -> Result<Vec<Item>> {
+        if !filter_name_ok(section) {
+            bail!("bibliothèque inconnue");
+        }
+        self.holding(self.playlists(section).await?, Wanted::Text(query)).await
+    }
+
+    /// Toutes les playlists audio où figure cet artiste.
+    pub async fn artist_playlists(&self, name: &str) -> Result<Vec<Item>> {
+        let mut list = self.container("/playlists?playlistType=audio").await?.metadata;
+        list.sort_by_key(|m| m.smart);
+        self.holding(self.to_items(list), Wanted::Artist(name)).await
+    }
+
+    async fn holding(&self, playlists: Vec<Item>, wanted: Wanted<'_>) -> Result<Vec<Item>> {
+        let account = format!("{} {}", self.base, self.token);
+        // Sans les fichiers ni les images : une playlist de milliers de titres pèserait sinon plusieurs mégaoctets.
+        let load = |id: String| async move {
+            let list = self
+                .container(&format!("/playlists/{id}/items?includeFields=title,grandparentTitle,originalTitle&excludeElements=Media,Image,Genre,Mood,Guid"))
+                .await?
+                .metadata;
+            let mut names = Names::default();
+            for m in list {
+                names.titles.push(m.title);
+                names.artists.extend([m.grandparent_title, m.original_title].into_iter().flatten());
+            }
+            Ok(names)
+        };
+        Ok(crate::playlist_search::holding(&account, wanted, playlists, load).await)
     }
 
     // ---------- Collections : « Ajouter à la collection » ----------

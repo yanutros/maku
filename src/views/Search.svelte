@@ -2,7 +2,7 @@
   import ErrorCard from "../components/ErrorCard.svelte";
   import { reloadView } from "../lib/nav.svelte";
   import { onMount } from "svelte";
-  import { api, errorText, type Item, type SeerrMedia } from "../lib/api";
+  import { api, errorText, isMusic, type Item, type SeerrMedia } from "../lib/api";
   import { go, type SearchSection } from "../lib/nav.svelte";
   import SearchEverywhere from "../components/SearchEverywhere.svelte";
   import PosterCard from "../components/PosterCard.svelte";
@@ -17,6 +17,8 @@
   const seerrOnly = $derived(section?.kind === "seerr");
 
   let plex = $state<Item[] | null>(null);
+  // Playlists où figure l'artiste ou le morceau cherché. Le serveur met plus de temps à les trouver : la rangée arrive après.
+  let holding = $state<Item[] | null>(null);
   let seerr = $state<SeerrMedia[] | null>(null);
   let plexError = $state<string | null>(null);
   let seerrError = $state<string | null>(null);
@@ -25,6 +27,7 @@
     // Page ouverte depuis le menu (téléviseur) : rien à chercher tant qu'aucun titre n'est saisi.
     if (!query) return;
     if (!seerrOnly) (section ? api.searchSection(section.key, section.kind, query) : api.search(query)).then((r) => (plex = r), (e) => (plexError = errorText(e)));
+    if (section?.kind === "artist") api.playlistsWith(section.key, query).then((r) => (holding = r), () => (holding = []));
     if (askSeerr) seerrTitles().then((r) => (seerr = r), (e) => (seerrError = errorText(e)));
   });
 
@@ -58,7 +61,11 @@
   const rows = $derived.by(() => {
     if (!plex) return [];
     const list = plex;
-    if (section?.kind === "artist") return MUSIC.map((k) => ({ ...k, items: list.filter((i) => k.kinds.includes(i.kind)) })).filter((r) => r.items.length);
+    if (section?.kind === "artist")
+      return [
+        ...MUSIC.map((k) => ({ key: k.key, title: k.title, items: list.filter((i) => k.kinds.includes(i.kind)) })),
+        { key: "holding", title: t("search.appearsIn"), items: holding ?? [] },
+      ].filter((r) => r.items.length);
     return [
       ...KINDS.map((k) => ({ key: k.key, title: k.title, items: list.filter((i) => k.kinds.includes(i.kind)) })),
       { key: "other", title: t("search.other"), items: list.filter((i) => !known.includes(i.kind)) },
@@ -93,14 +100,14 @@
     <!-- Que les titres de Seerr, plus bas. -->
   {:else if plexError}
     <ErrorCard message={plexError} onretry={reloadView} />
-  {:else if !plex}
+  {:else if !plex || (!rows.length && section?.kind === "artist" && !holding)}
     <p class="muted">{t("search.searching")}</p>
-  {:else if !plex.length}
+  {:else if !rows.length}
     <p class="muted">{t("search.noResults", { query })}</p>
   {:else}
     {#each rows as r (r.key)}
       <Row title={r.title}>
-        {#each r.items as item (item.ratingKey)}<PosterCard {item} />{/each}
+        {#each r.items as item (item.ratingKey)}<PosterCard {item} menu={!isMusic(item.kind)} />{/each}
       </Row>
     {/each}
   {/if}

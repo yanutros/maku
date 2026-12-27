@@ -30,6 +30,7 @@ mod relay;
 mod offline;
 mod overlay;
 mod plex_users;
+mod playlist_search;
 mod playlist_share;
 mod seerr;
 mod tracearr;
@@ -528,6 +529,7 @@ pub fn run() {
             plex_children,
             plex_related,
             artist_extras,
+            artist_playlists,
             plex_rate,
             plex_remove_from_continue,
             plex_watchlisted,
@@ -538,6 +540,7 @@ pub fn run() {
             plex_remote_logo,
             plex_search,
             plex_search_section,
+            plex_playlists_with,
             plex_set_watched,
             plex_is_admin,
             jellyfin_server_overview,

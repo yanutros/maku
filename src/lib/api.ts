@@ -1048,6 +1048,10 @@ export const api = {
   search: (query: string) => invoke<Item[]>("plex_search", { query }),
   /** Dans une seule bibliothèque : ses films, ses séries, ou ses artistes, albums et morceaux. */
   searchSection: (key: string, kind: string, query: string) => invoke<Item[]>("plex_search_section", { key, kind, query }),
+  /** Playlists d'une bibliothèque musicale où figure un artiste ou un morceau cherché. */
+  playlistsWith: (key: string, query: string) => invoke<Item[]>("plex_playlists_with", { key, query }),
+  /** Playlists où figure un artiste, d'après son nom. */
+  artistPlaylists: (name: string) => invoke<Item[]>("artist_playlists", { name }),
   setWatched: (ratingKey: string, watched: boolean) => invoke<void>("plex_set_watched", { ratingKey, watched }),
 
   isAdmin: () => invoke<boolean>("plex_is_admin"),
