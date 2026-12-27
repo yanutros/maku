@@ -406,6 +406,7 @@ pub fn run() {
             let config_path = app.path().app_config_dir()?.join("config.json");
             let config = Config::load(&config_path);
             config.save(&config_path)?;
+            app.manage(MiniPlayer::default());
             app.manage(AppState {
                 http: net::api_client()?,
                 config_path,
@@ -453,6 +454,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            mini_open,
+            mini_place,
+            mini_close,
             get_session,
             server_image,
             open_url,

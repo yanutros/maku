@@ -1933,6 +1933,12 @@ function handle(cmd: string, a: Args): unknown {
     case "kavita_progress":
       kavitaSaved.push(a.progress as Record<string, unknown>);
       return null;
+    // Mini lecteur : la fenêtre elle-même n'existe pas en démo ; ce qu'on lui demande est noté pour les tests.
+    case "mini_open":
+    case "mini_place":
+    case "mini_close":
+      ((window as unknown as { __mini?: unknown[] }).__mini ??= []).push({ cmd, ...a });
+      return cmd === "mini_place" ? { x: 900, y: 500, width: 300 } : null;
     case "plugin:window|is_fullscreen":
       return false;
     // Plein écran demandé par un lecteur : noté pour les tests.

@@ -1009,6 +1009,12 @@
     "view": "View",
     "showSlide": "Show {{title}}"
   },
+  "mini": {
+    "label": "Mini player",
+    "open": "Open the mini player",
+    "close": "Enlarge",
+    "noPlaylist": "No playlists on this server."
+  },
   "musicBar": {
     "dock": "Back to the bar",
     "dropHere": "Drop here to bring back the bar",

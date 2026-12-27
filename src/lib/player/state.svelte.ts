@@ -82,6 +82,8 @@ export const player = $state({
   hwdec: null as string | null,
   /** Ordinateur : mpv affiche déjà l'image sous la page (sinon, la page reste opaque). */
   videoReady: false,
+  /** Ordinateur : largeur sur hauteur de l'image (0 : pas encore connue). */
+  aspect: 0,
   paused: false,
   buffering: true,
   volume: 100,
@@ -185,6 +187,12 @@ export function loadUpNext(current: string, next: string) {
 
 /** Écran de fin possible : un épisode qui a une suite. */
 export const hasEndScreen = () => player.video && !!player.nextKey && !!player.upNext;
+
+/** Le repère en cours (intro, générique), à passer. */
+export const activeMarker = () => {
+  const ms = player.position * 1000;
+  return player.markers.find((m) => (m.kind === "intro" || m.kind === "credits") && ms >= m.startMs && ms < m.endMs - 1500);
+};
 
 /** Qualités proposées, comme dans les applications Plex (kb/s ; 0 : originale). */
 export const QUALITIES = [0, 20000, 12000, 8000, 4000, 2000, 1500];

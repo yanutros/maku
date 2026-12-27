@@ -3,6 +3,7 @@
   import { device } from "../lib/device";
   import { dockPlayer, dragPlayer, floatPlayer } from "../lib/floatPlayer.svelte";
   import { t } from "../lib/i18n";
+  import { canMini, openMini } from "../lib/miniPlayer.svelte";
   import { look } from "../lib/look.svelte";
   import { cast, current, cycleRepeat, mpv, next, player, previous, repeatLabel, stop, toggleShuffle } from "../lib/player.svelte";
   import { openAlbum, openArtist } from "../lib/trackPages";
@@ -96,6 +97,9 @@
         <button class="ctl small extra" class:on={showVolume} onclick={() => (showVolume = !showVolume)} aria-pressed={showVolume} aria-label={t("common.c1.volume")} title={t("common.c1.volume")}>
           <Icon name={volume === 0 ? "mute" : "volume"} size={17} />
         </button>
+        {#if canMini()}
+          <button class="ctl small extra" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={17} /></button>
+        {/if}
       {/if}
     </div>
     <MusicQueue bind:open={showQueue} />

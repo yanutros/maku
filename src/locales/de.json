@@ -1009,6 +1009,12 @@
     "view": "Ansehen",
     "showSlide": "{{title}} anzeigen"
   },
+  "mini": {
+    "label": "Mini-Player",
+    "open": "Mini-Player öffnen",
+    "close": "Vergrößern",
+    "noPlaylist": "Keine Playlists auf diesem Server."
+  },
   "musicBar": {
     "dock": "Zurück zur Leiste",
     "dropHere": "Hier loslassen, um die Leiste wiederherzustellen",

@@ -7,6 +7,7 @@
   import { nav, toast } from "../lib/nav.svelte";
   import {
     QUALITIES,
+    activeMarker,
     attachVideo,
     hasEndScreen,
     mediaCommand,
@@ -31,6 +32,7 @@
   import { rememberTrack } from "../lib/trackPrefs";
   import { device } from "../lib/device";
   import { playerBar } from "../lib/playerBar.svelte";
+  import { canMini, openMini } from "../lib/miniPlayer.svelte";
 
   // Téléphone : la vidéo passe en paysage et en plein écran (barres système masquées), comme Plex.
   const android = (window as { PlexrDevice?: { setVideoMode?(on: boolean): void } }).PlexrDevice;
@@ -465,12 +467,7 @@
 
   // Repère (intro, générique) sous la tête de lecture : le bouton « Passer », qui prend le focus sur
   // téléviseur pour qu'un simple OK suffise. Le générique d'un épisode qui a une suite mène à l'écran de fin.
-  const skip = $derived(
-    player.markers.find((m) => {
-      const ms = player.position * 1000;
-      return (m.kind === "intro" || m.kind === "credits") && ms >= m.startMs && ms < m.endMs - 1500;
-    }),
-  );
+  const skip = $derived(activeMarker());
   let skipEl = $state<HTMLButtonElement>();
 
   // Vidéo figée : les commandes restent affichées, et sur téléviseur la sélection va sur « Réessayer ».
@@ -804,6 +801,9 @@
           <Icon name={player.muted || player.volume === 0 ? "mute" : "volume"} size={20} />
         </button>
       </div>
+      {#if canMini()}
+        <button class="icon-btn glass" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={20} /></button>
+      {/if}
       <button class="icon-btn glass" onclick={toggleFullscreen} aria-label={t("player.fullscreen")}>
         <Icon name={fullscreen ? "exitFullscreen" : "fullscreen"} size={20} />
       </button>
@@ -959,6 +959,9 @@
               <Icon name={player.muted || player.volume === 0 ? "mute" : "volume"} size={20} />
             </button>
           </div>
+          {#if canMini()}
+            <button class="icon-btn" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={20} /></button>
+          {/if}
           <button class="icon-btn" onclick={toggleFullscreen} aria-label={t("player.fullscreen")} title={t("player.fullscreen")}>
             <Icon name={fullscreen ? "exitFullscreen" : "fullscreen"} size={20} />
           </button>

@@ -118,6 +118,7 @@ function reset(video: boolean) {
     dropped: 0,
     hwdec: null,
     videoReady: false,
+    aspect: 0,
     paused: false,
     tracks: [],
     queue: [],
@@ -1195,6 +1196,9 @@ listen<{ name: string; data: unknown }>("player-prop", ({ payload: { name, data 
       break;
     case "frame-drop-count":
       player.dropped = typeof data === "number" ? data : 0;
+      break;
+    case "video-params/aspect":
+      if (typeof data === "number" && data > 0) player.aspect = data;
       break;
     case "vo-configured":
       // Un court délai laisse mpv peindre sa première image avant que la page ne s'efface.

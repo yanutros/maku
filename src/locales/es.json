@@ -1009,6 +1009,12 @@
     "view": "Ver",
     "showSlide": "Mostrar {{title}}"
   },
+  "mini": {
+    "label": "Minirreproductor",
+    "open": "Abrir el minirreproductor",
+    "close": "Ampliar",
+    "noPlaylist": "No hay listas en este servidor."
+  },
   "musicBar": {
     "dock": "Volver a la barra",
     "dropHere": "Suelta aquí para volver a la barra",

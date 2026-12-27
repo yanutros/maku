@@ -6,6 +6,7 @@
   import CastButton from "./CastButton.svelte";
   import { t } from "../lib/i18n";
   import { device } from "../lib/device";
+  import { canMini, openMini } from "../lib/miniPlayer.svelte";
   import { look } from "../lib/look.svelte";
   import GlassPane from "./GlassPane.svelte";
   import MusicQueue from "./MusicQueue.svelte";
@@ -101,6 +102,9 @@
           aria-label={t("common.c1.volume")}
         />
       </div>
+      {#if canMini()}
+        <button class="ctl small" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={19} /></button>
+      {/if}
       <button class="ctl small" onclick={() => (player.expanded = !player.expanded)} aria-label={t("common.c1.nowPlaying")} title={t("common.c1.nowPlaying")}>
         <Icon name={player.expanded ? "chevronDown" : "expand"} size={17} />
       </button>

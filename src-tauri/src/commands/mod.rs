@@ -20,6 +20,7 @@ mod books;
 mod calendar;
 mod subtitles;
 mod unified;
+mod mini;
 
 pub(crate) use session::*;
 pub(crate) use account::*;
@@ -40,3 +41,4 @@ pub(crate) use books::*;
 pub(crate) use calendar::*;
 pub(crate) use subtitles::*;
 pub(crate) use unified::*;
+pub(crate) use mini::*;

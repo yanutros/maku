@@ -126,6 +126,8 @@ const OBSERVED: &[&str] = &[
     "loop-file",
     // Vrai dès que mpv affiche l'image : la page ne devient transparente qu'à ce moment-là.
     "vo-configured",
+    // Largeur sur hauteur de l'image : les proportions du mini lecteur.
+    "video-params/aspect",
     // Joints à un signalement fait pendant la vidéo : le décodeur en service, et les images perdues à l'affichage.
     "hwdec-current",
     "frame-drop-count",

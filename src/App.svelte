@@ -44,6 +44,8 @@
   import MusicBar from "./components/MusicBar.svelte";
   import FloatingPlayer from "./components/FloatingPlayer.svelte";
   import { floatPlayer } from "./lib/floatPlayer.svelte";
+  import MiniPlayer from "./components/MiniPlayer.svelte";
+  import { mini } from "./lib/miniPlayer.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
   import TvNowPlaying from "./components/TvNowPlaying.svelte";
   import TvMiniPlayer from "./components/TvMiniPlayer.svelte";
@@ -382,8 +384,8 @@
   const listening = $derived(player.active && !player.video);
   // Détachée, la barre de musique laisse sa place (le temps du geste, elle le tient encore) ; à l'ordinateur et sur
   // tablette, elle revient sous l'écran de lecture, dont elle porte les commandes.
-  const barred = $derived(listening && (!floatPlayer.on || floatPlayer.dragging || (player.expanded && !device.phone)));
-  const floating = $derived(listening && floatPlayer.on && !player.expanded);
+  const barred = $derived(listening && !mini.on && (!floatPlayer.on || floatPlayer.dragging || (player.expanded && !device.phone)));
+  const floating = $derived(listening && !mini.on && floatPlayer.on && !player.expanded);
 
   // La vidéo est dessinée sous la page : on rend le fond transparent pendant la lecture. Sur ordinateur,
   // seulement quand mpv affiche l'image : avant, la fenêtre transparente laisserait voir le bureau.
@@ -534,7 +536,8 @@
 {:else if !session.serverName}
   <ServerPicker onDone={connected} />
 {:else}
-  <div class="app" class:listening>
+  <!-- Derrière le mini lecteur, la page garde sa taille : elle est là, au même endroit, quand la grande fenêtre revient. -->
+  <div class="app" class:listening class:away={mini.on} style:width={mini.on ? `${mini.pageW}px` : null} style:height={mini.on ? `${mini.pageH}px` : null} inert={mini.on}>
   <!-- Téléviseur : fond flouté de la page (musique, statistiques), derrière le menu translucide. -->
   {#if device.tv}
     {#key ambient.image}
@@ -673,7 +676,9 @@
   {#if device.tv}<TvNowPlaying />{:else}<NowPlaying />{/if}
 {/if}
 
-{#if watching}
+{#if mini.on}
+  <MiniPlayer />
+{:else if watching}
   <PlayerOverlay />
 {/if}
 
@@ -768,6 +773,10 @@
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto auto;
     height: 100%;
+  }
+
+  .app.away {
+    visibility: hidden;
   }
 
   /* Le flou se fait sur un calque dix fois plus petit, agrandi ensuite : même rendu qu'un grand flou,

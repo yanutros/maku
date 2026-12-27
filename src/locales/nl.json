@@ -1009,6 +1009,12 @@
     "view": "Bekijken",
     "showSlide": "{{title}} tonen"
   },
+  "mini": {
+    "label": "Minispeler",
+    "open": "Minispeler openen",
+    "close": "Vergroten",
+    "noPlaylist": "Geen afspeellijsten op deze server."
+  },
   "musicBar": {
     "dock": "Terug naar de balk",
     "dropHere": "Laat hier los om de balk terug te zetten",
