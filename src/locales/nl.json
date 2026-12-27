@@ -1001,6 +1001,9 @@
     "showSlide": "{{title}} tonen"
   },
   "musicBar": {
+    "dock": "Terug naar de balk",
+    "dropHere": "Laat hier los om de balk terug te zetten",
+    "floating": "Zwevende speler",
     "repeatQueue": "Wachtrij herhalen",
     "repeat": "Herhalen: uit",
     "repeatOne": "Nummer herhalen",

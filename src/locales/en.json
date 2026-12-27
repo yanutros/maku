@@ -1001,6 +1001,9 @@
     "showSlide": "Show {{title}}"
   },
   "musicBar": {
+    "dock": "Back to the bar",
+    "dropHere": "Drop here to bring back the bar",
+    "floating": "Floating player",
     "repeatQueue": "Repeat queue",
     "repeat": "Repeat: off",
     "repeatOne": "Repeat track",

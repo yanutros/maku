@@ -1001,6 +1001,9 @@
     "showSlide": "Mostrar {{title}}"
   },
   "musicBar": {
+    "dock": "Volver a la barra",
+    "dropHere": "Suelta aquí para volver a la barra",
+    "floating": "Reproductor flotante",
     "repeatQueue": "Repetir la cola",
     "repeat": "Repetir: no",
     "repeatOne": "Repetir la canción",

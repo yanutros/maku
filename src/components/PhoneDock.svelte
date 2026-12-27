@@ -7,6 +7,7 @@
   import { flight, TICK, type Motion } from "../lib/glassMotion";
   import { t } from "../lib/i18n";
   import { reducedMotion } from "../lib/motion";
+  import { floatPlayer } from "../lib/floatPlayer.svelte";
   import { phoneDock, smoothScreen } from "../lib/phoneDock";
   import { player } from "../lib/player.svelte";
   import MusicBar from "./MusicBar.svelte";
@@ -81,11 +82,14 @@
   }
 
   // Une musique lancée (la première, ou une autre pendant l'écoute) montre sa barre ; arrêtée, la navigation revient.
+  // Le lecteur flottant remis en barre (voir floatPlayer) la montre aussi.
   let known = untrack(() => player.launches);
+  let heard = untrack(() => listening);
   $effect(() => {
     phoneDock.shared = listening;
-    const launched = player.launches !== known;
+    const launched = player.launches !== known || (listening && !heard);
     known = player.launches;
+    heard = listening;
     void music;
     untrack(() => {
       if (!listening) show("nav", -1);
@@ -119,7 +123,7 @@
   }
 
   function move(e: PointerEvent) {
-    if (!start || !e.isPrimary || phoneDock.grabbed) return;
+    if (!start || !e.isPrimary || phoneDock.grabbed || floatPlayer.dragging) return;
     const dx = e.clientX - start.x;
     if (!sliding) {
       if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;

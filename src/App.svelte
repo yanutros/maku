@@ -42,6 +42,8 @@
   import ReportDialog from "./components/ReportDialog.svelte";
   import PlayerOverlay from "./components/PlayerOverlay.svelte";
   import MusicBar from "./components/MusicBar.svelte";
+  import FloatingPlayer from "./components/FloatingPlayer.svelte";
+  import { floatPlayer } from "./lib/floatPlayer.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
   import TvNowPlaying from "./components/TvNowPlaying.svelte";
   import TvMiniPlayer from "./components/TvMiniPlayer.svelte";
@@ -378,6 +380,10 @@
 
   const watching = $derived(player.active && player.video);
   const listening = $derived(player.active && !player.video);
+  // Détachée, la barre de musique laisse sa place (le temps du geste, elle le tient encore) ; à l'ordinateur et sur
+  // tablette, elle revient sous l'écran de lecture, dont elle porte les commandes.
+  const barred = $derived(listening && (!floatPlayer.on || floatPlayer.dragging || (player.expanded && !device.phone)));
+  const floating = $derived(listening && floatPlayer.on && !player.expanded);
 
   // La vidéo est dessinée sous la page : on rend le fond transparent pendant la lecture. Sur ordinateur,
   // seulement quand mpv affiche l'image : avant, la fenêtre transparente laisserait voir le bureau.
@@ -653,13 +659,15 @@
         {/key}
       </div>
       <!-- Ordinateur : la barre musique sous le contenu seulement, le menu de gauche garde toute la hauteur. -->
-      {#if listening && !device.tv && !device.phone}<MusicBar />{/if}
+      {#if barred && !device.tv && !device.phone}<MusicBar />{/if}
     </main>
   </div>
   {#if listening && device.tv}<TvMiniPlayer />{/if}
-  {#if device.phone && !watching}<PhoneDock {sections} {listening} />{/if}
+  {#if device.phone && !watching}<PhoneDock {sections} listening={barred} />{/if}
   </div>
 {/if}
+
+{#if floating && !device.tv}<FloatingPlayer />{/if}
 
 {#if listening && player.expanded}
   {#if device.tv}<TvNowPlaying />{:else}<NowPlaying />{/if}
@@ -752,7 +760,7 @@
 
 <UpdateDialog />
 
-<Toasts raised={listening && !device.phone} />
+<Toasts raised={barred && !device.phone} />
 
 <style>
   /* La barre musique, quand elle est affichée, prend sa hauteur sous l'application. */

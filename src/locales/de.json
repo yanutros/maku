@@ -1001,6 +1001,9 @@
     "showSlide": "{{title}} anzeigen"
   },
   "musicBar": {
+    "dock": "Zurück zur Leiste",
+    "dropHere": "Hier loslassen, um die Leiste wiederherzustellen",
+    "floating": "Schwebender Player",
     "repeatQueue": "Warteschlange wiederholen",
     "repeat": "Wiederholen: aus",
     "repeatOne": "Titel wiederholen",

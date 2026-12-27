@@ -1,101 +1,41 @@
 <script lang="ts">
-  import { formatClock } from "../lib/api";
   import { openAlbum, openArtist } from "../lib/trackPages";
-  import { cast, current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
-  import { reorder } from "../lib/reorder";
+  import { cast, current, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
+  import { dragPlayer, floatPlayer } from "../lib/floatPlayer.svelte";
   import Icon from "./Icon.svelte";
   import CastButton from "./CastButton.svelte";
   import { t } from "../lib/i18n";
   import { device } from "../lib/device";
   import { look } from "../lib/look.svelte";
   import GlassPane from "./GlassPane.svelte";
+  import MusicQueue from "./MusicQueue.svelte";
+  import MusicSeek from "./MusicSeek.svelte";
 
   /** Classique ou en verre (Réglages → Interface) ; au téléphone, la même matière que la barre de navigation. */
   const glass = $derived(look.style !== "classic");
 
   let showQueue = $state(false);
-  let bar = $state<HTMLElement>();
-  let dragging = $state(false);
-  let hoverTime = $state<number | null>(null);
-  let hoverX = $state(0);
 
   const track = $derived(current());
-  const progress = $derived(player.duration ? Math.min(100, (player.position / player.duration) * 100) : 0);
-
-  function timeAt(clientX: number) {
-    const rect = bar!.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    hoverX = ratio * rect.width;
-    return ratio * player.duration;
-  }
-
-  function onBarDown(e: PointerEvent) {
-    dragging = true;
-    player.scrubbing = true;
-    bar!.setPointerCapture(e.pointerId);
-    player.position = timeAt(e.clientX);
-  }
-
-  function onBarMove(e: PointerEvent) {
-    hoverTime = timeAt(e.clientX);
-    if (dragging) player.position = hoverTime;
-  }
-
-  function onBarUp(e: PointerEvent) {
-    if (!dragging) return;
-    dragging = false;
-    player.scrubbing = false;
-    mpv("seek", timeAt(e.clientX), "absolute");
-  }
-
   function setVolume(e: Event) {
     const v = Number((e.target as HTMLInputElement).value);
     mpv("set_property", "volume", v);
     if (player.muted && v > 0) mpv("set_property", "mute", false);
   }
 
-  // Raccourcis globaux tant qu'on ne tape pas dans un champ.
-  function onKey(e: KeyboardEvent) {
-    const target = e.target as HTMLElement;
-    if (target.closest("input, select, textarea")) return;
-    switch (e.key) {
-      case " ":
-        mpv("cycle", "pause");
-        break;
-      case "MediaPlayPause":
-        mpv("cycle", "pause");
-        break;
-      case "MediaTrackNext":
-        next();
-        break;
-      case "MediaTrackPrevious":
-        previous();
-        break;
-      case "Escape":
-        // Un menu ou une fenêtre par-dessus l'écran de lecture se ferme seul.
-        if (document.querySelector('[role="menu"], [role="dialog"]')) return;
-        if (showQueue) showQueue = false;
-        else if (player.expanded) player.expanded = false;
-        else return;
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-  }
 </script>
 
-<svelte:window onkeydown={onKey} />
-
-<div class="dock">
-  <div class="bar" class:glass class:playing={!player.paused}>
+<!-- Tirée par un endroit vide, la barre se détache : elle devient le lecteur flottant (FloatingPlayer). Elle reste là, sans se
+     voir, le temps du geste : c'est elle qui tient le doigt ou la souris. -->
+<div class="dock" class:away={floatPlayer.dragging}>
+  <div class="bar" use:dragPlayer class:glass class:playing={!player.paused}>
     <!-- Halo coloré : la pochette en cours, très floutée, sous le verre dépoli ou derrière la vitre. -->
     {#if track?.cover}<div class="halo"><div class="ambient" style:background-image={`url("${track.cover}")`}></div></div>{/if}
     {#if glass}<GlassPane name="music-glass" radius={device.phone ? undefined : 22} />{/if}
 
     <div class="now">
       <button class="cover" onclick={() => (player.expanded = !player.expanded)} aria-label={t("common.c1.nowPlaying")} title={t("common.c1.nowPlaying")}>
-        {#if track?.cover}<img src={track.cover} alt="" />{:else}<Icon name="music" size={24} />{/if}
+        {#if track?.cover}<img src={track.cover} alt="" draggable="false" />{:else}<Icon name="music" size={24} />{/if}
         <span class="expand"><Icon name={player.expanded ? "chevronDown" : "expand"} size={18} /></span>
       </button>
       <!-- Téléphone : comme Spotify, toucher le titre ouvre le lecteur plein écran. -->
@@ -139,29 +79,7 @@
         <button class="ctl small stop" onclick={stop} aria-label={t("common.c1.stop")} title={t("common.c1.stop")}><Icon name="stop" size={18} filled /></button>
       </div>
 
-      <div class="scrub">
-        <span class="t">{formatClock(player.position)}</span>
-        <div
-          class="seek"
-          class:dragging
-          bind:this={bar}
-          onpointerdown={onBarDown}
-          onpointermove={onBarMove}
-          onpointerup={onBarUp}
-          onpointerleave={() => (hoverTime = null)}
-          role="slider"
-          tabindex="-1"
-          aria-label={t("common.c1.position")}
-          aria-valuemin={0}
-          aria-valuemax={player.duration}
-          aria-valuenow={player.position}
-        >
-          <div class="line"><div class="played" style:width="{progress}%"></div></div>
-          <div class="knob" style:left="{progress}%"></div>
-          {#if hoverTime !== null}<div class="hover-time" style:left="{hoverX}px">{formatClock(hoverTime)}</div>{/if}
-        </div>
-        <span class="t">-{formatClock(Math.max(0, player.duration - player.position))}</span>
-      </div>
+      <MusicSeek />
     </div>
 
     <div class="extras">
@@ -189,27 +107,7 @@
     </div>
   </div>
 
-  {#if showQueue}
-    <div class="queue">
-      <div class="queue-head">
-        {t("common.c1.queue")} <span class="muted">{player.index + 1} / {player.queue.length}</span>
-        {#if player.queue.length > 1}<span class="hint">{t("queue.reorderHint")}</span>{/if}
-      </div>
-      <!-- Maintenir un titre puis le glisser : il change de place dans la file. -->
-      <div class="queue-list" use:reorder={{ onmove: moveInQueue }}>
-        {#each player.queue as qt, i (qt.ratingKey + i)}
-          <button class="q" data-index={i} class:current={i === player.index} class:past={i < player.index} onclick={() => mpv("set_property", "playlist-pos", i)}>
-            {#if qt.cover}<img src={qt.cover} alt="" loading="lazy" />{:else}<span class="ph"></span>{/if}
-            <span class="q-text">
-              <span class="q-title">{qt.title}</span>
-              <span class="q-sub">{qt.artist ?? ""}</span>
-            </span>
-            <span class="q-dur">{formatClock(qt.durationMs / 1000)}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
-  {/if}
+  <MusicQueue bind:open={showQueue} />
 </div>
 
 <style>
@@ -233,8 +131,16 @@
     scroll-padding-bottom: 104px;
   }
 
+  .dock.away {
+    opacity: 0;
+  }
+
   .bar {
     position: relative;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 1.35fr) minmax(0, 1fr);
     align-items: center;
@@ -469,87 +375,6 @@
     background: var(--accent);
   }
 
-  .scrub {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 48px;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .t {
-    color: #ffffff99;
-    font-size: 11px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .t:first-child {
-    text-align: right;
-  }
-
-  .seek {
-    position: relative;
-    height: 16px;
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    touch-action: none;
-  }
-
-  .line {
-    width: 100%;
-    height: 4px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: #ffffff2e;
-    transition: height 0.15s;
-  }
-
-  .seek:hover .line,
-  .seek.dragging .line {
-    height: 6px;
-  }
-
-  .played {
-    height: 100%;
-    border-radius: 2px;
-    background: linear-gradient(90deg, #ffffffcc, #fff);
-  }
-
-  .seek:hover .played,
-  .seek.dragging .played {
-    background: linear-gradient(90deg, var(--accent), var(--accent-hover));
-  }
-
-  .knob {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    margin-left: -7px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 2px 8px #0009;
-    transform: scale(0);
-    transition: transform 0.15s var(--ease);
-  }
-
-  .seek:hover .knob,
-  .seek.dragging .knob {
-    transform: scale(1);
-  }
-
-  .hover-time {
-    position: absolute;
-    bottom: 20px;
-    transform: translateX(-50%);
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: #000d;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-  }
-
   /* ---------- File d'attente, volume ---------- */
 
   .extras {
@@ -595,103 +420,6 @@
     background: linear-gradient(90deg, var(--accent) var(--v), #ffffff2e var(--v));
   }
 
-  .queue {
-    position: absolute;
-    right: 24px;
-    bottom: calc(100% - 2px);
-    width: 380px;
-    max-height: min(60vh, 560px);
-    display: flex;
-    flex-direction: column;
-    border: 1px solid #ffffff1a;
-    border-radius: 18px;
-    background: color-mix(in srgb, var(--bg-mid) 95%, transparent);
-    backdrop-filter: blur(24px);
-    box-shadow: 0 20px 48px #000b;
-    animation: rise 0.18s var(--ease);
-  }
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-
-  .queue-head {
-    padding: 14px 16px 10px;
-    font-weight: 600;
-  }
-
-  .queue-head .hint {
-    display: block;
-    margin-top: 2px;
-    color: var(--text-faint);
-    font-size: 11px;
-    font-weight: 400;
-  }
-
-  .queue-list {
-    overflow-y: auto;
-    padding: 0 8px 8px;
-  }
-
-  .q {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 6px 8px;
-    border: none;
-    border-radius: 10px;
-    background: none;
-    text-align: left;
-  }
-
-  .q:hover {
-    background: #ffffff12;
-  }
-
-  .q.past {
-    opacity: 0.5;
-  }
-
-  .q.current .q-title {
-    color: var(--accent);
-  }
-
-  .q img,
-  .ph {
-    width: 40px;
-    height: 40px;
-    border-radius: 6px;
-    object-fit: cover;
-    background: var(--bg-elev);
-  }
-
-  .q-text {
-    display: grid;
-    min-width: 0;
-  }
-
-  .q-title,
-  .q-sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .q-sub,
-  .q-dur {
-    color: var(--text-dim);
-    font-size: 12px;
-  }
-
-  .q-dur {
-    font-variant-numeric: tabular-nums;
-  }
-
   @media (max-width: 1100px) {
     .volume input {
       display: none;
@@ -730,9 +458,7 @@
 
   :global(html.phone) .extras,
   :global(html.phone) .ctl.small,
-  :global(html.phone) .expand,
-  :global(html.phone) .scrub .t,
-  :global(html.phone) .knob {
+  :global(html.phone) .expand {
     display: none;
   }
 
@@ -755,30 +481,9 @@
     gap: 2px;
   }
 
-  /* La progression est un filet sous le titre et les boutons, détaché du bord de la carte, qui ne se touche pas
-     (on avance dans le morceau depuis le lecteur plein écran, en touchant la pochette). */
-  :global(html.phone) .scrub {
-    position: absolute;
-    right: 24px;
-    bottom: 7px;
-    /* À l'aplomb du titre, à côté de la pochette. */
-    left: 66px;
-    display: block;
-    pointer-events: none;
-  }
-
   /* Le filet s'aligne sur toute la carte, pas sur le bloc des boutons. */
   :global(html.phone) .mid {
     position: static;
-  }
-
-  :global(html.phone) .seek {
-    height: 2px;
-  }
-
-  :global(html.phone) .line {
-    height: 2px;
-    border-radius: 1px;
   }
 
   /* Mini-lecteur : lecture, suivant et arrêt (répétition et précédent sont dans le lecteur plein écran). */
@@ -828,12 +533,11 @@
     color: #ffffffd9;
   }
 
-  .bar.glass .t,
   .bar.glass .extras .ctl:not(.on) {
     color: #ffffffe6;
   }
 
-  .bar.glass :is(.title, .sub, .t) {
+  .bar.glass :is(.title, .sub) {
     text-shadow: 0 0 4px #000a;
   }
 

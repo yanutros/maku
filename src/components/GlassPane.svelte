@@ -12,7 +12,9 @@
   // Une barre plus haute est un verre plus épais : son bord bombé grandit avec elle. À petits
   // coins, il s'étend presque jusqu'au milieu : le verre se voit sur toute la barre, et son liseré
   // reste net. Pas au téléphone (pilules) : sa puce graphique est plus modeste.
-  const glass = $derived<Glass>({ radius, rim: Math.round(size.h * (radius ? 0.42 : 1 / 3)), bend: Math.round(size.h * (radius ? 1.2 : 0.73)), crisp: radius && 14, blur: 2, saturation: 1.5, tones: "0 0.42 0.6" });
+  // Le lecteur flottant, plus haut, garde l'épaisseur de la barre.
+  const thick = $derived(Math.min(size.h, 86));
+  const glass = $derived<Glass>({ radius, rim: Math.round(thick * (radius ? 0.42 : 1 / 3)), bend: Math.round(thick * (radius ? 1.2 : 0.73)), crisp: radius && 14, blur: 2, saturation: 1.5, tones: "0 0.42 0.6" });
 
   // Le filtre a un nom par taille : la vitre ne le prend qu'une fois prêt, et en change quand il est refait.
   let filter = $state<{ id: string; w: number; h: number; markup: string } | null>(null);

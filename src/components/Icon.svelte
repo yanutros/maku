@@ -58,6 +58,7 @@
     external: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
     copy: "M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
     qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3",
+    dock: "M3 5h18v14H3zM7 15.5h10",
     expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
     edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
     // Sens de lecture : deux pages, et la flèche de lecture dessous (ou les pages l'une sous l'autre).
