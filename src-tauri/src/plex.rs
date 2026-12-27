@@ -443,6 +443,16 @@ pub async fn servers(http: &Client, client_id: &str, token: &str) -> Result<Vec<
         .collect())
 }
 
+/// Styles de musique : les plus fournis d'abord, puis par nom. Des fichiers mal étiquetés en laissent qui n'en sont pas
+/// (« (None) », « Unknown ») : ils sont retirés.
+pub(crate) fn order_styles(styles: &mut Vec<Genre>) {
+    styles.retain(|g| {
+        let name = g.title.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        !matches!(name.as_str(), "" | "none" | "unknown" | "unknown genre")
+    });
+    styles.sort_by_cached_key(|g| (std::cmp::Reverse(g.count), crate::book_art::simplify(&g.title)));
+}
+
 /// Demandes simultanées pour remplir les genres d'une bibliothèque (affiches et nombre de titres de chacun).
 pub(crate) const GENRES_AT_ONCE: usize = 6;
 
@@ -1259,9 +1269,13 @@ pub(crate) fn filter_name_ok(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
 }
 
-/// Type Plex d'une bibliothèque vidéo : 1 films, 2 séries.
+/// Type Plex des titres d'une bibliothèque : 1 films, 2 séries, 9 albums.
 fn plex_type(kind: &str) -> u32 {
-    if kind == "show" { 2 } else { 1 }
+    match kind {
+        "show" => 2,
+        "album" => 9,
+        _ => 1,
+    }
 }
 
 /// Ce que cherche la recherche d'une bibliothèque de cette nature : le type des titres, et son numéro chez Plex.
@@ -1968,20 +1982,25 @@ impl PlexServer {
         Ok(self.to_items(videos))
     }
 
-    /// Genres d'une bibliothèque, chacun avec ses affiches les mieux notées et son nombre de titres.
-    pub async fn genres(&self, key: &str) -> Result<Vec<Genre>> {
-        let list = self.container(&format!("/library/sections/{key}/genre")).await?.directory;
+    /// Genres d'une bibliothèque, chacun avec ses affiches les mieux notées et son nombre de titres. `kind` : 9 pour les
+    /// styles de musique, qui sont ceux des albums (sans lui, Plex donne ceux des artistes).
+    pub async fn genres(&self, key: &str, kind: Option<u32>) -> Result<Vec<Genre>> {
+        let of = kind.map(|k| format!("type={k}")).unwrap_or_default();
+        let list = self.container(&format!("/library/sections/{key}/genre?{of}")).await?.directory;
+        let of = &if of.is_empty() { of } else { format!("&{of}") };
+        // Une pochette est carrée, une affiche haute.
+        let (w, h) = if kind == Some(9) { (300, 300) } else { (300, 450) };
         // Six demandes à la fois : une bibliothèque de 200 genres en lançait 200 d'un coup.
         use futures::stream::StreamExt;
         let filled: Vec<Option<Genre>> = futures::stream::iter(list.into_iter().map(|g| async move {
             let path = format!(
-                "/library/sections/{key}/all?genre={}&sort=audienceRating:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=4",
+                "/library/sections/{key}/all?genre={}{of}&sort=audienceRating:desc&X-Plex-Container-Start=0&X-Plex-Container-Size=4",
                 urlencoding::encode(&g.key)
             );
             let c = self.container(&path).await.ok()?;
             let count = c.total_size.unwrap_or(c.metadata.len() as u32);
             (count > 0).then(|| Genre {
-                posters: c.metadata.iter().filter_map(|m| m.thumb.as_deref()).map(|p| self.image(p, 300, 450)).collect(),
+                posters: c.metadata.iter().filter_map(|m| m.thumb.as_deref()).map(|p| self.image(p, w, h)).collect(),
                 backdrop: c.metadata.iter().find_map(|m| m.art.as_deref()).map(|p| self.image(p, 960, 540)),
                 id: g.key,
                 title: g.title,
@@ -1991,7 +2010,11 @@ impl PlexServer {
         .buffered(GENRES_AT_ONCE)
         .collect()
         .await;
-        Ok(filled.into_iter().flatten().collect())
+        let mut genres = filled.into_iter().flatten().collect();
+        if kind == Some(9) {
+            order_styles(&mut genres);
+        }
+        Ok(genres)
     }
 
     /// Rangées de la page d'accueil d'une bibliothèque (écoutés / ajoutés récemment, playlists…).

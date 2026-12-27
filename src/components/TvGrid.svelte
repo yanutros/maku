@@ -153,7 +153,7 @@
         <span class="img tile" style:--hue={card.hue ?? 220}>
           {#if card.image}<span class="tile-bg" style:background-image={`url("${card.image}")`}></span>{/if}
           <span class="tile-tint"></span>
-          <span class="fan">
+          <span class="fan" class:square={card.squarePosters}>
             {#each (card.posters ?? []).slice(0, 3) as poster, i (poster)}
               <img src={poster} alt="" loading="lazy" decoding="async" style:--i={i - (Math.min(card.posters?.length ?? 0, 3) - 1) / 2} style:z-index={i === 1 ? 3 : 2 - i} />
             {/each}
@@ -247,6 +247,13 @@
     top: 14%;
     width: 28%;
     aspect-ratio: 2 / 3;
+  }
+
+  /* Styles de musique : des pochettes, carrées. */
+  .fan.square {
+    top: 20%;
+    width: 33%;
+    aspect-ratio: 1;
   }
 
   .fan img {

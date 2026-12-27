@@ -836,15 +836,18 @@ impl Unified {
         if let Some((_, keys)) = self.shared.genres.lock().unwrap().get(&name).filter(|(at, _)| at.elapsed() < KEEP) {
             return Ok(keys.clone());
         }
+        // Les albums sont dans la bibliothèque de musique, celle des artistes.
+        let library = &if kind == Kind::Album { MUSIC.to_owned() } else { format!("u:{}", kind.name()) };
+        let code = kind.code().filter(|_| kind == Kind::Album);
         let lists = self
-            .ask_libraries(&format!("u:{}", kind.name()), |s, section| async move {
+            .ask_libraries(library, |s, section| async move {
                 let values = s.server.filter_values(&section, kind.name(), "genre").await?;
                 let mut keys = Vec::new();
                 for v in values.into_iter().filter(|v| genre_id(&v.title) == genre) {
                     let filter = [("genre".to_owned(), v.id)];
                     let mut start = 0;
                     loop {
-                        let page = s.server.section_items(&section, start, 1000, None, None, None, &filter).await?;
+                        let page = s.server.section_items(&section, start, 1000, code, None, None, &filter).await?;
                         let n = page.items.len() as u32;
                         keys.extend(page.items.iter().map(|i| s.mark(&i.rating_key)));
                         start += n;
@@ -861,15 +864,16 @@ impl Unified {
         Ok(keys)
     }
 
-    pub async fn genres(&self, key: &str) -> Result<Vec<Genre>> {
-        let lists = self.ask_libraries(key, |s, section| async move { s.server.genres(&section).await }).await?;
+    pub async fn genres(&self, key: &str, kind: Option<u32>) -> Result<Vec<Genre>> {
+        let lists = self.ask_libraries(key, |s, section| async move { s.server.genres(&section, kind).await }).await?;
         let mut out: Vec<Genre> = Vec::new();
+        let mut shared = HashSet::new();
         for g in lists.into_iter().flat_map(|(_, l)| l).flatten() {
             let id = genre_id(&g.title);
             match out.iter_mut().find(|x| x.id == id) {
                 Some(known) => {
-                    // Des titres sont sur les deux serveurs : le total n'est pas la somme. Sans nombre plutôt que faux.
-                    known.count = 0;
+                    known.count += g.count;
+                    shared.insert(id);
                     let room = 4usize.saturating_sub(known.posters.len());
                     known.posters.extend(g.posters.into_iter().take(room));
                     known.backdrop = known.backdrop.take().or(g.backdrop);
@@ -877,7 +881,16 @@ impl Unified {
                 None => out.push(Genre { id, ..g }),
             }
         }
-        out.sort_by_cached_key(|g| crate::book_art::simplify(&g.title));
+        if kind == Some(9) {
+            crate::plex::order_styles(&mut out);
+        } else {
+            out.sort_by_cached_key(|g| crate::book_art::simplify(&g.title));
+        }
+        // Des titres sont sur les deux serveurs : le total n'est pas la somme, qui n'a servi qu'à les ranger. Sans nombre
+        // plutôt que faux.
+        for g in out.iter_mut().filter(|g| shared.contains(&g.id)) {
+            g.count = 0;
+        }
         Ok(out)
     }
 

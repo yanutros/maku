@@ -91,8 +91,8 @@ pub async fn plex_filter_values(state: State<'_, AppState>, key: String, kind: S
 }
 
 #[tauri::command]
-pub async fn plex_genres(state: State<'_, AppState>, key: String) -> CmdResult<Vec<Genre>> {
-    Ok(state.server()?.genres(&key).await?)
+pub async fn plex_genres(state: State<'_, AppState>, key: String, kind: Option<u32>) -> CmdResult<Vec<Genre>> {
+    Ok(state.server()?.genres(&key, kind).await?)
 }
 
 #[tauri::command]

@@ -848,7 +848,11 @@ impl JellyfinServer {
 
     /// Valeurs d'un filtre, tirées des titres de la bibliothèque.
     pub async fn filter_values(&self, key: &str, kind: &str, filter: &str) -> Result<Vec<FilterValue>> {
-        let types = if kind == "show" { "Series" } else { "Movie" };
+        let types = match kind {
+            "show" => "Series",
+            "album" => "MusicAlbum",
+            _ => "Movie",
+        };
         if filter == "studio" {
             let v = self.json(&format!("/Studios?ParentId={key}&UserId={}&IncludeItemTypes={types}&Recursive=true", self.uid())).await?;
             let list = v["Items"].as_array().cloned().unwrap_or_default();
@@ -909,16 +913,18 @@ impl JellyfinServer {
             .collect())
     }
 
-    /// Genres d'une bibliothèque, chacun avec quelques affiches de ses titres les mieux notés.
-    pub async fn genres(&self, key: &str) -> Result<Vec<Genre>> {
-        let v = self.json(&format!("/Genres?ParentId={key}&UserId={}&Fields=ItemCounts", self.uid())).await?;
+    /// Genres d'une bibliothèque, chacun avec quelques affiches de ses titres les mieux notés. `kind` : 9 pour les styles
+    /// de musique, que Jellyfin et Emby rangent à part des genres de la vidéo.
+    pub async fn genres(&self, key: &str, kind: Option<u32>) -> Result<Vec<Genre>> {
+        let list = if kind == Some(9) { "MusicGenres" } else { "Genres" };
+        let v = self.json(&format!("/{list}?ParentId={key}&UserId={}&Fields=ItemCounts", self.uid())).await?;
         let list = v["Items"].as_array().cloned().unwrap_or_default();
         use futures::stream::StreamExt;
         let out: Vec<Option<Genre>> = futures::stream::iter(list.into_iter().map(|g| async move {
             // Un genre est désigné par son nom, comme dans les valeurs du filtre (`filter_values`) : une catégorie ouvre
             // la bibliothèque avec ce filtre.
             let id = g["Name"].as_str().unwrap_or_default().to_string();
-            let page = self.section_items(key, 0, 4, None, Some(&id), Some("audienceRating:desc"), &[]).await.ok()?;
+            let page = self.section_items(key, 0, 4, kind, Some(&id), Some("audienceRating:desc"), &[]).await.ok()?;
             (page.total > 0).then(|| Genre {
                 id: id.clone(),
                 title: g["Name"].as_str().unwrap_or_default().into(),
@@ -930,7 +936,11 @@ impl JellyfinServer {
         .buffered(crate::plex::GENRES_AT_ONCE)
         .collect()
         .await;
-        Ok(out.into_iter().flatten().collect())
+        let mut genres = out.into_iter().flatten().collect();
+        if kind == Some(9) {
+            crate::plex::order_styles(&mut genres);
+        }
+        Ok(genres)
     }
 
     pub async fn playlists(&self, _section: &str) -> Result<Vec<Item>> {
@@ -2076,10 +2086,19 @@ Connection: close
     #[tokio::test]
     async fn un_genre_est_designe_par_son_nom_comme_dans_le_filtre() {
         let (server, seen) = fake_library(vec!["Comédie".into()]).await;
-        let genres = server.genres("lib9").await.unwrap();
+        let genres = server.genres("lib9", None).await.unwrap();
         assert_eq!((genres[0].id.as_str(), genres[0].title.as_str()), ("Comédie", "Comédie"));
         // Ses affiches sont demandées avec ce même nom.
         assert!(seen.lock().unwrap().iter().any(|l| l.contains("&Genres=Com%C3%A9die")));
+    }
+
+    #[tokio::test]
+    async fn styles_de_musique_ceux_des_albums() {
+        let (server, seen) = fake_library(vec!["Jazz".into()]).await;
+        assert_eq!(server.genres("lib3", Some(9)).await.unwrap()[0].title, "Jazz");
+        let seen = seen.lock().unwrap();
+        assert!(seen[0].starts_with("GET /MusicGenres?ParentId=lib3&"), "{}", seen[0]);
+        assert!(seen[1..].iter().all(|l| l.contains("IncludeItemTypes=MusicAlbum&") && l.contains("&Genres=Jazz")), "{seen:?}");
     }
 
     #[tokio::test]

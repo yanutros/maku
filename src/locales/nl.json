@@ -633,7 +633,8 @@
         "tracks": "Nummers",
         "artists": "Artiesten",
         "albums": "Albums",
-        "playlists": "Afspeellijsten"
+        "playlists": "Afspeellijsten",
+        "styles": "Stijlen"
       },
       "latestAddition": "Laatst toegevoegd",
       "newAlbum": "Nieuw album",
@@ -642,6 +643,10 @@
       "hotTrack": "Populair nummer",
       "newReleases": "Nieuwe releases",
       "nothingToRecommend": "Nog niets om aan te bevelen: blader door artiesten of albums.",
+      "style": "Stijl",
+      "listen": "Luisteren",
+      "listenTo": "{{style}} beluisteren",
+      "noStyles": "Nog geen stijlen: ze komen uit de gegevens van je albums.",
       "loading": "Laden…"
     },
     "detail": {
@@ -1296,6 +1301,17 @@
     "historyFailed": "Eerdere versies konden niet worden geladen."
   },
   "genres": {
+    "avantGarde": "Avant-garde",
+    "childrens": "Kindermuziek",
+    "classical": "Klassiek",
+    "comedySpoken": "Komedie en gesproken woord",
+    "electronic": "Elektronisch",
+    "holiday": "Feestdagen",
+    "international": "Wereldmuziek",
+    "religious": "Religieuze muziek",
+    "soundtrack": "Soundtracks",
+    "stageScreen": "Theater en film",
+    "vocal": "Zang",
     "actionAdventure": "Actie & Avontuur",
     "adventure": "Avontuur",
     "anime": "Anime",

@@ -633,7 +633,8 @@
         "tracks": "Canciones",
         "artists": "Artistas",
         "albums": "Álbumes",
-        "playlists": "Listas de reproducción"
+        "playlists": "Listas de reproducción",
+        "styles": "Estilos"
       },
       "latestAddition": "Lo último añadido",
       "newAlbum": "Nuevo álbum",
@@ -642,6 +643,10 @@
       "hotTrack": "Canción del momento",
       "newReleases": "Novedades",
       "nothingToRecommend": "Aún no hay nada que recomendar: explora los artistas o los álbumes.",
+      "style": "Estilo",
+      "listen": "Escuchar",
+      "listenTo": "Escuchar {{style}}",
+      "noStyles": "Aún no hay estilos: proceden de la información de tus álbumes.",
       "loading": "Cargando…"
     },
     "detail": {
@@ -1296,6 +1301,17 @@
     "historyFailed": "No se pudieron cargar las versiones anteriores."
   },
   "genres": {
+    "avantGarde": "Vanguardia",
+    "childrens": "Música infantil",
+    "classical": "Clásica",
+    "comedySpoken": "Humor y palabra hablada",
+    "electronic": "Electrónica",
+    "holiday": "Fiestas",
+    "international": "Músicas del mundo",
+    "religious": "Música religiosa",
+    "soundtrack": "Bandas sonoras",
+    "stageScreen": "Teatro y cine",
+    "vocal": "Vocal",
     "actionAdventure": "Acción y aventura",
     "adventure": "Aventura",
     "anime": "Anime",

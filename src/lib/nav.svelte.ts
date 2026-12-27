@@ -34,7 +34,9 @@ export type View =
       kind: string;
       tab?: "recommended" | "library" | "collections" | "categories";
       /** Bibliothèque musicale : l'onglet ouvert, pour le retrouver au retour d'une fiche. */
-      musicTab?: "recommended" | "library" | "playlists";
+      musicTab?: "recommended" | "library" | "playlists" | "styles";
+      /** Son style de musique ouvert (onglet Styles) : la page montre ses albums. */
+      musicGenre?: Genre | null;
       /** Ce que montre son onglet Bibliothèque. */
       musicShelf?: "tracks" | "artists" | "albums";
       /** Musique : la lettre choisie dans le bandeau, dont la liste ne montre que les titres. */

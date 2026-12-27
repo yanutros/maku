@@ -4,17 +4,19 @@
   import { t } from "../lib/i18n";
 
   // `scene` (Découvrir) : une tuile plus basse, avec l'image d'un titre du genre au lieu d'un éventail d'affiches.
-  let { genre, onclick, scene = false }: { genre: Genre; onclick: () => void; scene?: boolean } = $props();
+  // `music` : un style de musique, ses pochettes carrées et son nombre d'albums.
+  let { genre, onclick, scene = false, music = false }: { genre: Genre; onclick: () => void; scene?: boolean; music?: boolean } = $props();
 
   const hue = $derived(genreHue(genre.title));
   // Trois affiches en éventail, la mieux notée au premier plan.
   const fan = $derived(genre.posters.slice(0, 3));
+  const count = $derived(genre.count ? t(music ? "music.detail.albumCount" : "genreTile.titles", { count: genre.count }) : "");
 </script>
 
-<button class="tile" class:scene style:--hue={hue} {onclick} aria-label={t("genreTile.ariaLabel", { genre: genreLabel(genre.title), titles: genre.count ? t("genreTile.titles", { count: genre.count }) : "" })}>
+<button class="tile" class:scene style:--hue={hue} {onclick} aria-label={t("genreTile.ariaLabel", { genre: genreLabel(genre.title), titles: count })}>
   {#if genre.backdrop}<span class="bg" style:background-image={`url("${genre.backdrop}")`}></span>{/if}
   <span class="tint"></span>
-  <span class="fan">
+  <span class="fan" class:square={music}>
     {#each fan as poster, i (poster)}
       <img src={poster} alt="" loading="lazy" style:--i={i - (fan.length - 1) / 2} style:z-index={i === 1 ? 3 : 2 - i} />
     {/each}
@@ -22,7 +24,7 @@
   <span class="label">
     <span class="name">{genreLabel(genre.title)}</span>
     <!-- Mode unifié : le nombre de titres d'un genre, tous serveurs réunis, n'est pas connu. -->
-    {#if genre.count}<span class="count">{t("genreTile.titles", { count: genre.count })}</span>{/if}
+    {#if count}<span class="count">{count}</span>{/if}
   </span>
 </button>
 
@@ -118,6 +120,13 @@
     top: 14%;
     width: 28%;
     aspect-ratio: 2 / 3;
+  }
+
+  /* Styles de musique : des pochettes, carrées. */
+  .fan.square {
+    top: 18%;
+    width: 33%;
+    aspect-ratio: 1;
   }
 
   .fan img {

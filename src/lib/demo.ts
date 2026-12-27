@@ -189,7 +189,7 @@ const albums: Item[] = ALBUMS.map(([title, a], i) =>
     showTitle: ARTISTS[a],
     showKey: artists[a].ratingKey,
     poster: cover(title, ARTISTS[a]),
-    genres: ["Électro"],
+    genres: [["Électro", "Jazz", "Folk", "Ambient"][i % 4], ...(i % 3 ? [] : ["Pop"])],
   }),
 );
 /** Les titres donnés à l'interface, retrouvés par leur numéro : le menu du titre en cours demande le sien. */
@@ -253,9 +253,12 @@ function hubs(key: string): Hub[] {
   ];
 }
 
-function genres(key: string): Genre[] {
-  const pool = key === "2" ? shows : movies;
+function genres(key: string, kind?: number | null): Genre[] {
+  const pool = kind === 9 ? albums : key === "2" ? shows : movies;
   const names = [...new Set(pool.flatMap((m) => m.genres))];
+  // Musique : les styles les plus fournis d'abord, puis par nom, comme le fait Maku.
+  const size = (title: string) => pool.filter((m) => m.genres.includes(title)).length;
+  if (kind === 9) names.sort((x, y) => size(y) - size(x) || x.localeCompare(y));
   return names.map((title) => {
     const list = pool.filter((m) => m.genres.includes(title));
     const filler = pool.filter((m) => !list.includes(m));
@@ -263,7 +266,8 @@ function genres(key: string): Genre[] {
     return {
       id: title,
       title,
-      count: list.length * 23 + 7,
+      // Musique : le vrai nombre d'albums de la liste (chacun y est deux fois, voir `sectionList`).
+      count: kind === 9 ? list.length * 2 : list.length * 23 + 7,
       posters: shown.map((m) => m.poster!),
       backdrop: shown[0].backdrop,
     };
@@ -740,7 +744,7 @@ function sectionList(a: Args): Item[] {
   const s = SECTIONS.find((x) => x.key === a.key)!;
   let list = a.kind === 9 ? albums : a.kind === 10 ? albums.flatMap(tracksOf).slice(0, 16) : LONG && s.key === "1" ? LONG_MOVIES : s.items;
   if (a.genre !== null && a.genre !== undefined) {
-    const g = genres(a.key).find((x) => x.id === a.genre);
+    const g = genres(a.key, a.kind).find((x) => x.id === a.genre);
     list = list.filter((m) => g && m.genres.includes(g.title));
   }
   // Filtres et tri de l'onglet Bibliothèque (une partie de ceux de Plex, pour les captures et les tests).
@@ -1364,7 +1368,7 @@ function handle(cmd: string, a: Args): unknown {
     case "plex_collections":
       return a.key === "1" && !new URLSearchParams(location.search).has("nocollections") ? collections : [];
     case "plex_genres":
-      return genres(a.key);
+      return genres(a.key, a.kind);
     case "plex_section_filters":
       return {
         filters: [

@@ -1,4 +1,4 @@
-// Téléphone, bibliothèque musicale : ses onglets (Recommandé, Bibliothèque, Playlists) sont dans la barre du bas,
+// Téléphone, bibliothèque musicale : ses onglets (Recommandé, Bibliothèque, Playlists, Styles) sont dans la barre du bas,
 // à la place des rubriques ; l'accueil y reste pour en sortir. Le haut de la page est libre.
 import { expect, test } from "@playwright/test";
 import { appareil, navigation, ouvrir } from "./outils";
@@ -9,10 +9,10 @@ test("téléphone : les onglets de la musique remplacent les rubriques dans la b
   await navigation(page);
   const barre = page.locator("nav.tabs");
   await expect(barre).toHaveCount(1);
-  await expect(barre.locator("button span")).toHaveText(["Accueil", "Recommandé", "Bibliothèque", "Playlists"]);
+  await expect(barre.locator("button span")).toHaveText(["Accueil", "Recommandé", "Bibliothèque", "Playlists", "Styles"]);
   // Chaque bouton a son dessin, tous différents, et tient dans l'écran sans être coupé.
   const dessins = await barre.locator("button svg path").evaluateAll((l) => l.map((p) => p.getAttribute("d")));
-  expect(new Set(dessins).size).toBe(4);
+  expect(new Set(dessins).size).toBe(5);
   const largeur = page.viewportSize()!.width;
   for (const b of await barre.locator("button").all()) {
     const r = (await b.boundingBox())!;
@@ -68,6 +68,6 @@ test("téléphone : les autres bibliothèques gardent les rubriques en bas et le
 test("ordinateur : les onglets de la musique restent sur la ligne de la recherche", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc" && appareil(info) !== "safari", "barre du haut de l'ordinateur");
   await ouvrir(page, info, "musique");
-  await expect(page.locator("#topbar-slot [role=tab]")).toHaveText(["Recommandé", "Bibliothèque", "Playlists"]);
+  await expect(page.locator("#topbar-slot [role=tab]")).toHaveText(["Recommandé", "Bibliothèque", "Playlists", "Styles"]);
   await expect(page.locator("nav.tabs")).toHaveCount(0);
 });

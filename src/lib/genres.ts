@@ -39,6 +39,18 @@ const KEYS: Record<string, string> = {
   "TV Movie": "tvMovie",
   War: "war",
   "War & Politics": "warPolitics",
+  // Musique.
+  "Avant-Garde": "avantGarde",
+  "Children's": "childrens",
+  Classical: "classical",
+  "Comedy/Spoken": "comedySpoken",
+  Electronic: "electronic",
+  Holiday: "holiday",
+  International: "international",
+  Religious: "religious",
+  Soundtrack: "soundtrack",
+  "Stage & Screen": "stageScreen",
+  Vocal: "vocal",
 };
 
 export function genreLabel(title: string): string {

@@ -34,6 +34,8 @@ export interface TvCard {
   /** Tuile de catégorie : teinte du genre et affiches en éventail. */
   hue?: number;
   posters?: string[];
+  /** Style de musique : l'éventail est fait de pochettes, carrées. */
+  squarePosters?: boolean;
   /** Jaquette sans pochette à elle (actions et mix de la musique) : une mosaïque de pochettes (TvArt). */
   mosaic?: (string | null)[];
   /** Grande icône au milieu de la jaquette (« Écouter tout », « Mix of Three »…). */

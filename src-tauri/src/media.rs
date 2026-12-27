@@ -59,7 +59,7 @@ common! {
         fn filter_values(&self, key: &str, kind: &str, filter: &str) -> Vec<FilterValue>;
         fn on_deck(&self) -> Vec<Item>;
         fn recently_added(&self) -> Vec<Item>;
-        fn genres(&self, key: &str) -> Vec<Genre>;
+        fn genres(&self, key: &str, kind: Option<u32>) -> Vec<Genre>;
         fn section_hubs(&self, key: &str) -> Vec<Hub>;
         fn playlists(&self, section: &str) -> Vec<Item>;
         fn playlists_with(&self, section: &str, query: &str) -> Vec<Item>;

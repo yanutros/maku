@@ -994,7 +994,8 @@ export const api = {
     invoke<void>("plex_move_in_collection", { ratingKey, item, after }),
   /** Collection intelligente changée en collection ordinaire ; rend son nouvel identifiant. */
   convertCollection: (ratingKey: string) => invoke<string>("plex_convert_collection", { ratingKey }),
-  genres: (key: string) => invoke<Genre[]>("plex_genres", { key }),
+  /** Genres d'une bibliothèque ; `kind` 9 : styles de musique, ceux des albums. */
+  genres: (key: string, kind: number | null = null) => invoke<Genre[]>("plex_genres", { key, kind }),
   sectionHubs: (key: string) => invoke<Hub[]>("plex_section_hubs", { key }),
   playlists: (key: string) => invoke<Item[]>("plex_playlists", { key }),
   collectionChoices: (ratingKey: string) => invoke<Item[]>("collection_choices", { ratingKey }),

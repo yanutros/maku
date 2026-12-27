@@ -4,6 +4,8 @@
   /** Place des lettres déjà lue, par serveur, bibliothèque et liste : au retour d'un album, rien n'est redemandé. */
   const knownLetters = new Map<string, { at: number; map: Letters }>();
   const LETTERS_KEPT_MS = 10 * 60_000;
+  /** Styles déjà lus, par serveur et bibliothèque : une demande par style, à ne pas refaire à chaque retour d'album. */
+  const knownStyles = new Map<string, { at: number; list: Genre[] }>();
 </script>
 
 <script lang="ts">
@@ -14,7 +16,9 @@
   import { onMount, tick } from "svelte";
   import { clearPageTabs, pageTabs } from "../lib/pageTabs.svelte";
   import type { IconName } from "../components/Icon.svelte";
-  import { api, errorText, type Hub, type Item } from "../lib/api";
+  import { api, errorText, type Genre, type Hub, type Item } from "../lib/api";
+  import { genreHue, genreLabel } from "../lib/genres";
+  import GenreTile from "../components/GenreTile.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import Row from "../components/Row.svelte";
   import FeaturePanels, { type Panel } from "../components/FeaturePanels.svelte";
@@ -35,12 +39,13 @@
 
   let { sectionKey, title }: { sectionKey: string; title: string } = $props();
 
-  type Tab = "recommended" | "library" | "playlists";
+  type Tab = "recommended" | "library" | "playlists" | "styles";
   type Shelf = "tracks" | "artists" | "albums";
   const TABS: { id: Tab; label: string; icon: IconName }[] = [
     { id: "recommended", label: t("music.library.tabs.recommended"), icon: "star" },
     { id: "library", label: t("library.tabs.library"), icon: "library" },
     { id: "playlists", label: t("music.library.tabs.playlists"), icon: "playlist" },
+    { id: "styles", label: t("music.library.tabs.styles"), icon: "tag" },
   ];
   // L'onglet Bibliothèque se précise : tous les morceaux, les artistes ou les albums.
   const SHELVES: { id: Shelf; label: string }[] = [
@@ -58,6 +63,9 @@
   let tab = $state<Tab>(memo?.musicTab ?? "recommended");
   let shelf = $state<Shelf>(memo?.musicShelf ?? "tracks");
   let letter = $state<string | null>(memo?.musicLetter ?? null);
+  /** Style ouvert depuis l'onglet Styles, dont la page montre les albums. */
+  let style = $state.raw<Genre | null>(memo?.musicGenre ?? null);
+  let styles = $state.raw<Genre[] | null>(null);
   let hubs = $state<Hub[] | null>(null);
   let items = $state<Item[]>([]);
   let total = $state(0);
@@ -121,6 +129,40 @@
     playMix(mix).catch(fail);
   }
 
+  /*
+   * Onglet Styles : une tuile par style, comme les catégories des films. Elle ouvre ses albums, sur une nouvelle page
+   * (Retour ramène aux styles) ; « Écouter » lance ses morceaux dans le désordre.
+   */
+  function loadStyles(again = false) {
+    const place = `${nav.serverId}/${sectionKey}`;
+    const known = knownStyles.get(place);
+    if (known) styles = known.list;
+    if (known && !again && Date.now() - known.at < LETTERS_KEPT_MS) return;
+    api.genres(sectionKey, KIND.albums).then(
+      (list) => {
+        knownStyles.set(place, { at: Date.now(), list });
+        styles = list;
+      },
+      (e) => {
+        if (styles) fail(e);
+        else if (tab === "styles" && !style) error = errorText(e);
+      },
+    );
+  }
+
+  const openStyle = (g: Genre) => go({ name: "section", key: sectionKey, title, kind: "artist", musicTab: "styles", musicGenre: g });
+
+  /** Un style peut compter des centaines d'albums : quarante au hasard, d'autres à chaque écoute. */
+  const STYLE_ALBUMS = 40;
+  async function playStyle(g: Genre) {
+    try {
+      const { items: albums } = await api.sectionItems(sectionKey, 0, STYLE_ALBUMS, KIND.albums, g.id, "random");
+      if (albums.length) await playMusic(`style:${g.id}`, { keys: albums.map((a) => a.ratingKey), shuffle: true });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   const mixCard = (mix: Mix): TvCard => ({
     key: `mix-${mix.id}`,
     image: mix.playlists[0]?.poster ?? null,
@@ -165,8 +207,34 @@
   });
   // Pochettes des playlists pour illustrer les deux actions : quatre pour « Écouter tout », trois autres pour le mix.
   const covers = $derived(items.map((i) => i.poster).filter((p): p is string => !!p));
+  const tvStyles = $derived<TvCard[]>(
+    (styles ?? []).map((g) => ({
+      key: g.id,
+      image: g.backdrop ?? null,
+      shape: "tile",
+      hue: genreHue(g.title),
+      posters: g.posters,
+      squarePosters: true,
+      label: genreLabel(g.title),
+      progress: 0,
+      eyebrow: t("music.library.style"),
+      title: genreLabel(g.title),
+      logo: null,
+      logoGuid: null,
+      line: g.count ? t("music.detail.albumCount", { count: g.count }) : "",
+      summary: null,
+      backdrop: g.backdrop,
+      open: () => openStyle(g),
+    })),
+  );
   const tvItems = $derived(
-    tab === "playlists" && items.length
+    tab === "styles"
+      ? !style
+        ? tvStyles
+        : items.length
+          ? [action("play-style", t("music.library.listen"), "shuffle", covers.length >= 4 ? covers.slice(0, 4) : covers.slice(0, 1), () => playStyle(style!)), ...items.map((i) => fromItem(i, title))]
+          : []
+      : tab === "playlists" && items.length
       ? picking
         ? [
             action("cancel-mix", t("mix.cancel"), "x", [], () => (picking = false)),
@@ -192,7 +260,7 @@
 
   /** Page suivante de l'onglet ; la demande déjà en cours, s'il y en a une. */
   function loadMore(): Promise<void> {
-    if (tab === "recommended" || done) return Promise.resolve();
+    if (tab === "recommended" || done || (tab === "styles" && !style)) return Promise.resolve();
     if (loading && pending) return pending;
     return (pending = nextPage());
   }
@@ -206,6 +274,8 @@
       const page =
         forTab === "playlists"
           ? await api.playlists(sectionKey).then((list) => ({ items: list, total: list.length }))
+          : forTab === "styles"
+            ? await api.sectionItems(sectionKey, received, PAGE_SIZE, KIND.albums, style!.id)
           : letter
             ? await letterPage(shelf, letter, received)
             : await api.sectionItems(sectionKey, received, PAGE_SIZE, KIND[shelf]);
@@ -345,10 +415,15 @@
 
   function select(next: Tab) {
     clearTimeout(tabTimer);
-    if (next === tab) return;
+    // L'onglet Styles, depuis l'un d'eux : la liste des styles.
+    if (next === tab && !style) return;
     keepTabFocus();
     tab = next;
-    if (memo) memo.musicTab = next;
+    style = null;
+    if (memo) {
+      memo.musicTab = next;
+      memo.musicGenre = null;
+    }
     reload();
   }
 
@@ -368,6 +443,7 @@
     error = null;
     loading = false;
     picking = false;
+    if (tab === "styles" && !style) loadStyles();
     loadMore();
   }
 
@@ -381,7 +457,9 @@
       if (tab === "playlists") next.push(...(await api.playlists(sectionKey)));
       else
         while (next.length < wanted) {
-          const page = letter ? await letterPage(shelf, letter, next.length) : await api.sectionItems(sectionKey, next.length, Math.min(500, wanted - next.length), KIND[shelf]);
+          const page = style
+            ? await api.sectionItems(sectionKey, next.length, Math.min(500, wanted - next.length), KIND.albums, style.id)
+            : letter ? await letterPage(shelf, letter, next.length) : await api.sectionItems(sectionKey, next.length, Math.min(500, wanted - next.length), KIND[shelf]);
           if (asked !== generation || !page?.items.length) break;
           next.push(...page.items);
         }
@@ -434,8 +512,13 @@
 
   onMount(() => {
     loadRecommended();
+    if (tab === "styles" && !style) loadStyles();
     if (device.tv && tab !== "recommended") refill();
-    const offRefresh = onRefresh(() => (loadRecommended(), rereadList()));
+    const offRefresh = onRefresh(() => {
+      loadRecommended();
+      rereadList();
+      if (tab === "styles" && !style) loadStyles(true);
+    });
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) loadMore();
@@ -458,9 +541,14 @@
         <button role="tab" aria-selected={tab === tb.id} class:active={tab === tb.id} onclick={() => select(tb.id)} onfocus={() => focusTab(tb.id)}>{tb.label}</button>
       {/each}
     </div>
+    {#if style}<strong class="style-name">{genreLabel(style.title)}</strong>{/if}
     {#if tab !== "recommended" && total}<span class="muted">{total}</span>{/if}
     {#if picking}<span class="pick-hint">{t("mix.pickHint", { count: picked.length })}</span>{/if}
   </div>
+{/snippet}
+
+{#snippet listenButton(g: Genre)}
+  <button class="btn primary" onclick={() => playStyle(g)}><Icon name="shuffle" size={16} /> {t("music.library.listen")}</button>
 {/snippet}
 
 <!-- Morceaux, Artistes, Albums : une seconde barre, de la même allure que les onglets. -->
@@ -479,6 +567,7 @@
       <!-- Sur sa propre ligne, et ouverte par OK : au passage des flèches, descendre vers la grille la changerait. -->
       {#if tab === "library"}<div class="tabs shelves" role="tablist" aria-label={t("library.tabs.library")} data-grid-bar>{@render shelves()}</div>{/if}
       {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
+      {#if tab === "styles" && !style && styles && !styles.length}<p class="muted">{t("music.library.noStyles")}</p>{/if}
       {#if tab !== "recommended"}<TvGrid bind:this={tvGrid} cards={tvItems} onEnd={loadMore} onRightEdge={enterLetters} />{/if}
       {#if showLetters}
         <LetterBar bind:this={tvLetters} has={(l) => !!letters[shelf]?.has(l)} jump={pickLetter} active={letter} onleave={() => tvGrid?.select()} />
@@ -512,6 +601,11 @@
     </div>
   {/if}
 
+  {#if style && !device.phone}
+    <!-- À la place d'« Écouter tout » des playlists. Au téléphone, sans barre en haut, il est à côté du nom du style. -->
+    <div class="mix-bar" use:inTopbar={"tools"}>{@render listenButton(style)}</div>
+  {/if}
+
   {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
 
   {#if tab === "recommended"}
@@ -540,7 +634,34 @@
         </Row>
       {/each}
     {/if}
+  {:else if tab === "styles" && !style}
+    {#if !styles}
+      {#if !error}
+        <div class="styles">
+          {#each { length: 6 } as _, i (i)}<div class="skeleton tile-skeleton"></div>{/each}
+        </div>
+      {/if}
+    {:else if !styles.length}
+      <p class="muted">{t("music.library.noStyles")}</p>
+    {:else}
+      <div class="styles">
+        {#each styles as g (g.id)}
+          {@const listen = t("music.library.listenTo", { style: genreLabel(g.title) })}
+          <div class="style">
+            <GenreTile genre={g} music onclick={() => openStyle(g)} />
+            <button class="listen" onclick={() => playStyle(g)} aria-label={listen} title={listen}><Icon name="play" size={18} /></button>
+          </div>
+        {/each}
+      </div>
+    {/if}
   {:else}
+    {#if style}
+      <div class="style-head">
+        <h2>{genreLabel(style.title)}</h2>
+        {#if total}<span class="muted">{t("music.detail.albumCount", { count: total })}</span>{/if}
+        {#if device.phone}{@render listenButton(style)}{/if}
+      </div>
+    {/if}
     {#if picking}
       <div class="grid">
         {#each items as item (item.ratingKey)}
@@ -684,6 +805,72 @@
     background: #0000006b;
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
+  }
+
+  /* Styles : les tuiles des catégories, chacune avec son bouton de lecture. */
+  .styles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+    gap: 24px;
+  }
+
+  .tile-skeleton {
+    aspect-ratio: 16 / 9;
+    border-radius: 18px;
+  }
+
+  .style {
+    position: relative;
+    display: grid;
+  }
+
+  .listen {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: 0 6px 18px #0008;
+    transition: transform 0.2s var(--ease);
+  }
+
+  .listen:hover {
+    transform: scale(1.08);
+  }
+
+  :global(html.phone) .styles {
+    gap: 14px;
+  }
+
+  .style-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .style-head h2 {
+    margin: 0;
+    font-size: 26px;
+  }
+
+  .style-head .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .style-name {
+    font-size: 20px;
   }
 
   .pick-hint {

@@ -633,7 +633,8 @@
         "tracks": "Songs",
         "artists": "Artists",
         "albums": "Albums",
-        "playlists": "Playlists"
+        "playlists": "Playlists",
+        "styles": "Styles"
       },
       "latestAddition": "Latest addition",
       "newAlbum": "New album",
@@ -642,6 +643,10 @@
       "hotTrack": "Trending track",
       "newReleases": "New releases",
       "nothingToRecommend": "Nothing to recommend yet: browse artists or albums.",
+      "style": "Style",
+      "listen": "Listen",
+      "listenTo": "Listen to {{style}}",
+      "noStyles": "No styles yet: they come from your albums' details.",
       "loading": "Loading…"
     },
     "detail": {
@@ -1296,6 +1301,17 @@
     "historyFailed": "Previous versions couldn't be loaded."
   },
   "genres": {
+    "avantGarde": "Avant-Garde",
+    "childrens": "Children's",
+    "classical": "Classical",
+    "comedySpoken": "Comedy/Spoken",
+    "electronic": "Electronic",
+    "holiday": "Holiday",
+    "international": "International",
+    "religious": "Religious",
+    "soundtrack": "Soundtrack",
+    "stageScreen": "Stage & Screen",
+    "vocal": "Vocal",
     "actionAdventure": "Action & Adventure",
     "adventure": "Adventure",
     "anime": "Anime",

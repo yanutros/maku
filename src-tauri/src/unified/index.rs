@@ -36,7 +36,7 @@ impl Kind {
     }
 
     /// Type demandé au serveur : une bibliothèque vidéo se lit telle quelle, une de musique par artistes ou par albums.
-    fn code(self) -> Option<u32> {
+    pub(super) fn code(self) -> Option<u32> {
         match self {
             Kind::Movie | Kind::Show => None,
             Kind::Artist => Some(8),

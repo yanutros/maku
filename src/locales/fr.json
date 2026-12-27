@@ -633,7 +633,8 @@
         "tracks": "Morceaux",
         "artists": "Artistes",
         "albums": "Albums",
-        "playlists": "Playlists"
+        "playlists": "Playlists",
+        "styles": "Styles"
       },
       "latestAddition": "Dernier ajout",
       "newAlbum": "Nouvel album",
@@ -642,6 +643,10 @@
       "hotTrack": "Titre du moment",
       "newReleases": "Nouveautés",
       "nothingToRecommend": "Rien à recommander pour l'instant : parcours les artistes ou les albums.",
+      "style": "Style",
+      "listen": "Écouter",
+      "listenTo": "Écouter {{style}}",
+      "noStyles": "Aucun style pour l'instant : ils viennent des informations de tes albums.",
       "loading": "Chargement…"
     },
     "detail": {
@@ -1296,6 +1301,17 @@
     "historyFailed": "Les versions antérieures n'ont pas pu être chargées."
   },
   "genres": {
+    "avantGarde": "Avant-garde",
+    "childrens": "Musique pour enfants",
+    "classical": "Classique",
+    "comedySpoken": "Humour et textes parlés",
+    "electronic": "Électronique",
+    "holiday": "Fêtes",
+    "international": "Musiques du monde",
+    "religious": "Musique religieuse",
+    "soundtrack": "Bandes originales",
+    "stageScreen": "Scène et cinéma",
+    "vocal": "Chanson vocale",
     "actionAdventure": "Action & Aventure",
     "adventure": "Aventure",
     "anime": "Animé",

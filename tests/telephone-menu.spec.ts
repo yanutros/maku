@@ -379,7 +379,7 @@ test("Réglages : la déconnexion demande un second toucher, sur son texte, puis
 test("musique : ses onglets se partagent la pilule avec l'accueil", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   const cases = page.locator("nav.tabs button");
-  await expect(cases).toHaveCount(4);
+  await expect(cases).toHaveCount(5);
   const [barre, premiere, derniere] = [await boite(page.locator("nav.tabs")), await boite(cases.first()), await boite(cases.last())];
   expect(premiere.x - barre.x).toBeLessThan(8);
   expect(barre.x + barre.width - derniere.x - derniere.width).toBeLessThan(8);

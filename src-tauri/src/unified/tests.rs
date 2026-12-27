@@ -633,3 +633,40 @@ async fn son_des_titres_demande_au_serveur_qui_les_a() {
     // Un serveur qui refuse ne prive pas les autres.
     assert_eq!(formats.len(), 3);
 }
+
+/// Styles de musique : ceux des albums, réunis d'un serveur à l'autre, et les albums d'un style.
+#[tokio::test]
+async fn les_styles_de_musique_sont_reunis_et_ouvrent_leurs_albums() {
+    let album = |key: &str, title: &str| json!({ "ratingKey": key, "type": "album", "title": title, "parentTitle": "Hérons", "thumb": format!("/t/{key}") });
+    let genres = |list: &[(&str, &str)]| json!({ "MediaContainer": { "Directory": list.iter().map(|(key, title)| json!({ "key": key, "title": title })).collect::<Vec<_>>() } });
+    let home = Fake::start(vec![
+        ("/library/sections", sections(&[("3", "artist")])),
+        // Sans type, Plex donne les genres des artistes : ils ne sont pas ceux des albums.
+        ("/library/sections/3/genre", genres(&[("90", "Artistes seulement")])),
+        ("/library/sections/3/genre?type=9", genres(&[("13", "(None)"), ("12", "Folk"), ("11", "Jazz"), ("14", "Ambient")])),
+        ("/library/sections/3/all", list(vec![album("50", "Nuit"), album("51", "Aube"), album("52", "Brise")])),
+        ("/library/sections/3/all?genre=11&type=9", list(vec![album("50", "Nuit")])),
+        ("/library/sections/3/all?genre=12&type=9", list(vec![album("51", "Aube")])),
+        ("/library/sections/3/all?genre=13&type=9", list(vec![album("52", "Brise")])),
+        ("/library/sections/3/all?genre=14&type=9", list(vec![album("52", "Brise")])),
+        ("/library/sections/3/all?sort=titleSort&type=9&genre=11", list(vec![album("50", "Nuit")])),
+        ("/library/sections/3/all?sort=titleSort&type=9&genre=12", list(vec![album("51", "Aube")])),
+    ])
+    .await;
+    let friend = Fake::start(vec![
+        ("/Users/u/Views", json!({ "Items": [{ "Id": "m", "Name": "Musique", "CollectionType": "music" }] })),
+        ("/MusicGenres", json!({ "Items": [{ "Name": "Jazz" }] })),
+        ("/Items/Filters", json!({ "Genres": ["Jazz"] })),
+        ("/Users/u/Items", json!({ "Items": [{ "Id": "60", "Type": "MusicAlbum", "Name": "Marée", "AlbumArtist": "Lune" }], "TotalRecordCount": 1 })),
+    ])
+    .await;
+    let u = unified(vec![home.plex("maison"), friend.jellyfin("ami")]);
+    let styles = u.genres(MUSIC, Some(9)).await.unwrap();
+    // Le plus fourni d'abord (Jazz : un album sur chaque serveur), puis par nom ; « (None) » n'est pas un style.
+    assert_eq!(styles.iter().map(|g| (g.title.as_str(), g.count)).collect::<Vec<_>>(), [("Jazz", 0), ("Ambient", 1), ("Folk", 1)]);
+    let jazz = u.section_items(MUSIC, 0, 50, Some(9), Some(&styles[0].id), None, &[]).await.unwrap();
+    let mut titles: Vec<&str> = jazz.items.iter().map(|i| i.title.as_str()).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Marée", "Nuit"]);
+    assert!(friend.asked("/Items/Filters?UserId=u&ParentId=m&IncludeItemTypes=MusicAlbum"));
+}
