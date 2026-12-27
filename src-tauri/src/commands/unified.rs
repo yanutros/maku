@@ -122,9 +122,10 @@ pub async fn title_sources(state: State<'_, AppState>, rating_key: String) -> Cm
 }
 
 /// La fiche d'un titre vient d'être modifiée : les listes communes, gardées en mémoire, la relisent.
-pub(crate) fn title_changed(state: &AppState, rating_key: &str) {
+pub(crate) async fn title_changed(state: &AppState, rating_key: &str) {
     if let Ok(media::MediaServer::Unified(u)) = state.server() {
-        u.refresh(vec![rating_key.to_owned()]);
+        // Attendu, mais pas longtemps : la page se recharge juste après, et montrerait sinon l'ancienne affiche.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(3), u.refresh(vec![rating_key.to_owned()])).await;
     }
 }
 

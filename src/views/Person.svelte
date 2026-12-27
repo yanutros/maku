@@ -1,6 +1,6 @@
 <script lang="ts">
   import ErrorCard from "../components/ErrorCard.svelte";
-  import { reloadView } from "../lib/nav.svelte";
+  import { onRefresh, reloadView, toast } from "../lib/nav.svelte";
   import { onMount } from "svelte";
   import { api, errorText, type Item, type SeerrMedia } from "../lib/api";
   import { device } from "../lib/device";
@@ -26,10 +26,13 @@
       );
       return;
     }
-    api.personItems(id).then(
-      (list) => (items = list),
-      (e) => (error = errorText(e)),
-    );
+    const load = () =>
+      api.personItems(id).then(
+        (list) => (items = list),
+        (e) => (items ? toast(errorText(e), true) : (error = errorText(e))),
+      );
+    load();
+    return onRefresh(load);
   });
 </script>
 

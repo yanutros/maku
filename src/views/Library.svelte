@@ -21,7 +21,7 @@
   import ContinueRow from "../components/ContinueRow.svelte";
   import FeaturePanels, { type Panel } from "../components/FeaturePanels.svelte";
   import LetterBar, { letterOf } from "../components/LetterBar.svelte";
-  import { go, nav, toast } from "../lib/nav.svelte";
+  import { go, nav, onRefresh, toast } from "../lib/nav.svelte";
   import { play } from "../lib/player.svelte";
   import Icon from "../components/Icon.svelte";
   import TvRows from "../components/TvRows.svelte";
@@ -298,6 +298,32 @@
     }
   }
 
+  /** Les titres déjà affichés, relus sur place. Une lecture ratée laisse la liste telle quelle. */
+  async function rereadList() {
+    const forGeneration = generation;
+    const shown = items.length;
+    const filters = filterable ? viewFilters(view) : [];
+    const next: Item[] = [];
+    try {
+      while (next.length < shown) {
+        const page = await api.sectionItems(sectionKey, next.length, Math.min(500, shown - next.length), null, genre?.id ?? null, filterable ? viewSort(view) : null, filters);
+        if (forGeneration !== generation) return;
+        if (!page.items.length) break;
+        next.push(...page.items);
+      }
+      items = [...next, ...items.slice(shown)];
+    } catch (e) {
+      toast(errorText(e), true);
+    }
+  }
+
+  function loadHubs() {
+    api.sectionHubs(sectionKey).then(
+      (h) => (hubs = h),
+      (e) => (hubs ? toast(errorText(e), true) : (error = errorText(e))),
+    );
+  }
+
   function resetLibrary() {
     generation++;
     items = [];
@@ -441,10 +467,12 @@
       window.removeEventListener("focusin", onPick);
       window.removeEventListener("click", onPick, true);
     };
-    api.sectionHubs(sectionKey).then(
-      (h) => (hubs = h),
-      (e) => (error = errorText(e)),
-    );
+    loadHubs();
+    const offRefresh = onRefresh(() => {
+      loadHubs();
+      rereadList();
+      if (collections) loadCollections();
+    });
     if (kind === "movie" && !collections && tab !== "collections") loadCollections();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -455,6 +483,7 @@
     if (sentinel) observer.observe(sentinel);
     return () => {
       observer.disconnect();
+      offRefresh();
       forget();
     };
   });

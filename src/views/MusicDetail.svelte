@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api, errorText, formatClock, formatDuration, type ArtistExtras, type Item, type ItemDetail } from "../lib/api";
-  import { closeOnBack, go, nav, toast } from "../lib/nav.svelte";
+  import { closeOnBack, go, nav, onRefresh, toast } from "../lib/nav.svelte";
   import { editable, onPlex } from "../lib/unified";
   import { current, player, playMusic } from "../lib/player.svelte";
   import PosterCard from "../components/PosterCard.svelte";
@@ -205,7 +205,7 @@
     tracks = playlistKey ? list.map((tr) => ({ ...tr, playlistKey })) : list;
   }
 
-  onMount(() => {
+  function fill() {
     if (item.kind === "artist") {
       api.children(item.ratingKey).then((a) => (albums = a), (e) => toast(errorText(e), true));
       // Un plus : sans réponse du serveur, la page garde ses albums.
@@ -220,6 +220,10 @@
     } else {
       load().catch((e) => toast(errorText(e), true));
     }
+  }
+  onMount(() => {
+    fill();
+    return onRefresh(fill);
   });
 </script>
 

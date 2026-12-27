@@ -3,7 +3,7 @@
   import { reloadView } from "../lib/nav.svelte";
   import { onMount } from "svelte";
   import { api, errorText, isMusic, type Item, type SeerrMedia } from "../lib/api";
-  import { go, type SearchSection } from "../lib/nav.svelte";
+  import { go, onRefresh, type SearchSection } from "../lib/nav.svelte";
   import SearchEverywhere from "../components/SearchEverywhere.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import SeerrCard from "../components/SeerrCard.svelte";
@@ -26,9 +26,13 @@
   onMount(() => {
     // Page ouverte depuis le menu (téléviseur) : rien à chercher tant qu'aucun titre n'est saisi.
     if (!query) return;
-    if (!seerrOnly) (section ? api.searchSection(section.key, section.kind, query) : api.search(query)).then((r) => (plex = r), (e) => (plexError = errorText(e)));
-    if (section?.kind === "artist") api.playlistsWith(section.key, query).then((r) => (holding = r), () => (holding = []));
+    const load = () => {
+      if (!seerrOnly) (section ? api.searchSection(section.key, section.kind, query) : api.search(query)).then((r) => (plex = r), (e) => (plexError = errorText(e)));
+      if (section?.kind === "artist") api.playlistsWith(section.key, query).then((r) => (holding = r), () => (holding = []));
+    };
+    load();
     if (askSeerr) seerrTitles().then((r) => (seerr = r), (e) => (seerrError = errorText(e)));
+    return onRefresh(load);
   });
 
   /** Ce que Seerr trouve. Dans une bibliothèque, seulement ses films ou ses séries ; une seconde page compense ceux

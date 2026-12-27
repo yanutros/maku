@@ -707,20 +707,19 @@ impl PlexServer {
             .into_iter()
             .flatten()
             .filter_map(|i| {
-                let mut key = i["key"].as_str()?.to_owned();
-                let thumb = i["thumb"].as_str().unwrap_or(&key);
+                let file = i["key"].as_str()?;
+                let thumb = i["thumb"].as_str().unwrap_or(file);
                 // Un logo se montre entier et transparent : celui du serveur tel quel, celui d'un service à sa source (son
                 // aperçu est agrandi pour remplir un cadre, donc recadré).
                 let preview = match (kind, thumb.starts_with('/')) {
                     ("clearLogos", true) => self.logo(thumb),
-                    ("clearLogos", false) => key.clone(),
+                    ("clearLogos", false) => file.to_owned(),
                     (_, true) => self.image(thumb, w, h),
                     (_, false) => thumb.to_owned(),
                 };
-                // Plex choisit un logo par son identifiant (« metadata://… »), pas par le chemin de son fichier.
-                if kind == "clearLogos" {
-                    key = i["ratingKey"].as_str().map_or(key, str::to_owned);
-                }
+                // Plex choisit une image par son identifiant (« upload://… », « metadata://… », ou l'adresse d'un
+                // service), et refuse le chemin de son fichier.
+                let key = i["ratingKey"].as_str().unwrap_or(file).to_owned();
                 Some(ImageChoice {
                     selected: i["selected"].as_bool().unwrap_or(false),
                     provider: i["provider"].as_str().map(str::to_owned),
@@ -1286,7 +1285,7 @@ mod tests {
                 let items = match line.as_str() {
                     "GET /library/metadata/9" => r#"{"ratingKey":"9","type":"playlist","title":"Matin","summary":"Doux"}"#,
                     "GET /library/metadata/5" => r#"{"ratingKey":"5","type":"movie","title":"Phare"}"#,
-                    "GET /library/metadata/9/posters" => r#"{"key":"/a","thumb":"/a","selected":true},{"key":"/b","thumb":"/b"}"#,
+                    "GET /library/metadata/9/posters" => r#"{"key":"/a","thumb":"/a","selected":true},{"key":"/library/metadata/9/file?url=upload%3A%2F%2Fposters%2Fb","ratingKey":"upload://posters/b","thumb":"/library/metadata/9/file?url=upload%3A%2F%2Fposters%2Fb"}"#,
                     _ => "",
                 };
                 if !line.starts_with("GET") {
@@ -1303,19 +1302,21 @@ mod tests {
         assert_eq!(fields, [("title", "Matin"), ("summary", "Doux")]);
         assert!(info.images && info.genres.is_none());
         let covers = server.playlist_covers("9").await.unwrap();
-        assert_eq!(covers.iter().map(|c| (c.key.as_str(), c.selected)).collect::<Vec<_>>(), [("/a", true), ("/b", false)]);
+        assert_eq!(covers.iter().map(|c| (c.key.as_str(), c.selected)).collect::<Vec<_>>(), [("/a", true), ("upload://posters/b", false)]);
+        // L'aperçu, lui, vient bien du fichier.
+        assert!(covers[1].preview.contains("url=%2Flibrary%2Fmetadata%2F9%2Ffile"), "{}", covers[1].preview);
 
         server.edit_playlist("9", Some("Été & soir"), None).await.unwrap();
         server.edit_playlist("9", None, Some("")).await.unwrap();
         server.edit_playlist("9", None, None).await.unwrap();
-        server.set_playlist_cover("9", "/b").await.unwrap();
+        server.set_playlist_cover("9", &covers[1].key).await.unwrap();
         server.upload_playlist_cover("9", b"\x89PNG").await.unwrap();
         assert_eq!(
             *seen.lock().unwrap(),
             [
                 "PUT /playlists/9?title=%C3%89t%C3%A9%20%26%20soir",
                 "PUT /playlists/9?summary=",
-                "PUT /library/metadata/9/poster?url=%2Fb",
+                "PUT /library/metadata/9/poster?url=upload%3A%2F%2Fposters%2Fb",
                 "POST /library/metadata/9/posters",
             ]
         );

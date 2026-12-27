@@ -33,7 +33,7 @@
   import { manages as managesTitle, onPlex } from "../lib/unified";
   import { heroBackdrop } from "../lib/heroArt";
   import MusicDetail from "./MusicDetail.svelte";
-  import { go, nav, replace, toast } from "../lib/nav.svelte";
+  import { go, nav, onRefresh, replace, toast } from "../lib/nav.svelte";
   import { onPlaybackEnded, play, player, type PlayOptions } from "../lib/player.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import Row from "../components/Row.svelte";
@@ -569,8 +569,10 @@
     const reload = () => load(true);
     const unlisten = listen("player-stopped", reload);
     const off = onPlaybackEnded(reload);
+    const offRefresh = onRefresh(reload);
     return () => {
       off();
+      offRefresh();
       unlisten.then((f) => f());
     };
   });

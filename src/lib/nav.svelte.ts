@@ -274,6 +274,23 @@ export function replace(view: View) {
   nav.view = view;
 }
 
+const refreshers: (() => unknown)[] = [];
+
+/** La page affichée sait relire ses données sur place : voir `refresh`. Renvoie de quoi s'en défaire (`onMount`). */
+export function onRefresh(read: () => unknown): () => void {
+  refreshers.push(read);
+  return () => void refreshers.splice(refreshers.indexOf(read), 1);
+}
+
+/**
+ * Après « Modifier » : la page relit ses données et les remplace sur place, sans se vider ni bouger. Une page qui ne
+ * sait pas le faire se recharge.
+ */
+export function refresh() {
+  if (!refreshers.length) return reload();
+  for (const read of [...refreshers]) read();
+}
+
 /** Recharge la vue affichée (après une modification). */
 export function reload() {
   pendingSpot = spot();

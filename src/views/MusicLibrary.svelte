@@ -21,7 +21,7 @@
   import TrackGrid from "../components/TrackGrid.svelte";
   import TrackList from "../components/TrackList.svelte";
   import LetterBar, { letterOf } from "../components/LetterBar.svelte";
-  import { go, nav, toast } from "../lib/nav.svelte";
+  import { go, nav, onRefresh, toast } from "../lib/nav.svelte";
   import { playMusic } from "../lib/player.svelte";
   import TvRows from "../components/TvRows.svelte";
   import TvGrid from "../components/TvGrid.svelte";
@@ -369,6 +369,28 @@
     loadMore();
   }
 
+  /** Les titres déjà affichés, relus sur place. Une lecture ratée laisse la liste telle quelle. */
+  async function rereadList() {
+    if (tab === "recommended" || !received) return;
+    const asked = generation;
+    const [shown, wanted] = [items.length, received];
+    const next: Item[] = [];
+    try {
+      if (tab === "playlists") next.push(...(await api.playlists(sectionKey)));
+      else
+        while (next.length < wanted) {
+          const page = letter ? await letterPage(shelf, letter, next.length) : await api.sectionItems(sectionKey, next.length, Math.min(500, wanted - next.length), KIND[shelf]);
+          if (asked !== generation || !page?.items.length) break;
+          next.push(...page.items);
+        }
+    } catch (e) {
+      return fail(e);
+    }
+    if (asked !== generation) return;
+    const known = new Set<string>();
+    items = [...next, ...items.slice(shown)].filter((i) => !known.has(i.ratingKey) && !!known.add(i.ratingKey));
+  }
+
   // Téléphone : les onglets vont dans la barre du bas, à la place des rubriques (voir pageTabs).
   const selectById = (id: string) => select(id as Tab);
   $effect(() => {
@@ -378,10 +400,10 @@
     pageTabs.select = selectById;
   });
 
-  onMount(() => {
+  function loadRecommended() {
     api.sectionHubs(sectionKey).then(
       (h) => (hubs = h),
-      (e) => (error = errorText(e)),
+      (e) => (hubs ? fail(e) : (error = errorText(e))),
     );
     // Types Plex : 9 = album, 10 = titre.
     api.sectionItems(sectionKey, 0, 24, 9, null, "addedAt:desc").then((p) => (newAlbums = p.items), () => {});
@@ -392,6 +414,11 @@
       },
       () => {},
     );
+  }
+
+  onMount(() => {
+    loadRecommended();
+    const offRefresh = onRefresh(() => (loadRecommended(), rereadList()));
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) loadMore();
@@ -401,6 +428,7 @@
     if (sentinel) observer.observe(sentinel);
     return () => {
       observer.disconnect();
+      offRefresh();
       clearPageTabs(selectById);
     };
   });

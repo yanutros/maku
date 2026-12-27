@@ -158,7 +158,7 @@ test("Modifier la pochette depuis un morceau : c'est celle de l'album qui change
   await choix.last().click();
   await expect(page.getByText("Pochette mise à jour")).toBeVisible();
   expect(await appels(page, "plex_set_image")).toEqual([expect.objectContaining({ ratingKey: albumKey, kind: "posters" })]);
-  // La file d'attente la montre aussitôt, la liste à la fermeture de la fenêtre.
+  // La file d'attente la montre aussitôt, la liste aussi.
   const file = () => page.evaluate(async () => (await import("/src/lib/player.svelte.ts")).player.queue.map((q) => q.cover));
   await expect.poll(async () => new Set(await file())).toEqual(new Set([nouvelle]));
   await fenetre.getByRole("button", { name: "Annuler" }).click();

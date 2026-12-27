@@ -609,7 +609,7 @@ impl Unified {
     }
 
     /// Un titre vient d'être lu ou marqué : sa fiche (et celle de sa série) est relue pour les listes en mémoire.
-    pub fn refresh(&self, ids: Vec<String>) {
+    pub fn refresh(&self, ids: Vec<String>) -> tokio::task::JoinHandle<()> {
         let me = self.clone();
         tokio::spawn(async move {
             for id in ids {
@@ -622,7 +622,7 @@ impl Unified {
                     me.replace(source.stamp(detail.item));
                 }
             }
-        });
+        })
     }
 
     /// Un titre vient d'être supprimé : les listes en mémoire, qui le montrent encore, seront relues.

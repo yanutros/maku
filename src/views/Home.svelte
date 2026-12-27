@@ -25,7 +25,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { api, errorText, type Home, type Item, type SeerrMedia, type Section } from "../lib/api";
-  import { go, toast } from "../lib/nav.svelte";
+  import { go, onRefresh, toast } from "../lib/nav.svelte";
   import { onPlaybackEnded } from "../lib/player.svelte";
   import { toRequest } from "../lib/browse";
   import { arrange, availableRows, shownByDefault } from "../lib/homeRows.svelte";
@@ -96,7 +96,7 @@
 
   const section = (id: string) => sections.find((s) => `lib:${s.key}` === id);
 
-  $effect(() => {
+  function loadRows() {
     for (const r of rows) {
       const s = section(r.id);
       if (!s) continue;
@@ -108,7 +108,8 @@
         () => {},
       );
     }
-  });
+  }
+  $effect(loadRows);
 
   onMount(() => {
     load();
@@ -117,8 +118,10 @@
     // Fin d'une lecture : mpv sur ordinateur, lecteur du système sur Android / TV.
     const unlisten = listen("player-stopped", load);
     const off = onPlaybackEnded(load);
+    const offRefresh = onRefresh(() => (load(), loadRows()));
     return () => {
       off();
+      offRefresh();
       unlisten.then((f) => f());
     };
   });

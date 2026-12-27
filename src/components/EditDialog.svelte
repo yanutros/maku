@@ -4,7 +4,7 @@
   import { api, errorText, type EditInfo, type ImageChoice, type ImageKind } from "../lib/api";
   import { forgetRemoteLogos } from "../lib/logos";
   import { genreLabel } from "../lib/genres";
-  import { nav, reload, toast } from "../lib/nav.svelte";
+  import { nav, refresh, toast } from "../lib/nav.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
   import { albumCoverChanged } from "../lib/player.svelte";
@@ -45,20 +45,17 @@
     ],
   );
 
-  // Une image changée (choisie, ajoutée par adresse ou envoyée) : la page se met à jour à la fermeture, même
-  // sans « Enregistrer », pour montrer la nouvelle affiche.
-  let imageChanged = false;
-
+  // Une image changée (choisie, ajoutée par adresse ou envoyée) : la page derrière la montre tout de suite, sans
+  // attendre « Enregistrer ».
   function changed(kind: ImageKind) {
-    imageChanged = true;
     if (kind === "clearLogos") forgetRemoteLogos();
     if (kind === "posters" && (albumCover || item.kind === "album")) albumCoverChanged(imageOwner);
+    refresh();
     toast(t(kind === "posters" ? (isMusicItem ? "editDialog.coverUpdated" : "editDialog.posterUpdated") : kind === "arts" ? "editDialog.backgroundUpdated" : "editDialog.logoUpdated"));
   }
 
   function close() {
     nav.editing = null;
-    if (imageChanged) reload();
   }
 
   function onInput(name: string, value: string) {
@@ -177,7 +174,7 @@
         await api.editPlaylist(item.ratingKey, now("title"), now("summary"));
       } else await api.edit(item.ratingKey, changes, genresChanged ? genres : null);
       toast(t("editDialog.saved"));
-      imageChanged = true;
+      if (changes.length || genresChanged) refresh();
       close();
     } catch (e) {
       error = errorText(e);

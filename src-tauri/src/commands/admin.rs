@@ -85,7 +85,7 @@ pub async fn plex_edit(
 ) -> CmdResult<()> {
     let (plex, key) = state.admin_title(&rating_key).await?;
     plex.edit(&key, changes, genres).await?;
-    title_changed(&state, &rating_key);
+    title_changed(&state, &rating_key).await;
     Ok(())
 }
 
@@ -102,7 +102,7 @@ pub async fn plex_upload_image(state: State<'_, AppState>, rating_key: String, k
     let bytes = read_image(data, path)?;
     let (plex, key) = state.admin_title(&rating_key).await?;
     plex.upload_image(&key, &kind, bytes).await?;
-    title_changed(&state, &rating_key);
+    title_changed(&state, &rating_key).await;
     state.remote_logos.lock().unwrap().clear();
     Ok(())
 }
@@ -137,7 +137,7 @@ pub(crate) fn read_image(data: Option<String>, path: Option<String>) -> anyhow::
 pub async fn plex_set_image(state: State<'_, AppState>, rating_key: String, kind: String, url: String) -> CmdResult<()> {
     let (plex, key) = state.admin_title(&rating_key).await?;
     plex.set_image(&key, &kind, &url).await?;
-    title_changed(&state, &rating_key);
+    title_changed(&state, &rating_key).await;
     state.remote_logos.lock().unwrap().clear();
     Ok(())
 }
@@ -146,7 +146,7 @@ pub async fn plex_set_image(state: State<'_, AppState>, rating_key: String, kind
 pub async fn plex_refresh_metadata(state: State<'_, AppState>, rating_key: String) -> CmdResult<()> {
     let (plex, key) = state.admin_title(&rating_key).await?;
     plex.refresh_metadata(&key).await?;
-    title_changed(&state, &rating_key);
+    title_changed(&state, &rating_key).await;
     Ok(())
 }
 
@@ -275,7 +275,7 @@ pub async fn plex_matches(state: State<'_, AppState>, rating_key: String, title:
 pub async fn plex_fix_match(state: State<'_, AppState>, rating_key: String, guid: String, name: String, year: Option<u32>) -> CmdResult<()> {
     let (plex, key) = state.admin_title(&rating_key).await?;
     plex.fix_match(&key, &guid, &name, year).await?;
-    title_changed(&state, &rating_key);
+    title_changed(&state, &rating_key).await;
     Ok(())
 }
 
@@ -283,6 +283,6 @@ pub async fn plex_fix_match(state: State<'_, AppState>, rating_key: String, guid
 pub async fn plex_unmatch(state: State<'_, AppState>, rating_key: String) -> CmdResult<()> {
     let (plex, key) = state.admin_title(&rating_key).await?;
     plex.unmatch(&key).await?;
-    title_changed(&state, &rating_key);
+    title_changed(&state, &rating_key).await;
     Ok(())
 }
