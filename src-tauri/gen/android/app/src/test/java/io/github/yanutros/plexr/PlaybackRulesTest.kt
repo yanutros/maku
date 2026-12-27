@@ -669,16 +669,16 @@ class IconRulesTest {
 class DeviceRulesTest {
   @Test
   fun `téléviseur, tablette ou téléphone`() {
-    assertEquals("Fire TV|AFTKA", DeviceRules.describe(true, 540, "Amazon", "AFTKA"))
-    assertEquals("Android TV|NVIDIA SHIELD Android TV", DeviceRules.describe(true, 540, "NVIDIA", "SHIELD Android TV"))
-    assertEquals("Android tablet|Amazon KFTRWI", DeviceRules.describe(false, 600, "Amazon", "KFTRWI"))
-    assertEquals("Android phone|Samsung SM-S918B", DeviceRules.describe(false, 599, "samsung", "SM-S918B"))
+    assertEquals("Fire TV|AFTKA|11", DeviceRules.describe(true, 540, "Amazon", "AFTKA", "11"))
+    assertEquals("Android TV|NVIDIA SHIELD Android TV|11", DeviceRules.describe(true, 540, "NVIDIA", "SHIELD Android TV", "11"))
+    assertEquals("Android tablet|Amazon KFTRWI|11", DeviceRules.describe(false, 600, "Amazon", "KFTRWI", "11"))
+    assertEquals("Android phone|Samsung SM-S918B|11", DeviceRules.describe(false, 599, "samsung", "SM-S918B", "11"))
   }
 
   @Test
   fun `la marque n'est pas répétée`() {
-    assertEquals("Android phone|OnePlus KB2003", DeviceRules.describe(false, 411, "OnePlus", "OnePlus KB2003"))
-    assertEquals("Android phone|Nothing A063", DeviceRules.describe(false, 411, "", "Nothing A063"))
+    assertEquals("Android phone|OnePlus KB2003|11", DeviceRules.describe(false, 411, "OnePlus", "OnePlus KB2003", "11"))
+    assertEquals("Android phone|Nothing A063|11", DeviceRules.describe(false, 411, "", "Nothing A063", "11"))
   }
 }
 

@@ -19,6 +19,15 @@ const probing = new Map<string, HTMLImageElement[]>();
 /** Origines que Maku n'a pas pu charger non plus, et quand : nouvel essai au plus toutes les 5 minutes. */
 const failed = new Map<string, number>();
 const RETRY_MS = 5 * 60_000;
+/** Images que le serveur annonce mais n'a plus (404), et quand : pas redemandées pendant 10 minutes (un serveur
+ * qui redémarre peut répondre 404 à tort). */
+const missing = new Map<string, number>();
+const MISSING_MS = 10 * 60_000;
+
+/** Image que le serveur n'a pas, d'après un essai récent : inutile de la redemander. */
+export function imageMissing(src: string | null): boolean {
+  return !!src && Date.now() - (missing.get(src) ?? -Infinity) < MISSING_MS;
+}
 
 function load(): string[] {
   try {
@@ -111,8 +120,16 @@ async function probe(origin: string, src: string, route: string) {
   try {
     await invoke<ArrayBuffer>("server_image", { url: src });
   } catch (e) {
-    failed.set(origin, Date.now());
+    const waiting = probing.get(origin) ?? [];
     probing.delete(origin);
+    // Le serveur répond, mais n'a pas cette image : elle seule est en cause. Les autres qui attendaient ont leur essai.
+    if (/client error \((404|410)\b/.test(String(e))) {
+      missing.set(src, Date.now());
+      diag("Images : une image annoncée par le serveur n'y est plus");
+      for (const img of waiting) if (img.dataset.rescueSrc !== src) rescue(img, img.dataset.rescueSrc ?? "");
+      return;
+    }
+    failed.set(origin, Date.now());
     diag(`Images : ni la page ni Maku n'arrivent à charger celles du serveur (${route}) : ${clean(e)}`);
     return;
   }
@@ -149,8 +166,13 @@ function onImageError(e: Event) {
     // Même par Maku, cette image ne vient pas (supprimée du serveur, par exemple) : rien de plus à faire.
     return;
   }
+  rescue(img, src);
+}
+
+/** Image qui ne se charge pas : par Maku si son serveur l'est déjà, sinon un essai par serveur à la fois. */
+function rescue(img: HTMLImageElement, src: string) {
   const origin = imageOrigin(src);
-  if (!origin) return;
+  if (!origin || imageMissing(src)) return;
   if (rescued.has(origin)) return fix(img, src);
   img.dataset.rescueSrc = src;
   const waiting = probing.get(origin);

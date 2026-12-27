@@ -255,11 +255,11 @@ class BridgeGate {
 /** Icône du lanceur aux couleurs du thème : une entrée par couleur dans AndroidManifest.xml, une seule active. */
 object DeviceRules {
   /**
-   * L'appareil tel que Maku se présente aux serveurs, « sorte|modèle » (lu par device.rs) : « Fire TV|AFTKA »,
-   * « Android phone|Samsung SM-S918B ». Jamais le nom donné par son propriétaire. `width` : plus petit côté de
+   * L'appareil tel que Maku se présente aux serveurs, « sorte|modèle|version d'Android » (lu par device.rs) :
+   * « Fire TV|AFTKA|11 », « Android phone|Samsung SM-S918B|15 ». Jamais le nom donné par son propriétaire. `width` : plus petit côté de
    * l'écran, en dp ; une tablette en a au moins 600.
    */
-  fun describe(tv: Boolean, width: Int, manufacturer: String, model: String): String {
+  fun describe(tv: Boolean, width: Int, manufacturer: String, model: String, version: String): String {
     val brand = manufacturer.trim().replaceFirstChar { it.uppercase() }
     val amazon = brand.equals("Amazon", ignoreCase = true)
     val kind = when {
@@ -270,7 +270,7 @@ object DeviceRules {
     }
     val name = model.trim()
     // La marque, sauf si le modèle la donne déjà (« OnePlus KB2003 »), ou si la sorte d'appareil la dit (Fire TV).
-    return kind + "|" + if (name.startsWith(brand, ignoreCase = true) || (tv && amazon)) name else "$brand $name".trim()
+    return kind + "|" + (if (name.startsWith(brand, ignoreCase = true) || (tv && amazon)) name else "$brand $name".trim()) + "|" + version
   }
 }
 

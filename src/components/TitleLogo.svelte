@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { imageMissing } from "../lib/imageRescue";
   import { remoteLogo } from "../lib/logos";
 
   /**
@@ -11,6 +12,8 @@
 
   let fetched = $state<string | null>(null);
   let failed = $state(false);
+  // Un logo que le serveur annonce sans l'avoir compte comme absent : celui du service en ligne le remplace.
+  const own = $derived(imageMissing(logo) ? null : logo);
 
   // Avec un logo du serveur, on cherche seulement sa version traduite (sauf s'il l'est déjà, ou a été choisi) ; sans, n'importe lequel.
   $effect(() => {
@@ -18,11 +21,11 @@
     failed = false;
     if (!guid) return;
     let current = true;
-    remoteLogo(guid, logo).then((url) => current && (fetched = url));
+    remoteLogo(guid, own).then((url) => current && (fetched = url));
     return () => (current = false);
   });
 
-  const src = $derived(fetched ?? logo);
+  const src = $derived(fetched ?? own);
 </script>
 
 {#if src && !failed}

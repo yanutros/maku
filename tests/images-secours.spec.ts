@@ -84,6 +84,79 @@ test("images du serveur bloquées pour la page : Maku les charge, affiches et fo
   expect(await page.evaluate(() => (window as unknown as { __erreurs: number }).__erreurs)).toBe(0);
 });
 
+test("une image absente du serveur (404) : elle seule est mise de côté, et n'est pas redemandée", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même mécanisme partout");
+  await reseau(page);
+  const lignes = await journal(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __demoHooks: unknown; __essais: number };
+    w.__essais = 0;
+    w.__demoHooks = { server_image: { error: () => (w.__essais++, "HTTP status client error (404 Not Found) for url (…)") } };
+  });
+  await ouvrir(page, info, "vide");
+  const charger = (nom: string) =>
+    page.evaluate(async (src) => {
+      const img = new Image();
+      await new Promise((done) => {
+        img.onerror = done;
+        img.src = src;
+        document.body.append(img);
+      });
+      await new Promise((r) => setTimeout(r, 50));
+      const { imageMissing } = await import(/* @vite-ignore */ "/src/lib/imageRescue.ts" as string);
+      return [(window as unknown as { __essais: number }).__essais, imageMissing(src)];
+    }, `${SERVEUR}/photo/:/transcode?url=${nom}`);
+  expect(await charger("logo-a")).toEqual([1, true]);
+  // La même : plus d'essai. Une autre du même serveur : essayée, le serveur n'est pas tenu pour injoignable.
+  expect(await charger("logo-a")).toEqual([1, true]);
+  expect(await charger("logo-b")).toEqual([2, true]);
+  expect((await lignes()).join("\n")).not.toContain("ni la page ni Maku");
+  // Au bout de 10 minutes, elle est redemandée : le serveur a pu répondre 404 à tort.
+  const absente = (minutes: number) =>
+    page.evaluate(
+      async ([src, minutes]) => {
+        const { imageMissing } = await import(/* @vite-ignore */ "/src/lib/imageRescue.ts" as string);
+        const now = Date.now;
+        Date.now = () => now() + minutes * 60_000;
+        try {
+          return imageMissing(src);
+        } finally {
+          Date.now = now;
+        }
+      },
+      [`${SERVEUR}/photo/:/transcode?url=logo-b`, minutes] as const,
+    );
+  expect([await absente(9), await absente(11)]).toEqual([true, false]);
+});
+
+test("logo absent du serveur : le titre en texte, sans le redemander au passage suivant", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même mécanisme partout");
+  await reseau(page);
+  const logo = `${SERVEUR}/photo/:/transcode?url=clearLogo`;
+  const demandes: string[] = [];
+  page.on("request", (r) => r.url() === logo && demandes.push(r.url()));
+  await page.addInitScript(() => {
+    (window as unknown as { __demoHooks: unknown }).__demoHooks = { server_image: { error: () => "HTTP status client error (404 Not Found) for url (…)" } };
+  });
+  await ouvrir(page, info, "vide");
+  const montrer = () =>
+    page.evaluate(async (logo) => {
+      const { mount, unmount } = await import(/* @vite-ignore */ "/node_modules/svelte/src/index-client.js" as string);
+      const { default: TitleLogo } = await import(/* @vite-ignore */ "/src/components/TitleLogo.svelte" as string);
+      const target = document.body.appendChild(document.createElement("div"));
+      const c = mount(TitleLogo, { target, props: { logo, title: "Le Phare" } });
+      await new Promise((r) => setTimeout(r, 300));
+      const texte = target.querySelector(".title-text")?.textContent;
+      await unmount(c);
+      return texte;
+    }, logo);
+  expect(await montrer()).toBe("Le Phare");
+  const avant = demandes.length;
+  expect(avant).toBeGreaterThan(0);
+  expect(await montrer()).toBe("Le Phare");
+  expect(demandes).toHaveLength(avant);
+});
+
 test("images du serveur bloquées, et Maku n'y arrive pas non plus : rien n'est changé", async ({ page }, info) => {
   test.skip(appareil(info) !== "pc", "même mécanisme partout");
   const parMaku = await reseau(page);

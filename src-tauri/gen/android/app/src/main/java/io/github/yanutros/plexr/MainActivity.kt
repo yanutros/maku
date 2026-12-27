@@ -34,7 +34,7 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     // Avant le démarrage de Rust, qui se présente ainsi aux serveurs (device.rs).
     runCatching {
-      Os.setenv("MAKU_DEVICE", DeviceRules.describe(tvMode(), resources.configuration.smallestScreenWidthDp, Build.MANUFACTURER, Build.MODEL), true)
+      Os.setenv("MAKU_DEVICE", DeviceRules.describe(tvMode(), resources.configuration.smallestScreenWidthDp, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE), true)
     }
     super.onCreate(savedInstanceState)
     DiagLog.init(this)

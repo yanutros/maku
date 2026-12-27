@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 pub const PRODUCT: &str = "Maku";
+/// Titres demandés d'un coup, au plus : au-delà de 1 000, ou sans taille indiquée, Plex avertit qu'il refusera la demande
+/// dans une prochaine version (erreur 400).
+const MAX_PAGE: usize = 1000;
 const PLEX_TV: &str = "https://plex.tv/api/v2";
 
 /// En-têtes attendus par plex.tv et par les serveurs Plex.
@@ -15,12 +18,17 @@ pub fn with_plex_headers(rb: RequestBuilder, client_id: &str, token: Option<&str
         .header("X-Plex-Product", PRODUCT)
         .header("X-Plex-Version", env!("CARGO_PKG_VERSION"))
         .header("X-Plex-Client-Identifier", client_id)
-        .header("X-Plex-Platform", std::env::consts::OS)
+        .header("X-Plex-Platform", crate::device::platform())
+        .header("X-Plex-Model", crate::device::current().model())
         .header("X-Plex-Device", crate::device::current().model())
         .header("X-Plex-Device-Name", crate::device::current().name())
         // Titres des rangées (« Musique lue récemment »…) en français.
         // Titres des rangées, genres… dans la langue de l'interface.
         .header("X-Plex-Language", crate::i18n::language());
+    let rb = match &crate::device::current().version {
+        Some(version) => rb.header("X-Plex-Platform-Version", version),
+        None => rb,
+    };
     match token {
         Some(t) => rb.header("X-Plex-Token", t),
         None => rb,
@@ -1764,13 +1772,12 @@ impl PlexServer {
 
     /// Suites de titres de même initiale, dans l'ordre de la liste : elle est lue réduite aux titres de tri.
     async fn title_letters(&self, key: &str, filter: &str) -> Result<Vec<LetterCount>> {
-        const PAGE: usize = 5000;
         let mut names: Vec<String> = Vec::new();
         loop {
             let start = names.len();
             let v: serde_json::Value = self
                 .get(&format!(
-                    "/library/sections/{key}/all?sort=titleSort{filter}&includeFields=title,titleSort&excludeElements=Media,Image,Genre,Mood,Guid&X-Plex-Container-Start={start}&X-Plex-Container-Size={PAGE}"
+                    "/library/sections/{key}/all?sort=titleSort{filter}&includeFields=title,titleSort&excludeElements=Media,Image,Genre,Mood,Guid&X-Plex-Container-Start={start}&X-Plex-Container-Size={MAX_PAGE}"
                 ))
                 .send()
                 .await?
@@ -1780,7 +1787,7 @@ impl PlexServer {
             let c = &v["MediaContainer"];
             let page = c["Metadata"].as_array().map(Vec::as_slice).unwrap_or_default();
             names.extend(page.iter().map(|m| m["titleSort"].as_str().or(m["title"].as_str()).unwrap_or_default().to_owned()));
-            if page.len() < PAGE || names.len() as u64 >= c["totalSize"].as_u64().unwrap_or(0) {
+            if page.is_empty() || names.len() as u64 >= c["totalSize"].as_u64().unwrap_or(0) {
                 break;
             }
         }
@@ -2501,8 +2508,19 @@ impl PlexServer {
 
     /// Collections d'une bibliothèque (« 28 … plus tard », « Batman »…), par titre.
     pub async fn collections(&self, key: &str) -> Result<Vec<Item>> {
-        let c = self.container(&format!("/library/sections/{key}/collections?sort=titleSort")).await?;
-        Ok(self.to_items(c.metadata))
+        let mut found = Vec::new();
+        loop {
+            let start = found.len();
+            let c = self
+                .container(&format!("/library/sections/{key}/collections?sort=titleSort&X-Plex-Container-Start={start}&X-Plex-Container-Size={MAX_PAGE}"))
+                .await?;
+            let last = c.metadata.is_empty();
+            found.extend(c.metadata);
+            if last || found.len() >= c.total_size.unwrap_or(0) as usize {
+                break;
+            }
+        }
+        Ok(self.to_items(found))
     }
 
     /// Films d'une collection, du plus ancien au plus récent (l'ordre d'une saga).
@@ -2953,6 +2971,42 @@ fn plex_subtitles(v: &serde_json::Value, language: &str) -> Vec<crate::subtitles
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Collections et lettres d'une grande bibliothèque : par pages de 1 000 au plus, jusqu'à la dernière.
+    #[tokio::test]
+    async fn grandes_listes_lues_par_pages() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        const TOTAL: usize = 2300;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(usize, usize)>::new()));
+        let log = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let line = head.lines().next().unwrap_or_default();
+                let read = |name: &str| line.split_once(name).and_then(|(_, v)| v.split(['&', ' ']).next()?.parse::<usize>().ok()).unwrap_or(0);
+                let (start, size) = (read("Container-Start="), read("Container-Size="));
+                log.lock().unwrap().push((start, size));
+                let items: Vec<_> = (start..(start + size).min(TOTAL))
+                    .map(|i| serde_json::json!({ "ratingKey": i.to_string(), "type": "collection", "title": if i < 1500 { "Aube" } else { "Brume" } }))
+                    .collect();
+                let body = serde_json::json!({ "MediaContainer": { "totalSize": TOTAL, "Metadata": items } }).to_string();
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = s.write_all(resp.as_bytes()).await;
+            }
+        });
+        let server = PlexServer { http: Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let pages = [(0, 1000), (1000, 1000), (2000, 1000)];
+        let found = server.collections("1").await.unwrap();
+        assert_eq!((found.len(), found[2299].rating_key.as_str()), (TOTAL, "2299"));
+        assert_eq!(std::mem::take(&mut *seen.lock().unwrap()), pages);
+        let letters = server.title_letters("1", "").await.unwrap();
+        assert_eq!(letters.iter().map(|l| (l.letter.as_str(), l.size)).collect::<Vec<_>>(), [("A", 1500), ("B", 800)]);
+        assert_eq!(*seen.lock().unwrap(), pages);
+    }
 
     #[test]
     fn arret_demande_par_l_administrateur() {

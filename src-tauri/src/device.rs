@@ -8,6 +8,20 @@ pub struct Device {
     /// En anglais, comme l'envoient les autres applications ; traduite à l'affichage (voir `label`).
     pub kind: String,
     pub model: Option<String>,
+    /// Version du système, quand il la donne (Android).
+    pub version: Option<String>,
+}
+
+/// Nom du système, écrit comme le font les autres applications.
+pub fn platform() -> &'static str {
+    match std::env::consts::OS {
+        "android" => "Android",
+        "ios" => "iOS",
+        "macos" => "macOS",
+        "windows" => "Windows",
+        "linux" => "Linux",
+        other => other,
+    }
 }
 
 pub fn current() -> &'static Device {
@@ -44,11 +58,12 @@ fn clean(text: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// Android : « sorte|modèle », donné par MainActivity au démarrage (voir `DeviceRules` dans PlaybackRules.kt).
+/// Android : « sorte|modèle|version », donné par MainActivity au démarrage (voir `DeviceRules` dans PlaybackRules.kt).
 #[cfg(any(target_os = "android", test))]
 fn from_android(described: &str) -> Device {
-    let (kind, model) = described.split_once('|').unwrap_or((described, ""));
-    Device { kind: clean(kind).unwrap_or_else(|| "Android".into()), model: clean(model) }
+    let mut parts = described.split('|');
+    let mut next = || parts.next().and_then(clean);
+    Device { kind: next().unwrap_or_else(|| "Android".into()), model: next(), version: next() }
 }
 
 /// iPhone ou iPad, d'après le modèle (« iPad14,1 »).
@@ -59,7 +74,7 @@ fn from_ios(model: Option<&str>) -> Device {
         Some(m) if m.starts_with("iPhone") => "iPhone",
         _ => "iOS",
     };
-    Device { kind: kind.into(), model: model.filter(|_| kind != "iOS").and_then(clean) }
+    Device { kind: kind.into(), model: model.filter(|_| kind != "iOS").and_then(clean), version: None }
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -90,17 +105,12 @@ fn detect() -> Device {
 
 #[cfg(target_os = "macos")]
 fn detect() -> Device {
-    Device { kind: "Mac".into(), model: sysctl(c"hw.model").as_deref().and_then(clean) }
+    Device { kind: "Mac".into(), model: sysctl(c"hw.model").as_deref().and_then(clean), version: None }
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "macos")))]
 fn detect() -> Device {
-    let kind = match std::env::consts::OS {
-        "windows" => "Windows",
-        "linux" => "Linux",
-        other => other,
-    };
-    Device { kind: kind.into(), model: None }
+    Device { kind: platform().into(), model: None, version: None }
 }
 
 /// Appareil d'une lecture, à montrer à l'administrateur : « Fire TV · AFTKA · Maku ». Les anciennes versions de Maku se
@@ -142,7 +152,8 @@ mod tests {
 
     #[test]
     fn appareil_android() {
-        let tv = from_android("Fire TV|AFTKA");
+        let tv = from_android("Fire TV|AFTKA|11");
+        assert_eq!(tv.version.as_deref(), Some("11"));
         assert_eq!((tv.name().as_str(), tv.model(), tv.full_name().as_str()), ("Maku (Fire TV)", "AFTKA", "Maku (Fire TV - AFTKA)"));
         // Un modèle ne peut ni fermer les guillemets d'un en-tête, ni en casser la ligne.
         let odd = from_android("Android phone|Truc\" , Token=\"x\r\né 9+");
@@ -168,6 +179,8 @@ mod tests {
         let plex = crate::plex::with_plex_headers(reqwest::Client::new().get("http://127.0.0.1/"), "c", None).build().unwrap();
         assert_eq!(plex.headers()["X-Plex-Device-Name"].to_str().unwrap(), format!("Maku ({})", here.kind));
         assert_eq!(plex.headers()["X-Plex-Device"].to_str().unwrap(), here.model());
+        assert_eq!(plex.headers()["X-Plex-Model"].to_str().unwrap(), here.model());
+        assert!(["Windows", "Linux", "macOS"].contains(&plex.headers()["X-Plex-Platform"].to_str().unwrap()));
         let jellyfin = crate::jellyfin::authorization("c", Some("t"));
         assert!(jellyfin.contains(&format!(r#"Device="{}", DeviceId="c""#, here.full_name())), "{jellyfin}");
     }
