@@ -496,7 +496,7 @@ html.tv .settings .theme:focus {
 
 html.tv .settings .desk-head {
   justify-content: flex-start;
-  gap: 16px 40px;
+  gap: 16px;
   margin-bottom: 28px;
 }
 
@@ -524,6 +524,25 @@ html.tv .settings-tabs button.active {
 }
 
 html.tv .settings-tabs button:focus {
+  outline: none;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Éteindre Maku : un rond de la hauteur de la barre des rubriques, à sa droite. */
+html.tv .settings .quit {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff0d;
+  color: var(--text-dim);
+}
+
+html.tv .settings .quit:focus {
   outline: none;
   background: var(--accent);
   color: var(--accent-text);

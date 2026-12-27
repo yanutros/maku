@@ -9,6 +9,7 @@
       "extras": "Extras",
       "butler": "Scheduled tasks"
     },
+    "quit": "Turn off Maku",
     "menu": {
       "account": "Account",
       "services": "Services",

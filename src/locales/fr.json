@@ -9,6 +9,7 @@
       "extras": "Bonus",
       "butler": "Tâches planifiées"
     },
+    "quit": "Éteindre Maku",
     "menu": {
       "account": "Compte",
       "services": "Services",

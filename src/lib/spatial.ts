@@ -434,7 +434,11 @@ export function moveFocus(dir: Dir): boolean {
       next.focus({ preventScroll: true });
       return true;
     }
-    if (dir === "ArrowRight") return true;
+    // Un bouton peut suivre les onglets (Réglages : éteindre Maku).
+    if (dir === "ArrowRight") {
+      tabs.parentElement?.querySelector<HTMLElement>("[data-after-tabs]")?.focus({ preventScroll: true });
+      return true;
+    }
   }
   if (current && dir === "ArrowDown" && tabs?.hasAttribute("data-tabs-auto") && current.getAttribute("aria-selected") === "false") {
     openTabThenEnter(current);

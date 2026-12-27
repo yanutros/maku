@@ -46,3 +46,10 @@ test("chaque méthode du pont demande la clé avant d'agir", () => {
     assert.ok(oneLine || (m.declaration.endsWith("{") && firstLine), `${m.name} agit sans avoir demandé la clé : ${m.declaration.trim()} / ${m.first}`);
   }
 });
+
+test("éteindre Maku : sur téléviseur seulement, la musique s'arrête, puis la tâche, puis le processus", () => {
+  const body = source.slice(source.indexOf("fun quit(key: String)")).split("\n      }\n")[0];
+  assert.match(body, /if \(tv\) runOnUiThread \{/);
+  const steps = ["MediaService.stop()", "finishAndRemoveTask()", "Process.killProcess("].map((s) => body.indexOf(s));
+  assert.ok(steps[0] > 0 && steps[0] < steps[1] && steps[1] < steps[2], String(steps));
+});

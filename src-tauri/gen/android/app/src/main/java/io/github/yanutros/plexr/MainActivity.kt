@@ -221,6 +221,20 @@ class MainActivity : TauriActivity() {
         runOnUiThread { moveTaskToBack(true) }
       }
 
+      /**
+       * Téléviseur, Réglages : éteindre Maku. Sa tâche est retirée, puis le processus arrêté : sans cela, Android le
+       * garderait en mémoire. Le court délai laisse partir l'arrêt de la musique vers le serveur.
+       */
+      @JavascriptInterface
+      fun quit(key: String) {
+        if (!gate.allows(key)) return
+        if (tv) runOnUiThread {
+          MediaService.stop()
+          finishAndRemoveTask()
+          android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 500)
+        }
+      }
+
       /** Réglages : formats audio que l'ampli, la barre de son ou la TV acceptent tels quels (JSON). */
       @JavascriptInterface
       fun audioPassthrough(key: String): String = if (gate.allows(key)) NativeVideo.passthroughFormats(this@MainActivity) else ""

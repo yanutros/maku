@@ -9,6 +9,7 @@
       "extras": "Extras",
       "butler": "Tareas programadas"
     },
+    "quit": "Apagar Maku",
     "menu": {
       "account": "Cuenta",
       "services": "Servicios",

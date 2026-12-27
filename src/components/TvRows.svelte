@@ -184,16 +184,18 @@
     }
   }
 
-  /* Le fond se fond dans la page vers la gauche et vers le bas. */
+  /* Le fond se fond dans la page vers la gauche et vers le bas. Le dégradé dépasse l'image de 4 px, et reste plein
+     jusque sous son bord : arrêtés au même endroit, entre deux pixels de l'écran, ils laissaient voir un filet de
+     l'image sur certaines télés. */
   .shade {
     position: absolute;
     top: 0;
     right: 0;
-    width: 72%;
-    height: 72%;
+    width: calc(72% + 4px);
+    height: calc(72% + 4px);
     background:
-      linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 30%, transparent 60%),
-      linear-gradient(0deg, var(--bg) 0%, transparent 45%);
+      linear-gradient(90deg, var(--bg) 6px, color-mix(in srgb, var(--bg) 60%, transparent) 30%, transparent 60%),
+      linear-gradient(0deg, var(--bg) 6px, transparent 45%);
   }
 
   .header {

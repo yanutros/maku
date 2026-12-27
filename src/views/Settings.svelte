@@ -14,6 +14,7 @@
   import ServicesPage from "./settings/ServicesPage.svelte";
   import { api, type RelayFound, type Session } from "../lib/api";
   import { device } from "../lib/device";
+  import { player, stop } from "../lib/player.svelte";
   import { t } from "../lib/i18n";
 
   let { session, onChange, initialPage }: { session: Session; onChange: () => unknown; initialPage?: string } = $props();
@@ -63,6 +64,13 @@
   function previewPage(id: string) {
     clearTimeout(previewTimer);
     if (id !== page) previewTimer = setTimeout(() => choosePage(id), 250);
+  }
+
+  /** Téléviseur : arrête Maku pour de bon, et rend sa mémoire (MainActivity.kt, `quit`). */
+  function quit() {
+    if (player.active) stop();
+    // Le temps que le dernier réglage changé soit enregistré (lib/prefs.ts l'écrit 400 ms après).
+    setTimeout(() => (window as { PlexrDevice?: { quit?(): void } }).PlexrDevice?.quit?.(), 600);
   }
 
   // Téléviseur : Retour ferme d'abord le groupe ouvert ; en quittant les Réglages, il ne reste pas ouvert.
@@ -117,6 +125,9 @@
           </button>
         {/each}
       </div>
+      <button class="quit" data-after-tabs onclick={quit} aria-label={t("settings.quit")} title={t("settings.quit")}>
+        <Icon name="power" size={20} />
+      </button>
     </div>
   {:else if device.phone}
     <!-- Téléphone : la bande des rubriques. -->
