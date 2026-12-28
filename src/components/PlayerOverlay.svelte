@@ -31,7 +31,7 @@
   import { locale, t } from "../lib/i18n";
   import { rememberTrack } from "../lib/trackPrefs";
   import { device } from "../lib/device";
-  import { playerBar } from "../lib/playerBar.svelte";
+  import { look } from "../lib/look.svelte";
   import { canMini, openMini } from "../lib/miniPlayer.svelte";
 
   // Téléphone : la vidéo passe en paysage et en plein écran (barres système masquées), comme Plex.
@@ -42,7 +42,7 @@
   let visible = $state(true);
   let fullscreen = $state(false);
   let menu = $state<"audio" | "sub" | "subsearch" | "quality" | "settings" | null>(null);
-  // Téléviseur : la liste ouverte l'a été depuis le panneau « Réglages » (Retour y revient), et celle qu'on vient
+  // La liste ouverte l'a été depuis le panneau « Réglages » (Retour y revient), et celle qu'on vient
   // de quitter (sa ligne reprend la sélection).
   let fromSettings = $state(false);
   let leftPanel: string | null = null;
@@ -69,7 +69,6 @@
   const serverAudioId = $derived(player.streams.audioStream ?? player.serverAudio.find((t) => t.selected)?.id ?? null);
   const serverSubId = $derived(player.streams.subtitleStream ?? player.serverSubs.find((t) => t.selected)?.id ?? 0);
   const audioName = $derived(player.transcoded ? player.serverAudio.find((t) => t.id === serverAudioId)?.label : currentAudio && trackLabel(currentAudio));
-  const audioLabel = $derived(audioName ?? t("player.audio"));
   const subLabel = $derived(
     player.transcoded
       ? (player.serverSubs.find((t) => t.id === serverSubId)?.label ?? t("player.none"))
@@ -201,6 +200,13 @@
     const from = menu === "settings" ? side.querySelector<HTMLElement>(`[data-panel="${leftPanel}"]`) : side.querySelector<HTMLElement>(".selected");
     (from ?? side.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   });
+
+  /** Sous-titres ou Réglages, ordinateur, tablette et téléphone : un second appui sur le bouton referme. */
+  function toggleMenu(settings: boolean) {
+    if (menu && fromSettings === settings) menu = null;
+    else if (settings) openSettings();
+    else openSubtitles();
+  }
 
   function openSettings() {
     fromSettings = true;
@@ -462,8 +468,6 @@
 
   // Hauteur des commandes du bas : « Passer » se pose juste au-dessus quand elles sont affichées.
   let controlsHeight = $state(0);
-  /** Largeur du bouton « Passer », selon la langue et la police : le titre s'arrête avant lui. */
-  let skipWidth = $state(0);
 
   // Repère (intro, générique) sous la tête de lecture : le bouton « Passer », qui prend le focus sur
   // téléviseur pour qu'un simple OK suffise. Le générique d'un épisode qui a une suite mène à l'écran de fin.
@@ -589,10 +593,47 @@
 
 <svelte:window onkeydown={onKey} onkeydowncapture={onKeyCapture} />
 
-<!-- Les listes de la qualité, des sous-titres et de l'audio : sous leur pastille, ou dans le panneau de la télé. -->
+<!-- Le nom d'une liste ; ouverte depuis « Réglages », il y ramène (la télécommande a sa touche Retour). -->
+{#snippet menuTitle(label: string)}
+  {#if fromSettings && !device.tv}
+    <button class="menu-back" onclick={() => nav.closePlayerMenu?.()} aria-label="{t("common.c1.back")} · {label}"><Icon name="chevronLeft" size={16} /> {label}</button>
+  {:else}
+    <div class="menu-title">{label}</div>
+  {/if}
+{/snippet}
+
+<!-- « Réglages » : la qualité, les sous-titres et l'audio avec le choix en cours. Hors téléviseur, aussi l'épisode
+     précédent et « Signaler un problème », qui n'ont pas de bouton sur l'image. -->
+{#snippet settingsMenu()}
+  <div class="menu">
+    <div class="menu-title">{t("sidebar.settings")}</div>
+    <button data-panel="quality" onclick={() => (menu = "quality")}>
+      {#if !device.tv}<Icon name="sliders" size={16} />{/if}
+      {t("player.quality")}<span class="value">{shownQuality(player.quality)}</span>
+    </button>
+    <button data-panel="sub" onclick={() => (menu = "sub")}>
+      {#if !device.tv}<Icon name="subtitles" size={16} />{/if}
+      {t("player.subtitles")}<span class="value">{subLabel}</span>
+    </button>
+    <button data-panel="audio" onclick={() => (menu = "audio")}>
+      {#if !device.tv}<Icon name="audio" size={16} />{/if}
+      {t("player.audio")}<span class="value">{audioName}</span>
+    </button>
+    {#if !device.tv}
+      {#if player.prevKey}
+        <button onclick={() => goTo(player.prevKey)}><Icon name="skipPrev" size={16} filled /> {t("player.prevEpisode")}</button>
+      {/if}
+      {#if canReport}
+        <button class="report" disabled={preparing} onclick={report}><Icon name="alert" size={16} /> {t("issues.report")}</button>
+      {/if}
+    {/if}
+  </div>
+{/snippet}
+
+<!-- Les listes de la qualité, des sous-titres et de l'audio. -->
 {#snippet qualityMenu()}
     <div class="menu">
-      <div class="menu-title">{t("player.quality")}</div>
+      {@render menuTitle(t("player.quality"))}
       {#if player.autoConverted && !player.quality}
         <div class="menu-note">{t(player.networkConverted ? "player.networkConvertedHint" : "player.qualityConvertedHint")}</div>
       {/if}
@@ -608,7 +649,7 @@
 {#snippet subMenu()}
   {#if player.transcoded}
     <div class="menu">
-      <div class="menu-title">{t("player.subtitles")}</div>
+      {@render menuTitle(t("player.subtitles"))}
       <button class:selected={serverSubId === 0} onclick={() => selectServerTrack("subtitle", 0)}>
         <span class="tick">{#if serverSubId === 0}<Icon name="check" size={16} />{/if}</span>
         {t("player.none")}
@@ -628,7 +669,7 @@
     </div>
   {:else}
     <div class="menu">
-      <div class="menu-title">{t("player.subtitles")}</div>
+      {@render menuTitle(t("player.subtitles"))}
       <button class:selected={player.sid === null} onclick={() => selectTrack("sid", "no")}>
         <span class="tick">{#if player.sid === null}<Icon name="check" size={16} />{/if}</span>
         {t("player.none")}
@@ -652,7 +693,7 @@
 {#snippet audioMenu()}
   {#if player.transcoded}
     <div class="menu">
-      <div class="menu-title">{t("player.audio")}</div>
+      {@render menuTitle(t("player.audio"))}
       {#each player.serverAudio as track (track.id)}
         <button class:selected={serverAudioId === track.id} onclick={() => selectServerTrack("audio", track.id)}>
           <span class="tick">{#if serverAudioId === track.id}<Icon name="check" size={16} />{/if}</span>
@@ -662,7 +703,7 @@
     </div>
   {:else}
     <div class="menu">
-      <div class="menu-title">{t("player.audio")}</div>
+      {@render menuTitle(t("player.audio"))}
       {#each audioTracks as track (track.id)}
         <button class:selected={player.aid === track.id} onclick={() => selectTrack("aid", track.id)}>
           <span class="tick">{#if player.aid === track.id}<Icon name="check" size={16} />{/if}</span>
@@ -673,59 +714,12 @@
   {/if}
 {/snippet}
 
-<!-- Qualité, sous-titres et audio : en pastilles avec la piste en cours (barre complète), ou en icônes seules
-     (barre minimaliste, la piste dans l'infobulle). -->
 {#snippet reportButton(size: number)}
   {#if canReport}
     <button class="pill compact report" disabled={preparing} onclick={report} aria-label={t("issues.report")} title={t("issues.report")}>
       <Icon name="alert" {size} />
     </button>
   {/if}
-{/snippet}
-
-{#snippet pickers(compact: boolean)}
-    <div class="menu-anchor">
-      <button
-        class="pill"
-        class:compact
-        class:on={menu === "quality"}
-        onclick={() => (menu = menu === "quality" ? null : "quality")}
-        aria-label={t("player.quality")}
-        title={t("player.quality")}
-      >
-        <Icon name="sliders" size={16} />
-        {#if !compact}<span>{shownQuality(player.quality)}</span>{/if}
-      </button>
-      {#if menu === "quality"}{@render qualityMenu()}{/if}
-    </div>
-    <div class="menu-anchor">
-      <button
-        class="pill"
-        class:compact
-        class:on={menu === "sub" || menu === "subsearch"}
-        onclick={() => (menu = menu === "sub" ? null : "sub")}
-        aria-label={t("player.subtitles")}
-        title={t("player.subtitles")}
-      >
-        <Icon name="subtitles" size={16} />
-        {#if !compact}<span>{subLabel}</span>{/if}
-      </button>
-      {#if menu === "sub"}{@render subMenu()}{/if}
-    </div>
-    <div class="menu-anchor">
-      <button
-        class="pill"
-        class:compact
-        class:on={menu === "audio"}
-        onclick={() => (menu = menu === "audio" ? null : "audio")}
-        aria-label={t("player.audioTracks")}
-        title={t("player.audioTracks")}
-      >
-        <Icon name="audio" size={16} />
-        {#if !compact}<span>{audioLabel}</span>{/if}
-      </button>
-      {#if menu === "audio"}{@render audioMenu()}{/if}
-    </div>
 {/snippet}
 
 {#snippet seekBar()}
@@ -759,7 +753,7 @@
     </div>{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="overlay" class:hidden={!visible} class:slim={device.tv || playerBar.style === "minimal"} style:--controls="{controlsHeight}px" style:--skip="{skipWidth}px" class:remote={!player.embedded} class:web={player.web && !player.native} class:loading={!player.web && player.embedded && !player.videoReady} onpointermove={poke} onpointerleave={onPointerLeave}>
+<div class="overlay" class:hidden={!visible} class:slim={device.tv} class:liquid={!device.tv && look.style !== "classic"} style:--controls="{controlsHeight}px" class:remote={!player.embedded} class:web={player.web && !player.native} class:loading={!player.web && player.embedded && !player.videoReady} onpointermove={poke} onpointerleave={onPointerLeave}>
   <!-- Android : la vidéo est dessinée sous la page par le lecteur natif ; sinon par cet élément. -->
   {#if player.web && !player.native}
     <!-- svelte-ignore a11y_media_has_caption -->
@@ -768,6 +762,9 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class="stage" onpointerdown={onStageDown} onclick={onStageClick} ondblclick={onStageDblClick}></div>
 
+  <!-- Un voile en haut et en bas de l'image : les commandes se lisent aussi sur une scène claire. -->
+  {#if !device.tv && player.embedded}<div class="veil"></div>{/if}
+
   {#if !player.embedded}
     <div class="center remote-note">
       <Icon name="fullscreen" size={40} />
@@ -775,41 +772,54 @@
     </div>
   {:else if player.buffering}
     <div class="center"><div class="spinner"></div></div>
-  {:else if player.paused}
+  {:else if player.paused && (device.tv || !visible)}
+    <!-- Commandes affichées, le bouton du milieu le dit déjà (sauf au téléviseur, qui n'en a pas). -->
     <div class="center"><div class="big-play"><Icon name="play" size={76} filled /></div></div>
   {/if}
 
-  <!-- Coins de l'image : fermer à gauche ; volume et plein écran à droite, en boutons ronds translucides.
-       Pas sur téléviseur : la télécommande a ses touches Retour et volume, et l'image y est déjà plein écran. -->
+  <!-- Ordinateur, tablette et téléphone, comme le mini lecteur : la lecture au milieu de l'image, fermer et le titre en
+       haut à gauche, le son et la fenêtre en haut à droite. Pas sur téléviseur : la télécommande a ses touches. -->
   {#if !device.tv}
   <div class="top">
-    <button class="icon-btn glass" onclick={close} aria-label={t("player.close")} title={t("player.close")}>
+    <button class="icon-btn round" onclick={close} aria-label={t("player.close")} title={t("player.close")}>
       <Icon name="arrowLeft" size={22} />
     </button>
-    {#if playerBar.style !== "minimal"}
-    <div class="corner">
-      <div class="volume glass">
-        <input
-          type="range"
-          min="0"
-          max="130"
-          value={player.muted ? 0 : player.volume}
-          oninput={setVolume}
-          aria-label={t("player.volume")}
-        />
-        <button class="icon-btn" onclick={() => mpv("cycle", "mute")} aria-label={t("player.mute")}>
+    <div class="titles">
+      <strong>{player.title}</strong>
+      {#if player.subtitle}<span>{player.subtitle}</span>{/if}
+    </div>
+    <!-- Téléphone : ses touches font le volume, et la vidéo est déjà plein écran. -->
+    {#if !device.phone}
+    <div class="window-tools">
+      <div class="volume round">
+        <button class="icon-btn" onclick={() => mpv("cycle", "mute")} aria-label={t("player.mute")} title={t("player.mute")}>
           <Icon name={player.muted || player.volume === 0 ? "mute" : "volume"} size={20} />
         </button>
+        <input type="range" min="0" max="130" value={player.muted ? 0 : player.volume} oninput={setVolume} aria-label={t("player.volume")} />
       </div>
       {#if canMini()}
-        <button class="icon-btn glass" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={20} /></button>
+        <button class="icon-btn round" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={20} /></button>
       {/if}
-      <button class="icon-btn glass" onclick={toggleFullscreen} aria-label={t("player.fullscreen")}>
+      <button class="icon-btn round" onclick={toggleFullscreen} aria-label={t("player.fullscreen")} title={t("player.fullscreen")}>
         <Icon name={fullscreen ? "exitFullscreen" : "fullscreen"} size={20} />
       </button>
     </div>
     {/if}
   </div>
+  <!-- Vidéo figée, fin d'un épisode : leur message prend la place. -->
+  {#if !player.stalled && !player.endScreen}
+  <div class="middle">
+    <button class="icon-btn round" onclick={() => mpv("seek", -10, "relative")} aria-label={t("player.back10")} title={t("player.back10")}>
+      <Icon name="replay10" size={26} />
+    </button>
+    <button class="icon-btn round main" onclick={() => mpv("cycle", "pause")} aria-label={player.paused ? t("player.play") : t("player.pause")}>
+      <Icon name={player.paused ? "play" : "pause"} size={34} filled />
+    </button>
+    <button class="icon-btn round" onclick={() => mpv("seek", 10, "relative")} aria-label={t("player.forward10")} title={t("player.forward10")}>
+      <Icon name="forward10" size={26} />
+    </button>
+  </div>
+  {/if}
   {/if}
 
   <!-- Téléviseur : le titre à gauche ; l'heure et celle de la fin du film à droite. -->
@@ -837,19 +847,7 @@
   <!-- Téléviseur : les sous-titres et les réglages s'ouvrent en panneau sur le côté droit. -->
   {#if device.tv && menu && menu !== "subsearch"}
     <div class="side" role="dialog" aria-label={menu === "sub" ? t("player.subtitles") : menu === "audio" ? t("player.audio") : menu === "quality" ? t("player.quality") : t("sidebar.settings")} bind:this={side}>
-      {#if menu === "settings"}
-        <div class="menu">
-          <div class="menu-title">{t("sidebar.settings")}</div>
-          <button data-panel="quality" onclick={() => (menu = "quality")}>
-            {t("player.quality")}<span class="value">{shownQuality(player.quality)}</span>
-          </button>
-          <button data-panel="sub" onclick={() => (menu = "sub")}>
-            {t("player.subtitles")}<span class="value">{subLabel}</span>
-          </button>
-          <button data-panel="audio" onclick={() => (menu = "audio")}>
-            {t("player.audio")}<span class="value">{audioName}</span>
-          </button>
-        </div>
+      {#if menu === "settings"}{@render settingsMenu()}
       {:else if menu === "quality"}{@render qualityMenu()}
       {:else if menu === "sub"}{@render subMenu()}
       {:else}{@render audioMenu()}
@@ -888,7 +886,7 @@
 
   <!-- Repère en cours (intro, générique) : un bouton pour le passer, comme dans Plex et Netflix. -->
   {#if skip && !player.endScreen}
-    <button class="btn skip" bind:this={skipEl} bind:offsetWidth={skipWidth} onclick={() => (skip.kind === "credits" && hasEndScreen() ? openEndScreen() : mpv("seek", skip.endMs / 1000, "absolute"))}>
+    <button class="btn skip" bind:this={skipEl} onclick={() => (skip.kind === "credits" && hasEndScreen() ? openEndScreen() : mpv("seek", skip.endMs / 1000, "absolute"))}>
       {skip.kind === "credits" ? t("player.skipCredits") : t("player.skipIntro")}
       <Icon name="skipNext" size={18} filled />
     </button>
@@ -921,105 +919,30 @@
       </div>
     </div>
   </div>
-  {:else if playerBar.style === "minimal"}
-  <!-- Barre minimaliste (Réglages → Interface) : sans cadre, sur un dégradé, le titre en petit puis une seule
-       rangée — lecture, ±10 s, épisode suivant, arrêt, progression, temps restant, pistes, volume et plein écran. -->
-  <div class="bottom minimal" bind:clientHeight={controlsHeight}>
-    <div class="mini">
-      <div class="mini-title">{player.title}{#if player.subtitle}<span>{" · "}{player.subtitle}</span>{/if}</div>
-      <div class="mini-row">
-        <button class="icon-btn main" class:paused={player.paused} onclick={() => mpv("cycle", "pause")} aria-label={player.paused ? t("player.play") : t("player.pause")}>
-          <Icon name={player.paused ? "play" : "pause"} size={24} filled />
-        </button>
-        <button class="icon-btn" onclick={() => mpv("seek", -10, "relative")} aria-label={t("player.back10")} title={t("player.back10")}>
-          <Icon name="replay10" size={22} />
-        </button>
-        <button class="icon-btn" onclick={() => mpv("seek", 10, "relative")} aria-label={t("player.forward10")} title={t("player.forward10")}>
-          <Icon name="forward10" size={22} />
-        </button>
-        {#if player.nextKey}
-          <button class="icon-btn" onclick={() => goTo(player.nextKey)} aria-label={t("player.nextEpisode")} title={t("player.nextEpisode")}>
-            <Icon name="skipNext" size={20} filled />
-          </button>
-        {/if}
-        <!-- Arrêter : la lecture s'arrête et le lecteur se ferme (la reprise reste enregistrée). -->
-        <button class="icon-btn" onclick={close} aria-label={t("common.c1.stop")} title={t("common.c1.stop")}>
-          <Icon name="stop" size={22} filled />
-        </button>
-        <div class="mini-bar">{@render seekBar()}</div>
-        <span class="time end">−{fmt(player.duration - player.position)}</span>
-        <div class="pills">{@render reportButton(18)}{@render pickers(true)}</div>
-        <!-- Téléphone : ses touches font le volume, et la vidéo est déjà plein écran. -->
-        {#if device.phone}
-          <!-- rien de plus -->
-        {:else if !device.tv}
-          <div class="volume">
-            <input type="range" min="0" max="130" value={player.muted ? 0 : player.volume} oninput={setVolume} aria-label={t("player.volume")} />
-            <button class="icon-btn" onclick={() => mpv("cycle", "mute")} aria-label={t("player.mute")}>
-              <Icon name={player.muted || player.volume === 0 ? "mute" : "volume"} size={20} />
-            </button>
-          </div>
-          {#if canMini()}
-            <button class="icon-btn" onclick={openMini} aria-label={t("mini.open")} title={t("mini.open")}><Icon name="mini" size={20} /></button>
-          {/if}
-          <button class="icon-btn" onclick={toggleFullscreen} aria-label={t("player.fullscreen")} title={t("player.fullscreen")}>
-            <Icon name={fullscreen ? "exitFullscreen" : "fullscreen"} size={20} />
-          </button>
-        {/if}
-      </div>
-    </div>
-  </div>
   {:else}
-  <!-- Capsule flottante, façon Apple TV : titre et pistes, progression, puis commandes de lecture. -->
+  <!-- Une fine pilule pour la progression ; à côté, l'épisode suivant, les sous-titres et les réglages. -->
   <div class="bottom" bind:clientHeight={controlsHeight}>
-    <div class="capsule">
-      <div class="head">
-        <div class="titles">
-          {#if player.subtitle}<div class="subtitle">{player.subtitle}</div>{/if}
-          <div class="title">{player.title}</div>
-        </div>
-        <!-- Qualité, sous-titres et audio. Une vidéo convertie par le serveur change de piste ou de qualité
-             en relançant la conversion au même endroit. -->
-        <div class="pills">
-            {@render reportButton(16)}{@render pickers(false)}
-          </div>
-      </div>
-
-      {@render seekBar()}
-
-      <div class="controls">
-        <span class="time">{fmt(player.position)}</span>
-        <div class="transport">
-          <!-- Contrepoids du bouton stop, pour garder lecture/pause au centre. -->
-          <span class="spacer" aria-hidden="true"></span>
-          {#if player.prevKey || player.nextKey}
-            <button class="icon-btn" disabled={!player.prevKey} onclick={() => goTo(player.prevKey)} aria-label={t("player.prevEpisode")} title={t("player.prevEpisode")}>
-              <Icon name="skipPrev" size={20} filled />
-            </button>
-          {/if}
-          <button class="icon-btn" onclick={() => mpv("seek", -10, "relative")} aria-label={t("player.back10")} title={t("player.back10")}>
-            <Icon name="replay10" size={24} />
-          </button>
-          <button class="icon-btn main" class:paused={player.paused} onclick={() => mpv("cycle", "pause")} aria-label={player.paused ? t("player.play") : t("player.pause")}>
-            <Icon name={player.paused ? "play" : "pause"} size={26} filled />
-          </button>
-          <button class="icon-btn" onclick={() => mpv("seek", 10, "relative")} aria-label={t("player.forward10")} title={t("player.forward10")}>
-            <Icon name="forward10" size={24} />
-          </button>
-          {#if player.prevKey || player.nextKey}
-            <button class="icon-btn" disabled={!player.nextKey} onclick={() => goTo(player.nextKey)} aria-label={t("player.nextEpisode")} title={t("player.nextEpisode")}>
-              <Icon name="skipNext" size={20} filled />
-            </button>
-          {/if}
-          <!-- Arrêter : la lecture s'arrête et le lecteur se ferme (la reprise reste enregistrée). -->
-          <button class="icon-btn" onclick={close} aria-label={t("common.c1.stop")} title={t("common.c1.stop")}>
-            <Icon name="stop" size={28} filled />
-          </button>
-        </div>
-        <!-- Temps restant, comme sur Apple TV. -->
-        <span class="time end">−{fmt(player.duration - player.position)}</span>
-      </div>
+    <div class="seek round">
+      <span class="time">{fmt(player.position)}</span>
+      <div class="seek-bar">{@render seekBar()}</div>
+      <span class="time">−{fmt(player.duration - player.position)}</span>
     </div>
+    {#if player.nextKey}
+      <button class="icon-btn round" onclick={() => goTo(player.nextKey)} aria-label={t("player.nextEpisode")} title={t("player.nextEpisode")}>
+        <Icon name="skipNext" size={20} filled />
+      </button>
+    {/if}
+    <button class="icon-btn round pill" class:on={!fromSettings && (menu === "sub" || menu === "subsearch")} onclick={() => toggleMenu(false)} aria-label={t("player.subtitles")} title={t("player.subtitles")}>
+      <Icon name="subtitles" size={20} />
+    </button>
+    <button class="icon-btn round pill" class:on={fromSettings && !!menu} onclick={() => toggleMenu(true)} aria-label={t("sidebar.settings")} title={t("sidebar.settings")}>
+      <Icon name="settings" size={20} />
+    </button>
+    {#if menu === "settings"}{@render settingsMenu()}
+    {:else if menu === "quality"}{@render qualityMenu()}
+    {:else if menu === "sub"}{@render subMenu()}
+    {:else if menu === "audio"}{@render audioMenu()}
+    {/if}
   </div>
   {/if}
   {#if player.endScreen && player.upNext}<EndScreen />{/if}
@@ -1146,17 +1069,8 @@
     --above: calc(var(--controls) + 12px);
   }
 
-  /* Barre minimaliste : ses 70 premiers pixels ne sont qu'un dégradé, et le titre, à gauche, laisse la place. */
-  .overlay.slim {
-    --above: calc(var(--controls) - 86px);
-  }
-
   .slim .skip {
     z-index: 1;
-  }
-
-  .overlay:has(> .skip) .mini-title {
-    max-width: calc(100% - var(--skip) - 22px);
   }
 
   .slim .menu {
@@ -1167,18 +1081,6 @@
   :global(html.tv) .overlay {
     --corner: 48px;
     --above: calc(var(--controls) - 58px);
-  }
-
-  /* Écran large : la capsule (1100 px, centrée) laisse le coin libre, le bouton n'a pas à bouger. */
-  @media (min-width: 1600px) {
-    .overlay:not(.slim) {
-      --above: var(--corner);
-    }
-
-    /* Devant la zone vide à côté de la capsule, qui prenait le clic. */
-    .skip {
-      z-index: 1;
-    }
   }
 
   .overlay.hidden {
@@ -1192,6 +1094,8 @@
   }
 
   .hidden .top,
+  .hidden .middle,
+  .hidden .veil,
   .hidden .bottom {
     opacity: 0;
     pointer-events: none;
@@ -1201,105 +1105,194 @@
     transform: translateY(12px);
   }
 
+  .hidden .middle button {
+    pointer-events: none;
+  }
+
+  .veil {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0009, #0000 26%, #0000 66%, #000a);
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
   .top {
     top: 0;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 14px;
     padding: calc(20px + var(--bar)) 28px 20px;
   }
 
-  .corner {
+  .window-tools {
     display: flex;
     align-items: center;
     gap: 10px;
+    margin-left: auto;
   }
 
-  /* Boutons ronds translucides des coins de l'image. */
-  .glass,
-  .icon-btn.glass {
-    background: #1c1f24b3;
-    border: 1px solid #ffffff1f;
-    backdrop-filter: blur(16px);
+  .titles {
+    display: grid;
+    min-width: 0;
+    line-height: 1.35;
+    text-shadow: 0 1px 6px #000a;
   }
 
-  .icon-btn.glass:hover {
-    background: #2a2e35d9;
+  .titles > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .titles strong {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .titles span {
+    color: #ffffffc7;
+    font-size: 13px;
+  }
+
+  /* Au milieu de l'image : entre les boutons, un clic reste pour la vidéo. */
+  .middle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.25s ease;
+  }
+
+  .middle button {
+    width: 56px;
+    height: 56px;
+    pointer-events: auto;
+  }
+
+  .middle .main {
+    width: 78px;
+    height: 78px;
+  }
+
+  /* Fenêtre mpv séparée : son message est au milieu, les commandes passent dessous. */
+  .remote .middle {
+    top: 68%;
   }
 
   .bottom {
     bottom: 0;
-    padding: 0 28px 22px;
-  }
-
-  /* La capsule : une carte translucide qui flotte au-dessus du bas de l'image. */
-  .capsule {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 16px 22px 12px;
-    border-radius: 22px;
-    background: #1c1f24d9;
-    border: 1px solid #ffffff1f;
-    backdrop-filter: blur(24px) saturate(1.4);
-    box-shadow: 0 20px 50px #0009;
-  }
-
-  .head {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 16px;
-    margin-bottom: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 0 28px 24px;
   }
 
-  .titles {
+  .bottom.minimal {
+    display: block;
+  }
+
+  .seek {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+  }
+
+  .seek-bar {
+    flex: 1;
     min-width: 0;
   }
 
-  .title {
-    font-size: 19px;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .seek .time {
+    color: #ffffffe6;
   }
 
-  .subtitle {
-    color: #fff9;
-    font-size: 13px;
+  .seek .played {
+    background: var(--accent);
   }
 
-  .pills {
-    display: flex;
-    gap: 8px;
-    flex-shrink: 0;
+  /* L'heure et l'aperçu : au-dessus de la pilule, pas dedans. */
+  .seek .preview,
+  .seek .hover-time {
+    bottom: 40px;
   }
 
-  /* Piste audio et sous-titres en cours, lisibles sans ouvrir de menu. */
-  .pill {
+  /* Boutons et pilules posés sur l'image, comme ceux du mini lecteur. */
+  .round {
+    border: none;
+    background: #14151bd9;
+    box-shadow: inset 0 0 0 1px #ffffff24;
+  }
+
+  .icon-btn.round:hover {
+    background: #2c2e37e6;
+  }
+
+  .round.main,
+  .round.main:hover {
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: none;
+  }
+
+  .round.on {
+    color: var(--accent);
+  }
+
+  /* En verre : sa lumière en haut, son bord ; la vidéo, dessinée sous la page, se voit au travers. */
+  .liquid .round {
+    color: #fff;
+    background:
+      linear-gradient(165deg, #ffffff4d, #ffffff12 48%, #ffffff29),
+      #0b0c1057;
+    -webkit-backdrop-filter: blur(9px) saturate(1.6);
+    backdrop-filter: blur(9px) saturate(1.6);
+    box-shadow:
+      0 4px 14px #0005,
+      inset 0 0 0 1px #ffffff38,
+      inset 0 1px 5px #ffffff4d,
+      inset 0 -3px 7px #ffffff1a;
+  }
+
+  .liquid .icon-btn.round:hover {
+    background:
+      linear-gradient(165deg, #ffffff73, #ffffff2e 48%, #ffffff47),
+      #0b0c1057;
+  }
+
+  .liquid .round.on {
+    color: var(--accent);
+  }
+
+  .liquid .round :global(svg) {
+    filter: drop-shadow(0 0 2px #0009);
+  }
+
+  /* Téléviseur : ses boutons ronds. */
+  .pill.compact {
     display: flex;
     align-items: center;
-    gap: 6px;
-    max-width: 200px;
-    height: 32px;
-    padding: 0 12px;
+    justify-content: center;
+    padding: 0;
     border: none;
     border-radius: 999px;
-    background: #ffffff1f;
     color: #fffe;
-    font-size: 13px;
     transition: background 0.15s;
   }
 
-  .pill span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .pill:hover,
-  .pill.on {
-    background: #ffffff38;
+  .pill.compact:hover,
+  .pill.compact.on {
+    background: #ffffff1f;
   }
 
   .bar {
@@ -1393,23 +1386,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .controls {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    margin-top: 2px;
-  }
-
-  .transport {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .spacer {
-    width: 42px;
-  }
-
   .time {
     color: #fffb;
     font-size: 13px;
@@ -1445,64 +1421,35 @@
     background: none;
   }
 
-  /* Bouton lecture principal : plus grand, sans pastille. */
   /* Le focus donné au bouton à l'ouverture (pour la télécommande) n'a pas à l'entourer à la souris. */
   :global(html:not(.tv)) .icon-btn.main:focus {
     outline: none;
   }
 
-  /* Volume : le curseur se déplie vers la gauche au survol. */
+  /* Volume : le bouton et son curseur dans une même pilule. */
   .volume {
     display: flex;
     align-items: center;
+    padding-right: 16px;
     border-radius: 999px;
   }
 
   .volume input {
-    width: 0;
+    width: 92px;
     margin: 0;
     padding: 0;
     border: none;
-    opacity: 0;
-    transition: width 0.2s, opacity 0.2s, margin 0.2s;
-    accent-color: #fff;
+    accent-color: var(--accent);
   }
 
-  .volume:hover input,
-  .volume input:focus {
-    width: 100px;
-    margin-left: 14px;
-    opacity: 1;
-  }
-
-  .menu-anchor {
-    position: relative;
-  }
-
-  /* ---------- Barre minimaliste ---------- */
+  /* ---------- Téléviseur ---------- */
 
   .bottom.minimal {
     padding: 0;
   }
 
   .mini {
-    padding: 70px 28px 16px;
     background: linear-gradient(#0000, #000000b8 55%, #000000e0);
-  }
-
-  .mini-title {
-    margin: 0 0 4px 10px;
-    overflow: hidden;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mini-title span {
-    color: #fffb;
-    font-weight: 500;
   }
 
   .mini-row {
@@ -1521,43 +1468,8 @@
     min-width: 56px;
   }
 
-  .mini-row .pills {
-    gap: 2px;
-    margin-left: 6px;
-  }
-
-  /* Téléphone en portrait : la progression passe sur sa propre ligne, au-dessus des boutons. */
-  :global(html.phone) .mini-row {
-    flex-wrap: wrap;
-  }
-
-  :global(html.phone) .mini-bar {
-    order: -1;
-    flex-basis: 100%;
-    margin: 0 4px 2px;
-  }
-
-  :global(html.phone) .mini-row .time {
-    margin-left: auto;
-  }
-
-  /* Pistes en icônes seules : rondes comme les autres boutons de la rangée. */
-  .pill.compact {
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    background: none;
-  }
-
-  .pill.compact:hover,
-  .pill.compact.on {
-    background: #ffffff1f;
-  }
-
-  /* ---------- Téléviseur ---------- */
-
   .tv-top {
+    justify-content: space-between;
     align-items: flex-start;
     padding: 36px 48px 70px;
     background: linear-gradient(#000000b8, #0000);
@@ -1684,7 +1596,9 @@
 
   .side .menu {
     position: static;
+    width: auto;
     min-width: 0;
+    max-width: none;
     max-height: none;
     overflow: visible;
     padding: 0;
@@ -1722,10 +1636,13 @@
 
   .menu {
     position: absolute;
-    right: 0;
-    bottom: 44px;
+    right: 28px;
+    bottom: calc(100% + 10px);
+    z-index: 1;
+    width: max-content;
     min-width: 280px;
-    max-height: 50vh;
+    max-width: min(420px, calc(100vw - 24px));
+    max-height: min(480px, calc(100vh - var(--controls) - 24px));
     overflow-y: auto;
     padding: 8px;
     border-radius: 20px;
@@ -1763,6 +1680,20 @@
     background: none;
     text-align: left;
     color: #fffd;
+  }
+
+  .bottom .value {
+    margin-left: auto;
+    overflow: hidden;
+    padding-left: 16px;
+    color: #ffffffa8;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menu button.menu-back {
+    margin-bottom: 4px;
+    font-weight: 600;
   }
 
   .menu button:hover {
@@ -1827,35 +1758,50 @@
     }
   }
 
-  /* Téléphone : capsule plus serrée, pistes sous le titre. */
-  @media (max-width: 640px) {
-    .top {
-      padding: 12px 14px;
+  /* Téléphone : les marges se resserrent. */
+  :global(html.phone) .top {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  :global(html.phone) .bottom {
+    gap: 8px;
+    padding: 0 14px 14px;
+  }
+
+  :global(html.phone) .overlay {
+    --corner: 14px;
+  }
+
+  :global(html.phone) .menu {
+    right: 14px;
+  }
+
+  :global(html.phone) .titles strong {
+    font-size: 14px;
+  }
+
+  :global(html.phone) .titles span {
+    font-size: 12px;
+  }
+
+  /* Écran étroit (téléphone tenu droit, petite fenêtre) : la progression sur sa propre ligne, sous les boutons. */
+  @media (max-width: 560px) {
+    .bottom:not(.minimal) {
+      flex-wrap: wrap;
     }
 
-    .bottom {
-      padding: 0 10px 10px;
+    .seek {
+      order: 1;
+      flex-basis: 100%;
     }
 
-    .overlay {
-      --corner: 12px;
+    .volume input {
+      width: 56px;
     }
 
-
-    .capsule {
-      padding: 12px 14px 8px;
-      border-radius: 18px;
+    .middle {
+      gap: 20px;
     }
-
-    .head {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 8px;
-    }
-
-    .pill {
-      max-width: 150px;
-    }
-
   }
 </style>

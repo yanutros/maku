@@ -4,6 +4,11 @@ import { appareil, ouvrir, touche } from "./outils";
 
 const fenetre = (page: Page) => page.getByRole("dialog", { name: "Signaler un problème" });
 const bouton = (page: Page) => page.locator(".overlay").getByRole("button", { name: "Signaler un problème" });
+/** Un bouton à la télé ; ailleurs, une ligne des Réglages du lecteur. */
+const signaler = async (page: Page, info: TestInfo) => {
+  if (appareil(info) !== "tv") await page.locator('.overlay .pill[aria-label="Réglages"]').click();
+  await bouton(page).click();
+};
 const releve = async (page: Page) => Object.fromEntries(await fenetre(page).locator("dl").evaluate((dl) => [...dl.querySelectorAll("dt")].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent])));
 const envois = (page: Page) => page.evaluate(() => (window as unknown as { __seerrIssues?: { message: string; kind: number }[] }).__seerrIssues ?? []);
 
@@ -29,7 +34,7 @@ async function film(page: Page, info: TestInfo, options = "") {
 test("depuis la vidéo : le relevé est rempli, montré et envoyé avec le mot de l'utilisateur", async ({ page }, info) => {
   await film(page, info);
   await lecteur(page, { rebuffers: 2, dropped: 14, hwdec: "d3d11va" });
-  await bouton(page).click();
+  await signaler(page, info);
   await expect(fenetre(page).getByText("Mesure de la connexion…")).toHaveCount(0);
   // La vidéo avance encore : le relevé, lui, reste celui du clic.
   await lecteur(page, { position: 3000 });
@@ -64,7 +69,7 @@ test("depuis la vidéo : le relevé est rempli, montré et envoyé avec le mot d
 test("sous-titres et conversion : dits tels qu'ils étaient ; un serveur muet aussi", async ({ page }, info) => {
   await film(page, info, "&serveur-muet");
   await lecteur(page, { sid: 4, rebuffers: 1 });
-  await bouton(page).click();
+  await signaler(page, info);
   await expect(fenetre(page).getByText("Mesure de la connexion…")).toHaveCount(0);
   let dit = await releve(page);
   expect(dit["Sous-titres"]).toBe("FRE · SUBRIP · fichier à part");
@@ -77,7 +82,7 @@ test("sous-titres et conversion : dits tels qu'ils étaient ; un serveur muet au
 
   const tracks = [{ id: 7, label: "Français (PGS)", selected: false }, { id: 8, label: "Anglais (SRT)", selected: true }];
   await lecteur(page, { transcoded: true, quality: 4000, serverSubs: tracks, serverAudio: [{ id: 2, label: "Anglais (AC3)", selected: true }], streams: { audioStream: null, subtitleStream: 7 } });
-  await bouton(page).click();
+  await signaler(page, info);
   dit = await releve(page);
   expect(dit.Lecture).toMatch(/^Convertie par le serveur \(transcodage\), qualité choisie : 4 Mb\/s · 720p$/);
   expect(dit["Sous-titres"]).toBe("Français (PGS)");
@@ -85,7 +90,7 @@ test("sous-titres et conversion : dits tels qu'ils étaient ; un serveur muet au
   await page.keyboard.press("Escape");
   // Sous-titres coupés par l'utilisateur, et conversion décidée par l'appareil.
   await lecteur(page, { quality: 0, autoConverted: true, streams: { audioStream: null, subtitleStream: 0 } });
-  await bouton(page).click();
+  await signaler(page, info);
   dit = await releve(page);
   expect(dit["Sous-titres"]).toBe("Aucun à ce moment-là");
   expect(dit.Lecture).toContain("l'appareil ne lit pas ce fichier tel quel");
@@ -94,7 +99,7 @@ test("sous-titres et conversion : dits tels qu'ils étaient ; un serveur muet au
 test("le relevé se décoche, et les touches restent dans la fenêtre", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de message à taper");
   await film(page, info);
-  await bouton(page).click();
+  await signaler(page, info);
   await fenetre(page).getByRole("radio", { name: "Image" }).click();
   // Espace, f, m : des raccourcis du lecteur, qui ne doivent pas agir pendant qu'on écrit.
   await page.evaluate(async () => {
@@ -144,7 +149,7 @@ test("la vidéo attend pendant le signalement, et Échap ne ferme que la fenêtr
     await expect(fenetre(page).locator(":focus")).toHaveText("Son");
   } else {
     await page.mouse.move(300, 300);
-    await bouton(page).click();
+    await signaler(page, info);
   }
   await expect(fenetre(page)).toBeVisible();
   expect(await pauses()).toBe(1);
@@ -154,24 +159,22 @@ test("la vidéo attend pendant le signalement, et Échap ne ferme que la fenêtr
   await expect.poll(pauses).toBe(2);
   // Déjà en pause : elle y reste.
   await lecteur(page, { paused: true });
-  await bouton(page).click();
+  await signaler(page, info);
   await expect(fenetre(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(fenetre(page)).toHaveCount(0);
   expect(await pauses()).toBe(2);
 });
 
-test("le bouton : aussi dans la capsule complète, jamais sans le droit de Seerr, et rien ne déborde", async ({ page }, info) => {
+test("le bouton : jamais sans le droit de Seerr, et rien ne déborde", async ({ page }, info) => {
   await film(page, info);
+  const reglages = page.locator('.overlay .pill[aria-label="Réglages"]');
+  if (appareil(info) !== "tv") await reglages.click();
   await expect(bouton(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  if (appareil(info) !== "tv") {
-    await page.evaluate(async () => (await import("/src/lib/playerBar.svelte.ts" as string)).setPlayerBar("full"));
-    await expect(page.locator(".capsule")).toBeVisible();
-    await expect(bouton(page)).toBeVisible();
-  }
   await ouvrir(page, info, "lecteur&sanssignaler");
   await expect(page.locator(".overlay .bar").first()).toBeVisible();
+  if (appareil(info) !== "tv") await reglages.click();
   await expect(bouton(page)).toHaveCount(0);
 });
 
@@ -199,7 +202,7 @@ test("une coupure de chargement est comptée, pas le chargement qui suit un saut
 test("envoyé avant la fin de la mesure : il l'attend ; petite fenêtre : les boutons restent visibles", async ({ page }, info) => {
   await film(page, info, "&serveur-muet");
   if (appareil(info) === "pc") await page.setViewportSize({ width: 1000, height: 560 });
-  await bouton(page).click();
+  await signaler(page, info);
   const envoyer = fenetre(page).getByRole("button", { name: "Envoyer" });
   await expect(envoyer).toBeInViewport({ ratio: 1 });
   await fenetre(page).getByRole("radio", { name: "Autre" }).click();

@@ -96,7 +96,10 @@ test("lecteur : la piste choisie est retenue par sa langue", async ({ page }, in
     await page.locator(`.overlay .pill[aria-label="${titre}"]`).click();
     await page.locator(".overlay .menu button", { hasText: ligne }).first().click();
   };
-  await menu("Pistes audio", "VF");
+  // L'audio est dans les Réglages du lecteur.
+  await page.locator('.overlay .pill[aria-label="Réglages"]').click();
+  await page.locator(".overlay .menu button", { hasText: "Audio" }).click();
+  await page.locator(".overlay .menu button", { hasText: "VF" }).click();
   expect(await choix()).toEqual([{ ratingKey: "42", kind: "audio", stream: null, lang: "fre" }]);
   await menu("Sous-titres", "Aucun");
   expect((await choix())[1]).toEqual({ ratingKey: "42", kind: "subtitle", stream: null, lang: "off" });

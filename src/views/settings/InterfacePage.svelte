@@ -12,7 +12,6 @@
   import { ratingPrefs, setRatingSite, type RatingSite } from "../../lib/ratings.svelte";
   import { libraryColumns, setLibraryColumns } from "../../lib/libraryColumns.svelte";
   import { look, LOOKS, setLook, type Look } from "../../lib/look.svelte";
-  import { playerBar, setPlayerBar, type PlayerBar } from "../../lib/playerBar.svelte";
   import { qualityPrefs, seesQuality, setQualityEverywhere } from "../../lib/quality.svelte";
   import { api, type Section, type Session } from "../../lib/api";
   import { nav, toast } from "../../lib/nav.svelte";
@@ -162,26 +161,6 @@
       />
     </div>
   </div>
-  <!-- Barre du lecteur vidéo : la capsule complète, ou la rangée minimaliste. Le téléviseur a la sienne, faite pour
-       la télécommande. -->
-  {#if !device.tv}
-  <div class="line">
-    <div class="line-text">
-      <strong>{t("settings.interface.playerBar")}</strong>
-    </div>
-    <div class="field-slot">
-      <TrackSelect
-        value={playerBar.style}
-        options={[
-          { value: "full", label: t("settings.interface.playerBarFull") },
-          { value: "minimal", label: t("settings.interface.playerBarMinimal") },
-        ]}
-        label={t("settings.interface.playerBar")}
-        onchange={(v) => setPlayerBar(v as PlayerBar)}
-      />
-    </div>
-  </div>
-  {/if}
   <!-- Administrateur : la note de qualité audio sur chaque titre, au lieu de ses seules informations. -->
   {#if seesQuality()}
     <label class="line">

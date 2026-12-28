@@ -72,7 +72,7 @@ test("tablette : deux lignes au plus par description", async ({ page }, info) =>
   }
 });
 
-test("la couleur, la barre de lecture, les notes et les langues par défaut se passent d'explication", async ({ page }, info) => {
+test("la couleur, les notes et les langues par défaut se passent d'explication", async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface");
   const ligne = (titre: string) => page.locator(".settings .line").filter({ has: page.locator("strong", { hasText: new RegExp(`^${titre.replaceAll(" ", "\\s")}$`) }) });
   const seuls = async (titres: string[]) => {
@@ -85,7 +85,6 @@ test("la couleur, la barre de lecture, les notes et les langues par défaut se p
   await seuls(["Couleur"]);
   await deplier(page, "Notes des films et séries");
   await seuls(["Rotten Tomatoes : presse", "Rotten Tomatoes : spectateurs", "Allociné : presse", "Allociné : spectateurs"]);
-  if (appareil(info) !== "tv") await seuls(["Barre de lecture"]);
   if (appareil(info) === "pc") {
     await seuls(["Menu toujours replié", "Réinitialiser le menu"]);
     await expect(ligne("Réinitialiser le menu").getByRole("button", { name: "Réinitialiser le menu" })).toHaveText("Réinitialiser");

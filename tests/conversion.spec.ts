@@ -56,6 +56,7 @@ test("format refusé : conversion, retenue pour la lecture suivante, et « Origi
   expect((await opened(page))[3]).toBe("demo://conversion?copy=0");
 
   // Le menu de qualité le dit, et « Lire le fichier d'origine » oublie le fichier.
+  await page.locator(".overlay .pill").last().click();
   await page.getByRole("button", { name: "Qualité" }).click();
   await expect(page.getByText("Cet appareil ne lit pas ce fichier tel quel")).toBeVisible();
   await page.getByRole("button", { name: "Lire le fichier d'origine" }).click();
@@ -83,6 +84,7 @@ test("coupure du serveur : le fichier est rouvert au même endroit ; converti si
   await expect.poll(() => opened(page)).toHaveLength(3);
   expect((await opened(page))[2]).toBe("demo://conversion?copy=0");
   expect(await remembered(page)).toEqual([]);
+  await page.locator(".overlay .pill").last().click();
   await page.getByRole("button", { name: "Qualité" }).click();
   await expect(page.getByText("Le serveur ne donnait plus ce fichier")).toBeVisible();
   await page.getByRole("button", { name: "Lire le fichier d'origine" }).click();

@@ -2,19 +2,65 @@
 import { expect, test } from "@playwright/test";
 import { appareil, ouvrir, retour, touche } from "./outils";
 
-test("barre complète : le bouton lecture / pause a la taille des autres boutons", async ({ page }, info) => {
+test("comme le mini lecteur : la lecture au milieu, la progression et trois boutons en bas, rien ne se chevauche", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "le téléviseur a sa propre barre");
-  const device = { tv: "tv", telephone: "phone" }[appareil(info) as string];
-  await page.addInitScript(() => {
-    localStorage.clear();
-    localStorage.setItem("maku.playerBar", "full");
-  });
-  await page.goto(`/?demo=lecteur${device ? `&device=${device}` : ""}`);
-  await page.waitForLoadState("networkidle");
-  const main = await page.locator(".overlay .icon-btn.main").boundingBox();
-  const autre = await page.locator(".overlay .transport .icon-btn:not(.main)").first().boundingBox();
-  expect(main!.width).toBe(autre!.width);
-  expect(main!.height).toBe(autre!.height);
+  await ouvrir(page, info, "lecteur");
+  await lecteur(page, { nextKey: "1", title: "Un titre bien trop long pour tenir sur la barre d'un petit écran, et même au-delà, encore et encore" });
+  const overlay = page.locator(".overlay");
+  await expect(overlay.locator(".bottom button")).toHaveCount(3);
+  expect(await overlay.locator(".middle button, .bottom button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["Reculer de 10 s", "Lecture", "Avancer de 10 s", "Épisode suivant", "Sous-titres", "Réglages"]);
+  // Le bouton lecture est au centre exact de l'image, et le plus grand.
+  const { width, height } = page.viewportSize()!;
+  const main = (await overlay.locator(".icon-btn.main").boundingBox())!;
+  expect(Math.abs(main.x + main.width / 2 - width / 2)).toBeLessThan(1.5);
+  expect(Math.abs(main.y + main.height / 2 - height / 2)).toBeLessThan(1.5);
+  expect(main.width).toBeGreaterThan((await overlay.locator(".middle button").first().boundingBox())!.width);
+  // En portrait comme en paysage : tout est dans l'écran, et rien n'en couvre un autre.
+  for (const [w, h] of appareil(info) === "telephone" ? [[390, 844], [844, 390], [320, 568]] : [[width, height], [560, 420]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const fautes = await page.evaluate(() => {
+      const els = [...document.querySelectorAll(".overlay :is(.top > button, .titles, .volume, .window-tools > button, .middle button, .seek, .bottom > button)")].map((e) => [e.className, e.getBoundingClientRect()] as const).filter(([, r]) => r.width);
+      const dehors = els.filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map(([c]) => c + " dehors");
+      const mele = els.flatMap(([c, a], i) => els.slice(i + 1).filter(([, b]) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5).map(([d]) => c + " sur " + d));
+      return [...dehors, ...mele];
+    });
+    expect(fautes, `${w} × ${h}`).toEqual([]);
+    // Écran étroit : la progression a sa propre ligne, sur toute la largeur.
+    if (w <= 560) expect((await overlay.locator(".seek").boundingBox())!.width).toBeGreaterThan(w * 0.85);
+  }
+});
+
+test("Réglages du lecteur : les listes, l'épisode précédent et le signalement ; chaque liste ramène au panneau", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "le téléviseur a son panneau");
+  await ouvrir(page, info, "lecteur");
+  await lecteur(page, { prevKey: "1" });
+  const menu = page.locator(".overlay .menu");
+  const bouton = page.locator('.overlay .pill[aria-label="Réglages"]');
+  await bouton.click();
+  await expect(menu.getByRole("button")).toHaveText([/^\s*Qualité\s*Originale$/, /^\s*Sous-titres\s*Aucun$/, /^\s*Audio/, /Épisode précédent/, /Signaler un problème/]);
+  await menu.getByRole("button", { name: "Qualité" }).click();
+  await expect(menu.getByRole("button", { name: "Originale" })).toBeVisible();
+  await menu.getByRole("button", { name: /^Retour/ }).click();
+  await expect(menu.getByRole("button", { name: "Épisode précédent" })).toBeVisible();
+  // Un second appui sur le bouton referme.
+  await bouton.click();
+  await expect(menu).toHaveCount(0);
+  // Les sous-titres ont leur bouton : leur liste s'ouvre sans passer par les Réglages.
+  await page.locator('.overlay .pill[aria-label="Sous-titres"]').click();
+  await expect(menu.getByRole("button", { name: "Aucun" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: /^Retour/ })).toHaveCount(0);
+  // D'un bouton à l'autre, la liste change sans se fermer.
+  await bouton.click();
+  await expect(menu.getByRole("button", { name: "Qualité" })).toBeVisible();
+});
+
+test("lecteur : en verre avec Liquid Glass, sur un fond uni en classique", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "le téléviseur n'a pas de style");
+  await ouvrir(page, info, "lecteur");
+  const fond = () => page.locator(".overlay .seek").evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(await fond()).toBe("none");
+  await page.evaluate(async () => ((await import(/* @vite-ignore */ "/src/lib/look.svelte.ts" as string)).look.style = "glass"));
+  await expect.poll(fond).toContain("linear-gradient");
 });
 
 test("TV : pas de boutons retour, volume ni plein écran en haut", async ({ page }, info) => {
@@ -62,20 +108,6 @@ test("TV : en pause, les commandes partent seules ; le premier OK ne fait que le
   // Commandes affichées : OK agit de nouveau sur le bouton sélectionné.
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => (window as unknown as { sent: unknown[] }).sent.length)).toBeGreaterThan(0);
-});
-
-test("barre minimaliste, par défaut : une seule rangée, les pistes en icônes", async ({ page }, info) => {
-  test.skip(appareil(info) === "tv", "le téléviseur a sa propre barre");
-  const device = { tv: "tv", telephone: "phone" }[appareil(info) as string];
-  // Aucun choix enregistré : la barre minimaliste.
-  await page.addInitScript(() => localStorage.clear());
-  await page.goto(`/?demo=lecteur${device ? `&device=${device}` : ""}`);
-  await page.waitForLoadState("networkidle");
-  await expect(page.locator(".overlay .mini-row")).toBeVisible();
-  await expect(page.locator(".overlay .capsule")).toHaveCount(0);
-  // Les pistes s'ouvrent depuis leur icône, comme dans la barre complète.
-  await page.locator(".pill.compact").nth(1).click();
-  await expect(page.locator(".overlay .menu")).toBeVisible();
 });
 
 test("TV : Retour ferme le menu des pistes ouvert, sans quitter le film", async ({ page }, info) => {
@@ -348,22 +380,16 @@ test("TV : « Passer l'intro » garde la sélection quand les commandes s'efface
   await expect.poll(ordres).toEqual([["seek", DEPART + 70, "absolute"]]);
 });
 
-for (const barre of ["minimal", "full"])
-  for (const largeur of [1280, 2000])
-    test(`« Passer le générique » reste dans le coin quand les commandes s'affichent (barre ${barre}, ${largeur} px)`, async ({ page }, info) => {
+for (const largeur of [1280, 2000])
+    test(`« Passer le générique » reste dans le coin quand les commandes s'affichent (${largeur} px)`, async ({ page }, info) => {
       test.skip(appareil(info) !== "pc" && largeur !== 1280, "largeurs : ordinateur");
-      test.skip(appareil(info) === "tv" && barre === "full", "le téléviseur a sa propre barre");
       if (appareil(info) === "pc") await page.setViewportSize({ width: largeur, height: 900 });
       const appareilDemo = { tv: "&device=tv", telephone: "&device=phone" }[appareil(info) as string] ?? "";
-      await page.addInitScript((b) => {
-        localStorage.clear();
-        localStorage.setItem("maku.playerBar", b);
-      }, barre);
+      await page.addInitScript(() => localStorage.clear());
       await page.goto(`/?demo=lecteur${appareilDemo}`);
       await page.waitForLoadState("networkidle");
       const overlay = page.locator(".overlay");
       await lecteur(page, { title: "Un titre bien trop long pour tenir sur la barre d'un petit écran, et même au-delà", markers: [{ kind: "credits", startMs: (DEPART - 20) * 1000, endMs: (DEPART + 70) * 1000 }] });
-      await expect(overlay).toHaveClass(barre === "minimal" || appareil(info) === "tv" ? /slim/ : /^(?!.*slim)/);
       const passer = overlay.getByRole("button", { name: "Passer le générique" });
       const place = async (cachees: boolean) => {
         await overlay.evaluate((o, c) => o.classList.toggle("hidden", c), cachees);
@@ -376,14 +402,14 @@ for (const barre of ["minimal", "full"])
       // Il ne couvre aucune commande, ni le titre.
       const couverts = await page.evaluate(() => {
         const s = document.querySelector(".overlay .skip")!.getBoundingClientRect();
-        return [...document.querySelectorAll(".overlay .bottom :is(button, .bar, .time, .mini-title, .capsule)")]
+        return [...document.querySelectorAll(".overlay :is(.top, .middle, .bottom) :is(button, .bar, .time, .seek, .titles)")]
           .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top; })
           .map((e) => e.className);
       });
       expect(couverts).toEqual([]);
       // Et rien ne le couvre : le clic arrive.
       expect(await passer.evaluate((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 4)); })).toBe(true);
-      if (process.env.SCR) await page.screenshot({ path: `${process.env.SCR}/passer-${info.project.name}-${barre}-${largeur}.png` });
+      if (process.env.SCR) await page.screenshot({ path: `${process.env.SCR}/passer-${info.project.name}-${largeur}.png` });
       // Un menu ouvert passe devant lui.
       if (appareil(info) !== "tv") {
         await overlay.locator(".bottom .pill").last().click();
@@ -398,8 +424,8 @@ for (const barre of ["minimal", "full"])
       }
       const sans = await place(true);
       expect(avec.x).toBe(sans.x);
-      if (barre === "minimal" && appareil(info) === "pc") expect(sans.y - avec.y).toBeLessThan(50);
-      if (barre === "full" && largeur === 2000) expect(avec.y).toBe(sans.y);
+      // Il monte juste au-dessus de la barre.
+      if (appareil(info) === "pc") expect(sans.y - avec.y).toBeLessThan(60);
     });
 
 test("TV : commandes effacées, gauche et droite agissent sans les afficher ; OK les affiche", async ({ page }, info) => {
