@@ -227,6 +227,31 @@ test("vidéo : passer l'intro, l'épisode suivant, et la grande fenêtre à la f
   expect(await appels(page, "mini_close")).toHaveLength(1);
 });
 
+test("il suit le style de l'interface : aucun flou en classique, des vitres en Liquid Glass", async ({ page }, info) => {
+  await demarrer(page, info, "musique");
+  // Ce qui coûte à la puce graphique : flous et filtres, sur la fenêtre et tout ce qu'elle contient.
+  const effets = () =>
+    mini(page).evaluate((m) => [m, ...m.querySelectorAll("*")].filter((e) => { const s = getComputedStyle(e); return s.backdropFilter !== "none" || s.filter !== "none"; }).length);
+  for (const style of ["classic", "glass"]) {
+    await page.evaluate(async (s) => (await import(/* @vite-ignore */ "/src/lib/look.svelte.ts" as string)).setLook(s), style);
+    await page.locator(".dock").getByRole("button", { name: "Ouvrir le mini lecteur" }).click();
+    await page.setViewportSize({ width: 280, height: 280 });
+    await page.mouse.move(120, 60);
+    await bouton(page, "File d'attente").click();
+    await page.setViewportSize({ width: 280, height: 560 });
+    await expect(mini(page).locator(".drawer")).toBeVisible();
+    if (style === "classic") expect(await effets()).toBe(0);
+    else expect(await effets()).toBeGreaterThan(4);
+    // Au repos, la pochette seule, dans les deux styles.
+    await cacher(page);
+    await expect.poll(() => mini(page).locator(".panel").evaluate((p) => Math.max(...[p, ...p.children].map((e) => (e === p ? (getComputedStyle(p).backgroundImage === "none" ? 0 : +getComputedStyle(p).opacity) : +getComputedStyle(e).opacity * +getComputedStyle(p).opacity))))).toBe(0);
+    await page.mouse.move(130, 70);
+    await bouton(page, "Agrandir").click();
+    await expect(mini(page)).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
 test("ailleurs que sous Windows, pas de mini lecteur", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   await page.waitForTimeout(500);

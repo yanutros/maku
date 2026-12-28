@@ -1,10 +1,12 @@
 <!-- Mini lecteur : la petite fenêtre toujours visible (voir miniPlayer.svelte.ts). La pochette ou la vidéo la remplit ; les
-     commandes, en verre, ne viennent qu'avec la souris. -->
+     commandes ne viennent qu'avec la souris : en verre, ou posées sur un simple dégradé, d'après le style de l'interface.
+     Le style classique ne demande aucun flou à la puce graphique. -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { errorText } from "../lib/api";
   import { t } from "../lib/i18n";
+  import { look } from "../lib/look.svelte";
   import { closeMini, keepPlace, mini, shapeMini, toggleList } from "../lib/miniPlayer.svelte";
   import { toast } from "../lib/nav.svelte";
   import { activeMarker, autoNext, current, hasEndScreen, mpv, next, openEndScreen, play, player, previous, stop } from "../lib/player.svelte";
@@ -17,6 +19,7 @@
   const track = $derived(current());
   const video = player.video;
   const skip = $derived(activeMarker());
+  const glass = look.style !== "classic";
   const muted = $derived(player.muted || player.volume === 0);
 
   // ---------- Commandes : là avec la souris, parties 2,5 s après son dernier mouvement ----------
@@ -141,6 +144,7 @@
 <div
   class="mini-player"
   class:video
+  class:glass
   class:listed={mini.list}
   class:clear={video && player.videoReady && !ending}
   class:idle={!shown && !ending}
@@ -155,7 +159,7 @@
 >
   {#if mini.list}
     <!-- La pochette, floue, sous toute la fenêtre : la liste baigne dans ses couleurs. -->
-    {#if track?.cover}<img class="art dim" src={track.cover} alt="" draggable="false" />{/if}
+    {#if glass && track?.cover}<img class="art dim" src={track.cover} alt="" draggable="false" />{/if}
     <MiniQueue />
   {/if}
   <div class="stage">
@@ -197,7 +201,7 @@
     <div class="panel pill"><MusicSeek /></div>
   {:else}
     <div class="panel">
-      <GlassPane name="mini-glass" radius={18} />
+      {#if glass}<GlassPane name="mini-glass" radius={18} />{/if}
       <div class="names">
         <strong>{track?.title ?? t("common.c1.loading")}</strong>
         <span>{track?.artist ?? ""}</span>
@@ -219,7 +223,7 @@
     inset: 0;
     z-index: 90;
     overflow: hidden;
-    background: #0b0c10;
+    background: var(--bg-mid);
     color: #fff;
     cursor: grab;
     user-select: none;
@@ -250,7 +254,7 @@
   }
 
   /* La pochette se fond dans la liste. */
-  .listed .stage .art {
+  .glass.listed .stage .art {
     -webkit-mask-image: linear-gradient(#000 86%, #0000);
     mask-image: linear-gradient(#000 86%, #0000);
   }
@@ -274,8 +278,13 @@
   }
 
   .art.dim {
+    opacity: 0.3;
+  }
+
+  .glass .art.dim {
     filter: blur(14px) brightness(0.45);
     scale: 1.15;
+    opacity: 1;
   }
 
   /* Un voile sur le film, pour que les commandes se lisent sur une image claire. */
@@ -328,16 +337,27 @@
     color: #fff;
   }
 
-  button :global(svg) {
+  .glass button :global(svg) {
     filter: drop-shadow(0 0 2px #0009);
+  }
+
+  .round,
+  .skip {
+    background: #14151bd9;
+    box-shadow: inset 0 0 0 1px #ffffff24;
+  }
+
+  .round.play,
+  .bare.play {
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: none;
   }
 
   /* Un bouton de verre : sa lumière en haut, son bord, et ce qu'il recouvre flouté (sur la pochette ; la vidéo, que Windows
      dessine sous la page, se voit au travers). */
-  .round,
-  .skip,
-  .pill,
-  .bare.play {
+  .glass :is(.round, .skip, .pill, .bare.play) {
+    color: #fff;
     background:
       linear-gradient(165deg, #ffffff4d, #ffffff12 48%, #ffffff29),
       #0b0c1057;
@@ -350,7 +370,8 @@
       inset 0 -3px 7px #ffffff1a;
   }
 
-  .round.on {
+  .round.on,
+  .glass .round.on {
     color: var(--accent);
   }
 
@@ -384,13 +405,23 @@
   }
 
   .panel {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 44px 14px 8px;
+    background: linear-gradient(#0000, #000000b8 42%, #000000e0);
+    transition: opacity 0.2s;
+  }
+
+  .glass .panel {
     right: 10px;
     bottom: 10px;
     left: 10px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
     padding: 9px 12px 5px;
     border-radius: 18px;
+    background: none;
   }
 
   .panel > :global(*) {
@@ -398,9 +429,13 @@
   }
 
   .panel.pill {
+    padding: 20px 14px 10px;
+    background: none;
+  }
+
+  .glass .panel.pill {
     padding: 7px 14px;
     border-radius: 999px;
-    transition: opacity 0.2s;
   }
 
   .panel :global(.scrub) {
@@ -515,6 +550,7 @@
      recouvrent pendant le fondu. « Passer » reste, le temps de l'intro. Au clavier, le bouton choisi se voit. */
   .idle.video .stage::before,
   .idle .round:not(:focus-visible),
+  .idle:not(.glass) .panel,
   .idle .panel:not(.pill) > :global(*),
   .idle .pill {
     opacity: 0;
