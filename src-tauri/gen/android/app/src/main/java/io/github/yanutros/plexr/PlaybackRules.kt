@@ -10,6 +10,24 @@ import androidx.media3.common.PlaybackException
  */
 
 /**
+ * Volume choisi dans Maku (0 à 1) et son coupé. Chaque épisode ouvre un nouveau lecteur, qui repartait au volume
+ * maximal : il reprend celui-ci.
+ */
+class Sound {
+  var volume = 1f
+    private set
+  private var muted = false
+
+  /** Ce que le lecteur doit jouer. */
+  val level get() = if (muted) 0f else volume
+
+  /** Commande de la page, voir `NativeVideo.command` : « volume » (0-100) ou « mute » (1 ou 0). */
+  fun command(name: String, value: String) {
+    if (name == "mute") muted = value == "1" else volume = (value.toFloat() / 100f).coerceIn(0f, 1f)
+  }
+}
+
+/**
  * Vidéo figée : le lecteur se dit prêt, n'est pas en pause, a au moins 2 s de données d'avance, mais la position
  * ne bouge plus depuis 5 s. Une coupure réseau n'en est pas une (le lecteur est alors en chargement, sans avance).
  * Appelée toutes les 500 ms ; chaque appel dit ce qui vient de changer, ou rien.

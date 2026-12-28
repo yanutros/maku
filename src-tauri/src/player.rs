@@ -434,6 +434,43 @@ fn sub_files_conf(files: &[String]) -> String {
     files.iter().map(|f| format!("sub-files-append=%{}%{f}\n", f.len())).collect()
 }
 
+/// Volume et son coupé, tels que mpv les a annoncés en dernier. Chaque épisode (et chaque changement de qualité) ouvre
+/// un nouveau mpv, qui repartait à son volume d'origine : il reçoit celui de la lecture d'avant.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Sound {
+    /// `None` : rien n'a encore joué, mpv garde son volume.
+    volume: Option<f64>,
+    muted: bool,
+}
+
+impl Sound {
+    const fn new() -> Self {
+        Self { volume: None, muted: false }
+    }
+
+    /// Retient ce que mpv annonce.
+    fn note(&mut self, name: &str, data: &Value) {
+        match name {
+            "volume" => self.volume = data.as_f64().or(self.volume),
+            "mute" => self.muted = data.as_bool().unwrap_or(self.muted),
+            _ => {}
+        }
+    }
+
+    /// Réglages à donner au mpv suivant.
+    fn args(&self) -> Vec<String> {
+        let mut args: Vec<String> = self.volume.iter().map(|v| format!("--volume={v}")).collect();
+        if self.muted {
+            args.push("--mute=yes".into());
+        }
+        args
+    }
+}
+
+/// Le son des vidéos, puis celui de la musique : une musique mise en sourdine ne baisse pas le film suivant. Gardés
+/// jusqu'à la fermeture de Maku.
+static SOUND: std::sync::Mutex<[Sound; 2]> = std::sync::Mutex::new([Sound::new(); 2]);
+
 /// La commande mpv prête à être lancée, et ce qu'il faut pour suivre la lecture.
 struct Prepared {
     cmd: Command,
@@ -446,13 +483,14 @@ struct Prepared {
 
 /// Prépare la commande mpv. Les adresses des fichiers portent le jeton du serveur : elles passent par des fichiers
 /// temporaires privés, jamais par la ligne de commande, que les autres comptes de la machine peuvent lire.
-fn prepare(mpv: &std::path::Path, pipe: &str, source: &Source) -> Result<Prepared> {
+fn prepare(mpv: &std::path::Path, pipe: &str, source: &Source, sound: Sound) -> Result<Prepared> {
     let mut cmd = Command::new(mpv);
     cmd.arg(format!("--input-ipc-server={pipe}"))
         .arg("--keep-open=no")
         .arg("--idle=no")
         // Pas de ligne d'état dans la console : les messages d'erreur restent affichés.
         .arg("--quiet")
+        .args(sound.args())
         .kill_on_drop(true);
     let mut start = 0;
     let mut offset_ms = 0;
@@ -573,7 +611,9 @@ pub fn launch(
     source: Source,
 ) -> Result<PlayerControl> {
     let pipe = ipc_path();
-    let Prepared { mut cmd, start, offset_ms, parent, temp } = prepare(&mpv, &pipe, &source)?;
+    let music = matches!(source, Source::Music { .. });
+    let sound = SOUND.lock().unwrap()[usize::from(music)];
+    let Prepared { mut cmd, start, offset_ms, parent, temp } = prepare(&mpv, &pipe, &source, sound)?;
     let own_window = matches!(source, Source::Video { parent: None, .. });
     let child = cmd.spawn().with_context(|| crate::i18n::tr_with("player.launchFailed", &[("path", &mpv.display().to_string())]));
     let child = match child {
@@ -591,7 +631,7 @@ pub fn launch(
     let (stop, stop_rx) = oneshot::channel();
     let (finished_tx, done) = std::sync::mpsc::channel::<()>();
     tauri::async_runtime::spawn(async move {
-        let mut session = Session { app: &app, reporter: &reporter, entries, parent, own_window, id: &session_id };
+        let mut session = Session { app: &app, reporter: &reporter, entries, parent, own_window, music, id: &session_id };
         if let Err(e) = session.follow(Running::Process(child), stop_rx, command_rx, &pipe, start, offset_ms).await {
             eprintln!("Suivi de lecture interrompu : {e:#}");
         }
@@ -635,7 +675,9 @@ fn program_or_library(program: Result<PathBuf>, library: bool) -> Result<PathBuf
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn launch_with_library(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, source: Source) -> Result<PlayerControl> {
     let pipe = ipc_path();
-    let Prepared { cmd, start, offset_ms, temp, .. } = prepare(&mpv, &pipe, &source)?;
+    let music = matches!(source, Source::Music { .. });
+    let sound = SOUND.lock().unwrap()[usize::from(music)];
+    let Prepared { cmd, start, offset_ms, temp, .. } = prepare(&mpv, &pipe, &source, sound)?;
     let args: Vec<String> = cmd.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect();
     let (commands, command_rx) = mpsc::unbounded_channel();
     let (stop, stop_rx) = oneshot::channel();
@@ -644,7 +686,7 @@ fn launch_with_library(app: AppHandle, reporter: Reporter, mpv: PathBuf, session
         let _finished = finished_tx;
         match crate::libmpv::Playback::open(&app, &args).await {
             Ok(playback) => {
-                let mut session = Session { app: &app, reporter: &reporter, entries, parent: None, own_window: false, id: &session_id };
+                let mut session = Session { app: &app, reporter: &reporter, entries, parent: None, own_window: false, music, id: &session_id };
                 if let Err(e) = session.follow(Running::Window(playback), stop_rx, command_rx, &pipe, start, offset_ms).await {
                     eprintln!("Suivi de lecture interrompu : {e:#}");
                 }
@@ -675,6 +717,8 @@ struct Session<'a> {
     parent: Option<isize>,
     /// Une vidéo dans la fenêtre de mpv, et non dans celle de Maku (voir `fullscreen_again`).
     own_window: bool,
+    /// De la musique, et non une vidéo (voir `SOUND`).
+    music: bool,
     /// Identifiant de la lecture, envoyé avec la progression (voir `PlexServer::timeline`).
     id: &'a str,
 }
@@ -783,6 +827,7 @@ impl<'a> Session<'a> {
                                         }
                                     }
                                 }
+                                "volume" | "mute" => SOUND.lock().unwrap()[usize::from(self.music)].note(name, data),
                                 _ => {}
                             }
                             let _ = self.app.emit("player-prop", PropEvent { name, data });
@@ -1139,7 +1184,11 @@ mod tests {
 
     /// Arguments de la commande, et contenu des fichiers temporaires (supprimés ensuite).
     fn prepared(source: &Source) -> (Vec<String>, Vec<String>) {
-        let p = prepare(std::path::Path::new("mpv"), "pipe", source).unwrap();
+        prepared_with(source, Sound::new())
+    }
+
+    fn prepared_with(source: &Source, sound: Sound) -> (Vec<String>, Vec<String>) {
+        let p = prepare(std::path::Path::new("mpv"), "pipe", source, sound).unwrap();
         let args = p.cmd.as_std().get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         let files = p.temp.iter().map(|f| std::fs::read_to_string(f).unwrap()).collect();
         #[cfg(unix)]
@@ -1149,6 +1198,33 @@ mod tests {
         }
         remove_all(&p.temp);
         (args, files)
+    }
+
+    #[test]
+    fn l_episode_suivant_garde_le_volume() {
+        let sound_args = |sound| {
+            let (args, _) = prepared_with(&Source::Music { urls: vec!["http://10.0.0.2/a".into()], start: 0 }, sound);
+            args.into_iter().filter(|a| a.starts_with("--volume") || a.starts_with("--mute")).collect::<Vec<_>>()
+        };
+        // Première lecture : mpv garde son propre volume.
+        let mut sound = Sound::new();
+        assert!(sound_args(sound).is_empty());
+        // Réglé pendant l'épisode : le suivant s'ouvre au même volume.
+        sound.note("volume", &json!(100.0));
+        sound.note("volume", &json!(35.0));
+        sound.note("mute", &json!(false));
+        assert_eq!(sound_args(sound), ["--volume=35"]);
+        // mpv se ferme sans valeur, ou annonce autre chose : rien n'est perdu.
+        sound.note("volume", &Value::Null);
+        sound.note("time-pos", &json!(12.0));
+        assert_eq!(sound_args(sound), ["--volume=35"]);
+        // Son coupé : il le reste, et revient au même volume une fois rétabli.
+        sound.note("mute", &json!(true));
+        assert_eq!(sound_args(sound), ["--volume=35", "--mute=yes"]);
+        sound.note("mute", &Value::Null);
+        assert!(sound.muted);
+        sound.note("mute", &json!(false));
+        assert_eq!(sound_args(sound), ["--volume=35"]);
     }
 
     #[test]

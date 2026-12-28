@@ -70,6 +70,8 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
   private var audioMime: String? = null
   /** Le son passe par un décodeur ici : sinon, avec le réglage automatique, il part tel quel vers la sortie audio. */
   private var audioDecoded = false
+  /** Volume gardé d'une vidéo à la suivante (PlaybackRules.kt). */
+  private val sound = Sound()
   /** Vidéo figée (PlaybackRules.kt). */
   private val stall = StallWatch()
   /** Mémoire de l'appareil qui s'effondre (PlaybackRules.kt), relevée toutes les 5 s (un relevé de l'état sur 10). */
@@ -193,6 +195,7 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
       .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
       .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
       .build()
+    p.volume = sound.level
     p.setVideoSurfaceView(sv)
     p.addListener(object : Player.Listener {
       override fun onTracksChanged(tracks: Tracks) {
@@ -296,8 +299,10 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
       "play" -> p.playWhenReady = true
       "seek" -> p.seekTo(value.toLong().coerceAtLeast(0))
       "seekBy" -> p.seekTo((p.currentPosition + value.toLong()).coerceAtLeast(0))
-      "volume" -> p.volume = (value.toFloat() / 100f).coerceIn(0f, 1f)
-      "mute" -> p.volume = if (value == "1") 0f else 1f
+      "volume", "mute" -> {
+        sound.command(name, value)
+        p.volume = sound.level
+      }
       "aid" -> select(p, C.TRACK_TYPE_AUDIO, value)
       "sid" -> select(p, C.TRACK_TYPE_TEXT, value)
     }
@@ -512,7 +517,7 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
         .put("buffered", p.bufferedPosition)
         .put("paused", !p.playWhenReady)
         .put("buffering", p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE)
-        .put("volume", (p.volume * 100).toInt())
+        .put("volume", Math.round(sound.volume * 100))
         .put("tracks", tracks)
         .put("aid", aid ?: JSONObject.NULL)
         .put("sid", sid ?: JSONObject.NULL),

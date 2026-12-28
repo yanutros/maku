@@ -10,6 +10,23 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+class SoundTest {
+  @Test fun `le volume et le son coupé passent d'un épisode au suivant`() {
+    val sound = Sound()
+    assertEquals(1f, sound.level, 0f)
+    sound.command("volume", "35")
+    assertEquals(0.35f, sound.level, 0.001f)
+    // Coupé, puis rétabli : le volume choisi revient, pas le maximum.
+    sound.command("mute", "1")
+    assertEquals(0f, sound.level, 0f)
+    assertEquals(0.35f, sound.volume, 0.001f)
+    sound.command("mute", "0")
+    assertEquals(0.35f, sound.level, 0.001f)
+    sound.command("volume", "130")
+    assertEquals(1f, sound.level, 0f)
+  }
+}
+
 /** Règles du lecteur vidéo natif (PlaybackRules.kt), vérifiées sans appareil. */
 class StallWatchTest {
   /** Appels toutes les 500 ms, comme le lecteur ; renvoie les évènements, avec l'heure de chacun. */
