@@ -4,8 +4,11 @@
 mod cast;
 mod config;
 mod device;
+mod ending;
 mod error;
 mod i18n;
+#[cfg(target_os = "ios")]
+mod ios_player;
 mod jellyfin;
 mod kavita;
 mod allocine;
@@ -20,6 +23,7 @@ mod libmpv_mac_plan;
 mod lyrics;
 mod maku_server;
 mod media;
+mod music_queue;
 mod net;
 #[cfg(target_os = "linux")]
 mod mpris;
@@ -441,6 +445,11 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 let _ = refresh_connection(&handle.state::<AppState>(), false).await;
             });
+            // iPad et iPhone : le lecteur vidéo de l'application, avant que la page ne le cherche.
+            #[cfg(target_os = "ios")]
+            if let Some(window) = app.get_webview_window("main") {
+                ios_player::attach(&window)?;
+            }
             // Linux : les touches multimédia du clavier passent par MPRIS (voir mpris.rs).
             #[cfg(target_os = "linux")]
             {

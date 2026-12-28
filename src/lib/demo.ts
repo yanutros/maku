@@ -1613,13 +1613,14 @@ function handle(cmd: string, a: Args): unknown {
     case "release_history":
       if (new URLSearchParams(location.search).has("historique-hs")) throw new Error("GitHub ne répond pas");
       return demoReleases;
-    // `?demo=…&android` : Android, avec son lecteur natif (les tests fournissent le pont, `MakuBridge`).
+    // `?demo=…&android` : Android, avec son lecteur natif (les tests fournissent le pont, `MakuBridge`) ; `&ios` :
+    // l'iPad et l'iPhone (`webkit.messageHandlers.makuPlayer`).
     case "platform":
       // `&ordinateur` : Windows, avec mpv (téléchargements lus hors ligne par mpv).
       if (new URLSearchParams(location.search).has("ordinateur")) return "windows";
       // `&linux` : Linux, avec ses listes déroulantes dessinées par Maku.
       if (new URLSearchParams(location.search).has("linux")) return "linux";
-      return new URLSearchParams(location.search).has("android") ? "android" : null;
+      return ["android", "ios"].find((os) => new URLSearchParams(location.search).has(os)) ?? null;
     // Progression envoyée au serveur, et fin signalée à mpv : notées pour les tests.
     case "report_timeline":
       ((window as unknown as { __timelines?: unknown[] }).__timelines ??= []).push(a);

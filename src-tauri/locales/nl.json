@@ -20,6 +20,7 @@
     "unreachable": "De releasekalender reageert niet. Probeer het zo opnieuw."
   },
   "player": {
+    "originalOnly": "Op dit apparaat speelt Maku altijd het originele bestand af: de server zet niets om",
     "noPlayback": "Er wordt niets afgespeeld",
     "mpvNotAtPath": "mpv niet gevonden op de locatie uit Instellingen: {{path}}",
     "notMpv": "Dit bestand is niet mpv: geef het pad naar het programma mpv op ({{path}})",

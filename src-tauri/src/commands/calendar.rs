@@ -1,6 +1,7 @@
 //! Calendrier des sorties : ce que Radarr et Sonarr attendent, lu par Maku Server (`server/src/calendar.rs`) ou par le
 //! plugin Maku de Jellyfin (`plugins/jellyfin`, même route, à l'adresse du serveur).
 
+use crate::maku_server::calendar as ask;
 use crate::*;
 use std::time::Instant;
 
@@ -49,25 +50,6 @@ pub async fn calendar(state: State<'_, AppState>, start: String, end: String) ->
         }
     }
     Ok(None)
-}
-
-/// Le calendrier d'un relais (Maku Server, ou le plugin Maku de Jellyfin à l'adresse du serveur), ou rien s'il ne le
-/// propose pas : version d'avant le calendrier, ou ni Radarr ni Sonarr réglé.
-async fn ask(http: &reqwest::Client, base: &str, relay: maku_server::Relay, start: &str, end: &str) -> anyhow::Result<Option<Value>> {
-    let unreachable = || anyhow!(crate::i18n::tr("calendar.unreachable"));
-    let resp = http
-        .get(format!("{base}/maku/calendar"))
-        .query(&[("start", start), ("end", end)])
-        .headers(maku_server::relay_headers(Some(relay)))
-        .timeout(Duration::from_secs(30))
-        .send()
-        .await
-        .map_err(|_| unreachable())?;
-    match resp.status() {
-        reqwest::StatusCode::NOT_FOUND => Ok(None),
-        s if s.is_success() => Ok(Some(resp.json().await.map_err(|_| unreachable())?)),
-        _ => Err(unreachable()),
-    }
 }
 
 #[cfg(test)]

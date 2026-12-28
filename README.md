@@ -248,9 +248,20 @@ fichiers du projet). Sur GitHub, ils passent à chaque envoi sur `main`, après 
 **iPad (essai).** Une app iPad se compile seulement sur un Mac : la construction « iPad (essai) » de l'onglet
 Actions la produit sur un Mac de GitHub, sans signature (`Maku-ipad.ipa`, joint à l'exécution). Un outil comme
 Sideloadly la signe avec un compte Apple en l'installant ; avec un compte gratuit, elle est à réinstaller tous les
-7 jours. Les vidéos y passent par le flux converti du serveur, que l'iPad lit nativement ; la qualité et les
-pistes audio et sous-titres se changent pendant la lecture. L'icône de l'app vient de `src-tauri/icons/ios.png`, un
+7 jours. Les vidéos sont lues telles quelles par [AetherEngine](https://github.com/superuser404notfound/AetherEngine), derrière
+la page : le serveur ne convertit jamais rien, et un fichier illisible affiche une erreur au lieu d'être converti. Le
+lecteur est dans `src-tauri/ios/` (projet Xcode : `project.yml`), son pont dans `src/lib/iosBridge.ts`. L'icône de l'app vient de `src-tauri/icons/ios.png`, un
 carré plein qu'iPadOS arrondit lui-même (voir `docs/logo-ios.html`).
+
+**Apple TV (essai).** L'Apple TV n'a pas de moteur web : l'app de `apple-tv/` a ses propres écrans en SwiftUI, le même
+lecteur (AetherEngine, sans conversion) et le même code Rust que les autres versions pour parler aux serveurs
+(`src-tauri/src/tv_core.rs`). Elle a l'accueil, les bibliothèques, la recherche, la musique (file, aléatoire, répétition,
+morceau suivant préparé d'avance), le mode qui réunit plusieurs serveurs (`tv_unified.rs`), et, quand les services sont là
+(`tv_services.rs`), Découvrir avec les demandes Seerr, le calendrier et les statistiques. Pas encore : les paroles, les
+livres, le hors ligne. Il faut un Mac avec Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen) et Rust
+stable avec `rustup target add aarch64-apple-tvos` : `cd apple-tv && xcodegen generate`, puis ouvrir
+`MakuTV.xcodeproj`. Le simulateur d'un Mac Intel demande aussi `rustup component add rust-src`. Tests :
+`cargo test --manifest-path apple-tv/core/Cargo.toml`, et ceux de `apple-tv/Tests` dans Xcode.
 
 ### Compiler soi-même
 
@@ -392,7 +403,7 @@ traduisez les valeurs sans toucher aux clés ni aux `{{variables}}`, puis décla
 | `server/src/calendar.rs`, `src-tauri/src/commands/calendar.rs`, `src/lib/calendar.ts`, `src/views/Calendar.svelte` | calendrier des sorties : Maku Server interroge le calendrier de Radarr et de Sonarr avec leurs clés (qui ne le quittent pas) et rend une liste réduite, gardée cinq minutes ; avec Jellyfin, le plugin Maku fait de même (`plugins/jellyfin/…/Relay/Calendar.cs`, même route, jeton Jellyfin) ; l'application la demande au relais du serveur (`/maku/calendar`, jeton du serveur), sondé au démarrage pour faire apparaître l'entrée du menu ; la page (semaine en sept colonnes à l'ordinateur et au téléviseur, avec bascule au mois en grille d'affiches ; sur ordinateur, la date, Semaine / Mois et le filtre prennent la barre du haut, sans retour ni recherche ; au téléviseur, les flèches passent d'une semaine à l'autre ; mois en grille et liste au téléphone) range les sorties par jour dans le fuseau de l'appareil, réunit en une carte les épisodes d'une même saison sortis le même jour, et marque nouvelle série, nouvelle saison et finals. Tests : `server/src/tests_calendar.rs`, `CalendarTests.cs` du plugin, `tests/calendrier.spec.ts` |
 | `src-tauri/src/maku_server.rs` | relais Maku Server : recherche sur la machine du serveur, vérification (`/maku/info`, signature du relais s'il a une clé, retenue par serveur dans la configuration) et jeton joint aux appels |
 | `src-tauri/src/tracks.rs`, `src/lib/trackPrefs.ts` | son et sous-titres préférés : la langue du son et les sous-titres choisis dans Réglages → Lecteur, et le choix fait sur un titre (dans le lecteur ou sur sa fiche), retenu par titre ou par série dans la configuration. Le Rust déplace la marque « piste choisie » du serveur là où il lit une fiche : la fiche, le lecteur et la conversion suivent |
-| `src/lib/player/subtitles.svelte.ts`, `src/components/SubtitleStyle.svelte` | réglages des sous-titres pendant la lecture : couleur, position, taille, décalage (gardés sur l'appareil, sans droit particulier) et synchronisation automatique de Plex. Envoyés à mpv (`sub-color`, `sub-align-y`, `sub-scale`, `sub-delay`) ou au lecteur d'Android (`subStyle`, `subDelay`, NativeVideo.kt) ; pendant une conversion de Plex, la taille part avec la demande (`subtitleSize`) |
+| `src/lib/player/subtitles.svelte.ts`, `src/components/SubtitleStyle.svelte` | réglages des sous-titres pendant la lecture : couleur, position, taille, décalage (gardés sur l'appareil, sans droit particulier) et synchronisation automatique de Plex. Envoyés à mpv (`sub-color`, `sub-align-y`, `sub-scale`, `sub-delay`) ou au lecteur d'Android, de l'iPhone et de l'iPad (`subStyle`, `subDelay` : NativeVideo.kt, SubtitleOverlay.swift) ; pendant une conversion de Plex, la taille part avec la demande (`subtitleSize`) |
 | `src-tauri/src/subtitles.rs`, `src-tauri/src/commands/subtitles.rs`, `src/components/SubtitleSearch.svelte`, `src/lib/subtitleSearch.ts` | sous-titres cherchés en ligne pendant la lecture. Plex : `GET /library/metadata/{id}/subtitles` (langue en deux lettres, nom du fichier en texte, téléchargements dans `score`) puis `PUT …/subtitles?key=…`, ouvert aux amis du serveur. Jellyfin et Emby : `GET /Items/{id}/RemoteSearch/Subtitles/{langue}` (trois lettres, `pt-br` pour le Brésil, `MediaSourceId` qu'Emby exige) puis `POST …/{subtitleId}`, pour l'administrateur ou le compte qui a `EnableSubtitleManagement` (Jellyfin) ou `EnableSubtitleDownloading` (Emby). La fiche est relue jusqu'à voir la nouvelle piste (Plex télécharge après avoir répondu, Jellyfin relit le titre en arrière-plan ; Emby donne `NewIndex`), puis la vidéo repart avec elle |
 | `src/lib/androidBridge.ts` | pont Android : la page tire une clé, la présente à Android avant tout, et la joint à chaque appel (`window.PlexrDevice`) ; un cadre d'un autre site, à qui Android montre le même objet, n'en obtient rien |
 | `plugins/jellyfin/` | plugin Maku pour Jellyfin 12 (C#, .NET 10) : relais de Seerr (clé d'API, au nom du compte Seerr de chaque utilisateur, retrouvé par son identifiant Jellyfin ou lié à la main ; jeton CSRF de Seerr géré) et de Tracearr (cookies de session) à l'adresse du serveur (`/Maku/…`), `/Maku/maku/info` pour que Maku le reconnaisse, page de réglages ; tests xUnit des règles du relais et du compte Seerr sous lequel agit chaque utilisateur (lien choisi par l'administrateur, compte importé, aucun compte). Compilé par `.github/workflows/plugin-jellyfin.yml` ; un tag `jellyfin-v1.2.3` publie le catalogue Jellyfin (version GitHub `jellyfin-plugin`), construit par `plugins/jellyfin/catalogue.mjs` : les versions précédentes y sont gardées, et un ancien catalogue introuvable ou illisible arrête la publication au lieu d'être remplacé (`node --test plugins/jellyfin/catalogue.test.mjs`) |
@@ -574,4 +585,6 @@ SIL Open Font License via Fontsource, notamment ; le logo Jellyfin de l'écran d
 projet Jellyfin) ; Plex est une marque de Plex, Inc. et Emby une marque d'Emby LLC : leur nom désigne seulement le service, leur logo n'est pas utilisé ; mpv est un
 programme séparé, lancé par Maku, et reste sous sa licence. L'installeur Windows en inclut une version
 compilée par [mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake), sous GPL, dont le code source
-est disponible sur [github.com/mpv-player/mpv](https://github.com/mpv-player/mpv).
+est disponible sur [github.com/mpv-player/mpv](https://github.com/mpv-player/mpv). Sur
+iPhone, iPad et Apple TV, le lecteur est [AetherEngine](https://github.com/superuser404notfound/AetherEngine), sous
+LGPL-3.0 avec une exception pour l'App Store.
