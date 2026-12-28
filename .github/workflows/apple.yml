@@ -1,0 +1,152 @@
+# Compile sur un Mac de GitHub l'app Apple TV et celle de l'iPhone et de l'iPad (lecteur AetherEngine compris), et lance
+# leurs tests Swift : un souci de compilation se voit tout de suite. Rien n'est signé ni publié ; pour une app à
+# installer sur un iPad, voir ipad.yml.
+name: Apple
+
+# Un envoi qui ne touche que le README, le site (docs/), Maku Server ou le plugin Jellyfin n'y change rien.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "docs/**", "plugins/**", "server/**", ".github/workflows/plugin-jellyfin.yml"]
+  pull_request:
+    paths-ignore: ["README.md", "docs/**", "plugins/**", "server/**", ".github/workflows/plugin-jellyfin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouvel envoi remplace la construction en cours du précédent.
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # Avec `pipefail` : une construction ratée arrête l'étape, même quand sa sortie passe par `tee`.
+    shell: bash
+
+env:
+  # AetherEngine demande Swift 6.2 : le même Xcode que sur le poste du développeur, pas celui par défaut de la machine.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  XCODEGEN: "2.49.1"
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+
+jobs:
+  apple-tv:
+    name: Apple TV
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-apple-tvos,aarch64-apple-tvos-sim
+          components: clippy
+
+      # Le cœur est construit par Xcode dans apple-tv/build/core (build-core.sh), et testé dans apple-tv/core/target.
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            apple-tv/core
+            apple-tv/core -> ../build/core
+
+      - name: Cœur Rust
+        working-directory: apple-tv/core
+        run: |
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+
+      - name: XcodeGen
+        run: &xcodegen |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Projet Xcode
+        working-directory: apple-tv
+        run: xcodegen generate
+
+      - name: Compilation et tests Swift (simulateur)
+        working-directory: apple-tv
+        run: |
+          xcodebuild test -project MakuTV.xcodeproj -scheme MakuTV -configuration Debug -derivedDataPath build/dd \
+            -destination 'platform=tvOS Simulator,name=Apple TV,OS=26.2' | tee "$RUNNER_TEMP/xcode.log" | grep -E "error:|Test Case .*(passed|failed)|Executed|^\*\* "
+          # Aucun test lancé n'est pas un succès.
+          grep -qE 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/xcode.log"
+
+      - name: Compilation pour un vrai Apple TV
+        working-directory: apple-tv
+        run: |
+          xcodebuild build -project MakuTV.xcodeproj -scheme MakuTV -configuration Release -derivedDataPath build/dd \
+            -destination 'generic/platform=tvOS' CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/xcode.log" | grep -E "error:|^\*\* "
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: journal-apple-tv
+          path: ${{ runner.temp }}/xcode.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  iphone-ipad:
+    name: iPhone et iPad
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # Équipe fictive : Tauri en exige une pour préparer le projet Xcode, mais rien n'est signé ici.
+      APPLE_DEVELOPMENT_TEAM: "0000000000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - name: XcodeGen
+        run: *xcodegen
+
+      # Le projet Xcode est tiré de src-tauri/ios/project.yml, comme dans ipad.yml ; rien n'y est signé.
+      - name: Projet Xcode
+        run: |
+          npx tauri ios init --ci
+          for p in src-tauri/gen/apple/*.xcodeproj/project.pbxproj; do
+            sed -i '' 's/buildSettings = {/buildSettings = { CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; CODE_SIGN_IDENTITY = "";/' "$p"
+          done
+
+      - name: Tests Swift (simulateur)
+        working-directory: src-tauri/gen/apple
+        run: |
+          xcodebuild test -project plexr.xcodeproj -scheme MakuTests -derivedDataPath "$RUNNER_TEMP/dd" \
+            -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M3),OS=26.2' | tee "$RUNNER_TEMP/xcode.log" | grep -E "error:|Test Case .*(passed|failed)|Executed|^\*\* "
+          # Aucun test lancé n'est pas un succès.
+          grep -qE 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/xcode.log"
+
+      # Sans signature, seule l'exportation finale échoue : l'application, elle, doit être dans l'archive.
+      - name: Compilation pour un vrai appareil
+        run: |
+          npx tauri ios build --debug --ci --target aarch64 2>&1 | tee "$RUNNER_TEMP/xcode.log" | grep -E "error:|error\[|^\*\* " || true
+          app=$(find src-tauri/gen/apple/build -type d -name "*.app" -path "*.xcarchive/*" | head -1)
+          if [ -z "$app" ]; then echo "::error::L'application n'a pas été construite"; tail -60 "$RUNNER_TEMP/xcode.log"; exit 1; fi
+          # Le lecteur vidéo est bien dedans : la classe Swift elle-même, pas seulement son nom, que le Rust contient aussi.
+          otool -ov "$app/Maku" | grep -E '^ +name +0x[0-9a-f]+ MakuPlayer$'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: journal-iphone-ipad
+          path: ${{ runner.temp }}/xcode.log
+          if-no-files-found: ignore
+          retention-days: 14

@@ -263,6 +263,10 @@ stable avec `rustup target add aarch64-apple-tvos` : `cd apple-tv && xcodegen ge
 `MakuTV.xcodeproj`. Le simulateur d'un Mac Intel demande aussi `rustup component add rust-src`. Tests :
 `cargo test --manifest-path apple-tv/core/Cargo.toml`, et ceux de `apple-tv/Tests` dans Xcode.
 
+Sur GitHub, [`.github/workflows/apple.yml`](.github/workflows/apple.yml) compile sur un Mac l'app Apple TV et celle de
+l'iPhone et de l'iPad pour un vrai appareil, et lance leurs tests Swift au simulateur, à chaque envoi sur `main` et
+pour chaque demande de fusion (sauf quand seuls le README, le site, Maku Server ou le plugin Jellyfin changent).
+
 ### Compiler soi-même
 
 Il faut [Rust](https://rustup.rs) et [Node.js](https://nodejs.org), plus :
