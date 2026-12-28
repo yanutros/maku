@@ -34,6 +34,9 @@ async function start() {
   applyBackground(savedBackground());
   (await import("./lib/look.svelte")).applyLook();
   setupBackButton();
+  // Linux : les listes déroulantes de Maku, à la place de celles du système.
+  const { enableSelectMenu, needsSelectMenu } = await import("./lib/selectMenu");
+  if (needsSelectMenu(device.os)) enableSelectMenu();
   // Sur téléviseur, les flèches de la télécommande déplacent le focus d'un élément à l'autre.
   if (device.tv) {
     // Le menu d'un titre (TvMenu) gère lui-même ses flèches ; le lecteur vidéo aussi quand ses commandes sont

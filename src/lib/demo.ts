@@ -1617,6 +1617,8 @@ function handle(cmd: string, a: Args): unknown {
     case "platform":
       // `&ordinateur` : Windows, avec mpv (téléchargements lus hors ligne par mpv).
       if (new URLSearchParams(location.search).has("ordinateur")) return "windows";
+      // `&linux` : Linux, avec ses listes déroulantes dessinées par Maku.
+      if (new URLSearchParams(location.search).has("linux")) return "linux";
       return new URLSearchParams(location.search).has("android") ? "android" : null;
     // Progression envoyée au serveur, et fin signalée à mpv : notées pour les tests.
     case "report_timeline":

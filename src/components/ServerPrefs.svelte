@@ -108,6 +108,15 @@
     transition: background 0.15s, border-color 0.15s;
   }
 
+  /* WebKit (Linux, Mac) : la seconde colonne commençait trop bas (voir settings.css). */
+  @supports (hanging-punctuation: first) {
+    .pref {
+      display: inline-grid;
+      width: 100%;
+      vertical-align: top;
+    }
+  }
+
   .pref:hover {
     background: #ffffff08;
   }

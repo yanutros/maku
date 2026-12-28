@@ -197,6 +197,20 @@
   column-span: all;
 }
 
+/* WebKit (Linux, Mac, iPad, seul à connaître `hanging-punctuation`) reportait la marge de la dernière carte d'une colonne
+   en haut de la suivante, qui commençait 20 px trop bas. Une carte « en ligne » garde sa marge avec elle. */
+@supports (hanging-punctuation: first) {
+  .settings.desk .panel:not(.solo) > :is(.card, .tile) {
+    display: inline-grid;
+    width: 100%;
+    vertical-align: top;
+  }
+
+  .settings.desk .panel:not(.solo) > .tile {
+    display: inline-block;
+  }
+}
+
 .settings.desk .card,
 .settings.desk .group-title {
   max-width: none;

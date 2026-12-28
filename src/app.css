@@ -207,8 +207,8 @@ select {
 }
 
 /* Liste ouverte : un cadre arrondi et des lignes en pilule, comme les menus de Maku, à la place du rectangle du
-   système, sur ordinateur, tablette et téléphone. Là où le moteur ne sait pas le faire (Safari et Linux d'avant, un
-   vieil Android), la liste reste celle du système. */
+   système, sur ordinateur, tablette et téléphone. Sous Linux, dont le moteur ne sait pas le faire, Maku la dessine
+   lui-même (`.select-menu`, voir `selectMenu.ts`) ; ailleurs (Safari, un vieil Android), elle reste celle du système. */
 @supports (appearance: base-select) {
   select,
   select::picker(select) {
@@ -288,6 +288,64 @@ select {
     border-radius: 22px;
     white-space: normal;
   }
+}
+
+/* Linux : la même liste ouverte, dessinée par Maku. Changer l'une demande de changer l'autre. */
+html.drawn-select select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px;
+  max-width: min(560px, 92vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffff1a;
+  border-radius: 20px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  box-shadow: 0 18px 44px #000b;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.select-menu > div {
+  overflow: hidden;
+  padding: 9px 14px;
+  border-radius: 999px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-menu > .active {
+  background: #ffffff14;
+  color: var(--text);
+}
+
+.select-menu > [aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.select-menu > .active[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.select-menu > [aria-disabled="true"] {
+  opacity: 0.45;
 }
 
 .btn {
