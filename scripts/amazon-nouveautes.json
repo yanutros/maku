@@ -1,5 +1,5 @@
 {
-  "version": "0.61.0",
+  "version": "0.62.0",
   "fr": "- Musique : écoute par style (jazz, électro, folk…) avec le nouvel onglet Styles.\n- Lecteur de musique flottant : tire la barre et pose-la où tu veux (sauf à la télé).\n- Télé : navigation à la télécommande revue, Réglages plus simples et bouton « Éteindre Maku ».\n- Tablette : le code ou l'image d'une invitation s'importe directement.\n- La lecture reprend au même endroit après une coupure.",
   "en": "- Music: listen by style (jazz, electronic, folk…) with the new Styles tab.\n- Floating music player: drag the bar and drop it anywhere (not on TV).\n- TV: better remote navigation, simpler Settings and a button to shut Maku down.\n- Tablet: import an invitation from its code or picture.\n- Playback resumes where it was after a connection drop.",
   "de": "- Musik: nach Stil hören (Jazz, Electronic, Folk …) mit dem neuen Tab für Stile.\n- Schwebender Musikplayer: Leiste ziehen und beliebig ablegen (nicht am Fernseher).\n- Fernseher: bessere Bedienung per Fernbedienung, einfachere Einstellungen und eine Taste zum Beenden von Maku.\n- Tablet: Einladung per Code oder Bild importieren.\n- Nach einer Unterbrechung läuft die Wiedergabe an derselben Stelle weiter.",
