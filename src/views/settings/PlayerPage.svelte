@@ -7,13 +7,14 @@
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
   import { lyricsPrefs, setLyricsEnabled } from "../../lib/lyrics.svelte";
-  import { NEXT_DELAYS, autoNext, setNextDelay, diagAvailable, diagShare, diagText, passthroughAvailable, passthroughFormats, passthroughMode, setPassthroughMode } from "../../lib/player.svelte";
+  import { NEXT_DELAYS, autoNext, setNextDelay, diagAvailable, diagShare, diagText, passthroughAvailable, passthroughFormats, passthroughMode, player, setPassthroughMode } from "../../lib/player.svelte";
   import { api, errorText, type Session } from "../../lib/api";
   import { toast } from "../../lib/nav.svelte";
   import { device } from "../../lib/device";
   import { locale, t } from "../../lib/i18n";
   import { linuxEmbed, setLinuxEmbed } from "../../lib/linuxEmbed";
   import TrackSelect from "../../components/TrackSelect.svelte";
+  import { SUBTITLE_COLORS, SUBTITLE_POSITIONS, SUBTITLE_SIZES, saveSubtitleSize, setSubtitleColor, setSubtitlePosition, subStyle, type SubtitlePosition } from "../../lib/player/subtitles.svelte";
   import { SERVER, TRACK_LANGUAGES, audioLanguage, languageName, setAudioLanguage, setSubtitlePreference, subtitlePreference } from "../../lib/trackPrefs";
 
   let { session, onChange }: { session: Session; onChange: () => void } = $props();
@@ -71,6 +72,13 @@
     { value: "auto", label: t("settings.player.subtitlesAuto") },
     ...languages,
   ];
+
+  // Apparence des sous-titres, la même que dans le lecteur. iPhone et iPad : le serveur les incruste dans l'image, seule
+  // leur taille se règle.
+  const burned = player.web && !passthroughAvailable;
+  const colorOptions = SUBTITLE_COLORS.map((value, i) => ({ value: value as string, label: t(`subtitleStyle.colors.${i}`) }));
+  const positionOptions = SUBTITLE_POSITIONS.map((value) => ({ value: value as string, label: t(`subtitleStyle.${value}`) }));
+  const sizeOptions = SUBTITLE_SIZES.map((value, i) => ({ value: value as number, label: t(`subtitleStyle.sizes.${i}`) }));
 
   // Linux : la vidéo dans la fenêtre de Maku (expérimental). Pris en compte au prochain démarrage.
   let embed = $state(linuxEmbed());
@@ -142,6 +150,20 @@
       <strong>{t("settings.player.subtitles")}</strong>
     </div>
     <div class="pick"><TrackSelect bind:value={subtitles} options={subtitleOptions} label={t("settings.player.subtitles")} onchange={(v) => setSubtitlePreference(String(v))} /></div>
+  </div>
+  {#if !burned}
+    <div class="line" data-pref="subtitle-color">
+      <div class="line-text"><strong>{t("settings.player.subtitleColor")}</strong></div>
+      <div class="pick"><TrackSelect value={subStyle.color} options={colorOptions} label={t("settings.player.subtitleColor")} onchange={(v) => setSubtitleColor(String(v))} /></div>
+    </div>
+    <div class="line" data-pref="subtitle-position">
+      <div class="line-text"><strong>{t("settings.player.subtitlePosition")}</strong></div>
+      <div class="pick"><TrackSelect value={subStyle.position} options={positionOptions} label={t("settings.player.subtitlePosition")} onchange={(v) => setSubtitlePosition(v as SubtitlePosition)} /></div>
+    </div>
+  {/if}
+  <div class="line" data-pref="subtitle-size">
+    <div class="line-text"><strong>{t("settings.player.subtitleSize")}</strong></div>
+    <div class="pick"><TrackSelect value={subStyle.size} options={sizeOptions} label={t("settings.player.subtitleSize")} onchange={(v) => saveSubtitleSize(Number(v))} /></div>
   </div>
   <!-- Épisode suivant au générique, après un compte à rebours (PlayerOverlay.svelte). -->
   <div class="line" data-pref="next">

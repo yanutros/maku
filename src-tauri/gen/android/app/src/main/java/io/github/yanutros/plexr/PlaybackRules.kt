@@ -623,6 +623,19 @@ class ListCache<T>(private val ttlMs: Long = 5 * 60_000L) {
   @Synchronized fun clear() = entries.clear()
 }
 
+/**
+ * Hauteur des sous-titres dans l'image, d'après le réglage de Maku : la ligne (0 : en haut, 1 : en bas) et le bord du
+ * texte qui s'y pose (0 : le haut, 1 : le milieu). `null` : en bas, là où le sous-titre se place de lui-même.
+ */
+fun subtitleLine(position: String): Pair<Float, Int>? = when (position) {
+  "top" -> 0.06f to 0
+  "center" -> 0.5f to 1
+  else -> null
+}
+
+/** Taille de sous-titre demandée (en pour cent), ramenée à ce que Maku propose. */
+fun subtitleScale(percent: Int): Float = percent.coerceIn(50, 200) / 100f
+
 /** Accueil de la voiture : une rangée de playlists, puis les albums ajoutés récemment. */
 const val AUTO_HOME_PLAYLISTS = 3
 

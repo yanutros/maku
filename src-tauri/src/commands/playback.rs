@@ -437,7 +437,8 @@ pub fn player_command(state: State<'_, AppState>, args: Vec<Value>) -> CmdResult
 /// lancer des programmes (`run`, `subprocess`), ouvrir ou écrire des fichiers (`loadfile`, `write-watch-later-config`…) :
 /// ces commandes-là ne viennent que du code Rust, jamais de la page.
 pub(crate) fn allowed_player_command(args: &[Value]) -> bool {
-    const PROPERTIES: [&str; 7] = ["volume", "mute", "loop-playlist", "loop-file", "playlist-pos", "aid", "sid"];
+    const PROPERTIES: [&str; 11] =
+        ["volume", "mute", "loop-playlist", "loop-file", "playlist-pos", "aid", "sid", "sub-color", "sub-scale", "sub-align-y", "sub-delay"];
     let arg = |i: usize| args.get(i).and_then(Value::as_str);
     let scalar = |i: usize| args.get(i).is_some_and(|v| v.is_number() || v.is_string() || v.is_boolean());
     match (arg(0), args.len()) {

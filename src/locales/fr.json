@@ -135,6 +135,9 @@
       "tracksServer": "Choix du serveur",
       "audioLanguage": "Langue du son par défaut",
       "subtitles": "Sous-titres par défaut",
+      "subtitleColor": "Couleur des sous-titres",
+      "subtitlePosition": "Position des sous-titres",
+      "subtitleSize": "Taille des sous-titres",
       "subtitlesOff": "Aucun",
       "subtitlesAuto": "Si le son est dans une autre langue",
       "linuxEmbed": "Vidéo dans la fenêtre de Maku (expérimental)",
@@ -1103,6 +1106,48 @@
     "qualityConvertedHint": "Cet appareil ne lit pas ce fichier tel quel : le serveur le convertit.",
     "networkConvertedHint": "Le serveur ne donnait plus ce fichier : il le convertit.",
     "playOriginal": "Lire le fichier d'origine"
+  },
+  "subtitleStyle": {
+    "open": "Réglages des sous-titres",
+    "title": "Réglages des sous-titres",
+    "sync": "Synchronisation automatique",
+    "syncHint": "Le serveur les cale sur les voix.",
+    "syncing": "Le serveur analyse le son…",
+    "syncUnavailable": "Pas possible avec ce sous-titre.",
+    "color": "Couleur",
+    "position": "Position",
+    "bottom": "Bas",
+    "center": "Milieu",
+    "top": "Haut",
+    "size": "Taille",
+    "smaller": "Plus petit",
+    "larger": "Plus grand",
+    "offset": "Décalage",
+    "earlier": "Plus tôt",
+    "later": "Plus tard",
+    "reset": "Remettre à zéro",
+    "colors": {
+      "0": "Blanc",
+      "1": "Gris clair",
+      "2": "Jaune",
+      "3": "Orange",
+      "4": "Vert",
+      "5": "Cyan",
+      "6": "Rose"
+    },
+    "sizes": {
+      "0": "Très petite",
+      "1": "Petite",
+      "2": "Normale",
+      "3": "Grande",
+      "4": "Très grande"
+    },
+    "notes": {
+      "image": "Ce sous-titre est une image : seul le décalage se règle.",
+      "styled": "Ce sous-titre a sa propre mise en forme : seuls la taille et le décalage se règlent.",
+      "burned": "Le serveur convertit la vidéo : les sous-titres font partie de l'image.",
+      "burnedSize": "Le serveur convertit la vidéo : seule la taille se règle, et la vidéo repart."
+    }
   },
   "subtitleSearch": {
     "open": "Rechercher des sous-titres…",

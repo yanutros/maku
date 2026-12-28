@@ -252,6 +252,8 @@
     "tooOld": "Dieses Kavita läuft in Version {{version}}: Maku braucht Kavita 0.8.9 oder neuer."
   },
   "subtitles": {
+    "notAllowed": "Dein Konto darf auf diesem Server keine Untertitel verwalten.",
+    "notSynced": "Der Server kann diese Untertitel nicht synchronisieren.",
     "notAdded": "Der Server hat diese Untertitel nicht hinzugefügt. Versuche es erneut oder wähle andere.",
     "unknownLanguage": "Unbekannte Untertitelsprache"
   },

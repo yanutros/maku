@@ -557,6 +557,7 @@ pub fn run() {
             jellyfin_send_message,
             plex_home_users,
             subtitle_search_info,
+            subtitle_sync_check,
             subtitle_search,
             subtitle_add,
             reconnect_server,
@@ -841,6 +842,13 @@ mod player_command_tests {
         assert!(ok(json!(["set_property", "loop-playlist", "inf"])));
         assert!(ok(json!(["set_property", "sid", "no"])));
         assert!(ok(json!(["set_property", "mute", false])));
+        // Réglages des sous-titres.
+        assert!(ok(json!(["set_property", "sub-color", "#ffff00"])));
+        assert!(ok(json!(["set_property", "sub-scale", 1.5])));
+        assert!(ok(json!(["set_property", "sub-align-y", "top"])));
+        assert!(ok(json!(["set_property", "sub-delay", -0.1])));
+        // Pas les autres : un fichier à charger, par exemple.
+        assert!(!ok(json!(["set_property", "sub-files", "/etc/passwd"])));
     }
 
     #[test]

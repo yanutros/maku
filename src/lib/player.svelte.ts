@@ -8,6 +8,7 @@ import { nav, notify, toast } from "./nav.svelte";
 import { conversionFor, fileKey, forgetConversion, rememberConversion } from "./player/converted";
 import { hasEndScreen, loadUpNext, player, type MpvTrack, type NativeInfo, type PlayOptions, type Previews } from "./player/state.svelte";
 import { bridge, diag, nativeVideo, passthroughMode, setPassthroughMode } from "./player/bridge";
+import { SIZE_KEY, SYNC_KEY, saveSubtitleOffset, saveSubtitleSize, saveSubtitleSync, subStyle, subtitleAbility, subtitleOffset, subtitleStream } from "./player/subtitles.svelte";
 import { serverLost } from "./serverCheck";
 import { cast, castCommand, sendToCast, type CastDevice } from "./player/cast.svelte";
 import "./player/notification.svelte";
@@ -66,6 +67,76 @@ function notifyPlaybackEnded() {
   for (const cb of playbackEndedListeners) cb();
 }
 
+// ---------- Sous-titres : apparence, décalage, synchronisation (player/subtitles.svelte.ts) ----------
+
+/** Réglages déjà envoyés au lecteur de cette vidéo : seul ce qui change repart. */
+let subtitlesSent: Record<string, string | number> = {};
+
+const playingFile = () => fileKey(nav.serverId, player.ratingKey, player.mediaIndex);
+
+/** Le décalage du sous-titre affiché, en ms ; positif : il arrive plus tard. */
+export const subtitleShift = () => subtitleOffset(playingFile());
+
+export function shiftSubtitles(ms: number) {
+  saveSubtitleOffset(playingFile(), ms);
+}
+
+/**
+ * Donne au lecteur l'apparence et le décalage choisis. mpv part de ses propres réglages : tant que rien n'est choisi, rien
+ * ne lui est envoyé, et ceux de l'utilisateur (mpv.conf) restent.
+ */
+function applySubtitles() {
+  if (!player.active || !player.video || !player.tracks.length || player.transcoded) return;
+  const { color, position, size } = subStyle;
+  const shift = subtitleShift();
+  const send = (name: string, value: string | number, initial?: string | number) => {
+    if ((subtitlesSent[name] ?? initial) === value) return;
+    subtitlesSent[name] = value;
+    if (player.native) bridge?.videoCommand?.(name, String(value));
+    else void mpv("set_property", name, value);
+  };
+  if (player.native) {
+    // Un sous-titre qui a sa mise en forme garde sa place.
+    send("subStyle", JSON.stringify({ color, size, position: subtitleAbility().position ? position : "bottom" }));
+    send("subDelay", shift);
+  } else if (!player.web) {
+    send("sub-color", color, "#ffffff");
+    send("sub-scale", size / 100, 1);
+    send("sub-align-y", position, "bottom");
+    send("sub-delay", shift / 1000, 0);
+  }
+}
+
+// Un choix, une autre piste, une autre vidéo : le lecteur suit.
+$effect.root(() => {
+  $effect(applySubtitles);
+});
+
+/** Le Rust lit ce réglage dans sa copie des préférences, qui suit avec un léger retard : ici, la relance l'attend. */
+const tellRust = (key: string, value: string) => invoke("ui_pref_set", { key, value });
+
+/** Taille des sous-titres. Vidéo convertie : ils font partie de l'image, la conversion repart avec la nouvelle taille. */
+export async function setSubtitleSize(size: number) {
+  saveSubtitleSize(size);
+  if (!player.active || !player.transcoded) return;
+  await tellRust(SIZE_KEY, String(size));
+  await restart();
+}
+
+/**
+ * Synchronisation automatique (Plex) : le serveur cale le sous-titre sur les voix. Il est d'abord essayé, pour dire un
+ * refus tout de suite ; la vidéo repart ensuite au même endroit, avec le sous-titre calé (ou d'origine).
+ */
+export async function setSubtitleSync(on: boolean) {
+  const { ratingKey, mediaIndex } = player;
+  const stream = subtitleStream();
+  const turn = playTurn;
+  if (on && stream !== null) await invoke("subtitle_sync_check", { ratingKey, mediaIndex, stream });
+  saveSubtitleSync(on);
+  await tellRust(SYNC_KEY, on ? "1" : "0");
+  if (stream !== null && turn === playTurn) await setServerStream("subtitle", stream);
+}
+
 /** Libère la conversion du serveur lancée pour mpv (qualité réduite sur ordinateur). */
 function endTranscode() {
   if (!player.web && player.transcoded && player.session) invoke("stop_transcode", { session: player.session }).catch(() => {});
@@ -84,6 +155,7 @@ const superseded = (e: unknown) => String(e).includes("PLAYBACK_SUPERSEDED");
 
 function reset(video: boolean) {
   playTurn++;
+  subtitlesSent = {};
   tellFinished();
   endTranscode();
   web.teardown();
@@ -330,13 +402,13 @@ let restarting = false;
 
 function restart(streams = player.streams) {
   if (!player.video || !player.ratingKey) return;
-  const { ratingKey, prevKey, nextKey, upNext, markers, mediaIndex, previews } = player;
+  const { ratingKey, prevKey, nextKey, upNext, markers, mediaIndex, previews, subSearch } = player;
   const startMs = Math.round(player.position * 1000);
   restarting = true;
   const done = play(ratingKey, { ...streams, startMs, mediaIndex });
   restarting = false;
   // Les épisodes voisins, les repères et les aperçus ne changent pas : pas de clignotement.
-  Object.assign(player, { prevKey, nextKey, upNext, markers, previews });
+  Object.assign(player, { prevKey, nextKey, upNext, markers, previews, subSearch });
   return done;
 }
 

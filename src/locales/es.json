@@ -135,6 +135,9 @@
       "tracksServer": "Elección del servidor",
       "audioLanguage": "Idioma del audio predeterminado",
       "subtitles": "Subtítulos predeterminados",
+      "subtitleColor": "Color de los subtítulos",
+      "subtitlePosition": "Posición de los subtítulos",
+      "subtitleSize": "Tamaño de los subtítulos",
       "subtitlesOff": "Ninguno",
       "subtitlesAuto": "Si el audio está en otro idioma",
       "linuxEmbed": "Vídeo en la ventana de Maku (experimental)",
@@ -1103,6 +1106,48 @@
     "qualityConvertedHint": "Este dispositivo no puede reproducir este archivo tal cual: el servidor lo convierte.",
     "networkConvertedHint": "El servidor dejó de enviar este archivo: lo convierte.",
     "playOriginal": "Reproducir el archivo original"
+  },
+  "subtitleStyle": {
+    "open": "Ajustes de subtítulos",
+    "title": "Ajustes de subtítulos",
+    "sync": "Sincronización automática",
+    "syncHint": "El servidor los ajusta a las voces.",
+    "syncing": "El servidor analiza el sonido…",
+    "syncUnavailable": "No es posible con estos subtítulos.",
+    "color": "Color",
+    "position": "Posición",
+    "bottom": "Abajo",
+    "center": "Medio",
+    "top": "Arriba",
+    "size": "Tamaño",
+    "smaller": "Más pequeño",
+    "larger": "Más grande",
+    "offset": "Desfase",
+    "earlier": "Antes",
+    "later": "Después",
+    "reset": "Restablecer",
+    "colors": {
+      "0": "Blanco",
+      "1": "Gris claro",
+      "2": "Amarillo",
+      "3": "Naranja",
+      "4": "Verde",
+      "5": "Cian",
+      "6": "Rosa"
+    },
+    "sizes": {
+      "0": "Muy pequeño",
+      "1": "Pequeño",
+      "2": "Normal",
+      "3": "Grande",
+      "4": "Muy grande"
+    },
+    "notes": {
+      "image": "Estos subtítulos son imágenes: solo se puede cambiar el desfase.",
+      "styled": "Estos subtítulos tienen su propio estilo: solo se pueden cambiar el tamaño y el desfase.",
+      "burned": "El servidor convierte el vídeo: los subtítulos forman parte de la imagen.",
+      "burnedSize": "El servidor convierte el vídeo: solo se puede cambiar el tamaño, y el vídeo se reinicia."
+    }
   },
   "subtitleSearch": {
     "open": "Buscar subtítulos…",

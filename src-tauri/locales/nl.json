@@ -252,6 +252,8 @@
     "tooOld": "Deze Kavita draait versie {{version}}: Maku heeft Kavita 0.8.9 of nieuwer nodig."
   },
   "subtitles": {
+    "notAllowed": "Je account mag op deze server geen ondertitels beheren.",
+    "notSynced": "De server kan deze ondertitels niet synchroniseren.",
     "notAdded": "De server heeft deze ondertitels niet toegevoegd. Probeer het opnieuw of kies andere.",
     "unknownLanguage": "Onbekende ondertiteltaal"
   },

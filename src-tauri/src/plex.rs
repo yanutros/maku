@@ -767,6 +767,16 @@ struct RawStream {
     /// Format d'un sous-titre externe (« srt », « ass », « vtt »…), pour le lecteur Android.
     codec: Option<String>,
     language_code: Option<String>,
+    /// Sous-titre que le serveur sait caler sur les voix du film.
+    #[serde(deserialize_with = "flag")]
+    can_auto_sync: bool,
+}
+
+impl RawStream {
+    /// Sous-titre externe que le serveur sait caler sur les voix : un sous-titre intégré reste dans le fichier, lu tel quel.
+    fn syncable(&self) -> bool {
+        self.can_auto_sync && self.stream_type == 3 && self.key.is_some()
+    }
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -1457,11 +1467,45 @@ impl PlexServer {
 
     // ---------- Sous-titres cherchés en ligne (voir `subtitles`) ----------
 
-    /// Texte proposé pour chercher des sous-titres : le nom du fichier de la version lue, comme dans Plex.
-    pub async fn subtitle_query(&self, rating_key: &str, media: Option<usize>) -> Result<Option<String>> {
+    /// Pour chercher des sous-titres, le texte proposé : le nom du fichier de la version lue, comme dans Plex. Et les
+    /// sous-titres de ce fichier, dans l'ordre du lecteur (voir `play_info`), avec ceux que le serveur sait caler.
+    pub async fn subtitle_info(&self, rating_key: &str, media: Option<usize>) -> Result<(Option<String>, Vec<crate::subtitles::SyncTrack>)> {
+        let m = self.raw_metadata(rating_key).await?;
+        let Some(part) = m.media.get(media.unwrap_or(0)).or_else(|| m.media.first()).and_then(|x| x.part.first()) else {
+            return Ok(Default::default());
+        };
+        let subs = || part.stream.iter().filter(|s| s.stream_type == 3);
+        let tracks = subs()
+            .filter(|s| s.key.is_none())
+            .chain(subs().filter(|s| s.key.is_some()))
+            .map(|s| crate::subtitles::SyncTrack { id: s.id, auto_sync: s.syncable() })
+            .collect();
+        Ok((part.file.as_deref().and_then(crate::subtitles::file_name), tracks))
+    }
+
+    /// Adresse d'un sous-titre externe calé par le serveur sur les voix : `autoAdjustSubtitle=1`.
+    fn synced_url(&self, key: &str) -> String {
+        let sep = if key.contains('?') { '&' } else { '?' };
+        self.file_url(&format!("{key}{sep}autoAdjustSubtitle=1"))
+    }
+
+    /// Le serveur donne-t-il ce sous-titre calé ? Il peut devoir l'analyser : `wait` au plus.
+    async fn fetch_synced(&self, key: &str, wait: std::time::Duration) -> Result<()> {
+        let answer = self.http.get(self.synced_url(key)).timeout(wait).send().await.map_err(reqwest::Error::without_url)?;
+        let text = crate::subtitles::checked(answer)?.bytes().await.map_err(reqwest::Error::without_url)?;
+        if text.is_empty() {
+            bail!(crate::i18n::tr("subtitles.notSynced"));
+        }
+        Ok(())
+    }
+
+    /// Voir `subtitle_sync_check` (commands/subtitles.rs).
+    pub async fn check_subtitle_sync(&self, rating_key: &str, media: Option<usize>, stream: u64) -> Result<()> {
         let m = self.raw_metadata(rating_key).await?;
         let part = m.media.get(media.unwrap_or(0)).or_else(|| m.media.first()).and_then(|x| x.part.first());
-        Ok(part.and_then(|p| p.file.as_deref()).and_then(crate::subtitles::file_name))
+        let found = part.and_then(|p| p.stream.iter().find(|s| s.id == stream && s.syncable()));
+        let key = found.and_then(|s| s.key.as_deref()).ok_or_else(|| anyhow!(crate::i18n::tr("subtitles.notSynced")))?;
+        self.fetch_synced(key, std::time::Duration::from_secs(60)).await
     }
 
     /// Sous-titres trouvés par le serveur (OpenSubtitles, interrogé par Plex), dans l'ordre où il les donne :
@@ -1475,7 +1519,7 @@ impl PlexServer {
         if let Some(q) = query.map(str::trim).filter(|q| !q.is_empty()) {
             path.push_str(&format!("&title={}", urlencoding::encode(q)));
         }
-        let v: serde_json::Value = self.get(&path).send().await?.error_for_status()?.json().await?;
+        let v: serde_json::Value = crate::subtitles::checked(self.get(&path).send().await?)?.json().await?;
         Ok(plex_subtitles(&v, language))
     }
 
@@ -1483,7 +1527,7 @@ impl PlexServer {
     /// télécharge ensuite de son côté : la piste n'apparaît dans la fiche qu'un peu plus tard.
     pub async fn add_subtitle(&self, rating_key: &str, key: &str) -> Result<()> {
         let path = format!("/library/metadata/{}/subtitles?key={}", urlencoding::encode(rating_key), urlencoding::encode(key));
-        self.request(reqwest::Method::PUT, &path).send().await?.error_for_status()?;
+        crate::subtitles::checked(self.request(reqwest::Method::PUT, &path).send().await?)?;
         Ok(())
     }
 
@@ -2735,6 +2779,11 @@ impl PlexServer {
             ),
             _ => (m.title.clone(), m.year.map(|y| y.to_string())),
         };
+        // Sous-titres incrustés : à la taille choisie, et calés sur les voix si le serveur sait le faire pour cette piste.
+        let size = self.tracks.sub_size.unwrap_or(100);
+        let burned = subtitle.or_else(|| part.stream.iter().find(|s| s.stream_type == 3 && s.selected).map(|s| s.id));
+        let sync = self.tracks.sub_sync && part.stream.iter().any(|s| Some(s.id) == burned && s.syncable());
+        let adjust = if sync { "&autoAdjustSubtitle=1" } else { "" };
         let path = urlencoding::encode(&format!("/library/metadata/{rating_key}")).into_owned();
         // Profil « navigateur » : le serveur produit du H.264 / AAC en HLS, lisible partout, au débit
         // choisi dans le lecteur (par défaut 12 Mb/s en 1080p, pour ménager le serveur et le réseau).
@@ -2752,7 +2801,7 @@ impl PlexServer {
             let url = format!(
                 "{base}/video/:/transcode/universal/start.m3u8?path={path}&mediaIndex={media_index}&partIndex=0&protocol=hls\
                  &fastSeek=1&directPlay=0&directStream=1&directStreamAudio=0&videoQuality=100&maxVideoBitrate=200000\
-                 &videoResolution=3840x2160&subtitles={subtitles}&subtitleSize=100&audioBoost=100&location=lan\
+                 &videoResolution=3840x2160&subtitles={subtitles}&subtitleSize={size}{adjust}&audioBoost=100&location=lan\
                  &session={session}&X-Plex-Session-Identifier={session}&X-Plex-Client-Identifier={cid}\
                  &X-Plex-Product=Maku&X-Plex-Client-Profile-Name=Generic\
                  &X-Plex-Client-Profile-Extra={extra}&X-Plex-Device=Maku&X-Plex-Device-Name={name}&X-Plex-Token={token}",
@@ -2773,7 +2822,7 @@ impl PlexServer {
         let url = format!(
             "{base}/video/:/transcode/universal/start.m3u8?path={path}&mediaIndex={media_index}&partIndex=0&protocol=hls\
              &fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1&videoQuality=100&maxVideoBitrate={kbps}\
-             &videoResolution={width}x{height}&subtitles=burn&subtitleSize=100&audioBoost=100&location=lan\
+             &videoResolution={width}x{height}&subtitles=burn&subtitleSize={size}{adjust}&audioBoost=100&location=lan\
              &session={session}&X-Plex-Session-Identifier={session}&X-Plex-Client-Identifier={cid}\
              &X-Plex-Product=Maku&X-Plex-Platform=Chrome&X-Plex-Device=Maku&X-Plex-Device-Name={name}&X-Plex-Token={token}",
             base = self.base,
@@ -2885,16 +2934,23 @@ impl PlexServer {
                 .or_else(|| external.iter().position(|s| s.id == id).map(|i| embedded.len() + i + 1))
                 .map_or_else(|| "auto".to_string(), |n| n.to_string()),
         };
-        let sub_files = external
-            .iter()
-            .filter_map(|s| s.key.as_ref())
-            .map(|key| self.file_url(key))
-            .collect();
+        // Synchronisation automatique : le sous-titre affiché est demandé calé. Si le serveur ne le donne pas, tel quel :
+        // la vidéo garde ses sous-titres.
+        let mut synced = None;
+        if self.tracks.sub_sync {
+            if let Some((s, key)) = external.iter().find(|s| Some(s.id) == wanted && s.syncable()).and_then(|s| Some((s, s.key.as_ref()?))) {
+                if self.fetch_synced(key, std::time::Duration::from_secs(10)).await.is_ok() {
+                    synced = Some(s.id);
+                }
+            }
+        }
+        let url_of = |s: &RawStream, key: &str| if synced == Some(s.id) { self.synced_url(key) } else { self.file_url(key) };
+        let sub_files = external.iter().filter_map(|s| Some(url_of(s, s.key.as_ref()?))).collect();
         let sub_tracks = external
             .iter()
             .filter_map(|s| {
                 Some(SubFile {
-                    url: self.file_url(s.key.as_ref()?),
+                    url: url_of(s, s.key.as_ref()?),
                     codec: s.codec.clone().unwrap_or_else(|| "srt".into()),
                     language: s.language_code.clone(),
                     title: s.display_title.clone(),
@@ -3564,8 +3620,75 @@ mod tests {
             .iter()
             .map(|(key, a, s)| (key.to_string(), crate::tracks::Memory { audio: a.map(str::to_owned), subtitle: s.map(str::to_owned), at: 1 }))
             .collect();
-        let tracks = crate::tracks::Prefs { audio: audio.map(str::to_owned), subtitle: subtitle.map(str::to_owned), memory };
+        let tracks = crate::tracks::Prefs { audio: audio.map(str::to_owned), subtitle: subtitle.map(str::to_owned), memory, ..Default::default() };
         PlexServer { http: Client::new(), base: base.to_owned(), token: "t".into(), client_id: "c".into(), tracks: std::sync::Arc::new(tracks) }
+    }
+
+    /// Synchronisation automatique et taille : demandées au serveur pour la piste affichée seulement, si elle s'y prête et
+    /// si le serveur l'accepte.
+    #[tokio::test]
+    async fn sous_titres_cales_par_le_serveur() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().to_owned();
+                let (status, body) = if line.contains("/library/streams/14") {
+                    ("403 Forbidden", String::new())
+                } else if line.contains("/library/streams/") {
+                    ("200 OK", "1\n".to_string())
+                } else {
+                    let sub = |id: u64, key: bool, sync: &str| {
+                        let mut v = serde_json::json!({ "id": id, "streamType": 3, "codec": "srt", "canAutoSync": sync, "selected": id == 12 });
+                        if key {
+                            v["key"] = format!("/library/streams/{id}").into();
+                        }
+                        v
+                    };
+                    let streams = serde_json::json!([sub(12, true, "1"), sub(11, false, "1"), sub(13, true, "0"), sub(14, true, "1")]);
+                    let m = serde_json::json!({ "ratingKey": "42", "type": "movie", "title": "La Dernière Orbite", "Media": [{ "Part": [{ "id": 5, "key": "/library/parts/5/f.mkv", "Stream": streams }] }] });
+                    ("200 OK", serde_json::json!({ "MediaContainer": { "Metadata": [m] } }).to_string())
+                };
+                let _ = s.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+            }
+        });
+        let server = |sub_sync: bool, sub_size: Option<u32>| PlexServer {
+            http: Client::new(),
+            base: base.clone(),
+            token: "t".into(),
+            client_id: "c".into(),
+            tracks: std::sync::Arc::new(crate::tracks::Prefs { sub_sync, sub_size, ..Default::default() }),
+        };
+        let synced = |info: PlayInfo| -> Vec<bool> {
+            assert_eq!(info.sub_files, info.sub_tracks.iter().map(|t| t.url.clone()).collect::<Vec<_>>());
+            info.sub_files.iter().map(|u| u.contains("?autoAdjustSubtitle=1&X-Plex-Token=t")).collect()
+        };
+        // Ordre du lecteur : les intégrés d'abord. Un sous-titre intégré n'est jamais calé, quoi qu'en dise le serveur.
+        let order: Vec<_> = server(false, None).subtitle_info("42", None).await.unwrap().1.iter().map(|t| (t.id, t.auto_sync)).collect();
+        assert_eq!(order, [(11, false), (12, true), (13, false), (14, true)]);
+        assert_eq!(synced(server(false, None).play_info("42", None, None, None).await.unwrap()), [false, false, false]);
+        assert_eq!(synced(server(true, None).play_info("42", None, None, None).await.unwrap()), [true, false, false]);
+        // Piste que le serveur ne sait pas caler, ou qu'il refuse à ce compte : le sous-titre reste, tel quel.
+        assert_eq!(synced(server(true, None).play_info("42", None, None, Some(13)).await.unwrap()), [false, false, false]);
+        assert_eq!(synced(server(true, None).play_info("42", None, None, Some(14)).await.unwrap()), [false, false, false]);
+        // L'essai demandé par l'interface dit pourquoi.
+        let check = |id: u64| {
+            let s = server(true, None);
+            async move { s.check_subtitle_sync("42", None, id).await.map_err(|e| e.to_string()) }
+        };
+        assert_eq!(check(12).await, Ok(()));
+        assert_eq!(check(13).await, Err(crate::i18n::tr("subtitles.notSynced").to_string()));
+        assert_eq!(check(14).await, Err(crate::i18n::tr("subtitles.notAllowed").to_string()));
+        // Conversion : la taille et le calage partent avec la demande, dans les deux façons de convertir.
+        for copy in [false, true] {
+            let url = server(true, Some(150)).web_stream("42", None, None, None, None, "s", copy).await.unwrap().url;
+            assert!(url.contains("&subtitleSize=150&autoAdjustSubtitle=1&"), "{url}");
+            let url = server(true, None).web_stream("42", None, None, Some(13), None, "s", copy).await.unwrap().url;
+            assert!(url.contains("&subtitleSize=100&audioBoost"), "{url}");
+        }
     }
 
     #[tokio::test]

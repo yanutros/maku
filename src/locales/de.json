@@ -135,6 +135,9 @@
       "tracksServer": "Auswahl des Servers",
       "audioLanguage": "Standard-Tonsprache",
       "subtitles": "Standard-Untertitel",
+      "subtitleColor": "Untertitelfarbe",
+      "subtitlePosition": "Untertitelposition",
+      "subtitleSize": "Untertitelgröße",
       "subtitlesOff": "Keine",
       "subtitlesAuto": "Wenn der Ton in einer anderen Sprache ist",
       "linuxEmbed": "Video im Maku-Fenster (experimentell)",
@@ -1103,6 +1106,48 @@
     "qualityConvertedHint": "Dieses Gerät kann diese Datei nicht direkt abspielen: Der Server wandelt sie um.",
     "networkConvertedHint": "Der Server lieferte diese Datei nicht mehr: Er wandelt sie um.",
     "playOriginal": "Originaldatei abspielen"
+  },
+  "subtitleStyle": {
+    "open": "Untertitel-Einstellungen",
+    "title": "Untertitel-Einstellungen",
+    "sync": "Automatisch synchronisieren",
+    "syncHint": "Der Server passt sie an die Stimmen an.",
+    "syncing": "Der Server analysiert den Ton…",
+    "syncUnavailable": "Mit diesen Untertiteln nicht möglich.",
+    "color": "Farbe",
+    "position": "Position",
+    "bottom": "Unten",
+    "center": "Mitte",
+    "top": "Oben",
+    "size": "Größe",
+    "smaller": "Kleiner",
+    "larger": "Größer",
+    "offset": "Versatz",
+    "earlier": "Früher",
+    "later": "Später",
+    "reset": "Zurücksetzen",
+    "colors": {
+      "0": "Weiß",
+      "1": "Hellgrau",
+      "2": "Gelb",
+      "3": "Orange",
+      "4": "Grün",
+      "5": "Cyan",
+      "6": "Rosa"
+    },
+    "sizes": {
+      "0": "Sehr klein",
+      "1": "Klein",
+      "2": "Normal",
+      "3": "Groß",
+      "4": "Sehr groß"
+    },
+    "notes": {
+      "image": "Diese Untertitel sind Bilder: Nur der Versatz lässt sich ändern.",
+      "styled": "Diese Untertitel haben ihre eigene Gestaltung: Nur Größe und Versatz lassen sich ändern.",
+      "burned": "Der Server konvertiert das Video: Die Untertitel sind Teil des Bildes.",
+      "burnedSize": "Der Server konvertiert das Video: Nur die Größe lässt sich ändern, und das Video startet neu."
+    }
   },
   "subtitleSearch": {
     "open": "Untertitel suchen…",

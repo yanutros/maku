@@ -28,6 +28,8 @@
   import Icon from "./Icon.svelte";
   import EndScreen from "./EndScreen.svelte";
   import SubtitleSearch from "./SubtitleSearch.svelte";
+  import SubtitleStyle from "./SubtitleStyle.svelte";
+  import { canSync, subStyle } from "../lib/player/subtitles.svelte";
   import { locale, t } from "../lib/i18n";
   import { rememberTrack } from "../lib/trackPrefs";
   import { device } from "../lib/device";
@@ -41,7 +43,7 @@
 
   let visible = $state(true);
   let fullscreen = $state(false);
-  let menu = $state<"audio" | "sub" | "subsearch" | "quality" | "settings" | null>(null);
+  let menu = $state<"audio" | "sub" | "substyle" | "subsearch" | "quality" | "settings" | null>(null);
   // La liste ouverte l'a été depuis le panneau « Réglages » (Retour y revient), et celle qu'on vient
   // de quitter (sa ligne reprend la sélection).
   let fromSettings = $state(false);
@@ -174,6 +176,12 @@
   $effect(() => {
     if (menu) {
       nav.closePlayerMenu = () => {
+        // Les réglages des sous-titres s'ouvrent depuis leur liste, et y ramènent.
+        if (menu === "substyle") {
+          leftPanel = menu;
+          menu = "sub";
+          return;
+        }
         // Une liste ouverte depuis « Réglages » : Retour revient au panneau, sur sa ligne.
         if (fromSettings && menu !== "settings" && menu !== "subsearch") {
           leftPanel = menu;
@@ -196,8 +204,8 @@
 
   // Téléviseur : un panneau qui s'ouvre prend la sélection, sur le choix en cours (ou la ligne qu'on vient de quitter).
   $effect(() => {
-    if (!side) return;
-    const from = menu === "settings" ? side.querySelector<HTMLElement>(`[data-panel="${leftPanel}"]`) : side.querySelector<HTMLElement>(".selected");
+    if (!side || !menu) return;
+    const from = side.querySelector<HTMLElement>(`[data-panel="${leftPanel}"]`) ?? side.querySelector<HTMLElement>(".selected");
     (from ?? side.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   });
 
@@ -216,6 +224,7 @@
 
   function openSubtitles() {
     fromSettings = false;
+    leftPanel = null;
     menu = "sub";
   }
 
@@ -430,12 +439,16 @@
   }
 
   function selectTrack(kind: "aid" | "sid", id: number | "no") {
-    mpv("set_property", kind, id);
+    // Synchronisation automatique : cette piste-là se redemande au serveur, calée sur les voix.
+    const stream = kind === "sid" && id !== "no" && subStyle.sync ? (player.subSearch?.tracks?.[id - 1]?.id ?? null) : null;
+    const synced = id !== player.sid && canSync(stream);
+    if (!synced) mpv("set_property", kind, id);
     menu = null;
     // Retenu pour ce titre, par la langue de la piste (les numéros du lecteur ne sont pas ceux du serveur).
     const type = kind === "aid" ? "audio" : "sub";
     const lang = id === "no" ? "off" : player.tracks.find((tr) => tr.type === type && tr.id === id)?.lang;
     if (lang) rememberTrack(player.ratingKey, kind === "aid" ? "audio" : "subtitle", { lang });
+    if (synced && stream !== null) setServerStream("subtitle", stream)?.catch((e) => toast(errorText(e), true));
   }
 
   function selectServerTrack(kind: "audio" | "subtitle", id: number) {
@@ -646,6 +659,24 @@
     </div>
 {/snippet}
 
+<!-- Sous les pistes, à part : leurs réglages, et la recherche en ligne. -->
+{#snippet subTools()}
+  <button class="sub-tool" data-panel="substyle" onclick={() => (menu = "substyle")}>
+    <span class="tick"><Icon name="sliders" size={16} /></span>
+    {t("subtitleStyle.open")}
+  </button>
+  {#if canSearchSubs}
+    <button class="search-subs" onclick={() => (menu = "subsearch")}>
+      <span class="tick"><Icon name="search" size={16} /></span>
+      {t("subtitleSearch.open")}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet styleMenu()}
+  <div class="menu"><SubtitleStyle onback={() => nav.closePlayerMenu?.()} /></div>
+{/snippet}
+
 {#snippet subMenu()}
   {#if player.transcoded}
     <div class="menu">
@@ -660,12 +691,7 @@
           {track.label}
         </button>
       {/each}
-      {#if canSearchSubs}
-        <button class="search-subs" onclick={() => (menu = "subsearch")}>
-          <span class="tick"><Icon name="search" size={16} /></span>
-          {t("subtitleSearch.open")}
-        </button>
-      {/if}
+      {@render subTools()}
     </div>
   {:else}
     <div class="menu">
@@ -680,12 +706,7 @@
           {trackLabel(track)}
         </button>
       {/each}
-      {#if canSearchSubs}
-        <button class="search-subs" onclick={() => (menu = "subsearch")}>
-          <span class="tick"><Icon name="search" size={16} /></span>
-          {t("subtitleSearch.open")}
-        </button>
-      {/if}
+      {@render subTools()}
     </div>
   {/if}
 {/snippet}
@@ -846,10 +867,11 @@
 
   <!-- Téléviseur : les sous-titres et les réglages s'ouvrent en panneau sur le côté droit. -->
   {#if device.tv && menu && menu !== "subsearch"}
-    <div class="side" role="dialog" aria-label={menu === "sub" ? t("player.subtitles") : menu === "audio" ? t("player.audio") : menu === "quality" ? t("player.quality") : t("sidebar.settings")} bind:this={side}>
+    <div class="side" role="dialog" aria-label={menu === "sub" ? t("player.subtitles") : menu === "substyle" ? t("subtitleStyle.title") : menu === "audio" ? t("player.audio") : menu === "quality" ? t("player.quality") : t("sidebar.settings")} bind:this={side}>
       {#if menu === "settings"}{@render settingsMenu()}
       {:else if menu === "quality"}{@render qualityMenu()}
       {:else if menu === "sub"}{@render subMenu()}
+      {:else if menu === "substyle"}{@render styleMenu()}
       {:else}{@render audioMenu()}
       {/if}
     </div>
@@ -903,7 +925,7 @@
         <span class="time end">−{fmt(player.duration - player.position)}</span>
       </div>
       <div class="tv-actions">
-        <button class="pill compact" class:on={!fromSettings && (menu === "sub" || menu === "subsearch")} onclick={openSubtitles} aria-label={t("player.subtitles")}>
+        <button class="pill compact" class:on={!fromSettings && (menu === "sub" || menu === "substyle" || menu === "subsearch")} onclick={openSubtitles} aria-label={t("player.subtitles")}>
           <Icon name="subtitles" size={22} />
         </button>
         <button class="pill compact" class:on={fromSettings && !!menu} onclick={openSettings} aria-label={t("sidebar.settings")}>
@@ -932,7 +954,7 @@
         <Icon name="skipNext" size={20} filled />
       </button>
     {/if}
-    <button class="icon-btn round pill" class:on={!fromSettings && (menu === "sub" || menu === "subsearch")} onclick={() => toggleMenu(false)} aria-label={t("player.subtitles")} title={t("player.subtitles")}>
+    <button class="icon-btn round pill" class:on={!fromSettings && (menu === "sub" || menu === "substyle" || menu === "subsearch")} onclick={() => toggleMenu(false)} aria-label={t("player.subtitles")} title={t("player.subtitles")}>
       <Icon name="subtitles" size={20} />
     </button>
     <button class="icon-btn round pill" class:on={fromSettings && !!menu} onclick={() => toggleMenu(true)} aria-label={t("sidebar.settings")} title={t("sidebar.settings")}>
@@ -941,6 +963,7 @@
     {#if menu === "settings"}{@render settingsMenu()}
     {:else if menu === "quality"}{@render qualityMenu()}
     {:else if menu === "sub"}{@render subMenu()}
+    {:else if menu === "substyle"}{@render styleMenu()}
     {:else if menu === "audio"}{@render audioMenu()}
     {/if}
   </div>
@@ -1700,14 +1723,14 @@
     background: #ffffff14;
   }
 
-  /* « Rechercher des sous-titres », à part des pistes : le trait est dessiné au-dessus du bouton, qui garde les
+  /* Réglages et recherche des sous-titres, à part des pistes : le trait est dessiné au-dessus du bouton, qui garde les
      coins arrondis des autres (et le cadre de la sélection, sur téléviseur, la même forme partout). */
-  .menu button.search-subs {
+  .menu button.sub-tool {
     position: relative;
     margin-top: 9px;
   }
 
-  .menu button.search-subs::before {
+  .menu button.sub-tool::before {
     content: "";
     position: absolute;
     top: -5px;

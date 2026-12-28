@@ -24,6 +24,16 @@ pub struct RemoteSubtitle {
     pub downloads: Option<u64>,
 }
 
+/// Un sous-titre du fichier, dans l'ordre où le lecteur numérote les siens (intégrés, puis externes).
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncTrack {
+    /// Identifiant de la piste sur le serveur.
+    pub id: u64,
+    /// Le serveur sait caler cette piste sur les voix du film (`canAutoSync`).
+    pub auto_sync: bool,
+}
+
 /// Ce que le serveur permet pour un titre : chercher (droit du compte), et avec quel texte de départ.
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +41,16 @@ pub struct SearchInfo {
     pub allowed: bool,
     /// Texte de recherche proposé (le nom du fichier chez Plex) ; `None` : le serveur cherche d'après la fiche.
     pub query: Option<String>,
+    /// Sous-titres du fichier, pour leur synchronisation automatique ; `None` : ce serveur ne la propose pas.
+    pub tracks: Option<Vec<SyncTrack>>,
+}
+
+/// Un refus du serveur (401, 403) dit que c'est le droit du compte qui manque, et non une panne.
+pub fn checked(answer: reqwest::Response) -> anyhow::Result<reqwest::Response> {
+    if matches!(answer.status().as_u16(), 401 | 403) {
+        anyhow::bail!(crate::i18n::tr("subtitles.notAllowed"));
+    }
+    Ok(answer.error_for_status()?)
 }
 
 /// Langues proposées : code ISO 639-1 (« pt-BR » pour le portugais du Brésil, à part chez les fournisseurs) et son

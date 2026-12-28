@@ -135,6 +135,9 @@
       "tracksServer": "Keuze van de server",
       "audioLanguage": "Standaardtaal van het geluid",
       "subtitles": "Standaardondertitels",
+      "subtitleColor": "Kleur van ondertitels",
+      "subtitlePosition": "Positie van ondertitels",
+      "subtitleSize": "Grootte van ondertitels",
       "subtitlesOff": "Geen",
       "subtitlesAuto": "Als het geluid in een andere taal is",
       "linuxEmbed": "Video in het venster van Maku (experimenteel)",
@@ -1103,6 +1106,48 @@
     "qualityConvertedHint": "Dit apparaat kan dit bestand niet rechtstreeks afspelen: de server zet het om.",
     "networkConvertedHint": "De server leverde dit bestand niet meer: hij zet het om.",
     "playOriginal": "Origineel bestand afspelen"
+  },
+  "subtitleStyle": {
+    "open": "Ondertitelinstellingen",
+    "title": "Ondertitelinstellingen",
+    "sync": "Automatisch synchroniseren",
+    "syncHint": "De server stemt ze af op de stemmen.",
+    "syncing": "De server analyseert het geluid…",
+    "syncUnavailable": "Niet mogelijk met deze ondertitels.",
+    "color": "Kleur",
+    "position": "Positie",
+    "bottom": "Onder",
+    "center": "Midden",
+    "top": "Boven",
+    "size": "Grootte",
+    "smaller": "Kleiner",
+    "larger": "Groter",
+    "offset": "Verschuiving",
+    "earlier": "Eerder",
+    "later": "Later",
+    "reset": "Terugzetten",
+    "colors": {
+      "0": "Wit",
+      "1": "Lichtgrijs",
+      "2": "Geel",
+      "3": "Oranje",
+      "4": "Groen",
+      "5": "Cyaan",
+      "6": "Roze"
+    },
+    "sizes": {
+      "0": "Heel klein",
+      "1": "Klein",
+      "2": "Normaal",
+      "3": "Groot",
+      "4": "Heel groot"
+    },
+    "notes": {
+      "image": "Deze ondertitels zijn afbeeldingen: alleen de verschuiving is aan te passen.",
+      "styled": "Deze ondertitels hebben hun eigen opmaak: alleen grootte en verschuiving zijn aan te passen.",
+      "burned": "De server converteert de video: de ondertitels zijn deel van het beeld.",
+      "burnedSize": "De server converteert de video: alleen de grootte is aan te passen, en de video start opnieuw."
+    }
   },
   "subtitleSearch": {
     "open": "Ondertitels zoeken…",

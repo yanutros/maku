@@ -11,6 +11,8 @@ export interface SubtitleSearchInfo {
   allowed: boolean;
   /** Texte de recherche proposé (le nom du fichier, chez Plex) ; `null` : le serveur ne cherche que par le titre. */
   query: string | null;
+  /** Sous-titres du fichier, numérotés comme dans le lecteur, et ceux que le serveur sait synchroniser ; `null` : ce serveur ne le fait pas. */
+  tracks: { id: number; autoSync: boolean }[] | null;
 }
 
 /** Un résultat du fournisseur de sous-titres. */

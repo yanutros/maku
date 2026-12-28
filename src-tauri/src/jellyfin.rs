@@ -1853,6 +1853,7 @@ mod tests {
             audio: audio.map(str::to_owned),
             subtitle: subtitle.map(str::to_owned),
             memory: memory.iter().map(|(k, a)| (k.to_string(), crate::tracks::Memory { audio: Some(a.to_string()), subtitle: None, at: 1 })).collect(),
+            ..Default::default()
         };
         // Sans préférence : rien ne bouge.
         let mut v = episode();

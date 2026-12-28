@@ -1636,11 +1636,18 @@ function handle(cmd: string, a: Args): unknown {
       return [];
     case "subtitle_search_info": {
       const q = new URLSearchParams(location.search);
-      return { allowed: !q.has("sans-ajout"), query: q.has("plugin") || q.has("emby") ? null : "La.Derniere.Orbite.2026.1080p.WEB-DL.mkv" };
+      return { allowed: !q.has("sans-ajout"), query: q.has("plugin") || q.has("emby") ? null : "La.Derniere.Orbite.2026.1080p.WEB-DL.mkv", tracks: q.has("plugin") || q.has("emby") ? null : [{ id: 21, autoSync: false }, { id: 22, autoSync: true }] };
     }
     case "subtitle_search":
       ((window as unknown as { __subSearch?: unknown[] }).__subSearch ??= []).push(a);
       return demoSubtitleResults(String(a.language));
+    // Synchronisation automatique : `__syncRefused`, le serveur la refuse à ce compte. Appels notés pour les tests.
+    case "subtitle_sync_check": {
+      const w = window as unknown as { __subSync?: unknown[]; __syncRefused?: string };
+      (w.__subSync ??= []).push(a);
+      if (w.__syncRefused) throw new Error(w.__syncRefused);
+      return null;
+    }
     case "subtitle_add": {
       ((window as unknown as { __subAdd?: unknown[] }).__subAdd ??= []).push(a);
       const id = 50 + addedSubtitles.length;

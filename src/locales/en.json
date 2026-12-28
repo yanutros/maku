@@ -135,6 +135,9 @@
       "tracksServer": "Server's choice",
       "audioLanguage": "Default audio language",
       "subtitles": "Default subtitles",
+      "subtitleColor": "Subtitle color",
+      "subtitlePosition": "Subtitle position",
+      "subtitleSize": "Subtitle size",
       "subtitlesOff": "None",
       "subtitlesAuto": "When the audio is in another language",
       "linuxEmbed": "Video in Maku's window (experimental)",
@@ -1103,6 +1106,48 @@
     "qualityConvertedHint": "This device cannot play this file as is: the server converts it.",
     "networkConvertedHint": "The server stopped sending this file: it converts it instead.",
     "playOriginal": "Play the original file"
+  },
+  "subtitleStyle": {
+    "open": "Subtitle settings",
+    "title": "Subtitle settings",
+    "sync": "Automatic sync",
+    "syncHint": "The server matches them to the voices.",
+    "syncing": "The server is analyzing the audio…",
+    "syncUnavailable": "Not possible with these subtitles.",
+    "color": "Color",
+    "position": "Position",
+    "bottom": "Bottom",
+    "center": "Middle",
+    "top": "Top",
+    "size": "Size",
+    "smaller": "Smaller",
+    "larger": "Larger",
+    "offset": "Offset",
+    "earlier": "Earlier",
+    "later": "Later",
+    "reset": "Reset",
+    "colors": {
+      "0": "White",
+      "1": "Light gray",
+      "2": "Yellow",
+      "3": "Orange",
+      "4": "Green",
+      "5": "Cyan",
+      "6": "Pink"
+    },
+    "sizes": {
+      "0": "Very small",
+      "1": "Small",
+      "2": "Normal",
+      "3": "Large",
+      "4": "Very large"
+    },
+    "notes": {
+      "image": "These subtitles are images: only the offset can be changed.",
+      "styled": "These subtitles have their own styling: only size and offset can be changed.",
+      "burned": "The server is converting the video: the subtitles are part of the picture.",
+      "burnedSize": "The server is converting the video: only the size can be changed, and the video restarts."
+    }
   },
   "subtitleSearch": {
     "open": "Search for subtitles…",

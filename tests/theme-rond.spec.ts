@@ -120,7 +120,7 @@ test("Thème rond : au téléphone, la liste d'un réglage à droite ne touche p
   await page.setViewportSize({ width: 360, height: 800 });
   await ouvrir(page, info, "reglages");
   await page.locator(".settings .menu button", { hasText: "Lecteur" }).click();
-  const liste = page.getByRole("combobox", { name: "Sous-titres" });
+  const liste = page.getByRole("combobox", { name: "Sous-titres par défaut" });
   await liste.click();
   const premier = liste.locator("option").first();
   await expect(premier).toBeVisible();

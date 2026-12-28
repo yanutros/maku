@@ -140,6 +140,20 @@ class StallWatchTest {
 
 class PlaybackRulesTest {
   @Test
+  fun sousTitresALaHauteurEtALaTailleChoisies() {
+    // En bas : le sous-titre garde sa propre place (l'indication « en haut » d'une réplique, par exemple).
+    assertNull(subtitleLine("bottom"))
+    assertNull(subtitleLine("inconnu"))
+    // En haut, le haut du texte est posé près du bord ; au milieu, c'est son centre qui l'est.
+    assertEquals(0.06f to 0, subtitleLine("top"))
+    assertEquals(0.5f to 1, subtitleLine("center"))
+    assertEquals(1f, subtitleScale(100))
+    assertEquals(1.5f, subtitleScale(150))
+    assertEquals(0.5f, subtitleScale(3))
+    assertEquals(2f, subtitleScale(900))
+  }
+
+  @Test
   fun `son envoyé tel quel, seulement en automatique, sans décodeur son ouvert ici`() {
     // Le cas du Dolby qui cale sur certaines TV : réglage automatique, aucun décodeur son, format connu.
     assertTrue(soundSentAsIs(passthroughOn = true, audioDecoded = false, audioMime = MimeTypes.AUDIO_AC3))

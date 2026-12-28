@@ -13,6 +13,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.CaptioningManager
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.media3.common.AudioAttributes
@@ -24,6 +25,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.Cue
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -31,6 +33,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ForwardingRenderer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.LoadEventInfo
@@ -38,6 +42,8 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -58,6 +64,16 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
   /** Noir profond derrière l'image, visible dans les bandes (format plus large que l'écran). */
   private var black: View? = null
   private var subtitles: SubtitleView? = null
+  /** Apparence des sous-titres choisie dans Maku ; `null` : le blanc d'origine, donc le style réglé dans Android. */
+  private var subColor: Int? = null
+  private var subSize = 100
+  private var subPosition = "bottom"
+  /** Sous-titres affichés, tels que le lecteur les donne : replacés quand la position change. */
+  private var cues: List<Cue> = emptyList()
+  /** Décalage des sous-titres (positif : plus tard), lu par le fil du lecteur à chaque image. */
+  @Volatile private var subDelayUs = 0L
+  /** Le décalage a changé : les sous-titres déjà passés sont relus. */
+  private val rereadSubtitles = Runnable { player?.let { it.seekTo(it.currentPosition) } }
   /** Pistes demandées par la page, appliquées dès que le fichier est analysé. */
   private var wantedAudio: Int? = null
   private var wantedSub: String = "auto"
@@ -117,10 +133,7 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
 
     val root = webView.parent as ViewGroup
     val sv = SurfaceView(activity)
-    val st = SubtitleView(activity).apply {
-      setUserDefaultStyle()
-      setUserDefaultTextSize()
-    }
+    val st = SubtitleView(activity)
     val bg = View(activity).apply { setBackgroundColor(Color.BLACK) }
     // Sous la page : un fond noir, la vidéo, puis ses sous-titres.
     root.addView(bg, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -129,6 +142,8 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
     black = bg
     surface = sv
     subtitles = st
+    cues = emptyList()
+    styleSubtitles()
     webView.setBackgroundColor(Color.TRANSPARENT)
     root.addOnLayoutChangeListener(refit)
 
@@ -176,6 +191,12 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
           .setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParams)
         return builder.build()
       }
+
+      override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {
+        val own = ArrayList<Renderer>()
+        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, own)
+        own.mapTo(out) { DelayedSubtitles(it) }
+      }
     }
       .setEnableDecoderFallback(true)
       .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -204,7 +225,8 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
         send()
       }
       override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-        subtitles?.setCues(cueGroup.cues)
+        cues = cueGroup.cues
+        subtitles?.setCues(placed(cues))
       }
       override fun onVideoSizeChanged(videoSize: VideoSize) = fit(videoSize)
       override fun onIsPlayingChanged(isPlaying: Boolean) = send()
@@ -303,10 +325,55 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
         sound.command(name, value)
         p.volume = sound.level
       }
+      // Apparence des sous-titres : JSON { color (« #rrggbb »), size (pour cent), position (bottom, center, top) }.
+      "subStyle" -> {
+        val o = JSONObject(value)
+        val color = o.optString("color", "#ffffff")
+        subColor = if (color == "#ffffff") null else Color.parseColor(color)
+        subSize = o.optInt("size", 100)
+        subPosition = o.optString("position", "bottom")
+        styleSubtitles()
+      }
+      // Décalage des sous-titres, en ms. Le lecteur ne relit pas ceux qu'il a passés : une fois le réglage fini, un saut
+      // sur place les lui fait reprendre.
+      "subDelay" -> {
+        val delay = value.toLong() * 1000
+        if (delay != subDelayUs) {
+          subDelayUs = delay
+          handler.removeCallbacks(rereadSubtitles)
+          handler.postDelayed(rereadSubtitles, 400)
+        }
+      }
       "aid" -> select(p, C.TRACK_TYPE_AUDIO, value)
       "sid" -> select(p, C.TRACK_TYPE_TEXT, value)
     }
     send()
+  }
+
+  /** Couleur et taille choisies dans Maku. Sans couleur choisie, le style de sous-titres réglé dans Android. */
+  private fun styleSubtitles() {
+    val st = subtitles ?: return
+    val color = subColor
+    if (color == null) st.setUserDefaultStyle()
+    else st.setStyle(CaptionStyleCompat(color, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null))
+    val captions = activity.getSystemService(Context.CAPTIONING_SERVICE) as? CaptioningManager
+    val own = if (captions?.isEnabled == true) captions.fontScale else 1f
+    st.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * own * subtitleScale(subSize))
+    // Un sous-titre qui a sa propre taille (ASS) la garde, sauf si l'on en demande une autre.
+    st.setApplyEmbeddedFontSizes(subSize == 100)
+    st.setCues(placed(cues))
+  }
+
+  /** Les sous-titres à la hauteur choisie. Une image (Blu-ray, DVD) reste où elle est dessinée. */
+  private fun placed(cues: List<Cue>): List<Cue> {
+    val (line, anchor) = subtitleLine(subPosition) ?: return cues
+    return cues.map { if (it.bitmap != null) it else it.buildUpon().setLine(line, Cue.LINE_TYPE_FRACTION).setLineAnchor(anchor).build() }
+  }
+
+  /** Les sous-titres, en retard ou en avance sur l'image de `subDelayUs`. */
+  private inner class DelayedSubtitles(renderer: Renderer) : ForwardingRenderer(renderer) {
+    override fun render(positionUs: Long, elapsedRealtimeUs: Long) = super.render(positionUs - subDelayUs, elapsedRealtimeUs)
+    override fun resetPosition(positionUs: Long) = super.resetPosition(positionUs - subDelayUs)
   }
 
   /**
@@ -332,6 +399,7 @@ class NativeVideo(private val activity: Activity, private val webView: WebView) 
     // Seul le relevé de l'état s'arrête : les commandes déjà en attente (une fermeture demandée juste après
     // l'ouverture, par exemple) doivent encore passer. Les effacer laissait la vidéo jouer sous la page.
     handler.removeCallbacks(ticker)
+    handler.removeCallbacks(rereadSubtitles)
     player?.let {
       DiagLog.log("■ Lecture arrêtée à ${it.currentPosition / 1000} s sur ${it.duration.coerceAtLeast(0) / 1000} s")
       DiagLog.playbackStopped()

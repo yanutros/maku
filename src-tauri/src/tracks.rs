@@ -58,7 +58,14 @@ pub struct Prefs {
     pub subtitle: Option<String>,
     /// Choix retenus, par titre.
     pub memory: HashMap<String, Memory>,
+    /// Plex : demander au serveur de caler les sous-titres sur les voix, pour les pistes où il sait le faire.
+    pub sub_sync: bool,
+    /// Taille des sous-titres incrustés par une conversion de Plex, en pour cent ; `None` : la taille normale.
+    pub sub_size: Option<u32>,
 }
+
+/// Tailles de sous-titres proposées (src/lib/subtitleStyle.svelte.ts), en pour cent.
+const SUBTITLE_SIZES: [u32; 5] = [50, 75, 100, 150, 200];
 
 /// Langue en deux lettres (« fr ») d'un code de piste : « fra », « fre », « fr », « fr-FR », « FRE »…
 pub fn lang(code: &str) -> Option<String> {
@@ -125,6 +132,8 @@ impl Prefs {
                 saved => saved.and_then(subtitle_pref).or_else(|| Some(OFF.into())),
             },
             memory,
+            sub_sync: c.ui.get("maku.subSync").is_some_and(|v| v == "1"),
+            sub_size: c.ui.get("maku.subSize").and_then(|v| v.parse().ok()).filter(|v| SUBTITLE_SIZES.contains(v)),
         }
     }
 
@@ -197,7 +206,7 @@ mod tests {
     }
 
     fn prefs(audio: Option<&str>, subtitle: Option<&str>) -> Prefs {
-        Prefs { audio: audio.map(str::to_owned), subtitle: subtitle.map(str::to_owned), memory: HashMap::new() }
+        Prefs { audio: audio.map(str::to_owned), subtitle: subtitle.map(str::to_owned), ..Prefs::default() }
     }
 
     /// Film avec une version originale anglaise (celle du serveur) et une version française.
@@ -304,6 +313,20 @@ mod tests {
         remember(&mut memory, "neuf".into(), Picked::Audio("fr".into()), 10000);
         assert!(memory.contains_key("t25") && !memory.contains_key("t26"));
         assert_eq!(memory["t25"], Memory { audio: Some("fr".into()), subtitle: Some(OFF.into()), at: 9999 });
+    }
+
+    #[test]
+    fn reglages_des_sous_titres_pour_le_serveur() {
+        let read = |ui: &[(&str, &str)]| {
+            let c = Config { ui: ui.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+            let p = Prefs::from_config(&c, None, "fr");
+            (p.sub_sync, p.sub_size)
+        };
+        assert_eq!(read(&[]), (false, None));
+        assert_eq!(read(&[("maku.subSync", "1"), ("maku.subSize", "150")]), (true, Some(150)));
+        // Une valeur que Maku ne propose pas n'est pas envoyée au serveur.
+        assert_eq!(read(&[("maku.subSync", "0"), ("maku.subSize", "150&x=1")]), (false, None));
+        assert_eq!(read(&[("maku.subSize", "9000")]), (false, None));
     }
 
     #[test]

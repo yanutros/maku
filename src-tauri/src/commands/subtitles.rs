@@ -13,10 +13,24 @@ const WAIT_ATTEMPTS: usize = 30;
 pub async fn subtitle_search_info(state: State<'_, AppState>, rating_key: String, media_index: Option<usize>) -> CmdResult<SearchInfo> {
     let (server, rating_key, _) = state.title_server(&rating_key)?;
     Ok(match server {
-        media::MediaServer::Plex(p) => SearchInfo { allowed: true, query: p.subtitle_query(&rating_key, media_index).await.ok().flatten() },
-        media::MediaServer::Jellyfin(j) => SearchInfo { allowed: j.can_add_subtitles().await?, query: None },
-        media::MediaServer::Unified(_) => SearchInfo { allowed: false, query: None },
+        media::MediaServer::Plex(p) => {
+            let (query, tracks) = p.subtitle_info(&rating_key, media_index).await.unwrap_or_default();
+            SearchInfo { allowed: true, query, tracks: Some(tracks) }
+        }
+        media::MediaServer::Jellyfin(j) => SearchInfo { allowed: j.can_add_subtitles().await?, query: None, tracks: None },
+        media::MediaServer::Unified(_) => SearchInfo { allowed: false, query: None, tracks: None },
     })
+}
+
+/// Demande au serveur le sous-titre `stream` calé sur les voix, avant de relancer la vidéo avec lui : un refus (droit du
+/// compte, serveur sans Plex Pass) ou une piste qu'il ne sait pas caler se dit tout de suite. Plex seulement.
+#[tauri::command]
+pub async fn subtitle_sync_check(state: State<'_, AppState>, rating_key: String, media_index: Option<usize>, stream: u64) -> CmdResult<()> {
+    let (server, rating_key, _) = state.title_server(&rating_key)?;
+    match server {
+        media::MediaServer::Plex(p) => Ok(p.check_subtitle_sync(&rating_key, media_index, stream).await?),
+        _ => Err(anyhow!(crate::i18n::tr("subtitles.notSynced")).into()),
+    }
 }
 
 #[tauri::command]
@@ -132,7 +146,7 @@ mod tests {
         .await;
         let plex = plex::PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
         // Texte proposé : le nom du fichier, sans son dossier.
-        assert_eq!(plex.subtitle_query("42", None).await.unwrap().as_deref(), Some("La.Derniere.Orbite.2026.1080p.mkv"));
+        assert_eq!(plex.subtitle_info("42", None).await.unwrap().0.as_deref(), Some("La.Derniere.Orbite.2026.1080p.mkv"));
         // Résultats dans l'ordre du serveur, le nombre de téléchargements tiré de `score` ; sans clé, écarté.
         let found = plex.search_subtitles("42", "pt", Some("La Dernière Orbite")).await.unwrap();
         let summary: Vec<_> = found.iter().map(|r| (r.id.as_str(), r.name.as_str(), r.format.as_deref(), r.provider.as_deref(), r.downloads)).collect();
@@ -150,6 +164,24 @@ mod tests {
         let server = media::MediaServer::Plex(plex);
         assert_eq!(add(&server, "42", None, "/sub/a", MS).await.unwrap(), 9);
         assert!(seen.lock().unwrap().contains(&"PUT /library/metadata/42/subtitles?key=%2Fsub%2Fa".to_string()), "{:?}", seen.lock().unwrap());
+    }
+
+    /// Un compte sans le droit de gérer les sous-titres : le refus de Plex est dit comme tel, pas comme une panne.
+    #[tokio::test]
+    async fn plex_refuse_un_compte_sans_droit() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let _ = s.read(&mut [0u8; 8192]).await;
+                let _ = s.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            }
+        });
+        let plex = plex::PlexServer { http: reqwest::Client::new(), base, token: "t".into(), client_id: "c".into(), tracks: Default::default() };
+        let refused = crate::i18n::tr("subtitles.notAllowed").to_string();
+        assert_eq!(plex.search_subtitles("42", "fr", None).await.unwrap_err().to_string(), refused);
+        assert_eq!(plex.add_subtitle("42", "/sub/a").await.unwrap_err().to_string(), refused);
     }
 
     /// Faux Jellyfin (ou Emby, `new_index`) : un épisode avec une version et un sous-titre intégré ; après l'ajout, ses
