@@ -429,6 +429,11 @@ export function refresh() {
   for (const read of [...refreshers]) read({ back: false });
 }
 
+/** Le contenu du serveur a changé : la page affichée relit ses données sur place, si elle sait le faire. */
+export function refreshShown() {
+  for (const read of [...refreshers]) read({ back: false });
+}
+
 /** Recharge la vue affichée (après une modification). */
 export function reload() {
   pendingSpot = spot();

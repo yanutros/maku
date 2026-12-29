@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from "svelte";
   import { api, errorText, formatClock, type Section, type ServerSession } from "../lib/api";
   import { closeOnBack, nav, toast } from "../lib/nav.svelte";
+  import { expectChanges } from "../lib/libraryWatch";
   import Icon from "./Icon.svelte";
   import ServerStats from "./ServerStats.svelte";
   import JellyfinOverview from "./JellyfinOverview.svelte";
@@ -194,7 +195,7 @@
     <div class="lib">
       <Icon name={s.kind === "movie" ? "film" : s.kind === "artist" ? "music" : "tv"} />
       <span class="lib-name">{s.title}</span>
-      <button class="btn" onclick={() => act(() => api.libraryAction(s.key, "scan"), t("dashboard.scanStarted", { title: s.title }))}>
+      <button class="btn" onclick={() => act(() => api.libraryAction(s.key, "scan").then(expectChanges), t("dashboard.scanStarted", { title: s.title }))}>
         <Icon name="search" size={16} /> {t("dashboard.scan")}
       </button>
       <button class="btn" onclick={() => act(() => api.libraryAction(s.key, "emptyTrash"), t("dashboard.trashEmptied", { title: s.title }))} title={t("dashboard.emptyTrashHint")}>

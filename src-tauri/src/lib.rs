@@ -539,6 +539,7 @@ pub fn run() {
             kavita_relay,
             kavita_admin,
             kavita_admin_set,
+            library_marks,
             plex_children,
             plex_related,
             artist_extras,

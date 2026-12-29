@@ -1256,6 +1256,9 @@ function handle(cmd: string, a: Args): unknown {
     case "server_sections":
     case "plex_sections":
       return SECTIONS.map(({ key, title, kind }) => ({ key, title, kind }));
+    // `__marque` (tests) : le contenu des bibliothèques vient de changer.
+    case "library_marks":
+      return Object.fromEntries(SECTIONS.map((s) => [s.key, String((window as { __marque?: number }).__marque ?? 0)]));
     case "plex_home":
       // `__accueilSuivant` (tests) : le serveur a changé entre deux visites de l'accueil, le premier titre à suivre est fini.
       return {

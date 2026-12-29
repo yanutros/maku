@@ -49,6 +49,12 @@ pub async fn plex_sections(state: State<'_, AppState>) -> CmdResult<Vec<Section>
     Ok(state.server()?.sections().await?)
 }
 
+/// De quoi savoir si une bibliothèque a changé depuis la dernière fois, sans la relire (voir `libraryWatch.ts`).
+#[tauri::command]
+pub async fn library_marks(state: State<'_, AppState>) -> CmdResult<std::collections::HashMap<String, String>> {
+    Ok(state.server()?.library_marks().await?)
+}
+
 #[tauri::command]
 pub async fn plex_section_items(
     state: State<'_, AppState>,

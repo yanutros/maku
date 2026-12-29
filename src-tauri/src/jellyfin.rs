@@ -596,6 +596,15 @@ impl JellyfinServer {
         Ok(self.get(path).send().await?.error_for_status()?.json().await?)
     }
 
+    /// Une seule marque pour tout le serveur, qui ne date pas ses bibliothèques : le nombre de titres et le dernier ajouté.
+    pub async fn library_marks(&self) -> Result<std::collections::HashMap<String, String>> {
+        let types = "Movie,Series,Episode,Audio";
+        let v = self
+            .json(&format!("/Users/{}/Items?Recursive=true&IncludeItemTypes={types}&StartIndex=0&Limit=1&SortBy=DateCreated&SortOrder=Descending", self.uid()))
+            .await?;
+        Ok(std::collections::HashMap::from([("*".to_owned(), format!("{} {}", v["TotalRecordCount"], v["Items"][0]["Id"]))]))
+    }
+
     async fn items(&self, path: &str) -> Result<Vec<Item>> {
         let v = self.json(path).await?;
         let list = if v.is_array() { v.as_array().cloned() } else { v["Items"].as_array().cloned() };
@@ -2016,6 +2025,18 @@ Connection: close
         });
         let server = JellyfinServer { http: Client::new(), base, token: "t".into(), user_id: "u1".into(), client_id: "c".into(), tracks: Default::default() };
         (server, seen)
+    }
+
+    #[tokio::test]
+    async fn marque_du_serveur() {
+        let marks = |titles: &[&str]| {
+            let titles = titles.iter().map(|t| t.to_string()).collect();
+            async { fake_library(titles).await.0.library_marks().await.unwrap() }
+        };
+        let before = marks(&["Le Phare"]).await;
+        assert_eq!(before.keys().collect::<Vec<_>>(), ["*"]);
+        assert_eq!(before, marks(&["Le Phare"]).await);
+        assert_ne!(before, marks(&["Le Phare", "La Digue"]).await);
     }
 
     #[tokio::test]

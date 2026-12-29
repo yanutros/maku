@@ -119,6 +119,15 @@ impl MediaServer {
         }
     }
 
+    /// Une marque par bibliothèque (ou une seule, « * », pour tout le serveur), à comparer à la précédente.
+    pub async fn library_marks(&self) -> Result<std::collections::HashMap<String, String>> {
+        match self {
+            Self::Plex(p) => p.library_marks().await,
+            Self::Jellyfin(j) => j.library_marks().await,
+            Self::Unified(u) => Box::pin(u.library_marks()).await,
+        }
+    }
+
     /// Le serveur Plex, pour ce qui n'existe que chez lui.
     pub fn plex(self) -> Result<PlexServer> {
         match self {

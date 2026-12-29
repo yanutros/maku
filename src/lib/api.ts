@@ -964,6 +964,8 @@ export const api = {
   selectServer: (machineId: string) => invoke<string>("plex_select_server", { machineId }),
 
   sections: () => invoke<Section[]>("plex_sections"),
+  /** Une marque par bibliothèque, qui change avec son contenu (voir libraryWatch.ts). */
+  libraryMarks: () => invoke<Record<string, string>>("library_marks"),
   /**
    * `kind` : type Plex à lister (9 = albums, 10 = titres d'une bibliothèque musicale) ; `genre` : identifiant de
    * genre ; `sort` : ordre Plex, par ex. « addedAt:desc » (par titre sinon).

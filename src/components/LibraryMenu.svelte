@@ -3,6 +3,7 @@
   // masquer, réorganiser. Pour l'administrateur du serveur : fichiers, accès, métadonnées, corbeille, suppression.
   import { api, errorText, type LibraryAction } from "../lib/api";
   import { goTop, nav, toast } from "../lib/nav.svelte";
+  import { expectChanges } from "../lib/libraryWatch";
   import { administers, libraryActions } from "../lib/libraryAdmin";
   import { saveSidebar, sidebar } from "../lib/sidebar.svelte";
   import Icon from "./Icon.svelte";
@@ -46,6 +47,7 @@
     close();
     try {
       await api.libraryAction(key, action);
+      expectChanges();
       toast(done);
     } catch (e) {
       toast(errorText(e), true);

@@ -670,3 +670,28 @@ async fn les_styles_de_musique_sont_reunis_et_ouvrent_leurs_albums() {
     assert_eq!(titles, ["Marée", "Nuit"]);
     assert!(friend.asked("/Items/Filters?UserId=u&ParentId=m&IncludeItemTypes=MusicAlbum"));
 }
+
+/// Un titre arrive sur un serveur : les listes en mémoire sont relues. Rien de neuf, ou un serveur parti : elles restent.
+#[tokio::test]
+async fn un_ajout_fait_relire_les_listes() {
+    let marks = |n: u32| json!({ "MediaContainer": { "Directory": [{ "key": "1", "type": "movie", "title": "Films", "contentChangedAt": n }] } });
+    let films = || list(vec![film("10", "Sable Rouge", 2026, "imdb://tt1")]);
+    let home = Fake::start(vec![("/library/sections", marks(1)), ("/library/sections/1/all", films())]).await;
+    let mut friend = Fake::start(vec![("/library/sections", marks(5)), ("/library/sections/1/all", films())]).await;
+    let u = unified(vec![home.plex("Maison"), friend.plex("Ami")]);
+    let page = || u.section_items("u:movie", 0, 50, None, None, None, &[]);
+    let reads = || home.seen.lock().unwrap().iter().filter(|l| l.contains("/library/sections/1/all")).count();
+    assert_eq!(u.library_marks().await.unwrap().len(), 2);
+    page().await.unwrap();
+    let before = reads();
+    u.library_marks().await.unwrap();
+    friend.stop().await;
+    assert_eq!(u.library_marks().await.unwrap().len(), 1);
+    page().await.unwrap();
+    assert_eq!(reads(), before);
+    // La marque retenue n'est plus celle du serveur.
+    u.shared.marks.lock().unwrap().insert(format!("{}|1", tag_of("Maison")), "avant".into());
+    u.library_marks().await.unwrap();
+    page().await.unwrap();
+    assert!(reads() > before);
+}

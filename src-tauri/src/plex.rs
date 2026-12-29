@@ -570,6 +570,14 @@ struct RawDirectory {
     kind: String,
     /// Nombre de titres (liste des premières lettres d'une bibliothèque).
     size: u32,
+    /// Dernier changement de son contenu, dernière mise à jour et dernière analyse (liste des bibliothèques) : comparés
+    /// seulement, quelle que soit leur forme.
+    #[serde(rename = "contentChangedAt")]
+    content_changed_at: serde_json::Value,
+    #[serde(rename = "updatedAt")]
+    updated_at: serde_json::Value,
+    #[serde(rename = "scannedAt")]
+    scanned_at: serde_json::Value,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -1755,6 +1763,12 @@ impl PlexServer {
             .filter(|d| matches!(d.kind.as_str(), "movie" | "show" | "artist"))
             .map(|d| Section { key: d.key, title: d.title, kind: d.kind })
             .collect())
+    }
+
+    /// Une marque par bibliothèque, qui change quand son contenu change : un titre ajouté, retiré ou complété.
+    pub async fn library_marks(&self) -> Result<std::collections::HashMap<String, String>> {
+        let c = self.container("/library/sections").await?;
+        Ok(c.directory.into_iter().map(|d| (d.key, format!("{} {} {}", d.content_changed_at, d.updated_at, d.scanned_at))).collect())
     }
 
     /// Contenu d'une bibliothèque. `kind` filtre le type (9 = albums dans une bibliothèque musicale),
@@ -3217,6 +3231,17 @@ mod tests {
 
     /// Page d'un artiste : ses singles, que ses « enfants » n'ont pas, la nature de chaque disque, ses titres populaires
     /// et ses proches.
+    #[test]
+    fn dates_des_bibliotheques() {
+        // Nombres, textes ou rien : la liste se lit toujours.
+        let c: MediaContainer = serde_json::from_value(serde_json::json!({ "Directory": [
+            { "key": "1", "type": "movie", "contentChangedAt": 12, "updatedAt": "34" }, { "key": "2", "type": "show" },
+        ] }))
+        .unwrap();
+        assert_eq!((c.directory[0].content_changed_at.as_u64(), c.directory[0].updated_at.as_str()), (Some(12), Some("34")));
+        assert!(c.directory[1].scanned_at.is_null());
+    }
+
     #[tokio::test]
     async fn son_de_plusieurs_titres_en_une_demande() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};

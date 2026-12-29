@@ -339,6 +339,15 @@
     ));
   }
 
+  /** Des morceaux sont arrivés ou partis : la place de chaque lettre a bougé. */
+  function rereadLetters() {
+    for (const { id } of SHELVES) {
+      knownLetters.delete(`${nav.serverId}/${sectionKey}/${id}`);
+      delete asking[id];
+    }
+    if (!device.phone || letter) readLetters(shelf).catch(() => {});
+  }
+
   /** Les titres d'une lettre à partir du `from`-ième ; `null` si elle n'en a pas, ou si le serveur n'en dit rien. */
   async function letterPage(of: Shelf, l: string, from: number): Promise<{ items: Item[]; total: number } | null> {
     const ranges = (await readLetters(of).catch(() => null))?.get(l);
@@ -449,24 +458,35 @@
 
   /** Les titres déjà affichés, relus sur place. Une lecture ratée laisse la liste telle quelle. */
   async function rereadList() {
-    if (tab === "recommended" || !received) return;
+    if (tab === "recommended" || loading || (!received && !done)) return;
     const asked = generation;
-    const [shown, wanted] = [items.length, received];
+    const shown = items.length;
+    // Affichée jusqu'au bout : ce qui s'y ajoute se montre aussi.
+    const whole = done;
+    let wanted = received;
     const next: Item[] = [];
     try {
       if (tab === "playlists") next.push(...(await api.playlists(sectionKey)));
       else
-        while (next.length < wanted) {
+        do {
           const page = style
-            ? await api.sectionItems(sectionKey, next.length, Math.min(500, wanted - next.length), KIND.albums, style.id)
-            : letter ? await letterPage(shelf, letter, next.length) : await api.sectionItems(sectionKey, next.length, Math.min(500, wanted - next.length), KIND[shelf]);
-          if (asked !== generation || !page?.items.length) break;
+            ? await api.sectionItems(sectionKey, next.length, Math.min(500, Math.max(wanted - next.length, whole ? PAGE_SIZE : 0)), KIND.albums, style.id)
+            : letter ? await letterPage(shelf, letter, next.length) : await api.sectionItems(sectionKey, next.length, Math.min(500, Math.max(wanted - next.length, whole ? PAGE_SIZE : 0)), KIND[shelf]);
+          if (asked !== generation || !page) break;
+          total = page.total;
+          if (whole) wanted = total;
+          if (!page.items.length) break;
           next.push(...page.items);
-        }
+        } while (next.length < wanted);
     } catch (e) {
       return fail(e);
     }
     if (asked !== generation) return;
+    if (tab === "playlists") total = next.length;
+    if (whole) {
+      received = next.length;
+      done = received >= total;
+    }
     const known = new Set<string>();
     items = [...next, ...items.slice(shown)].filter((i) => !known.has(i.ratingKey) && !!known.add(i.ratingKey));
   }
@@ -516,6 +536,7 @@
     if ((device.tv || returnSpot()) && tab !== "recommended") refill();
     const offRefresh = onRefresh(({ back }) => {
       loadRecommended();
+      if (!back && tab === "library") rereadLetters();
       rereadList();
       if (tab === "styles" && !style) loadStyles(!back);
     });

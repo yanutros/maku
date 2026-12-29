@@ -218,8 +218,8 @@
   });
   const showTitleLetters = $derived(titleLettersHere && byTitle && letterOffsets.size > 0);
 
-  function loadLetters() {
-    titleLetters = null;
+  function loadLetters(again = false) {
+    if (!again) titleLetters = null;
     if (!titleLettersHere) return;
     const forGeneration = generation;
     api.firstCharacters(sectionKey, null, filterable ? viewFilters(view) : []).then(
@@ -316,18 +316,27 @@
   async function rereadList() {
     const forGeneration = generation;
     const shown = items.length;
+    // Affichée jusqu'au bout : ce qui s'y ajoute se montre aussi.
+    const whole = tab === "library" && !loading && shown >= total;
+    if (!shown && !whole) return;
+    let wanted = shown;
     const filters = filterable ? viewFilters(view) : [];
     const next: Item[] = [];
     try {
-      while (next.length < shown) {
-        const page = await api.sectionItems(sectionKey, next.length, Math.min(500, shown - next.length), null, null, filterable ? viewSort(view) : null, filters);
+      do {
+        const page = await api.sectionItems(sectionKey, next.length, Math.min(500, Math.max(wanted - next.length, whole ? PAGE_SIZE : 0)), null, null, filterable ? viewSort(view) : null, filters);
         if (forGeneration !== generation) return;
+        total = page.total;
+        if (whole) wanted = total;
         if (!page.items.length) break;
         next.push(...page.items);
-      }
+      } while (next.length < wanted);
       // Même liste : seuls les titres qui ont changé sont redessinés.
       if (next.length === shown && next.every((n, i) => n.ratingKey === items[i].ratingKey)) next.forEach((n, i) => JSON.stringify(n) !== JSON.stringify(items[i]) && (items[i] = n));
-      else items = [...next, ...items.slice(shown)];
+      else {
+        const known = new Set(next.map((i) => i.ratingKey));
+        items = [...next, ...items.slice(shown).filter((i) => !known.has(i.ratingKey))];
+      }
     } catch (e) {
       toast(errorText(e), true);
     }
@@ -479,9 +488,10 @@
       window.removeEventListener("click", onPick, true);
     };
     loadHubs();
-    const offRefresh = onRefresh(() => {
+    const offRefresh = onRefresh(({ back }) => {
       loadHubs();
       rereadList();
+      if (!back && titleLetters) loadLetters(true);
       if (collections) loadCollections();
     });
     if (kind === "movie" && !collections && tab !== "collections") loadCollections();

@@ -198,6 +198,8 @@ pub struct Shared {
     genres: Mutex<HashMap<(Kind, String), GenreKeys>>,
     /// Morceaux par initiale de chaque bibliothèque musicale (serveur, bibliothèque).
     track_letters: Mutex<TrackLetters>,
+    /// Dernière marque connue de chaque bibliothèque (voir `library_marks`).
+    marks: Mutex<HashMap<String, String>>,
     /// Prévient la page que les listes ont changé (serveur revenu, bibliothèque arrivée en retard).
     pub changed: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
@@ -250,6 +252,7 @@ impl Shared {
         self.who.lock().unwrap().clear();
         self.sections.lock().unwrap().clear();
         self.shelves.lock().unwrap().clear();
+        self.marks.lock().unwrap().clear();
         self.moved.lock().unwrap().clear();
         self.down.lock().unwrap().clear();
         self.refused.lock().unwrap().clear();
@@ -628,6 +631,23 @@ impl Unified {
     /// Un titre vient d'être supprimé : les listes en mémoire, qui le montrent encore, seront relues.
     pub fn forget_lists(&self) {
         self.shared.shelves.lock().unwrap().clear();
+    }
+
+    /// Les marques de tous les serveurs qui répondent, sous le nom de chacun. Une seule a changé : les listes en mémoire
+    /// seront relues. Un serveur absent, puis revenu, n'est pas un changement.
+    pub async fn library_marks(&self) -> Result<HashMap<String, String>> {
+        let ranks = (0..self.sources.len()).filter(|&r| self.available(r)).map(|r| (r, ())).collect();
+        let got = self.ask(ranks, OTHERS, |s, ()| async move { s.server.library_marks().await }).await?;
+        let marks: HashMap<String, String> =
+            got.into_iter().flat_map(|(rank, m)| m.into_iter().map(move |(key, mark)| (format!("{}|{key}", self.sources[rank].tag), mark))).collect();
+        let mut known = self.shared.marks.lock().unwrap();
+        let changed = marks.iter().any(|(key, mark)| known.get(key).is_some_and(|k| k != mark));
+        known.extend(marks.clone());
+        drop(known);
+        if changed {
+            self.forget_lists();
+        }
+        Ok(marks)
     }
 
     // ---------- Bibliothèques ----------
