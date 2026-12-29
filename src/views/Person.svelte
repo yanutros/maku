@@ -20,11 +20,13 @@
 
   onMount(() => {
     if (seerr) {
-      api.seerrPersonCredits(Number(id)).then(
-        (list) => (credits = list),
-        (e) => (error = errorText(e)),
-      );
-      return;
+      const read = () =>
+        api.seerrPersonCredits(Number(id)).then(
+          (list) => (credits = list),
+          (e) => (credits ? undefined : (error = errorText(e))),
+        );
+      read();
+      return onRefresh(read);
     }
     const load = () =>
       api.personItems(id).then(

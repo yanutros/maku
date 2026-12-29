@@ -1144,6 +1144,16 @@
     background: none;
   }
 
+  /* Téléviseur, retour sur une page : elle n'est montrée qu'une fois à l'endroit quitté (voir placeSpot). */
+  .content:global(.placing) {
+    opacity: 0;
+  }
+
+  .content:global(.placing) :global(*) {
+    transition: none !important;
+    animation: none !important;
+  }
+
   .content {
     flex: 1;
     min-height: 0;

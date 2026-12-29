@@ -2,7 +2,8 @@ import type { Genre, Item, Section, SeerrMedia } from "./api";
 import type { PlaybackReport } from "./playbackReport";
 import type { Period } from "./periods";
 import type { BrowseFilters } from "./browse";
-import { reveal } from "./spatial";
+import { glideEnd, putBack, reveal } from "./spatial";
+import { endReplay, forgetPages, pageBack, pageLeft } from "./replay";
 import { device } from "./device";
 import { t } from "./i18n";
 
@@ -175,7 +176,14 @@ export const nav = $state({
  * place dans les rangées TV). On y revient après une action qui recharge la page, et au retour d'une autre.
  */
 /** `index` : à défaut de `data-key`, la place de l'élément parmi ceux qu'on peut sélectionner dans la page. */
-export type Spot = { scroll: number; key?: string; cell?: string; index?: number };
+export type Spot = {
+  scroll: number;
+  key?: string;
+  cell?: string;
+  index?: number;
+  /** Place de l'élément à l'écran, depuis le coin de la page. */
+  at?: { top: number; left: number };
+};
 
 const SELECTABLE = "button:not(:disabled), a[href], [tabindex]:not([tabindex=\"-1\"])";
 
@@ -188,18 +196,28 @@ let pendingSpot: Spot | null = null;
  * sélection à la jaquette quittée juste après qu'un second Retour l'a passée au menu.
  */
 let cancelRestore: (() => void) | null = null;
+/** L'endroit où la page est en train d'être remise. */
+let placing: Spot | null = null;
 
 function spot(): Spot {
   const el = document.activeElement as HTMLElement | null;
-  const content = document.querySelector(".content");
+  const content = document.querySelector<HTMLElement>(".content");
+  // La page glisse peut-être encore vers l'élément : c'est l'arrivée qui compte.
+  const scroll = content ? glideEnd(content) : 0;
+  const box = content?.getBoundingClientRect();
+  const r = el && content?.contains(el) ? el.getBoundingClientRect() : null;
   const index = el && content?.contains(el) ? [...content.querySelectorAll(SELECTABLE)].indexOf(el) : -1;
   return {
     index: index >= 0 ? index : undefined,
-    scroll: document.querySelector(".content")?.scrollTop ?? 0,
+    at: r && box ? { top: r.top - box.top - (scroll - content!.scrollTop), left: r.left - box.left } : undefined,
+    scroll,
     key: el?.closest<HTMLElement>("[data-key]")?.dataset.key,
     cell: el?.closest<HTMLElement>("[data-cell]")?.dataset.cell,
   };
 }
+
+/** L'endroit où la vue qui se dessine sera remise, tant qu'elle ne l'est pas : ses grilles et ses rangées s'ouvrent dessus. */
+export const returnSpot = (): Spot | null => pendingSpot ?? placing;
 
 /** L'endroit où reprendre la vue qui s'affiche (une seule fois), ou null pour repartir du haut. */
 export function takeSpot(): Spot | null {
@@ -213,6 +231,7 @@ export function takeSpot(): Spot | null {
  * que la page soit assez haute et que l'élément réapparaisse. Une touche ou un clic de l'utilisateur arrête tout.
  */
 export function restoreSpot(content: HTMLElement, s: Spot) {
+  if (device.tv) return placeSpot(content, s);
   const started = Date.now();
   let timer: ReturnType<typeof setTimeout>;
   cancelRestore?.();
@@ -225,38 +244,91 @@ export function restoreSpot(content: HTMLElement, s: Spot) {
   cancelRestore = stop;
   addEventListener("keydown", stop, true);
   addEventListener("pointerdown", stop, true);
-  const target = (): HTMLElement | null => {
-    const same = s.key ? [...content.querySelectorAll<HTMLElement>("[data-key]")].filter((el) => el.dataset.key === s.key) : [];
-    const atCell = (el: HTMLElement) => el.closest<HTMLElement>("[data-cell]")?.dataset.cell === s.cell;
-    // Le même titre à la même place, sinon ailleurs ; sinon (retiré de sa rangée) celui qui l'a remplacé.
-    const holder =
-      same.find(atCell) ?? same[0] ?? (s.cell ? [...content.querySelectorAll<HTMLElement>("[data-cell]")].find((el) => el.dataset.cell === s.cell) : undefined);
-    if (!holder) return !s.key && !s.cell && s.index !== undefined ? (content.querySelectorAll<HTMLElement>(SELECTABLE)[s.index] ?? null) : null;
-    return holder.matches("button, a[href], [tabindex]") ? holder : holder.querySelector<HTMLElement>("button, a[href], [tabindex]");
-  };
   const attempt = () => {
-    const el = target();
-    const tall = content.scrollHeight - content.clientHeight >= s.scroll;
-    const late = Date.now() - started > 5000;
-    if (tall || late) content.scrollTop = s.scroll;
-    // Sur téléviseur, la sélection compte autant que le défilement.
-    const tv = document.documentElement.classList.contains("tv");
-    if (tall && (el || !tv || !(s.key || s.cell || s.index !== undefined))) {
-      if (el && tv) {
-        el.focus({ preventScroll: true });
-        // Rangée qui défile de côté (distribution…) : l'élément revient à l'écran.
-        reveal(el, { y: false });
-      }
+    if (content.scrollHeight - content.clientHeight >= s.scroll || Date.now() - started > 5000) {
+      content.scrollTop = s.scroll;
       return stop();
     }
-    if (late) return stop();
     timer = setTimeout(attempt, 100);
+  };
+  attempt();
+}
+
+/** L'élément quitté, dans la page redessinée. */
+function spotTarget(content: HTMLElement, s: Spot): HTMLElement | null {
+  const same = s.key ? [...content.querySelectorAll<HTMLElement>("[data-key]")].filter((el) => el.dataset.key === s.key) : [];
+  const atCell = (el: HTMLElement) => el.closest<HTMLElement>("[data-cell]")?.dataset.cell === s.cell;
+  // Le même titre à la même place, sinon ailleurs ; sinon (retiré de sa rangée) celui qui l'a remplacé.
+  const holder =
+    same.find(atCell) ?? same[0] ?? (s.cell ? [...content.querySelectorAll<HTMLElement>("[data-cell]")].find((el) => el.dataset.cell === s.cell) : undefined);
+  if (!holder) return !s.key && !s.cell ? spotIndex(content, s) : null;
+  return holder.matches("button, a[href], [tabindex]") ? holder : holder.querySelector<HTMLElement>("button, a[href], [tabindex]");
+}
+
+const spotIndex = (content: HTMLElement, s: Spot) => (s.index === undefined ? null : (content.querySelectorAll<HTMLElement>(SELECTABLE)[s.index] ?? null));
+
+/** Une page encore vide se montre quand même passé ce délai, avec son message de chargement. */
+const HIDDEN_MS = 1500;
+/** Le titre quitté n'est pas revenu, et plus rien n'arrive : la sélection va sur celui qui a pris sa place. */
+const GONE_MS = 700;
+
+/**
+ * Téléviseur : la page n'est montrée qu'une fois à l'endroit quitté, l'élément à sa place exacte. Dessinée au fur et à
+ * mesure, elle s'ouvrait en haut puis sautait à la jaquette. `placing` (App.svelte) la cache et coupe ses animations.
+ */
+function placeSpot(content: HTMLElement, s: Spot) {
+  cancelRestore?.();
+  const started = performance.now();
+  let frame = 0;
+  let steady = 0;
+  let cards = -1;
+  let changed = started;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    removeEventListener("keydown", stop, true);
+    removeEventListener("pointerdown", stop, true);
+    content.classList.remove("placing");
+    if (cancelRestore === stop) cancelRestore = null;
+    placing = null;
+    // Dessinée d'après ce qu'elle avait lu : ses données sont relues, sur place.
+    if (endReplay()) for (const read of [...refreshers]) read();
+  };
+  cancelRestore = stop;
+  placing = s;
+  addEventListener("keydown", stop, true);
+  addEventListener("pointerdown", stop, true);
+  const attempt = () => {
+    const now = performance.now();
+    const count = content.querySelectorAll("[data-key], [data-cell]").length;
+    if (count !== cards) [cards, changed] = [count, now];
+    content.classList.toggle("placing", count > 0 || now - started < HIDDEN_MS);
+    if (content.querySelector(".error-card")) return stop();
+    const settled = now - changed > GONE_MS;
+    const el = spotTarget(content, s) ?? (count > 0 && settled ? spotIndex(content, s) : null);
+    const tall = content.scrollHeight - content.clientHeight >= s.scroll;
+    if (el && (tall || settled)) {
+      if (!steady) content.scrollTop = s.scroll;
+      el.focus({ preventScroll: true });
+      if (!s.at) reveal(el, { y: false });
+      // Deux images de suite sans bouger : elle peut être montrée.
+      steady = !s.at || putBack(content, el, s.at) ? steady + 1 : 1;
+      if (steady > 2) return stop();
+    } else if (tall && !(s.key || s.cell || s.index !== undefined)) {
+      content.scrollTop = s.scroll;
+      return stop();
+    }
+    if (now - started > 5000) {
+      content.scrollTop = s.scroll;
+      return stop();
+    }
+    frame = requestAnimationFrame(attempt);
   };
   attempt();
 }
 
 export function go(view: View) {
   spots.push(spot());
+  pageLeft();
   nav.history.push(nav.view);
   nav.view = view;
   history.pushState({ plexr: nav.history.length }, "");
@@ -271,6 +343,7 @@ export function goTop(view: View) {
   nav.history = [];
   spots.length = 0;
   pendingSpot = null;
+  forgetPages();
   nav.view = view;
 }
 
@@ -350,6 +423,7 @@ export function onScopeChange(cb: () => void): () => void {
 
 /** Le serveur ou le profil vient de changer. */
 export function scopeChanged() {
+  forgetPages();
   for (const cb of scopeListeners) cb();
 }
 
@@ -380,6 +454,7 @@ function popView(): boolean {
   const previous = nav.history.pop();
   if (!previous) return false;
   pendingSpot = spots.pop() ?? null;
+  pageBack(previous.name !== "home");
   nav.view = previous;
   return true;
 }

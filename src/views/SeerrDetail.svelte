@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { api, errorText, seerrStatusLabel, type SeerrDetail, type SeerrMedia } from "../lib/api";
-  import { go, nav, toast } from "../lib/nav.svelte";
+  import { go, nav, onRefresh, toast } from "../lib/nav.svelte";
   import SeerrCard from "../components/SeerrCard.svelte";
   import Row from "../components/Row.svelte";
   import Icon from "../components/Icon.svelte";
@@ -69,7 +69,8 @@
       const d = await api.seerrDetails(mediaType, tmdbId);
       item = { ...d, studios: unique(d.studios, (s) => s.name), keywords: unique(d.keywords, (k) => k), providers: unique(d.providers, (p) => p.name) };
     } catch (e) {
-      error = errorText(e);
+      // Une relecture ratée ne remplace pas la fiche affichée.
+      if (!item) error = errorText(e);
     }
   }
 
@@ -91,6 +92,7 @@
     load();
     api.seerrRelated(mediaType, tmdbId, "recommendations").then((r) => (recommendations = r), () => {});
     api.seerrRelated(mediaType, tmdbId, "similar").then((r) => (similar = r), () => {});
+    return onRefresh(load);
   });
 </script>
 

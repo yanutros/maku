@@ -1,10 +1,11 @@
 <script lang="ts">
   import { menuable } from "../lib/longpress";
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { focusMiniPlayer, focusTabs, moveFocus } from "../lib/spatial";
   import TitleLogo from "./TitleLogo.svelte";
   import Icon from "./Icon.svelte";
   import TvArt from "./TvArt.svelte";
+  import { returnSpot } from "../lib/nav.svelte";
   import type { TvRow } from "../lib/tvcards";
   import { useAmbient } from "../lib/ambient.svelte";
 
@@ -21,8 +22,11 @@
   let { rows, header, blur = false }: { rows: TvRow[]; header?: Snippet; blur?: boolean } = $props();
 
   // Position de la sélection, et colonne retenue pour chaque rangée.
-  let row = $state(0);
-  let cols = $state<number[]>([]);
+  // Au retour d'une fiche, elle s'ouvre sur la jaquette quittée : ni le fond ni la fiche de la première n'apparaissent.
+  const back = returnSpot()?.cell?.split("-").map(Number);
+  let picked = $state(back?.[0] ?? 0);
+  let cols = $state<number[]>(back ? Object.assign(Array<number>(back[0] + 1).fill(0), { [back[0]]: back[1] }) : []);
+  const row = $derived(Math.max(0, Math.min(picked, rows.length - 1)));
   const col = (r: number) => Math.min(cols[r] ?? 0, rows[r].cards.length - 1);
   const current = $derived(rows[row]?.cards[col(row)] ?? rows[0]?.cards[0]);
 
@@ -54,9 +58,22 @@
       el.scrollLeft = 0;
     }
     const [r, c] = cell.split("-").map(Number);
-    row = r;
+    picked = r;
     cols[r] = c;
   }
+
+  // Rangées relues sur place (« Reprendre » après une lecture) : la sélection suit sa jaquette, qui a pu changer de place.
+  $effect(() => {
+    if (!rows.length) return;
+    const on = document.activeElement;
+    const cell = on instanceof HTMLElement && root?.contains(on) ? on.dataset.cell : undefined;
+    if (!cell) return;
+    const [r, c] = cell.split("-").map(Number);
+    untrack(() => {
+      if (r !== picked) picked = r;
+      if (c !== cols[r]) cols[r] = c;
+    });
+  });
 
   function onKey(e: KeyboardEvent) {
     if (!(e.target as HTMLElement).dataset.cell) return;

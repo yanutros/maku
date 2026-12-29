@@ -1,5 +1,6 @@
 import { invoke as tauriInvoke, type InvokeArgs } from "@tauri-apps/api/core";
 import { rescueImages } from "./imageRescue";
+import { replayed } from "./replay";
 import { device } from "./device";
 import { nav } from "./nav.svelte";
 import { t } from "./i18n";
@@ -8,7 +9,7 @@ import type { CalendarData } from "./calendar";
 export type ServerKinds = "plex" | "jellyfin" | "both";
 
 /** Commande de Maku. Les adresses d'images d'un serveur que la page n'arrive pas à charger passent par Maku (imageRescue.ts). */
-const invoke = <T>(cmd: string, args?: InvokeArgs): Promise<T> => tauriInvoke<T>(cmd, args).then(rescueImages);
+const invoke = <T>(cmd: string, args?: InvokeArgs): Promise<T> => replayed(cmd, args, () => tauriInvoke<T>(cmd, args).then(rescueImages));
 
 export interface Session {
   loggedIn: boolean;

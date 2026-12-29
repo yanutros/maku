@@ -1,6 +1,7 @@
 <script lang="ts">
   import { menuable } from "../lib/longpress";
   import { focusMiniPlayer, focusTabs, glideTo, moveFocus, reveal } from "../lib/spatial";
+  import { returnSpot } from "../lib/nav.svelte";
   import type { TvCard } from "../lib/tvcards";
   import Icon from "./Icon.svelte";
   import TvArt from "./TvArt.svelte";
@@ -50,12 +51,21 @@
 
   // Au retour d'une fiche, la sélection par défaut est la jaquette qu'on avait quittée, dès que la
   // grille se dessine (voir Library.restore), pour ne pas passer par la première.
+  const returnKey = returnSpot()?.key;
   let seeded = false;
   $effect(() => {
-    if (seeded || !initialKey || !cards.length) return;
+    const key = initialKey ?? returnKey;
+    if (seeded || !key || !cards.length) return;
     seeded = true;
-    const i = cards.findIndex((c) => c.key === initialKey);
+    const i = cards.findIndex((c) => c.key === key);
     if (i >= 0) index = i;
+  });
+
+  // La liste relue sur place peut avoir bougé : la sélection suit sa jaquette.
+  $effect(() => {
+    if (!cards.length) return;
+    const on = document.activeElement;
+    if (on instanceof HTMLElement && root?.contains(on) && on.dataset.index !== undefined) index = Number(on.dataset.index);
   });
 
   /** Première rangée : la page remonte tout en haut (titre et onglets visibles) ; sinon la case se centre. */

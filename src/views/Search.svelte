@@ -27,12 +27,13 @@
     // Page ouverte depuis le menu (téléviseur) : rien à chercher tant qu'aucun titre n'est saisi.
     if (!query) return;
     const load = () => {
-      if (!seerrOnly) (section ? api.searchSection(section.key, section.kind, query) : api.search(query)).then((r) => (plex = r), (e) => (plexError = errorText(e)));
+      if (!seerrOnly) (section ? api.searchSection(section.key, section.kind, query) : api.search(query)).then((r) => (plex = r), (e) => (plex ? undefined : (plexError = errorText(e))));
       if (section?.kind === "artist") api.playlistsWith(section.key, query).then((r) => (holding = r), () => (holding = []));
     };
     load();
-    if (askSeerr) seerrTitles().then((r) => (seerr = r), (e) => (seerrError = errorText(e)));
-    return onRefresh(load);
+    const loadSeerr = () => void (askSeerr && seerrTitles().then((r) => (seerr = r), (e) => (seerr ? undefined : (seerrError = errorText(e)))));
+    loadSeerr();
+    return onRefresh(() => (load(), loadSeerr()));
   });
 
   /** Ce que Seerr trouve. Dans une bibliothèque, seulement ses films ou ses séries ; une seconde page compense ceux

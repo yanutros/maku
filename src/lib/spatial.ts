@@ -169,6 +169,38 @@ export function glideTo(el: HTMLElement, to: { left?: number; top?: number }) {
   state.raf = requestAnimationFrame(step);
 }
 
+/** Où `el` aura fini de glisser (sa position actuelle s'il est arrêté). */
+export function glideEnd(el: HTMLElement): number {
+  const g = glides.get(el);
+  return g?.raf ? g.ty : el.scrollTop;
+}
+
+/** Arrête net un glissement en cours. */
+function stopGlide(el: HTMLElement) {
+  const g = glides.get(el);
+  if (g?.raf) cancelAnimationFrame(g.raf);
+  if (g) g.raf = 0;
+}
+
+/**
+ * Remet `el` à la place où on l'avait quitté (`at`, mesurée depuis le coin de la page), aussitôt et sans glisser. Vrai
+ * s'il y était déjà : les lignes hors de l'écran ont une hauteur estimée, corrigée une fois dessinées.
+ */
+export function putBack(page: HTMLElement, el: HTMLElement, at: { top: number; left: number }): boolean {
+  stopGlide(page);
+  const box = page.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const before = page.scrollTop;
+  if (Math.abs(r.top - box.top - at.top) > 1) page.scrollTop += r.top - box.top - at.top;
+  const row = scroller(el, "x");
+  const from = row?.scrollLeft ?? 0;
+  if (row && row !== document.scrollingElement && row !== page) {
+    stopGlide(row);
+    if (Math.abs(r.left - box.left - at.left) > 1) row.scrollLeft += r.left - box.left - at.left;
+  }
+  return Math.abs(page.scrollTop - before) <= 1 && Math.abs((row?.scrollLeft ?? 0) - from) <= 1;
+}
+
 /** Décalage mesuré à la position actuelle (l'élément visé se mesure à l'écran, animation en cours comprise). */
 function glideBy(el: HTMLElement, by: { left?: number; top?: number }) {
   glideTo(el, {

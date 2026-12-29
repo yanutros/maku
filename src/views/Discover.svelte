@@ -4,7 +4,8 @@
   import { reloadView } from "../lib/nav.svelte";
   import { onMount } from "svelte";
   import { api, errorText, type DiscoverCompany, type DiscoverGenre, type SeerrMedia, type SeerrSlider } from "../lib/api";
-  import { go } from "../lib/nav.svelte";
+  import { go, onRefresh } from "../lib/nav.svelte";
+  import { freshen } from "../lib/replay";
   import SeerrCard from "../components/SeerrCard.svelte";
   import Row from "../components/Row.svelte";
   import TvRows from "../components/TvRows.svelte";
@@ -115,7 +116,13 @@
         );
       }
     });
+    // Retour sur la page : l'état des titres affichés est relu, sans changer leur place.
+    const offRefresh = onRefresh(() => {
+      for (const s of SOURCES)
+        if (s.kind === "media") s.load().then((list) => !left && (rows[s.id] = freshen(rows[s.id] ?? [], list, (m) => `${m.mediaType}${m.tmdbId}`)), () => {});
+    });
     return () => {
+      offRefresh();
       left = true;
       clearTimeout(timer);
     };

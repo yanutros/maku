@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { api, errorText, type DiscoverCompany, type DiscoverGenre, type DiscoverSort, type SeerrMedia } from "../lib/api";
-  import { closeOnBack, reloadView, type View } from "../lib/nav.svelte";
+  import { closeOnBack, onRefresh, reloadView, type View } from "../lib/nav.svelte";
+  import { freshen } from "../lib/replay";
   import {
     companiesOf,
     filterCount,
@@ -119,12 +120,24 @@
     tick().then(loadMore);
   }
 
+  /** Retour sur la grille : l'état des titres affichés est relu (une demande vient peut-être d'être faite). */
+  async function reread() {
+    const mine = generation;
+    for (let n = 1, last = page; n <= last; n++) {
+      const got = await api.seerrDiscover(mediaType, toQuery(mediaType, f), n).catch(() => null);
+      if (!got || mine !== generation) return;
+      raw = freshen(raw, got.results, (m) => m.tmdbId);
+    }
+  }
+
   onMount(() => {
     loadMore();
+    const offRefresh = onRefresh(reread);
     observer = new IntersectionObserver((entries) => !stopped && entries.some((e) => e.isIntersecting) && loadMore(), { rootMargin: "600px" });
     if (sentinel) observer.observe(sentinel);
     return () => {
       generation++;
+      offRefresh();
       observer?.disconnect();
     };
   });

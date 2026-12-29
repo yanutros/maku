@@ -21,7 +21,7 @@
   import ContinueRow from "../components/ContinueRow.svelte";
   import FeaturePanels, { type Panel } from "../components/FeaturePanels.svelte";
   import LetterBar, { letterOf } from "../components/LetterBar.svelte";
-  import { go, nav, onRefresh, toast } from "../lib/nav.svelte";
+  import { go, nav, onRefresh, returnSpot, toast } from "../lib/nav.svelte";
   import { play } from "../lib/player.svelte";
   import TvRows from "../components/TvRows.svelte";
   import TvGrid from "../components/TvGrid.svelte";
@@ -289,7 +289,13 @@
   );
 
   /** Page suivante de la liste (`size` titres : davantage pour sauter à une lettre). */
-  async function loadMore(size = PAGE_SIZE) {
+  function loadMore(size = PAGE_SIZE): Promise<void> {
+    if (loading && pending) return pending;
+    return (pending = nextPage(size));
+  }
+  let pending: Promise<void> | null = null;
+
+  async function nextPage(size: number) {
     if (tab !== "library" || loading || (total && items.length >= total)) return;
     loading = true;
     const forGeneration = generation;
@@ -319,7 +325,9 @@
         if (!page.items.length) break;
         next.push(...page.items);
       }
-      items = [...next, ...items.slice(shown)];
+      // Même liste : seuls les titres qui ont changé sont redessinés.
+      if (next.length === shown && next.every((n, i) => n.ratingKey === items[i].ratingKey)) next.forEach((n, i) => JSON.stringify(n) !== JSON.stringify(items[i]) && (items[i] = n));
+      else items = [...next, ...items.slice(shown)];
     } catch (e) {
       toast(errorText(e), true);
     }
@@ -411,18 +419,20 @@
 
   /** Au retour d'une fiche : recharge autant de titres qu'avant, puis remet le défilement et la sélection. */
   async function restore() {
+    // Téléviseur : la page se remet elle-même à la jaquette quittée (placeSpot), il ne manque que ses titres.
+    const placed = device.tv && !!returnSpot();
     const scroller = document.querySelector<HTMLElement>(".content");
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
     if (tab === "library") {
       for (let guard = 0; items.length < initialLoaded && (!total || items.length < total) && guard < 20; guard++) {
-        if (loading) await pause(50);
-        else await loadMore();
+        await loadMore();
       }
     } else if (tab === "collections") {
       for (let guard = 0; !collections && guard < 100; guard++) await pause(50);
     } else if (tab === "categories") {
       for (let guard = 0; !genres && guard < 100; guard++) await pause(50);
     }
+    if (placed) return;
     await tick();
     if (scroller && initialScroll) scroller.scrollTop = initialScroll;
     // Les rangées de « Recommandé » retrouvent leur jaquette d'elles-mêmes (restoreSpot, place dans la
