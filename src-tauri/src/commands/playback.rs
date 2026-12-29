@@ -108,6 +108,16 @@ pub async fn play(
     let mpv = player::find_mpv_or_library(state.cfg().mpv_path.as_deref())?;
     #[cfg(not(target_os = "macos"))]
     let mpv = player::find_mpv(state.cfg().mpv_path.as_deref())?;
+    if max_kbps.is_some() {
+        // Seulement si elle est encore attendue : sinon, la lecture en place est celle qui l'a remplacée.
+        let old = {
+            let mut slot = state.player.lock().unwrap();
+            if state.play_turn.is_current(turn) { slot.take() } else { None }
+        };
+        if let Some(old) = old {
+            old.retire().await;
+        }
+    }
     if !state.play_turn.is_current(turn) {
         // Arrêtée ou remplacée pendant l'attente du serveur : la conversion demandée pour elle est libérée.
         if max_kbps.is_some() {

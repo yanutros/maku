@@ -6,7 +6,7 @@ import { t } from "./i18n";
 import { device } from "./device";
 import { nav, notify, toast } from "./nav.svelte";
 import { conversionFor, fileKey, forgetConversion, rememberConversion } from "./player/converted";
-import { hasEndScreen, loadUpNext, player, type MpvTrack, type NativeInfo, type PlayOptions, type Previews } from "./player/state.svelte";
+import { current, shown, hasEndScreen, loadUpNext, player, type MpvTrack, type NativeInfo, type PlayOptions, type Previews } from "./player/state.svelte";
 import { bridge, diag, nativeVideo, originalOnly, passthroughMode, setPassthroughMode } from "./player/bridge";
 import { SIZE_KEY, SYNC_KEY, saveSubtitleOffset, saveSubtitleSize, saveSubtitleSync, subStyle, subtitleAbility, subtitleOffset, subtitleStream } from "./player/subtitles.svelte";
 import { serverLost } from "./serverCheck";
@@ -195,6 +195,7 @@ function reset(video: boolean) {
     tracks: [],
     queue: [],
     index: 0,
+    leaving: null,
     repeat: false,
     repeatOne: false,
     shuffled: false,
@@ -313,7 +314,7 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
   try {
     // Qualité réduite : le serveur convertit, et le lecteur natif d'Android lit son flux.
     if (player.web && nativeVideo && maxKbps) {
-      const s = await invoke<WebStreamInfo>("video_stream", { ratingKey, ...streams, maxKbps, mediaIndex });
+      const s = await convert({ ratingKey, ...streams, maxKbps, mediaIndex });
       if (stale(s.session)) return;
       Object.assign(player, { session: s.session, title: s.title, subtitle: s.subtitle, duration: s.durationMs / 1000, native: true });
       markTranscoded();
@@ -324,7 +325,7 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
     // Android, fichier que cet appareil n'a déjà pas pu lire tel quel : la conversion d'office, sans nouvel essai.
     const remembered = player.web && nativeVideo && !originalOnly ? conversionFor(fileKey(nav.serverId, ratingKey, mediaIndex)) : null;
     if (remembered) {
-      const s = await invoke<WebStreamInfo>("video_stream", { ratingKey, ...streams, maxKbps: null, mediaIndex, copyVideo: remembered === "audio" });
+      const s = await convert({ ratingKey, ...streams, maxKbps: null, mediaIndex, copyVideo: remembered === "audio" });
       if (stale(s.session)) return;
       Object.assign(player, { session: s.session, title: s.title, subtitle: s.subtitle, duration: s.durationMs / 1000, native: true, autoConverted: true });
       markTranscoded();
@@ -342,7 +343,7 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
       return;
     }
     if (player.web) {
-      const s = await invoke<WebStreamInfo>("video_stream", { ratingKey, ...streams, maxKbps, mediaIndex });
+      const s = await convert({ ratingKey, ...streams, maxKbps, mediaIndex });
       if (stale(s.session)) return;
       Object.assign(player, { session: s.session, title: s.title, subtitle: s.subtitle, duration: s.durationMs / 1000 });
       markTranscoded();
@@ -367,6 +368,18 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
     if (superseded(e)) return;
     throw e;
   }
+}
+
+/** Fin de la lecture précédente, en route vers le serveur (téléphone, tablette). */
+let farewell: Promise<unknown> = Promise.resolve();
+
+/**
+ * Demande une version convertie, une fois la fin de la lecture précédente reçue par le serveur (3 s au plus) : Plex coupe
+ * les conversions de l'appareil en la recevant. Arrivée après, elle arrêtait la nouvelle, et l'écran restait noir.
+ */
+async function convert(args: Record<string, unknown>) {
+  await Promise.race([farewell, new Promise((r) => setTimeout(r, 3000))]);
+  return invoke<WebStreamInfo>("video_stream", args);
 }
 
 interface WebStreamInfo {
@@ -403,13 +416,13 @@ let restarting = false;
 
 function restart(streams = player.streams) {
   if (!player.video || !player.ratingKey) return;
-  const { ratingKey, prevKey, nextKey, upNext, markers, mediaIndex, previews, subSearch } = player;
+  const { ratingKey, prevKey, nextKey, upNext, markers, mediaIndex, previews, subSearch, title, subtitle, duration, position } = player;
   const startMs = Math.round(player.position * 1000);
   restarting = true;
   const done = play(ratingKey, { ...streams, startMs, mediaIndex });
   restarting = false;
-  // Les épisodes voisins, les repères et les aperçus ne changent pas : pas de clignotement.
-  Object.assign(player, { prevKey, nextKey, upNext, markers, previews, subSearch });
+  // Le titre, la progression, les épisodes voisins, les repères et les aperçus ne changent pas : pas de clignotement.
+  Object.assign(player, { prevKey, nextKey, upNext, markers, previews, subSearch, title, subtitle, duration, position });
   return done;
 }
 
@@ -464,7 +477,10 @@ export async function playMusic(
 ) {
   const wasExpanded = player.expanded && !player.video;
   notePlay(ratingKey);
+  const leaving = current() && { queue: shown().queue, index: shown().index };
+  const { position, duration } = player;
   reset(false);
+  if (leaving) Object.assign(player, { leaving, position, duration });
   player.shuffled = false;
   unshuffled = null;
   // Téléviseur : le lecteur plein écran s'ouvre, comme dans Plex.
@@ -486,6 +502,8 @@ export async function playMusic(
     player.session = q.session;
     player.queue = q.tracks;
     player.index = q.index;
+    player.leaving = null;
+    player.position = 0;
     player.duration = (q.tracks[q.index]?.durationMs ?? 0) / 1000;
     if (cast.device) await sendToCast(cast.device, q.index, 0);
     else if (player.web) web.playTrack(q.index);
@@ -1171,6 +1189,7 @@ const web = (() => {
       if (reportedKey) {
         const wasVideo = player.video;
         const sent = report("stopped", reportedKey);
+        farewell = sent.catch(() => {});
         // Une vidéo terminée : les pages relisent l'état « vu » et la reprise, une fois le serveur prévenu.
         // Pas pour une simple relance : les pages rechargeaient tout à chaque changement de piste ou de qualité.
         if (wasVideo && !restarting) sent.finally(notifyPlaybackEnded);

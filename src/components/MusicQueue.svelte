@@ -3,7 +3,7 @@
 <script lang="ts">
   import { formatClock } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { moveInQueue, mpv, next, player, previous } from "../lib/player.svelte";
+  import { moveInQueue, mpv, next, player, previous, shown } from "../lib/player.svelte";
   import { reorder } from "../lib/reorder";
 
   let { open = $bindable() }: { open: boolean } = $props();
@@ -44,13 +44,13 @@
 {#if open}
   <div class="queue">
     <div class="queue-head">
-      {t("common.c1.queue")} <span class="muted">{player.index + 1} / {player.queue.length}</span>
-      {#if player.queue.length > 1}<span class="hint">{t("queue.reorderHint")}</span>{/if}
+      {t("common.c1.queue")} <span class="muted">{shown().index + 1} / {shown().queue.length}</span>
+      {#if shown().queue.length > 1}<span class="hint">{t("queue.reorderHint")}</span>{/if}
     </div>
     <!-- Maintenir un titre puis le glisser : il change de place dans la file. -->
     <div class="queue-list" use:reorder={{ onmove: moveInQueue }}>
-      {#each player.queue as qt, i (qt.ratingKey + i)}
-        <button class="q" data-index={i} class:current={i === player.index} class:past={i < player.index} onclick={() => mpv("set_property", "playlist-pos", i)}>
+      {#each shown().queue as qt, i (qt.ratingKey + i)}
+        <button class="q" data-index={i} class:current={i === shown().index} class:past={i < shown().index} onclick={() => mpv("set_property", "playlist-pos", i)}>
           {#if qt.cover}<img src={qt.cover} alt="" loading="lazy" />{:else}<span class="ph"></span>{/if}
           <span class="q-text">
             <span class="q-title">{qt.title}</span>

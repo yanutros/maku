@@ -3,7 +3,7 @@
   import { nav, toast } from "../lib/nav.svelte";
   import { showsQuality } from "../lib/quality.svelte";
   import QualityBadge from "./QualityBadge.svelte";
-  import { current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
+  import { current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel, shown } from "../lib/player.svelte";
   import { reorder } from "../lib/reorder";
   import { device } from "../lib/device";
   import Icon from "./Icon.svelte";
@@ -15,7 +15,7 @@
 
   const track = $derived(current());
   // Téléphone : toute la suite de la file (la page défile) ; ailleurs, les prochains titres.
-  const upNext = $derived(player.queue.slice(player.index + 1, player.index + (device.phone ? 200 : 30)));
+  const upNext = $derived(shown().queue.slice(shown().index + 1, shown().index + (device.phone ? 200 : 30)));
   // À droite de la pochette : les paroles (lrclib.net, si la recherche est activée) ou la suite de la file.
   let tab = $state<"lyrics" | "queue">("lyrics");
   const showLyrics = $derived(lyricsPrefs.enabled && tab === "lyrics");
@@ -113,7 +113,7 @@
       <aside class="next" use:reorder={{ onmove: moveInQueue }}>
         <div class="next-title">{t("nowPlaying.upNext")}</div>
         {#each upNext as qt, i (qt.ratingKey + i)}
-          <button class="q" data-index={player.index + 1 + i} onclick={() => mpv("set_property", "playlist-pos", player.index + 1 + i)}>
+          <button class="q" data-index={shown().index + 1 + i} onclick={() => mpv("set_property", "playlist-pos", shown().index + 1 + i)}>
             {#if qt.cover}<img src={qt.cover} alt="" loading="lazy" />{/if}
             <span class="q-text">
               <span class="q-title">{qt.title}</span>

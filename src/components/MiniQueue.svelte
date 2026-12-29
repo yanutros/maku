@@ -1,10 +1,10 @@
 <!-- Sous la pochette du mini lecteur : les titres à venir, à réordonner, et les playlists du serveur. -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api, errorText, formatClock, type Item } from "../lib/api";
   import { t } from "../lib/i18n";
   import { toast } from "../lib/nav.svelte";
-  import { moveInQueue, mpv, player, playMusic } from "../lib/player.svelte";
+  import { current, moveInQueue, mpv, player, playMusic, shown } from "../lib/player.svelte";
   import { byLastPlay } from "../lib/playlistPlays";
   import { reorder } from "../lib/reorder";
   import Icon from "./Icon.svelte";
@@ -12,15 +12,32 @@
   let tab = $state<"queue" | "playlists">("queue");
   let playlists = $state<Item[] | null>(null);
   let list = $state<HTMLElement>();
+  /** La playlist ouverte, et ses titres : rien ne se lance avant qu'on en choisisse un. */
+  let opened = $state<Item | null>(null);
+  let tracks = $state<Item[] | null>(null);
 
   // Le titre en cours en haut de la liste : on voit d'abord ce qui arrive.
-  onMount(() => {
+  function showCurrent() {
     const row = list?.querySelector<HTMLElement>(".current");
     if (list && row) list.scrollTop = row.offsetTop;
-  });
+  }
+  onMount(showCurrent);
+
+  async function open(p: Item) {
+    opened = p;
+    tracks = null;
+    try {
+      const got = await api.tracks(p.ratingKey);
+      if (opened === p) tracks = got;
+    } catch (e) {
+      if (opened === p) opened = null;
+      toast(errorText(e), true);
+    }
+  }
 
   async function showPlaylists() {
     tab = "playlists";
+    opened = null;
     if (playlists) return;
     try {
       const music = (await api.sections()).filter((s) => s.kind === "artist");
@@ -33,9 +50,17 @@
     }
   }
 
-  function start(p: Item, shuffle: boolean) {
-    tab = "queue";
-    playMusic(p.ratingKey, { shuffle }).catch((e) => toast(errorText(e), true));
+  /** Les titres à venir ne prennent la place de la playlist qu'une fois reçus : la liste ne se vide pas entre-temps. */
+  async function start(p: Item, opts: { start?: string; shuffle?: boolean }) {
+    try {
+      await playMusic(p.ratingKey, opts);
+      if (!player.queue.length) return;
+      tab = "queue";
+      await tick();
+      showCurrent();
+    } catch (e) {
+      toast(errorText(e), true);
+    }
   }
 </script>
 
@@ -47,13 +72,35 @@
   {#if tab === "queue"}
     <!-- Par sa poignée, un titre se prend tout de suite ; ailleurs, en le maintenant. -->
     <div class="rows" bind:this={list} use:reorder={{ onmove: moveInQueue, handle: ".grip" }}>
-      {#each player.queue as track, i (track.ratingKey + i)}
-        <button class="row" data-index={i} class:current={i === player.index} class:past={i < player.index} onclick={() => mpv("set_property", "playlist-pos", i)}>
+      {#each shown().queue as track, i (track.ratingKey + i)}
+        <button class="row" data-index={i} class:current={i === shown().index} class:past={i < shown().index} onclick={() => mpv("set_property", "playlist-pos", i)}>
           {#if track.cover}<img src={track.cover} alt="" loading="lazy" draggable="false" />{:else}<span class="ph"></span>{/if}
           <span class="text"><strong>{track.title}</strong><span>{track.artist ?? ""}</span></span>
           <span class="end"><span class="time">{formatClock(track.durationMs / 1000)}</span><span class="grip"><Icon name="grip" size={18} /></span></span>
         </button>
       {/each}
+    </div>
+  {:else if opened}
+    {@const p = opened}
+    <div class="inside">
+      <div class="row two head">
+        <button class="open back" onclick={() => (opened = null)} aria-label={`${t("common.c1.back")} : ${p.title}`} title={t("common.c1.back")}>
+          <span class="chevron"><Icon name="chevronLeft" size={18} /></span>
+          <span class="text"><strong>{p.title}</strong><span>{p.subtitle ?? ""}</span></span>
+        </button>
+        <button class="mix" onclick={() => start(p, { shuffle: true })} aria-label={`${t("musicBar.shuffle")} : ${p.title}`} title={t("musicBar.shuffle")}><Icon name="shuffle" size={15} /></button>
+      </div>
+      {#if tracks}
+        <div class="rows">
+          {#each tracks as track, i (track.playlistItemId ?? track.ratingKey + i)}
+            <button class="row" class:current={track.ratingKey === current()?.ratingKey} onclick={() => start(p, { start: track.ratingKey })}>
+              {#if track.poster}<img src={track.poster} alt="" loading="lazy" draggable="false" />{:else}<span class="ph"></span>{/if}
+              <span class="text"><strong>{track.title}</strong><span>{track.subtitle ?? ""}</span></span>
+              <span class="time">{track.durationMs ? formatClock(track.durationMs / 1000) : ""}</span>
+            </button>
+          {/each}
+        </div>
+      {:else}<p>{t("common.c1.loading")}</p>{/if}
     </div>
   {:else if !playlists}
     <p>{t("common.c1.loading")}</p>
@@ -63,11 +110,11 @@
     <div class="rows">
       {#each playlists as p (p.ratingKey)}
         <div class="row two">
-          <button class="open" onclick={() => start(p, false)}>
+          <button class="open" onclick={() => open(p)}>
             {#if p.poster}<img src={p.poster} alt="" loading="lazy" draggable="false" />{:else}<span class="ph"></span>{/if}
             <span class="text"><strong>{p.title}</strong><span>{p.subtitle ?? ""}</span></span>
           </button>
-          <button class="mix" onclick={() => start(p, true)} aria-label={`${t("musicBar.shuffle")} : ${p.title}`} title={t("musicBar.shuffle")}><Icon name="shuffle" size={15} /></button>
+          <button class="mix" onclick={() => start(p, { shuffle: true })} aria-label={`${t("musicBar.shuffle")} : ${p.title}`} title={t("musicBar.shuffle")}><Icon name="shuffle" size={15} /></button>
         </div>
       {/each}
     </div>
@@ -156,6 +203,25 @@
   .open {
     grid-template-columns: 34px minmax(0, 1fr);
     padding: 4px 0 4px 6px;
+  }
+
+  .inside {
+    display: grid;
+    /* Sans ce 0, un long titre élargirait la liste au-delà de la fenêtre. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .head {
+    width: auto;
+    margin: 0 6px;
+  }
+
+  .chevron {
+    display: grid;
+    place-items: center;
+    height: 34px;
   }
 
   .past {

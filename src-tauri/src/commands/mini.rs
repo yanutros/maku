@@ -170,6 +170,38 @@ mod hold {
     }
 }
 
+/// Cache la fenêtre le temps qu'elle change de taille : Windows ne la montre plus, mais la page continue de se dessiner.
+#[cfg(windows)]
+mod veil {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CLOAK};
+
+    /// Passé ce délai, la fenêtre revient d'elle-même : jamais invisible si la page ne répond pas.
+    const LONGEST: Duration = Duration::from_millis(1500);
+    static TURN: AtomicU32 = AtomicU32::new(0);
+
+    fn cloak(hwnd: isize, on: bool) {
+        let value = i32::from(on);
+        // SAFETY : l'attribut est un booléen de quatre octets, lu pendant l'appel ; une fenêtre fermée depuis donne une erreur.
+        unsafe { DwmSetWindowAttribute(hwnd as HWND, DWMWA_CLOAK as u32, (&raw const value).cast(), 4) };
+    }
+
+    pub fn set(hwnd: isize, on: bool) {
+        let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
+        cloak(hwnd, on);
+        if on {
+            std::thread::spawn(move || {
+                std::thread::sleep(LONGEST);
+                if TURN.load(Ordering::Relaxed) == turn {
+                    cloak(hwnd, false);
+                }
+            });
+        }
+    }
+}
+
 #[cfg(desktop)]
 fn hold_ratio(window: &tauri::WebviewWindow, ratio: f64) {
     #[cfg(windows)]
@@ -251,6 +283,17 @@ pub fn mini_open(window: tauri::WebviewWindow, mini: State<'_, MiniPlayer>, rati
     }
     #[cfg(mobile)]
     let _ = (window, mini, ratio, width, place);
+    Ok(())
+}
+
+/// Cache la fenêtre avant qu'elle change de taille, puis la montre une fois la page redessinée : ni pochette étirée, ni page
+/// rognée entre les deux.
+#[tauri::command]
+pub fn mini_veil(window: tauri::WebviewWindow, hidden: bool) -> CmdResult<()> {
+    #[cfg(windows)]
+    veil::set(window.hwnd().map_err(anyhow::Error::from)?.0 as isize, hidden);
+    #[cfg(not(windows))]
+    let _ = (window, hidden);
     Ok(())
 }
 

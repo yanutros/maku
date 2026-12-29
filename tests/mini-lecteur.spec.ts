@@ -117,13 +117,26 @@ test("musique : la liste s'ouvre sous la pochette, se réordonne, et une autre p
     w.lancees = [];
     w.__TAURI_INTERNALS__.invoke = (c, x, o) => (c === "play_music" && w.lancees.push((x as { shuffle: boolean }).shuffle), invoke(c, x, o));
   });
+  const lancees = () => page.evaluate(() => (window as unknown as { lancees: unknown[] }).lancees);
+  // Une playlist s'ouvre sans rien lancer, et se referme ; c'est un de ses morceaux qui la lance, à partir de lui.
   await mini(page).getByRole("button", { name: /^Concentration/ }).click();
+  await expect(lignes.nth(3)).toBeVisible();
+  await page.setViewportSize({ width: 240, height: 480 });
+  expect(await mini(page).locator(".drawer, .rows").evaluateAll((l) => l.every((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().bottom <= innerHeight))).toBe(true);
+  await page.setViewportSize({ width: 280, height: 560 });
+  await mini(page).getByRole("button", { name: "Retour : Concentration" }).click();
+  await mini(page).getByRole("button", { name: /^Concentration/ }).click();
+  await page.waitForTimeout(300);
+  expect(await lancees()).toEqual([]);
+  const choisi = lignes.nth(3);
+  const titre = await choisi.locator("strong").textContent();
+  await choisi.click();
   // Le mini lecteur reste ouvert, sur les titres de la playlist.
   await expect(mini(page).getByRole("tab", { name: "À suivre" })).toHaveAttribute("aria-selected", "true");
-  await expect(lignes.first()).toBeVisible();
+  await expect(mini(page).locator(".row.current strong")).toHaveText(titre!);
   await mini(page).getByRole("tab", { name: "Playlists" }).click();
   await mini(page).getByRole("button", { name: "Aléatoire : Concentration" }).click();
-  expect(await page.evaluate(() => (window as unknown as { lancees: unknown[] }).lancees)).toEqual([false, true]);
+  await expect.poll(lancees).toEqual([false, true]);
   expect(await appels(page, "mini_close")).toHaveLength(0);
 
   // Échap referme la liste d'abord, et la fenêtre reprend sa place d'avant ; puis la grande fenêtre.
@@ -132,6 +145,121 @@ test("musique : la liste s'ouvre sous la pochette, se réordonne, et une autre p
   await expect.poll(async () => (await appels(page, "mini_open")).at(-1)).toMatchObject({ ratio: 1, place: { x: 900, y: 500, width: 300 } });
   await page.keyboard.press("Escape");
   await expect(mini(page)).toHaveCount(0);
+});
+
+test("la fenêtre ne change de taille que cachée, et ne se montre qu'une fois la page prête", async ({ page }, info) => {
+  await demarrer(page, info, "musique");
+  await page.evaluate(() => {
+    const w = window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown, o: unknown) => Promise<unknown> }; suite: string[]; refuse?: boolean };
+    const invoke = w.__TAURI_INTERNALS__.invoke;
+    w.suite = [];
+    w.__TAURI_INTERNALS__.invoke = (c, a, o) => {
+      // Ce que la page montre au moment de l'ordre : le mini lecteur, ou la barre de musique.
+      const vue = document.querySelector(".mini-player") ? "mini" : "page";
+      if (c === "mini_veil") w.suite.push(`${(a as { hidden: boolean }).hidden ? "cacher" : "montrer"} ${vue}`);
+      if (c === "mini_open" || c === "mini_close") w.suite.push(c);
+      return c === "mini_close" && w.refuse ? Promise.reject("refus") : invoke(c, a, o);
+    };
+  });
+  const suite = () => page.evaluate(() => (window as unknown as { suite: string[] }).suite);
+  await page.locator(".dock").getByRole("button", { name: "Ouvrir le mini lecteur" }).click();
+  await expect.poll(suite).toEqual(["cacher page", "mini_open", "montrer mini"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(suite).toEqual(["cacher page", "mini_open", "montrer mini", "cacher mini", "mini_close", "montrer page"]);
+  // Windows refuse : la fenêtre revient quand même.
+  await page.locator(".dock").getByRole("button", { name: "Ouvrir le mini lecteur" }).click();
+  await expect.poll(async () => (await suite()).length).toBe(9);
+  await page.evaluate(() => void ((window as unknown as { refuse: boolean }).refuse = true));
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await suite()).slice(9)).toEqual(["cacher mini", "mini_close", "montrer page"]);
+});
+
+test("changer de playlist : la pochette, le titre et la liste restent jusqu'à ce que la nouvelle arrive", async ({ page }, info) => {
+  await demarrer(page, info, "musique");
+  await page.locator(".dock").getByRole("button", { name: "Ouvrir le mini lecteur" }).click();
+  await page.setViewportSize({ width: 280, height: 280 });
+  await page.mouse.move(120, 60);
+  await bouton(page, "File d'attente").click();
+  await page.setViewportSize({ width: 280, height: 560 });
+  await mini(page).getByRole("tab", { name: "Playlists" }).click();
+  await mini(page).getByRole("button", { name: /^Concentration/ }).click();
+  await expect(mini(page).locator(".row").nth(3)).toBeVisible();
+  // Le serveur met une demi-seconde à donner la file ; ce que montre chaque image pendant ce temps.
+  const images = await page.evaluate(async () => {
+    const w = window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown, o: unknown) => Promise<unknown> } };
+    const invoke = w.__TAURI_INTERNALS__.invoke;
+    let recue = false;
+    w.__TAURI_INTERNALS__.invoke = async (c, x, o) => {
+      if (c === "play_music") await new Promise((r) => setTimeout(r, 500)).then(() => (recue = true));
+      return invoke(c, x, o);
+    };
+    const texte = (s: string) => document.querySelector(`.mini-player ${s}`)?.textContent ?? "";
+    const vues = new Set<string>();
+    const voir = () => vues.add(JSON.stringify([!!document.querySelector(".mini-player .stage img.art"), texte(".names strong"), texte(".scrub"), document.querySelectorAll(".mini-player .row").length > 3]));
+    voir();
+    document.querySelectorAll<HTMLElement>(".mini-player .rows .row")[3].click();
+    while (!recue) {
+      await new Promise(requestAnimationFrame);
+      if (!recue) voir();
+    }
+    const attente = vues.size;
+    for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame).then(voir);
+    return { attente, vues: [...vues].map((v) => JSON.parse(v) as [boolean, string, string, boolean]) };
+  });
+  // Rien ne bouge pendant l'attente ; ensuite, jamais de pochette, de titre ni de liste vides.
+  expect(images.attente).toBe(1);
+  expect(images.vues.filter(([pochette, titre, , liste]) => !pochette || !titre || titre.includes("Chargement") || !liste)).toEqual([]);
+  await expect(mini(page).getByRole("tab", { name: "À suivre" })).toHaveAttribute("aria-selected", "true");
+  // Le titre qui joue est en haut de la liste.
+  const [ligne, liste] = await Promise.all([".row.current", ".rows"].map(async (s) => (await mini(page).locator(s).boundingBox())!));
+  expect(ligne.y).toBeGreaterThanOrEqual(liste.y - 1);
+  expect(ligne.y + ligne.height).toBeLessThanOrEqual(liste.y + liste.height);
+});
+
+test("le volume se règle à la glissière sortie du bouton, ou à la molette, sans déplacer la fenêtre", async ({ page }, info) => {
+  await demarrer(page, info, "musique");
+  await lecteur(page, { volume: 60, muted: false });
+  await page.locator(".dock").getByRole("button", { name: "Ouvrir le mini lecteur" }).click();
+  await page.setViewportSize({ width: 240, height: 240 });
+  await page.mouse.move(120, 100);
+  const glissiere = mini(page).getByRole("slider", { name: "Volume" });
+  expect((await mini(page).locator(".volume").boundingBox())!.width).toBe(0);
+  await bouton(page, "Couper le son").hover();
+  await expect.poll(async () => (await mini(page).locator(".volume").boundingBox())!.width).toBe(82);
+  // Même dans la plus petite fenêtre, elle ne passe pas sous les boutons de droite.
+  const [debut, fin] = await Promise.all([".corner.start", ".corner.end"].map(async (s) => (await mini(page).locator(s).boundingBox())!));
+  expect(debut.x + debut.width).toBeLessThanOrEqual(fin.x);
+  const g = (await glissiere.boundingBox())!;
+  await page.mouse.move(g.x + 34, g.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 62, g.y + 2, { steps: 3 });
+  await page.mouse.up();
+  const volumes = async () => (await ordres(page)).filter((o) => o.startsWith("set_property,volume,")).map((o) => Number(o.split(",")[2]));
+  expect((await volumes()).at(-1)).toBeGreaterThan(100);
+  await lecteur(page, { volume: 60 });
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await volumes()).at(-1)).toBe(55);
+  // Régler un son coupé le rend.
+  await lecteur(page, { volume: 60, muted: true });
+  await page.mouse.wheel(0, -100);
+  await expect.poll(() => ordres(page)).toContain("set_property,mute,false");
+  const faits = await ordres(page);
+  expect(faits.filter((o) => ["deplacer", "cycle,pause", "cycle,mute"].includes(o))).toEqual([]);
+  await bouton(page, "Couper le son").click();
+  await expect.poll(() => ordres(page)).toContain("cycle,mute");
+});
+
+test("double-clic sur un endroit vide de la barre : le mini lecteur s'ouvre ; pas sur ses boutons", async ({ page }, info) => {
+  await demarrer(page, info, "musique");
+  const barre = page.locator(".dock .bar");
+  await barre.getByRole("button", { name: "Lecture aléatoire" }).or(barre.getByRole("button", { name: "Aléatoire" })).first().dblclick();
+  const s = (await barre.locator(".seek").boundingBox())!;
+  await page.mouse.dblclick(s.x + 40, s.y + s.height / 2);
+  await page.waitForTimeout(300);
+  await expect(mini(page)).toHaveCount(0);
+  const b = (await barre.boundingBox())!;
+  await page.mouse.dblclick(b.x + b.width * 0.24, b.y + b.height / 2 - 6);
+  await expect(mini(page)).toBeVisible();
 });
 
 test("musique : au bord de l'écran, la liste fait remonter la fenêtre, qui reprend ensuite sa place", async ({ page }, info) => {
@@ -256,4 +384,10 @@ test("ailleurs que sous Windows, pas de mini lecteur", async ({ page }, info) =>
   await ouvrir(page, info, "musique");
   await page.waitForTimeout(500);
   await expect(page.getByRole("button", { name: "Ouvrir le mini lecteur" })).toHaveCount(0);
+  if (appareil(info) === "tv") return;
+  // Ni par un double-clic sur la barre.
+  const b = (await page.locator(".dock .bar").boundingBox())!;
+  await page.mouse.dblclick(b.x + b.width * 0.24, b.y + b.height / 2 - 6);
+  await page.waitForTimeout(300);
+  await expect(mini(page)).toHaveCount(0);
 });

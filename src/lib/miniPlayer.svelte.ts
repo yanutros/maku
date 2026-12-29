@@ -6,6 +6,7 @@ import { errorText } from "./api";
 import { device } from "./device";
 import { toast } from "./nav.svelte";
 import { player } from "./player/state.svelte";
+import { settled as redrawn, unseen } from "./veil";
 
 const KEY = "maku.mini";
 /** Largeur la première fois, en points. */
@@ -19,7 +20,7 @@ export const canMini = () => device.os === "windows" && !player.web && (!player.
 
 const kind = () => (player.video ? "video" : "music");
 /** Largeur sur hauteur : celle de l'image ; un carré pour la musique, et un second dessous quand sa liste est ouverte. */
-const ratio = () => (player.video ? player.aspect || 16 / 9 : mini.list ? 0.5 : 1);
+const ratio = (list: boolean) => (player.video ? player.aspect || 16 / 9 : list ? 0.5 : 1);
 
 type Place = { x: number; y: number; width: number };
 /** Où il était avant d'ouvrir la liste, et où elle l'a mis : au bord de l'écran, il a pu remonter ou rétrécir. */
@@ -48,56 +49,70 @@ export async function keepPlace() {
 }
 
 /** Donne à la fenêtre la forme de ce qui joue ; `place` : où la poser (sans elle, là où elle est). */
-export const shapeMini = (place: unknown = null) => invoke("mini_open", { ratio: ratio(), width: WIDTH[kind()], place });
+export const shapeMini = (place: unknown = null, list = mini.list) => invoke("mini_open", { ratio: ratio(list), width: WIDTH[kind()], place });
 
-let busy = false;
+/** Le changement de la fenêtre en cours. */
+let busy: Promise<void> | null = null;
+
+/** Un seul changement à la fois ; un ordre donné pendant ce temps (arrêter, ouvrir la liste) attend son tour. */
+async function inTurn(change: () => Promise<void>) {
+  while (busy) await busy;
+  busy = change().finally(() => (busy = null));
+  await busy;
+}
 
 /** La liste des titres, sous la pochette : la fenêtre s'allonge, puis reprend sa taille et sa place. */
-export async function toggleList() {
-  if (busy) return;
-  busy = true;
+export const toggleList = () => inTurn(async () => {
+  if (!mini.on) return;
   const list = !mini.list;
   try {
     const from = await placeNow();
+    // La fenêtre d'abord quand la liste se ferme : la pochette s'étirerait sinon sur la place de la liste.
+    if (list) mini.list = true;
+    await shapeMini(!list && from ? settled(from) : null, list);
+    if (!list) await redrawn();
     mini.list = list;
-    await shapeMini(!list && from ? settled(from) : null);
     const to = list ? await placeNow() : null;
     grown = from && to ? { from, to } : null;
   } catch (e) {
     mini.list = !list;
     toast(errorText(e), true);
-  } finally {
-    busy = false;
   }
-}
+});
 
 export async function openMini() {
-  if (busy || mini.on || !canMini()) return;
-  busy = true;
-  grown = null;
-  Object.assign(mini, { on: true, list: false, pageW: innerWidth, pageH: innerHeight });
-  player.expanded = false;
-  try {
-    await shapeMini(places()[kind()]);
-  } catch (e) {
-    mini.on = false;
-    toast(errorText(e), true);
-  } finally {
-    busy = false;
-  }
+  if (busy) return;
+  await inTurn(async () => {
+    if (mini.on || !canMini()) return;
+    grown = null;
+    try {
+      await unseen(async () => {
+        Object.assign(mini, { on: true, list: false, pageW: innerWidth, pageH: innerHeight });
+        player.expanded = false;
+        await shapeMini(places()[kind()]);
+        await redrawn();
+      });
+    } catch (e) {
+      mini.on = false;
+      toast(errorText(e), true);
+    }
+  });
 }
 
 /** Rend la grande fenêtre, comme elle était. */
-export async function closeMini() {
-  if (busy || !mini.on) return;
-  busy = true;
+export const closeMini = () => inTurn(async () => {
+  if (!mini.on) return;
   await keepPlace();
   try {
-    await invoke("mini_close");
+    await unseen(async () => {
+      try {
+        await invoke("mini_close");
+        await redrawn();
+      } finally {
+        mini.on = false;
+      }
+    });
   } catch (e) {
     toast(errorText(e), true);
-  } finally {
-    mini.on = false;
-    busy = false;
   }
-}
+});

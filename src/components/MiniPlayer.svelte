@@ -9,7 +9,7 @@
   import { look } from "../lib/look.svelte";
   import { closeMini, keepPlace, mini, shapeMini, toggleList } from "../lib/miniPlayer.svelte";
   import { toast } from "../lib/nav.svelte";
-  import { activeMarker, autoNext, current, hasEndScreen, mpv, next, openEndScreen, play, player, previous, stop } from "../lib/player.svelte";
+  import { activeMarker, autoNext, current, hasEndScreen, mpv, hasNext, next, openEndScreen, play, player, previous, stop } from "../lib/player.svelte";
   import GlassPane from "./GlassPane.svelte";
   import Icon from "./Icon.svelte";
   import MiniQueue from "./MiniQueue.svelte";
@@ -20,7 +20,8 @@
   const video = player.video;
   const skip = $derived(activeMarker());
   const glass = look.style !== "classic";
-  const muted = $derived(player.muted || player.volume === 0);
+  const volume = $derived(player.muted ? 0 : player.volume);
+  const muted = $derived(volume === 0);
 
   // ---------- Commandes : là avec la souris, parties 2,5 s après son dernier mouvement ----------
   const HIDE = 2500;
@@ -47,7 +48,7 @@
   let from: { x: number; y: number } | null = null;
   let moved = false;
   let clickTimer: ReturnType<typeof setTimeout> | undefined;
-  const onControl = (e: Event) => !!(e.target as Element).closest("button, .seek, .rows");
+  const onControl = (e: Event) => !!(e.target as Element).closest("button, .sound, .seek, .rows");
 
   function down(e: PointerEvent) {
     moved = false;
@@ -73,6 +74,18 @@
     if (onControl(e) || !(e.target as Element).closest(".stage")) return;
     clearTimeout(clickTimer);
     closeMini();
+  }
+
+  // ---------- Volume : la glissière sort du bouton, et la molette le règle aussi ----------
+  function setVolume(v: number) {
+    mpv("set_property", "volume", Math.min(130, Math.max(0, v)));
+    if (player.muted && v > 0) mpv("set_property", "mute", false);
+  }
+
+  function wheel(e: WheelEvent) {
+    e.preventDefault();
+    poke();
+    setVolume((player.muted ? 0 : player.volume) + (e.deltaY < 0 ? 5 : -5));
   }
 
   function key(e: KeyboardEvent) {
@@ -170,7 +183,12 @@
   {/if}
 
   <div class="corner start">
-    <button class="round" onclick={() => mpv("cycle", "mute")} aria-label={t("player.mute")} title={t("player.mute")}><Icon name={muted ? "mute" : "volume"} size={16} /></button>
+    <div class="sound" onwheel={wheel}>
+      <button onclick={() => mpv("cycle", "mute")} aria-label={t("player.mute")} title={t("player.mute")}><Icon name={muted ? "mute" : "volume"} size={16} /></button>
+      <div class="volume">
+        <input type="range" min="0" max="130" value={volume} style:--v="{(volume / 130) * 100}%" oninput={(e) => setVolume(Number(e.currentTarget.value))} aria-label={t("common.c1.volume")} />
+      </div>
+    </div>
     {#if !video}
       <button class="round" class:on={mini.list} onclick={toggleList} aria-expanded={mini.list} aria-label={t("common.c1.queue")} title={t("common.c1.queue")}><Icon name="queue" size={16} /></button>
     {/if}
@@ -209,7 +227,7 @@
       <div class="transport">
         <button class="bare" onclick={previous} aria-label={t("common.c1.previous")} title={t("common.c1.previous")}><Icon name="backward" size={20} filled /></button>
         <button class="bare play" onclick={() => mpv("cycle", "pause")} aria-label={player.paused ? t("common.c1.playback") : t("common.c1.pause")}><Icon name={player.paused ? "play" : "pause"} size={21} filled /></button>
-        <button class="bare" onclick={next} disabled={player.index >= player.queue.length - 1 && !player.repeat} aria-label={t("common.c1.next")} title={t("common.c1.next")}><Icon name="forward" size={20} filled /></button>
+        <button class="bare" onclick={next} disabled={!hasNext()} aria-label={t("common.c1.next")} title={t("common.c1.next")}><Icon name="forward" size={20} filled /></button>
       </div>
       <MusicSeek />
     </div>
@@ -342,6 +360,7 @@
   }
 
   .round,
+  .sound,
   .skip {
     background: #14151bd9;
     box-shadow: inset 0 0 0 1px #ffffff24;
@@ -356,7 +375,7 @@
 
   /* Un bouton de verre : sa lumière en haut, son bord, et ce qu'il recouvre flouté (sur la pochette ; la vidéo, que Windows
      dessine sous la page, se voit au travers). */
-  .glass :is(.round, .skip, .pill, .bare.play) {
+  .glass :is(.round, .sound, .skip, .pill, .bare.play) {
     color: #fff;
     background:
       linear-gradient(165deg, #ffffff4d, #ffffff12 48%, #ffffff29),
@@ -378,6 +397,52 @@
   .round {
     width: 30px;
     height: 30px;
+  }
+
+  /* Une pilule qui s'allonge sous la souris : le bouton coupe le son, la glissière le règle. */
+  .sound {
+    display: flex;
+    align-items: center;
+    border-radius: 999px;
+    transition: opacity 0.2s;
+  }
+
+  .sound button {
+    width: 30px;
+    height: 30px;
+  }
+
+  .volume {
+    width: 0;
+    overflow: hidden;
+    transition: width 0.2s var(--ease);
+  }
+
+  .sound:is(:hover, :focus-within, :active) .volume {
+    width: 82px;
+  }
+
+  .volume input {
+    appearance: none;
+    display: block;
+    box-sizing: border-box;
+    width: 68px;
+    height: 4px;
+    margin: 13px 0 13px 2px;
+    padding: 0;
+    border: none;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #fff var(--v), #ffffff40 var(--v));
+    cursor: pointer;
+  }
+
+  .volume input::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 6px #0009;
   }
 
   .round.play {
@@ -550,6 +615,7 @@
      recouvrent pendant le fondu. « Passer » reste, le temps de l'intro. Au clavier, le bouton choisi se voit. */
   .idle.video .stage::before,
   .idle .round:not(:focus-visible),
+  .idle .sound:not(:has(:focus-visible)),
   .idle:not(.glass) .panel,
   .idle .panel:not(.pill) > :global(*),
   .idle .pill {

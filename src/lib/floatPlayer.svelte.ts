@@ -44,6 +44,8 @@ export function dockPlayer() {
 
 /** Ce qui se règle en glissant, ou se touche seulement, ne déplace pas le lecteur. */
 const CONTROLS = ".seek, input, .ctl, .cast";
+/** Double-clic à côté des boutons, des liens et de la file ouverte : la barre passe en mini lecteur, la carte redevient la barre. */
+export const emptySpot = (e: Event) => !(e.target as Element).closest(`button, a, .queue, ${CONTROLS}`);
 /** Distance qui fait d'un appui un déplacement. */
 const SLOP = 8;
 

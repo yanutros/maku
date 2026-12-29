@@ -24,6 +24,7 @@
     epubSettings,
     saveEpubPosition,
     saveEpubSettings,
+    leaveReaderFullscreen,
     setReaderFullscreen,
     type EpubFont,
     type EpubSettings,
@@ -149,7 +150,7 @@
       resize.disconnect();
       bars.stop();
       flush();
-      if (fullscreen) setReaderFullscreen(false);
+      if (fullscreen) leaveReaderFullscreen();
     };
   });
 
@@ -350,7 +351,6 @@
 
   function close() {
     flush();
-    if (fullscreen) setReaderFullscreen(false);
     books.reading = null;
   }
 

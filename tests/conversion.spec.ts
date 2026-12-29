@@ -189,3 +189,28 @@ test("qualité réduite choisie : la conversion n'est pas retenue", async ({ pag
   await expect.poll(() => opened(page)).toHaveLength(3);
   expect(await remembered(page)).toEqual([]);
 });
+
+test("qualité baissée en cours de film : la conversion attend que le serveur ait appris la fin de l'ancienne lecture", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "le lecteur d'Android est le même partout ; une fois suffit");
+  await android(page);
+  await ouvrir(page, info, "lecteur&android");
+  await expect.poll(() => opened(page)).toHaveLength(1);
+  // Un serveur lent à répondre à « lecture arrêtée » : Plex coupe alors toute conversion déjà demandée.
+  await page.evaluate(async () => {
+    const w = window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown, o: unknown) => Promise<unknown> }; ordre: string[] };
+    const invoke = w.__TAURI_INTERNALS__.invoke;
+    w.ordre = [];
+    w.__TAURI_INTERNALS__.invoke = async (c, a, o) => {
+      if (c === "video_stream") w.ordre.push("conversion");
+      if (c === "report_timeline" && (a as { playback: string }).playback === "stopped") {
+        await new Promise((r) => setTimeout(r, 500));
+        w.ordre.push("fin reçue");
+      }
+      return invoke(c, a, o);
+    };
+    (await import("/src/lib/player.svelte.ts")).setQuality(4000);
+  });
+  const ordre = () => page.evaluate(() => (window as unknown as { ordre: string[] }).ordre);
+  await expect.poll(async () => (await ordre()).length).toBe(2);
+  expect(await ordre()).toEqual(["fin reçue", "conversion"]);
+});

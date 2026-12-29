@@ -1,7 +1,7 @@
 <script lang="ts">
   import { openAlbum, openArtist } from "../lib/trackPages";
-  import { cast, current, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
-  import { dragPlayer, floatPlayer } from "../lib/floatPlayer.svelte";
+  import { cast, current, mpv, hasNext, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
+  import { dragPlayer, emptySpot, floatPlayer } from "../lib/floatPlayer.svelte";
   import Icon from "./Icon.svelte";
   import CastButton from "./CastButton.svelte";
   import { t } from "../lib/i18n";
@@ -29,7 +29,8 @@
 <!-- Tirée par un endroit vide, la barre se détache : elle devient le lecteur flottant (FloatingPlayer). Elle reste là, sans se
      voir, le temps du geste : c'est elle qui tient le doigt ou la souris. -->
 <div class="dock" class:away={floatPlayer.dragging}>
-  <div class="bar" use:dragPlayer class:glass class:playing={!player.paused}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="bar" use:dragPlayer ondblclick={(e) => emptySpot(e) && openMini()} class:glass class:playing={!player.paused}>
     <!-- Halo coloré : la pochette en cours, très floutée, sous le verre dépoli ou derrière la vitre. -->
     {#if track?.cover}<div class="halo"><div class="ambient" style:background-image={`url("${track.cover}")`}></div></div>{/if}
     {#if glass}<GlassPane name="music-glass" radius={device.phone ? undefined : 22} />{/if}
@@ -71,7 +72,7 @@
         <button
           class="ctl"
           onclick={next}
-          disabled={player.index >= player.queue.length - 1 && !player.repeat}
+          disabled={!hasNext()}
           aria-label={t("common.c1.next")}
           title={t("common.c1.next")}
         >

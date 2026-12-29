@@ -96,6 +96,8 @@ export const player = $state({
   launches: 0,
   queue: [] as QueueTrack[],
   index: 0,
+  /** File d'avant, montrée tant que le serveur n'a pas envoyé la nouvelle : ni pochette, ni titre, ni liste ne clignotent. */
+  leaving: null as Shown | null,
   /** Répéter la file (mpv : loop-playlist). */
   repeat: false,
   /** Répéter le titre en cours (mpv : loop-file). */
@@ -214,7 +216,13 @@ export function qualityLabel(kbps: number): string {
 }
 
 // Rien après un arrêt : la file reste en mémoire, mais plus aucun titre n'est « en cours ».
-export const current = () => (player.video || !player.active ? null : (player.queue[player.index] ?? null));
+export const current = () => (player.video || !player.active ? null : (shown().queue[shown().index] ?? null));
+
+type Shown = { queue: QueueTrack[]; index: number };
+/** La file à montrer : celle qui joue, ou celle d'avant en attendant la nouvelle. */
+export const shown = (): Shown => (player.queue.length || !player.leaving ? player : player.leaving);
+/** « Suivant » mène quelque part. */
+export const hasNext = () => player.repeat || shown().index < shown().queue.length - 1;
 
 // Sur Android et iOS, mpv n'existe pas : le lecteur du système prend le relais.
 invoke<string | null>("platform").then(

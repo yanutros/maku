@@ -71,6 +71,22 @@ test("tirée hors de sa place, la barre devient une carte, là où on la pose, d
   expect(await page.evaluate(async () => { const { floatPlayer: f } = await import(/* @vite-ignore */ "/src/lib/floatPlayer.svelte.ts?neuf" as string); return [f.on, f.x, f.y]; })).toEqual([true, 1, 0]);
 });
 
+test("double-clic sur un endroit vide de la carte : elle redevient la barre ; pas sur ses boutons ni dans sa file", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas à la télé");
+  await ouvrir(page, info, "accueil");
+  await detacher(page);
+  await bouton(page, "Suivant").dblclick();
+  if (appareil(info) !== "telephone") {
+    await bouton(page, "File d'attente").click();
+    await carte(page).locator(".queue-head").dblclick();
+    await bouton(page, "File d'attente").click();
+  }
+  await expect(carte(page)).toBeVisible();
+  await page.mouse.dblclick(...(await coin(page)));
+  await expect(carte(page)).toHaveCount(0);
+  await expect(barre(page)).toBeVisible();
+});
+
 test("ramenée en bas, ou par son bouton, la carte redevient la barre ; en bas dans un coin, elle reste une carte", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas à la télé");
   await ouvrir(page, info, "accueil");

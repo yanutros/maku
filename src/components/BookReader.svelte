@@ -26,6 +26,7 @@
     pageUrl,
     setDirection,
     setLayout,
+    leaveReaderFullscreen,
     setReaderFullscreen,
     spreads,
     type Direction,
@@ -100,7 +101,7 @@
     return () => {
       flush();
       bars.stop();
-      if (fullscreen) setReaderFullscreen(false);
+      if (fullscreen) leaveReaderFullscreen();
     };
   });
 
@@ -152,7 +153,6 @@
 
   function close() {
     flush();
-    if (fullscreen) setReaderFullscreen(false);
     books.reading = null;
   }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { formatClock } from "../lib/api";
-  import { current, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
+  import { current, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel, shown } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
   import Lyrics from "./Lyrics.svelte";
@@ -15,7 +15,7 @@
    * bouge par translation.
    */
   const track = $derived(current());
-  const queue = $derived(player.queue);
+  const queue = $derived(shown().queue);
 
   // Pochette réduite à 24 px par le serveur (Plex ou Jellyfin) : agrandie, elle donne un dégradé.
   const tiny = (url: string | null | undefined) =>
@@ -72,7 +72,7 @@
       else if (e.key === "ArrowRight") focusButton(Math.min(BUTTONS - 1, button + 1));
       else if (e.key === "ArrowDown" && queue.length > 1) {
         zone = "queue";
-        focusQueue(player.index + 1 < queue.length ? player.index + 1 : player.index);
+        focusQueue(shown().index + 1 < queue.length ? shown().index + 1 : shown().index);
       }
     } else {
       if (e.key === "ArrowLeft") focusQueue(qi - 1);
@@ -143,10 +143,10 @@
         <div class="viewport">
           <div class="row" style:transform="translateX(calc({-Math.max(0, qi - 1)} * var(--q-step)))">
             {#each queue as q, i (q.ratingKey + i)}
-              <button data-q={i} class="q" class:now={i === player.index} tabindex="-1" onclick={() => mpv("set_property", "playlist-pos", i)}>
+              <button data-q={i} class="q" class:now={i === shown().index} tabindex="-1" onclick={() => mpv("set_property", "playlist-pos", i)}>
                 <span class="q-cover">
                   {#if q.cover}<img src={q.cover} alt="" loading="lazy" decoding="async" />{/if}
-                  {#if i === player.index}<span class="q-now"><Icon name={player.paused ? "pause" : "play"} size={22} filled /></span>{/if}
+                  {#if i === shown().index}<span class="q-now"><Icon name={player.paused ? "pause" : "play"} size={22} filled /></span>{/if}
                 </span>
                 <span class="q-title">{q.title}</span>
                 <span class="q-sub">{q.artist ?? ""}</span>

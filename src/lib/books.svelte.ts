@@ -2,6 +2,7 @@
 // préférences du lecteur. Les appels passent par le moteur (kavita.rs), qui garde la clé d'API.
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "./i18n";
+import { leaveFullscreen } from "./veil";
 import { api, type BookArt, type BookLibrary, type BookSeries, type Section } from "./api";
 
 export const books = $state({
@@ -355,6 +356,12 @@ export async function setReaderFullscreen(on: boolean): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Le livre se ferme en plein écran : la bibliothèque revient à sa taille. */
+export function leaveReaderFullscreen() {
+  if ("PlexrDevice" in window) setReaderFullscreen(false);
+  else leaveFullscreen();
 }
 
 export function setLayout(libraryId: number, layout: PageLayout) {

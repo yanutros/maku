@@ -466,6 +466,7 @@ pub fn run() {
             mini_open,
             mini_place,
             mini_close,
+            mini_veil,
             get_session,
             server_image,
             open_url,

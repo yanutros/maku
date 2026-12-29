@@ -168,6 +168,15 @@ impl PlayerControl {
         }
     }
 
+    /// Laisse la place à une version convertie : mpv s'arrête, et le serveur apprend la fin de cette lecture (3 s au
+    /// plus) avant que la conversion ne soit demandée. Plex coupe les conversions de l'appareil en recevant cette fin :
+    /// arrivée après, elle arrêtait la nouvelle, et l'écran restait noir.
+    pub async fn retire(self) {
+        let Self { _stop, done, .. } = self;
+        drop(_stop);
+        let _ = tauri::async_runtime::spawn_blocking(move || wait_done(&done, CLOSE_TIMEOUT)).await;
+    }
+
     /// Arrête mpv sans attendre.
     fn kill_now(&self) {
         let Some(pid) = self.pid else { return };
@@ -1033,6 +1042,23 @@ mod tests {
         // Musique téléchargée : rien n'est noté.
         assert!(Reporter::Silent.progress("s", "12".into(), "playing", 1.0, 2.0).is_none());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn la_conversion_attend_la_fin_de_la_lecture_remplacee() {
+        let (commands, _rx) = mpsc::unbounded_channel();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let (tx, done) = std::sync::mpsc::channel::<()>();
+        let told = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let server = told.clone();
+        tokio::spawn(async move {
+            let _ = stopped.await;
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            server.store(true, std::sync::atomic::Ordering::SeqCst);
+            drop(tx);
+        });
+        PlayerControl { commands, _stop: stop, pid: None, done }.retire().await;
+        assert!(told.load(std::sync::atomic::Ordering::SeqCst), "le serveur a appris la fin d'abord");
     }
 
     #[tokio::test]

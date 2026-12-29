@@ -36,7 +36,8 @@
   import { rememberTrack } from "../lib/trackPrefs";
   import { device } from "../lib/device";
   import { look } from "../lib/look.svelte";
-  import { canMini, openMini } from "../lib/miniPlayer.svelte";
+  import { canMini, mini, openMini } from "../lib/miniPlayer.svelte";
+  import { leaveFullscreen } from "../lib/veil";
 
   // Téléphone : la vidéo passe en paysage et en plein écran (barres système masquées), comme Plex.
   const android = (window as { PlexrDevice?: { setVideoMode?(on: boolean): void } }).PlexrDevice;
@@ -289,11 +290,8 @@
     }
   }
 
-  async function close() {
-    if (fullscreen) await appWindow.setFullscreen(false);
-    stop();
-    player.active = false;
-  }
+  /** Le plein écran se quitte avec le lecteur (`onDestroy`). */
+  const close = () => stop();
 
   /*
    * « Signaler un problème » depuis la vidéo : le relevé est pris à l'instant du clic, puis la vidéo attend que la
@@ -595,7 +593,8 @@
   onDestroy(() => {
     // Fin du film, bouton précédent de la souris, touche Stop, « Fermer » de l'écran de fin : la vidéo se ferme sans
     // passer par `close`. La fenêtre ne reste pas en plein écran, d'où plus rien ne permettrait de sortir.
-    if (fullscreen) appWindow.setFullscreen(false).catch(() => {});
+    // Le mini lecteur, lui, s'en charge en prenant sa place (son état n'est à jour qu'une fois ce lecteur retiré).
+    if (fullscreen) queueMicrotask(() => mini.on || leaveFullscreen());
     if (device.phone) android?.setVideoMode?.(false);
     clearTimeout(hideTimer);
     clearTimeout(clickTimer);

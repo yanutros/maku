@@ -1,12 +1,12 @@
 <!-- Lecteur de musique flottant : la barre détachée, en petite carte posée où l'on veut (voir floatPlayer.svelte.ts). -->
 <script lang="ts">
   import { device } from "../lib/device";
-  import { dockPlayer, dragPlayer, floatPlayer } from "../lib/floatPlayer.svelte";
+  import { dockPlayer, dragPlayer, emptySpot, floatPlayer } from "../lib/floatPlayer.svelte";
   import { ownGesture } from "../lib/ownGesture";
   import { t } from "../lib/i18n";
   import { canMini, openMini } from "../lib/miniPlayer.svelte";
   import { look } from "../lib/look.svelte";
-  import { cast, current, cycleRepeat, mpv, next, player, previous, repeatLabel, stop, toggleShuffle } from "../lib/player.svelte";
+  import { cast, current, cycleRepeat, mpv, hasNext, next, player, previous, repeatLabel, stop, toggleShuffle } from "../lib/player.svelte";
   import { openAlbum, openArtist } from "../lib/trackPages";
   import CastButton from "./CastButton.svelte";
   import GlassPane from "./GlassPane.svelte";
@@ -32,6 +32,7 @@
   <div class="float-zone" class:over={floatPlayer.over}>{t("musicBar.dropHere")}</div>
 {/if}
 <div class="area">
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="float-player"
     class:glass
@@ -42,6 +43,7 @@
     style:--y={floatPlayer.y}
     role="region"
     aria-label={t("musicBar.floating")}
+    ondblclick={(e) => emptySpot(e) && dockPlayer()}
     use:dragPlayer
     use:ownGesture={() => floatPlayer.dragging}
   >
@@ -88,7 +90,7 @@
       <button class="ctl play" onclick={() => mpv("cycle", "pause")} aria-label={player.paused ? t("common.c1.playback") : t("common.c1.pause")}>
         <Icon name={player.paused ? "play" : "pause"} size={22} filled />
       </button>
-      <button class="ctl" onclick={next} disabled={player.index >= player.queue.length - 1 && !player.repeat} aria-label={t("common.c1.next")} title={t("common.c1.next")}>
+      <button class="ctl" onclick={next} disabled={!hasNext()} aria-label={t("common.c1.next")} title={t("common.c1.next")}>
         <Icon name="forward" size={22} filled />
       </button>
       <!-- Au téléphone, la file est dans le lecteur plein écran, et le volume sur les boutons de l'appareil. -->

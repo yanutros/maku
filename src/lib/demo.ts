@@ -1957,6 +1957,7 @@ function handle(cmd: string, a: Args): unknown {
     case "mini_open":
     case "mini_place":
     case "mini_close":
+    case "mini_veil":
       ((window as unknown as { __mini?: unknown[] }).__mini ??= []).push({ cmd, ...a });
       return cmd === "mini_place" ? { x: 900, y: 500, width: 300 } : null;
     case "plugin:window|is_fullscreen":
