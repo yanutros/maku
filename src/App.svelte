@@ -7,7 +7,7 @@
   import { setServerRoute } from "./lib/imageRescue";
   import { back, go, goTop, nav, onBack, reload, restoreSpot, scopeChanged, takeSpot, type SearchSection, type View } from "./lib/nav.svelte";
   import { topbar } from "./lib/topbar.svelte";
-  import { checkSeerrManager } from "./lib/seerrAdmin.svelte";
+  import { checkSeerrManager, watchPending } from "./lib/seerrAdmin.svelte";
   import { player, stop } from "./lib/player.svelte";
   import Login from "./views/Login.svelte";
   import ServerPicker from "./views/ServerPicker.svelte";
@@ -337,6 +337,7 @@
     };
     const onOnline = () => checkServer(true, "réseau revenu");
     document.addEventListener("visibilitychange", onVisibility);
+    const stopPending = watchPending();
     window.addEventListener("online", onOnline);
     // Android (MainActivity.kt) : retour dans l'application et changement de réseau. La vérification est
     // rapide quand l'adresse répond toujours, on la fait donc à chaque retour.
@@ -350,6 +351,7 @@
     });
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      stopPending();
       window.removeEventListener("online", onOnline);
       unified.then((f) => f());
     };

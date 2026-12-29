@@ -33,6 +33,50 @@ test("demandes : dans Admin pour l'administrateur de Seerr, avec le nombre en at
   expect(deborde).toBeLessThanOrEqual(0);
 });
 
+/** La pastille « Demandes » : dans le menu de gauche, ou sur l'onglet Bibliothèques au téléphone. */
+const pastille = async (page: Page, info: Parameters<typeof appareil>[0]) => {
+  if (appareil(info) !== "telephone") return page.locator("button.item", { hasText: "Demandes" }).locator(".count");
+  await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
+  return page.locator("button.library", { hasText: "Demandes" }).locator(".count");
+};
+const arrive = (page: Page) => page.evaluate(() => void ((window as unknown as { __demandeArrivee: boolean }).__demandeArrivee = true));
+
+test("demandes : une demande ou un signalement arrivé pendant que Maku est ouvert s'ajoute à la pastille", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de gestion des demandes au téléviseur");
+  await page.clock.install();
+  await ouvrir(page, info, "vide&admin&signalements");
+  const nombre = await pastille(page, info);
+  await expect(nombre).toHaveText("4");
+  await arrive(page);
+  await page.clock.runFor(61_000);
+  await expect(nombre).toHaveText("5");
+  await expect(nombre).toHaveAttribute("aria-label", "3 demandes en attente, 2 signalements ouverts");
+  // Un signalement, vu au retour dans Maku, sans attendre la minute.
+  await page.evaluate(async () => {
+    const { api } = await import("/src/lib/api.ts" as string);
+    await api.seerrIssueCreate({ mediaType: "movie", tmdbId: 502, kind: 1, season: null, episode: null, message: "Trop sombre" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(nombre).toHaveText("6");
+});
+
+test("demandes : page ouverte, la demande qui arrive s'ajoute à la liste ; à l'ouverture, la pastille suit la liste", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de gestion des demandes au téléviseur");
+  await ouvrir(page, info, "demandes-admin&admin");
+  await expect(cartes(page)).toHaveCount(2);
+  await arrive(page);
+  await page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await expect(carte(page, "La Digue")).toBeVisible();
+  await expect(cartes(page)).toHaveCount(3);
+  await expect(page.getByRole("tab", { name: "En attente (3)" })).toBeVisible();
+
+  // Traitée ailleurs : rouvrir la liste suffit à corriger le nombre.
+  await page.getByRole("tab", { name: "Toutes" }).click();
+  await page.evaluate(async () => void ((await import("/src/lib/nav.svelte.ts" as string)).nav.pendingRequests = 9));
+  await page.getByRole("tab", { name: "En attente (9)" }).click();
+  await expect(page.getByRole("tab", { name: "En attente (3)" })).toBeVisible();
+});
+
 test("demandes : réservées à l'administrateur de Seerr", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de gestion des demandes au téléviseur");
   await ouvrir(page, info, "demandes-admin");

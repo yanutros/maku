@@ -19,8 +19,12 @@ export async function checkSeerrManager(hasSeerr: boolean) {
   await refreshPending();
 }
 
+/** Numéro du dernier comptage : une réponse plus ancienne (serveur quitté, deux comptages croisés) est oubliée. */
+let counting = 0;
+
 /** Recompte les demandes en attente et les signalements ouverts (après une validation, un refus, une clôture…). */
 export async function refreshPending() {
+  const turn = ++counting;
   if (!nav.seerrManager) {
     nav.pendingRequests = nav.openIssues = 0;
     return;
@@ -29,8 +33,26 @@ export async function refreshPending() {
     api.seerrRequestCounts().catch(() => null),
     nav.issueManager ? api.seerrOpenIssues().catch(() => null) : 0,
   ]);
+  if (turn !== counting) return;
   if (counts) nav.pendingRequests = counts.pending;
   if (issues !== null) nav.openIssues = issues;
+}
+
+/** Entre deux comptages, tant que Maku est à l'écran. */
+const EVERY = 60_000;
+
+/** Une demande ou un signalement peut arriver à tout moment : recomptés chaque minute, et au retour dans Maku. Rend de
+ * quoi arrêter. */
+export function watchPending(): () => void {
+  const check = () => {
+    if (nav.seerrManager && !document.hidden) void refreshPending();
+  };
+  const timer = setInterval(check, EVERY);
+  document.addEventListener("visibilitychange", check);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", check);
+  };
 }
 
 /** La pastille dite en toutes lettres : « 2 demandes en attente, 1 signalement ouvert ». */

@@ -574,6 +574,13 @@ const ARR_FOLDERS = {
 let demoRequests: SeerrRequest[] | null = null;
 
 function requestList(): SeerrRequest[] {
+  // `__demandeArrivee` : une demande de plus, faite par quelqu'un d'autre pendant que Maku est ouvert.
+  const w = window as unknown as { __demandeArrivee?: boolean };
+  if (demoRequests && w.__demandeArrivee) {
+    w.__demandeArrivee = false;
+    const first = demoRequests.find((r) => r.status === 1)!;
+    demoRequests = [{ ...first, id: 900, media: { ...first.media, tmdbId: 900, title: "La Digue" } }, ...demoRequests];
+  }
   if (demoRequests) return demoRequests;
   const who = (id: number, name: string) => ({ id, name, avatar: avatar(name) });
   const hugo = who(2, "Hugo");

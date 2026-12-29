@@ -4,9 +4,9 @@
   import ErrorCard from "./ErrorCard.svelte";
   import RequestEditDialog from "./RequestEditDialog.svelte";
   import Icon from "./Icon.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, errorText, type RequestFilter, type SeerrRequest } from "../lib/api";
-  import { closeOnBack, go, toast } from "../lib/nav.svelte";
+  import { closeOnBack, go, nav, toast } from "../lib/nav.svelte";
   import { ago, refreshPending, requestState } from "../lib/seerrAdmin.svelte";
   import { t, locale } from "../lib/i18n";
   import { leftLabel, progressLabel, requestProgress, watchProgress } from "../lib/progress.svelte";
@@ -34,11 +34,21 @@
       list = page.results;
       total = page.total;
       error = null;
+      // La liste vient d'être lue : la pastille dit la même chose qu'elle.
+      if (filter === "pending") nav.pendingRequests = page.total;
     } catch (e) {
       error = errorText(e);
     }
   }
   onMount(() => load());
+  // Une demande arrivée (ou traitée ailleurs) pendant que la page est ouverte : la liste suit la pastille, sauf au milieu
+  // d'un geste.
+  $effect(() => {
+    const waiting = nav.pendingRequests;
+    untrack(() => {
+      if (filter === "pending" && list && waiting !== total && busy === null && confirming === null && !editing && !more) load(list.length);
+    });
+  });
   watchProgress(() => (list ?? []).filter((r) => requestProgress(r)).map((r) => r.media));
 
   async function loadMore() {
