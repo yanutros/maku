@@ -1,8 +1,11 @@
 // Téléphone : la barre de navigation et la barre de musique partagent la même place en bas de l'écran.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, doigt, ouvrir, preparerDoigt } from "./outils";
 
-test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "bas de l'écran du téléphone"));
+test.beforeEach(async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "bas de l'écran du téléphone");
+  await preparerDoigt(page);
+});
 
 const nav = (page: Page) => page.locator("nav.tabs");
 const musique = (page: Page) => page.locator(".dock .bar");
@@ -213,26 +216,10 @@ test("verre : le titre de la musique se lit sur une page et une pochette blanche
   expect(1.05 / (clarte + 0.05)).toBeGreaterThan(4.5);
 });
 
-/** Un doigt, avec les vrais événements tactiles du navigateur : il peut reprendre le geste, ce que la souris ne montre pas. */
-async function doigt(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  const envoyer = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  return {
-    async glisser(x: number, dx: number, pas = 5) {
-      await envoyer("touchStart", x, 700);
-      for (let i = 1; i <= pas; i++) {
-        await page.waitForTimeout(12);
-        await envoyer("touchMove", x + (dx * i) / pas, 700 - i);
-      }
-      await envoyer("touchEnd");
-    },
-    async toucher(x: number, y: number) {
-      await envoyer("touchStart", x, y);
-      await page.waitForTimeout(40);
-      await envoyer("touchEnd");
-    },
-  };
+/** Un glissé au doigt sur la barre du bas. */
+async function auDoigt(page: Page) {
+  const { glisser, toucher } = await doigt(page);
+  return { glisser: (x: number, dx: number, pas = 5) => glisser(x, 700, dx, -5, pas), toucher };
 }
 
 for (const vue of ["musique", "vide"]) {
@@ -241,7 +228,7 @@ for (const vue of ["musique", "vide"]) {
     await page.setViewportSize({ width: 360, height: 740 });
     if (vue === "vide") await lancer(page);
     await seule(page, "musique");
-    const { glisser } = await doigt(page);
+    const { glisser } = await auDoigt(page);
     let barre: "nav" | "musique" = "musique";
     for (const [x, dx] of [[110, 80], [110, 80], [250, -80], [250, -80], [180, 80], [180, -80], [250, -60], [110, 60]]) {
       // Le dernier tour tient en un seul mouvement : l'écran était occupé.
@@ -252,12 +239,38 @@ for (const vue of ["musique", "vide"]) {
   });
 }
 
+test("entre les deux barres en mouvement, le doigt tient encore les barres, pas la page derrière", async ({ page }, info) => {
+  await ouvrir(page, info, "musique");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seule(page, "musique");
+  await page.mouse.move(180, 700);
+  await page.mouse.down();
+  await page.mouse.move(80, 700, { steps: 5 });
+  const [m, n] = [(await musique(page).boundingBox())!, (await nav(page).boundingBox())!];
+  const milieu = (m.x + m.width + n.x) / 2;
+  expect(n.x - (m.x + m.width), "un espace les sépare").toBeGreaterThan(10);
+  expect(await page.evaluate((x) => !!document.elementFromPoint(x, 700)?.closest(".phone-dock"), milieu)).toBe(true);
+  await page.mouse.up();
+});
+
 test("deux glissés d'affilée, dans tous les sens, comptent tous les deux", async ({ page }, info) => {
   await ouvrir(page, info, "musique");
   await page.setViewportSize({ width: 360, height: 740 });
   await seule(page, "musique");
-  const { glisser } = await doigt(page);
+  const { glisser } = await auDoigt(page);
   const vers = (sens: number) => glisser(sens < 0 ? 250 : 110, sens * 70);
+  // Deux glissés perdus rendraient aussi la barre du départ : les changements sont comptés.
+  await page.evaluate(() => {
+    const w = window as unknown as { __changements: number };
+    w.__changements = 0;
+    new MutationObserver((l) => (w.__changements += l.length)).observe(document.querySelector(".phone-dock > .dots")!, { attributes: true, attributeFilter: ["aria-label"] });
+  });
+  const changements = () => page.evaluate(() => {
+    const w = window as unknown as { __changements: number };
+    const n = w.__changements;
+    w.__changements = 0;
+    return n;
+  });
   for (const [un, deux] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     for (const attente of [0, 90, 250]) {
       await vers(un);
@@ -265,6 +278,7 @@ test("deux glissés d'affilée, dans tous les sens, comptent tous les deux", asy
       await vers(deux);
       await page.waitForTimeout(550);
       await seule(page, "musique");
+      expect(await changements(), `${un} puis ${deux}, ${attente} ms après`).toBe(2);
     }
   }
 });
@@ -273,7 +287,7 @@ test("de retour sur la musique, ses boutons servent aussitôt, et une seule fois
   await ouvrir(page, info, "musique");
   await page.setViewportSize({ width: 360, height: 740 });
   await seule(page, "musique");
-  const { glisser, toucher } = await doigt(page);
+  const { glisser, toucher } = await auDoigt(page);
   const lecture = musique(page).locator(".ctl.play");
   const b = (await lecture.boundingBox())!;
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
@@ -304,7 +318,7 @@ for (const s of ["classic", "glass"]) {
     await page.setViewportSize({ width: 360, height: 740 });
     await lancer(page);
     await seule(page, "musique");
-    const { glisser } = await doigt(page);
+    const { glisser } = await auDoigt(page);
     const clics = () => page.evaluate(() => (window as unknown as { __clics: number }).__clics);
     await page.evaluate(() => {
       const w = window as unknown as { __clics: number };

@@ -125,3 +125,33 @@ export async function navigation(page: Page) {
   if (await bouton.count()) await bouton.click();
   await expect.poll(() => page.locator(".phone-dock .slot").first().evaluate((e) => [getComputedStyle(e).visibility, e.getBoundingClientRect().x].join(" "))).toBe("visible 0");
 }
+
+/** À appeler avant `ouvrir` : garde l'heure des événements du navigateur, que l'heure figée de la page remplacerait. */
+export const preparerDoigt = (page: Page) =>
+  page.addInitScript(() => void ((window as unknown as { __heure?: PropertyDescriptor }).__heure = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp")));
+
+/** Un doigt, avec les vrais événements tactiles du navigateur : il peut reprendre le geste, ce que la souris ne montre pas. */
+export async function doigt(page: Page) {
+  await page.evaluate(() => Object.defineProperty(Event.prototype, "timeStamp", (window as unknown as { __heure: PropertyDescriptor }).__heure));
+  const cdp = await page.context().newCDPSession(page);
+  const envoyer = (type: "touchStart" | "touchMove" | "touchEnd", timestamp: number, x = 0, y = 0) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], timestamp });
+  return {
+    /** Un glissé vif : 12 ms par point, à son heure, et envoyé d'un coup. Une machine lente en ferait sinon un geste lent,
+     *  ou un appui maintenu. */
+    async glisser(x: number, y: number, dx: number, dy = 0, pas = 5) {
+      const debut = Date.now() / 1000;
+      await Promise.all([
+        envoyer("touchStart", debut, x, y),
+        ...Array.from({ length: pas }, (_, n) => n + 1).map((i) => envoyer("touchMove", debut + i * 0.012, x + (dx * i) / pas, y + (dy * i) / pas)),
+        envoyer("touchEnd", debut + pas * 0.012 + 0.004),
+      ]);
+    },
+    async toucher(x: number, y: number) {
+      const debut = Date.now() / 1000;
+      await envoyer("touchStart", debut, x, y);
+      await page.waitForTimeout(40);
+      await envoyer("touchEnd", debut + 0.04);
+    },
+  };
+}

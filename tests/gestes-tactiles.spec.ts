@@ -1,22 +1,17 @@
 // Écrans tactiles : après un glissé vif que Maku suit lui-même, le navigateur avalait l'appui suivant (ownGesture.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, doigt, ouvrir, preparerDoigt } from "./outils";
 
-test.beforeEach(({}, info) => test.skip(appareil(info) !== "telephone", "gestes au doigt"));
+test.beforeEach(async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "gestes au doigt");
+  await preparerDoigt(page);
+});
 
 /** Un glissé vif de `dx` px au doigt depuis le milieu de `cible`, puis, une fois tout posé, un appui sur `puis`. */
 async function glisserPuisToucher(page: Page, cible: string, [dx, dy]: [number, number], puis: () => Promise<{ x: number; y: number }>) {
-  const cdp = await page.context().newCDPSession(page);
-  const envoyer = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   const b = (await page.locator(cible).boundingBox())!;
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-  await envoyer("touchStart", x, y);
-  for (let i = 1; i <= 5; i++) {
-    await page.waitForTimeout(12);
-    await envoyer("touchMove", x + (dx * i) / 5, y + (dy * i) / 5);
-  }
-  await envoyer("touchEnd");
+  await (await doigt(page)).glisser(x, y, dx, dy);
   await page.waitForTimeout(700);
   await page.evaluate(() => {
     const w = window as unknown as { __clics: number };
