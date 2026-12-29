@@ -259,6 +259,29 @@ test("zoom : double-clic, Ctrl + molette, glisser ; zoomé, les côtés ne tourn
   await expect(lecteur.getByRole("img", { name: "Page 6" })).toHaveCount(0);
 });
 
+test("Largeur : une flèche pressée aussitôt après un réglage ou une page tournée n'est ni perdue, ni de trop", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  test.skip(appareil(info) === "telephone", "écran en hauteur : la page en largeur y tient déjà");
+  const lecteur = await ouvrirManga(page, info);
+  await lecteur.getByRole("button", { name: "Affichage" }).click();
+  await expect(lecteur.getByRole("radio", { name: "Largeur", exact: true })).toBeVisible();
+  const defile = () => page.locator(".reader .stage").evaluate((el) => el.scrollTop);
+  // Dans la même image que le réglage : la page n'a pas encore été remise en haut.
+  await lecteur.getByRole("radio", { name: "Largeur", exact: true }).evaluate((radio) => {
+    (radio as HTMLElement).click();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  });
+  await expect.poll(defile).toBeGreaterThan(600);
+  await expect(compte(lecteur)).toHaveText("6 / 20");
+  // Deux fois en bas de la page : la suivante, déjà descendue, et non celle d'après.
+  await page.locator(".reader .stage").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  });
+  await expect(compte(lecteur)).toHaveText("7 / 20");
+  await expect.poll(defile).toBeGreaterThan(600);
+});
+
 test("Largeur : la page défile, puis passe à la suivante", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   test.skip(appareil(info) === "telephone", "écran en hauteur : la page en largeur y tient déjà");

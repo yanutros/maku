@@ -13,7 +13,7 @@
   // plus, et reviennent au moindre mouvement. Au doigt, elles restent jusqu'à un appui au milieu : les pages se tiennent
   // alors entre elles, au lieu de passer derrière.
   import { smooth, span } from "../lib/motion";
-  import { onMount } from "svelte";
+  import { flushSync, onMount } from "svelte";
   import { fly } from "svelte/transition";
   import "./readerBars.css";
   import { api, errorText, type BookChapterInfo } from "../lib/api";
@@ -199,7 +199,7 @@
       page = views[target][0];
       resetZoom();
       edge = delta > 0 ? "top" : "bottom";
-      requestAnimationFrame(placeEdge);
+      placeSoon();
     }
   }
 
@@ -207,17 +207,35 @@
   const atBottom = () => !!stage && stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2;
 
   function next() {
+    placeNow();
     // Largeur : on descend d'abord dans la page.
     if (fitWidth() && stage && !atBottom()) stage.scrollBy({ top: stage.clientHeight * 0.85, behavior: smooth() });
     else turn(1);
   }
 
   function prev() {
+    placeNow();
     if (fitWidth() && stage && stage.scrollTop > 0) stage.scrollBy({ top: -stage.clientHeight * 0.85, behavior: smooth() });
     else turn(-1);
   }
 
+  /** Placement prévu à l'image suivante, une fois la page dessinée. */
+  let placing = 0;
+  function placeSoon() {
+    cancelAnimationFrame(placing);
+    placing = requestAnimationFrame(placeEdge);
+  }
+  /** Un geste arrivé avant lui : la page est placée d'abord. Sinon il partirait de la page d'avant (et en sauterait une),
+   *  ou son défilement serait annulé. */
+  function placeNow() {
+    if (!placing) return;
+    cancelAnimationFrame(placing);
+    flushSync();
+    placeEdge();
+  }
+
   function placeEdge() {
+    placing = 0;
     if (!stage || !fitWidth()) return;
     stage.scrollTop = edge === "top" ? 0 : stage.scrollHeight;
   }
@@ -468,7 +486,7 @@
     if (info) setLayout(info.libraryId, layout);
     page = shown[0] ?? page;
     edge = "top";
-    requestAnimationFrame(placeEdge);
+    placeSoon();
   }
 
   // --- Défilement vertical : la page la plus visible est la page en cours ---
