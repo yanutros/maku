@@ -53,6 +53,7 @@
     "serverReplied": "Der Plex-Server hat mit {{status}} geantwortet",
     "notFound": "Element {{id}} nicht gefunden",
     "notEditable": "Diese Art von Element kann nicht bearbeitet werden",
+    "filesLocked": "Plex konnte die Dateien im Ordner „{{folder}}“ nicht löschen. Vermutlich fehlt dort das Schreibrecht: Prüfe die Berechtigungen dieses Ordners auf dem Server.",
     "deletionOff": "Der Server erlaubt kein Löschen von Dateien: Aktiviere „Löschen von Medien erlauben“ in den Einstellungen des Plex-Servers unter Mediathek.",
     "deletionDenied": "Dein Konto darf diesen Titel auf diesem Server nicht löschen.",
     "notDeletable": "Dieser Elementtyp kann hier nicht gelöscht werden",

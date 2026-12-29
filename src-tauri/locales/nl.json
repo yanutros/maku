@@ -53,6 +53,7 @@
     "serverReplied": "De Plex-server antwoordde {{status}}",
     "notFound": "Item {{id}} niet gevonden",
     "notEditable": "Dit type item kan niet worden bewerkt",
+    "filesLocked": "Plex kon de bestanden in de map ‘{{folder}}’ niet verwijderen. Waarschijnlijk mag Plex daar niet schrijven: controleer de rechten van deze map op de server.",
     "deletionOff": "De server staat het verwijderen van bestanden niet toe: zet ‘Verwijderen van media toestaan’ aan in de instellingen van de Plex-server, onder Bibliotheek.",
     "deletionDenied": "Je account mag deze titel niet verwijderen op deze server.",
     "notDeletable": "Dit type item kan hier niet worden verwijderd",

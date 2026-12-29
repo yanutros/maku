@@ -53,6 +53,7 @@
     "serverReplied": "Le serveur Plex a répondu {{status}}",
     "notFound": "Élément {{id}} introuvable",
     "notEditable": "Ce type d'élément ne se modifie pas",
+    "filesLocked": "Plex n'a pas pu effacer les fichiers du dossier « {{folder}} ». Il n'a sans doute pas le droit d'y écrire : vérifie les droits de ce dossier sur le serveur.",
     "deletionOff": "Le serveur interdit de supprimer des fichiers : active « Autoriser la suppression des médias » dans les réglages du serveur Plex, rubrique Bibliothèque.",
     "deletionDenied": "Ton compte n'a pas le droit de supprimer ce titre sur ce serveur.",
     "notDeletable": "Ce type d'élément ne se supprime pas ici",

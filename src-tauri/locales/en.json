@@ -53,6 +53,7 @@
     "serverReplied": "The Plex server responded {{status}}",
     "notFound": "Item {{id}} not found",
     "notEditable": "This type of item can't be edited",
+    "filesLocked": "Plex couldn't delete the files in “{{folder}}”. It probably isn't allowed to write there: check this folder's permissions on the server.",
     "deletionOff": "The server does not allow files to be deleted: turn on “Allow media deletion” in the Plex server settings, under Library.",
     "deletionDenied": "Your account is not allowed to delete this title on this server.",
     "notDeletable": "This type of item cannot be deleted here",

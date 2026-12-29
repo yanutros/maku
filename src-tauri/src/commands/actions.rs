@@ -135,7 +135,7 @@ pub async fn delete_title(state: State<'_, AppState>, rating_key: String) -> Cmd
     match state.title_server(&rating_key)? {
         (media::MediaServer::Jellyfin(j), id, _) => j.delete_title(&id).await?,
         (media::MediaServer::Plex(p), id, _) => {
-            let owner = state.admin_title(&rating_key).await.is_ok();
+            let owner = state.admin_title(&rating_key).await.map(|_| ());
             p.delete_title(&id, owner).await?;
         }
         _ => return Err(anyhow!(crate::i18n::tr("admin.notDeletable")).into()),

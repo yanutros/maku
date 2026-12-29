@@ -53,6 +53,7 @@
     "serverReplied": "El servidor de Plex ha respondido {{status}}",
     "notFound": "No se encuentra el elemento {{id}}",
     "notEditable": "Este tipo de elemento no se puede editar",
+    "filesLocked": "Plex no ha podido borrar los archivos de la carpeta «{{folder}}». Probablemente no tiene permiso de escritura: comprueba los permisos de esa carpeta en el servidor.",
     "deletionOff": "El servidor no permite borrar archivos: activa «Permitir la eliminación de contenido» en los ajustes del servidor Plex, sección Biblioteca.",
     "deletionDenied": "Tu cuenta no tiene permiso para eliminar este título en este servidor.",
     "notDeletable": "Este tipo de elemento no se puede eliminar aquí",

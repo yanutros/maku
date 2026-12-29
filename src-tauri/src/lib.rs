@@ -186,11 +186,8 @@ impl AppState {
     /// La réponse est gardée cinq minutes par compte et par serveur : chaque action d'administration, et le tableau
     /// de bord toutes les trois secondes, redemandaient la liste des serveurs à plex.tv. Si plex.tv ne répond pas,
     /// la dernière réponse connue vaut encore : un serveur local reste administrable sans Internet.
-    async fn owns_plex_server(&self) -> bool {
-        self.plex_ownership().await.unwrap_or(false)
-    }
-
-    /// Comme `owns_plex_server`, mais `None` quand on ne sait pas : plex.tv n'a pas répondu et aucune réponse
+    ///
+    /// `None` quand on ne sait pas : plex.tv n'a pas répondu et aucune réponse
     /// n'est connue. L'interface redemande alors plus tard, au lieu de cacher l'administration jusqu'au redémarrage.
     async fn plex_ownership(&self) -> Option<bool> {
         let c = self.cfg();
@@ -245,10 +242,12 @@ impl AppState {
 
     /// Le serveur Plex, pour une action réservée à son propriétaire (fiches, collections, réglages…).
     async fn admin_plex(&self) -> anyhow::Result<PlexServer> {
-        if !self.owns_plex_server().await {
-            return Err(anyhow!(crate::i18n::tr("admin.forbidden")));
+        match self.plex_ownership().await {
+            Some(true) => self.plex(),
+            Some(false) => Err(anyhow!(crate::i18n::tr("admin.forbidden"))),
+            // On ne sait pas : dire « réservé à l'administrateur » serait faux pour le propriétaire du serveur.
+            None => Err(anyhow!(crate::i18n::tr("admin.ownerUnknown"))),
         }
-        self.plex()
     }
 
     /// Le serveur Plex d'un titre, pour une action réservée à son propriétaire, et l'identifiant du titre chez lui. En
