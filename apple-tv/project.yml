@@ -17,7 +17,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.63.0"
+    MARKETING_VERSION: "0.63.1"
     CURRENT_PROJECT_VERSION: "1"
     # Aucune équipe ici : chacun règle la sienne dans Xcode, rien de personnel dans le dépôt.
     CODE_SIGN_STYLE: Automatic

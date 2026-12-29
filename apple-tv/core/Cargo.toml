@@ -2,7 +2,7 @@
 # Appelé par l'interface SwiftUI (apple-tv/App/Core.swift) ; construit par apple-tv/build-core.sh.
 [package]
 name = "maku-tv-core"
-version = "0.63.0"
+version = "0.63.1"
 license = "GPL-3.0-or-later"
 edition = "2021"
 publish = false

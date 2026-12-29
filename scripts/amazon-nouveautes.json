@@ -1,5 +1,5 @@
 {
-  "version": "0.63.0",
+  "version": "0.63.1",
   "fr": "- Sous-titres : couleur, position, taille et décalage à régler pendant la lecture.\n- Lecteur vidéo plus simple sur téléphone et tablette.\n- Musique : écoute par style (jazz, électro, folk…) et lecteur flottant à poser où tu veux (sauf à la télé).\n- Télé : navigation à la télécommande revue et bouton « Éteindre Maku ».\n- La lecture reprend au même endroit après une coupure.",
   "en": "- Subtitles: set their color, position, size and delay during playback.\n- Simpler video player on phones and tablets.\n- Music: listen by style (jazz, electronic, folk…) and a floating player you can drop anywhere (not on TV).\n- TV: better remote navigation and a button to shut Maku down.\n- Playback resumes where it was after a connection drop.",
   "de": "- Untertitel: Farbe, Position, Größe und Versatz während der Wiedergabe einstellen.\n- Einfacherer Videoplayer auf Handy und Tablet.\n- Musik: nach Stil hören (Jazz, Electronic, Folk …) und schwebender Player (nicht am Fernseher).\n- Fernseher: bessere Bedienung per Fernbedienung und eine Taste zum Beenden von Maku.\n- Nach einer Unterbrechung geht es an derselben Stelle weiter.",
