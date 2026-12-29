@@ -1,6 +1,16 @@
+<script module lang="ts">
+  import { SvelteMap } from "svelte/reactivity";
+
+  /**
+   * Notes données ici, tant que la liste vient d'avant (`was` : la note qu'elle porte) : une ligne repliée puis dépliée
+   * les garde. Une fois la liste relue, la note du serveur reprend la main.
+   */
+  const given = new SvelteMap<string, { was: number | null; now: number | null }>();
+</script>
+
 <script lang="ts">
   import { api, errorText, type Item } from "../lib/api";
-  import { toast } from "../lib/nav.svelte";
+  import { nav, toast } from "../lib/nav.svelte";
   import { t } from "../lib/i18n";
 
   /**
@@ -12,9 +22,10 @@
 
   let hover = $state<number | null>(null);
   let saving = $state(false);
-  // Note changée ici, en attendant que la liste soit rechargée depuis le serveur.
-  let mine = $state<{ key: string; rating: number | null } | null>(null);
-  const rating = $derived(mine?.key === item.ratingKey ? mine.rating : (item.userRating ?? null));
+  const key = $derived(`${nav.serverId}|${item.ratingKey}`);
+  const listed = $derived(item.userRating ?? null);
+  const mine = $derived(given.get(key));
+  const rating = $derived(mine && mine.was === listed ? mine.now : listed);
   const value = $derived(rating ? Math.round(rating / 2) : 0);
   const shown = $derived(hover ?? value);
 
@@ -22,13 +33,14 @@
     e.stopPropagation();
     if (saving) return;
     const next = stars === value ? null : stars * 2;
-    const before = mine;
-    mine = { key: item.ratingKey, rating: next };
+    const [at, before] = [key, mine];
+    given.set(at, { was: listed, now: next });
     saving = true;
     try {
       await api.rate(item.ratingKey, next);
     } catch (err) {
-      mine = before;
+      if (before) given.set(at, before);
+      else given.delete(at);
       toast(errorText(err), true);
     } finally {
       saving = false;

@@ -6,12 +6,14 @@
   import { current } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
   import QualityBadge from "./QualityBadge.svelte";
+  import Stars from "./Stars.svelte";
   import TrackLink from "./TrackLink.svelte";
   import { showsQuality } from "../lib/quality.svelte";
   import { t } from "../lib/i18n";
   import { menuable } from "../lib/longpress";
 
-  let { tracks, onplay, numbered = false }: { tracks: Item[]; onplay: (track: Item) => void; numbered?: boolean } = $props();
+  /** `rate` : les étoiles de chaque titre, à noter d'un clic. */
+  let { tracks, onplay, numbered = false, rate = false }: { tracks: Item[]; onplay: (track: Item) => void; numbered?: boolean; rate?: boolean } = $props();
 
   const playingKey = $derived(current()?.ratingKey);
   // Administrateur : la qualité audio de chaque titre.
@@ -24,7 +26,7 @@
   }
 </script>
 
-<div class="list" class:numbered class:quality>
+<div class="list" class:numbered class:quality class:rate>
   {#each tracks as track, i (track.ratingKey)}
     <div class="track" class:playing={playingKey === track.ratingKey} data-key={track.ratingKey} oncontextmenu={(e) => openMenu(e, track)} role="group">
       <button class="main" onclick={() => onplay(track)} aria-label={t("trackGrid.play", { title: track.title })} use:menuable={numbered ? track : undefined}>
@@ -45,6 +47,7 @@
         <span class="album">{track.albumTitle ?? ""}</span>
       {/if}
       {#if quality}<span class="note">{#if showsQuality(track)}<QualityBadge keys={track.ratingKey} />{/if}</span>{/if}
+      {#if rate}<span class="stars-cell"><Stars item={track} /></span>{/if}
       <span class="dur">{track.durationMs ? formatClock(track.durationMs / 1000) : ""}</span>
       <button class="dots" onclick={(e) => openMenu(e, track)} aria-label={t("trackGrid.moreActions")} title={t("trackGrid.moreActions")}><Icon name="more" size={18} /></button>
     </div>
@@ -67,6 +70,44 @@
 
   .quality .track {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 52px 52px 36px;
+  }
+
+  .rate {
+    container-type: inline-size;
+  }
+
+  .rate .track {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 96px 52px 36px;
+  }
+
+  .rate.quality .track {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 52px 96px 52px 36px;
+  }
+
+  /* Pas encore noté : les étoiles n'apparaissent qu'au survol de la ligne, comme dans Plex. */
+  .stars-cell :global(.stars:not(.rated)) {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .track:hover .stars-cell :global(.stars),
+  .stars-cell :global(.stars:has(:focus-visible)) {
+    opacity: 1;
+  }
+
+  /* Petite fenêtre : le titre et l'album gardent la place. */
+  @container (max-width: 560px) {
+    .stars-cell {
+      display: none;
+    }
+
+    .rate .track {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 52px 36px;
+    }
+
+    .rate.quality .track {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 52px 52px 36px;
+    }
   }
 
   .note {

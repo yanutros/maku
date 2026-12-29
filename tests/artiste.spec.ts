@@ -79,6 +79,59 @@ test("titres populaires : cinq, puis tous ; en lancer un enchaîne sur les suiva
   await expect.poll(() => page.evaluate(() => (window as unknown as { ecoutes: unknown[] }).ecoutes)).toEqual([{ keys: 20, start: cle }]);
 });
 
+test("titres populaires : à noter en étoiles, sur ordinateur seulement ; la note reste, même la liste repliée", async ({ page }, info) => {
+  await artiste(page, info, "Les Nuits Pastel");
+  const lignes = page.locator(".popular .track");
+  await expect(lignes).toHaveCount(5);
+  if (["tv", "telephone"].includes(appareil(info))) return expect(lignes.locator(".stars")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => {
+    const w = window as unknown as { notes: unknown[]; __TAURI_INTERNALS__: { invoke: (c: string, a: Record<string, unknown>, o?: unknown) => Promise<unknown> } };
+    const vrai = w.__TAURI_INTERNALS__.invoke;
+    w.notes = [];
+    w.__TAURI_INTERNALS__.invoke = (c, a, o) => (c === "plex_rate" ? (w.notes.push(a.rating), Promise.resolve(null)) : vrai(c, a, o));
+  });
+  const notes = () => page.evaluate(() => (window as unknown as { notes: unknown[] }).notes);
+  await page.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(lignes).toHaveCount(20);
+  const ligne = lignes.nth(7);
+  const etoiles = ligne.locator(".stars");
+  // Pas noté : au survol seulement. Noté : toujours là, et la lecture n'est pas lancée.
+  await expect(etoiles).toHaveCSS("opacity", "0");
+  await ligne.hover();
+  await expect(etoiles).toHaveCSS("opacity", "1");
+  await etoiles.getByRole("button").nth(3).click();
+  await expect.poll(notes).toEqual([8]);
+  await page.mouse.move(2, 2);
+  await expect(etoiles.locator("button.on")).toHaveCount(4);
+  await expect(etoiles).toHaveCSS("opacity", "1");
+  expect(await page.evaluate(() => (window as unknown as { ecoutes: unknown[] }).ecoutes)).toEqual([]);
+  // Avant la durée, sans la toucher.
+  const [e, d] = [(await etoiles.boundingBox())!, (await ligne.locator(".dur").boundingBox())!];
+  expect(e.x + e.width).toBeLessThanOrEqual(d.x);
+  await page.getByRole("button", { name: "Afficher moins" }).click();
+  await expect(lignes).toHaveCount(5);
+  await page.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(etoiles.locator("button.on")).toHaveCount(4);
+  // Recliquer sur la note l'efface.
+  await ligne.hover();
+  await etoiles.getByRole("button").nth(3).click();
+  await expect.poll(notes).toEqual([8, null]);
+  await page.mouse.move(2, 2);
+  await expect(etoiles).toHaveCSS("opacity", "0");
+  // Petite fenêtre : la place va au titre.
+  await page.setViewportSize({ width: 820, height: 800 });
+  await expect(ligne.locator(".stars-cell")).toBeHidden();
+  await expect(ligne.locator(".dur")).toBeVisible();
+});
+
+test("titres populaires : pas d'étoiles sur tablette", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc");
+  await artiste(page, info, "Les Nuits Pastel", "&device=tablet");
+  await expect(page.locator(".popular .track")).toHaveCount(5);
+  await expect(page.locator(".popular .stars")).toHaveCount(0);
+});
+
 test("serveur sans popularité ni artistes proches : « Titres », et pas de rangée vide", async ({ page }, info) => {
   await artiste(page, info, "Les Nuits Pastel", "&sans-popularite");
   await expect(titres(page)).toHaveText(["Titres", "Dernière sortie", "Albums", "Singles et EP", "Lives", "Compilations", "Apparaît dans"]);

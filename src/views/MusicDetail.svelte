@@ -358,7 +358,7 @@
       {#if popular.length}
         <section class="popular">
           <h2>{extras?.ranked ? t("music.detail.popular") : t("music.detail.titles")}</h2>
-          <TrackList tracks={popular} onplay={playPopular} numbered />
+          <TrackList tracks={popular} onplay={playPopular} numbered rate={stars && !device.mobile && !device.phone && !device.tv} />
           {#if extras!.popular.length > FEW}
             <button class="btn fold-list" aria-expanded={allPopular} onclick={foldPopular}>{allPopular ? t("music.detail.showLess") : t("music.detail.showMore")}</button>
           {/if}
@@ -460,7 +460,7 @@
           {#if quality}<span class="note">{#if showsQuality(tr)}<QualityBadge keys={tr.ratingKey} />{/if}</span>{/if}
           <span class="dur">{tr.durationMs ? formatClock(tr.durationMs / 1000) : ""}</span>
         </button>
-        {#if stars}<span class="rate" class:rated={!!tr.userRating}><Stars item={tr} /></span>{/if}
+        {#if stars}<span class="rate"><Stars item={tr} /></span>{/if}
         <button class="dots" onclick={(e) => openMenu(e, tr)} aria-label={t("trackGrid.moreActions")} title={t("trackGrid.moreActions")}>
           <Icon name="more" size={18} />
         </button>
@@ -829,13 +829,13 @@
   }
 
   /* Pas encore noté : les étoiles n'apparaissent qu'au survol de la ligne, comme dans Plex. */
-  .rate:not(.rated) :global(.stars) {
+  .rate :global(.stars:not(.rated)) {
     opacity: 0;
     transition: opacity 0.15s;
   }
 
   .row:hover .rate :global(.stars),
-  .rate :global(.stars:focus-within) {
+  .rate :global(.stars:has(:focus-visible)) {
     opacity: 1;
   }
 
