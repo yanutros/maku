@@ -20,6 +20,7 @@
     "unreachable": "Le calendrier des sorties ne répond pas. Réessayez dans un instant."
   },
   "player": {
+    "originalOnly": "Sur cet appareil, Maku lit toujours le fichier d'origine : le serveur ne convertit rien",
     "noPlayback": "Aucune lecture en cours",
     "mpvNotAtPath": "mpv introuvable à l'emplacement indiqué dans les Réglages : {{path}}",
     "notMpv": "Ce fichier n'est pas mpv : indique le chemin du programme mpv ({{path}})",

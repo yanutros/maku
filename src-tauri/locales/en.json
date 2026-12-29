@@ -20,6 +20,7 @@
     "unreachable": "The release calendar is not responding. Try again in a moment."
   },
   "player": {
+    "originalOnly": "On this device, Maku always plays the original file: the server never converts anything",
     "noPlayback": "Nothing is playing",
     "mpvNotAtPath": "mpv not found at the location set in Settings: {{path}}",
     "notMpv": "This file isn't mpv: set the path to the mpv program ({{path}})",

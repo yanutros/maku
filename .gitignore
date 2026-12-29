@@ -4,6 +4,8 @@ src-tauri/target/
 server/target/
 # Le projet Android (gen/android) est personnalisé et versionné ; les schémas sont régénérés.
 src-tauri/gen/schemas/
+# Projet Xcode de l'iPhone et de l'iPad : recréé par `npx tauri ios init` d'après src-tauri/ios/project.yml.
+src-tauri/gen/apple/
 # Lecteur mpv embarqué dans l'installeur Windows, téléchargé par scripts/fetch-mpv.mjs.
 src-tauri/mpv-win/
 # Bibliothèque de mpv embarquée dans l'application macOS, construite par scripts/fetch-libmpv-mac.mjs.
@@ -11,3 +13,8 @@ src-tauri/mpv-mac/
 # Tests de l'interface (Playwright) : résultats et rapports, régénérés à chaque passage.
 test-results/
 playwright-report/
+
+# Apple TV : projet Xcode généré par XcodeGen, et produits de construction.
+apple-tv/*.xcodeproj/
+apple-tv/build/
+apple-tv/core/target/

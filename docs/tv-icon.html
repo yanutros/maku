@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Icône de l'Apple TV et bannière de son écran d'accueil (« Top Shelf »), en calques : tvOS les fait glisser l'un sur
+     l'autre quand l'icône est sélectionnée. Rendu : node scripts/tv-icons.mjs (écrit apple-tv/App/Assets.xcassets).
+     ?layer=back (le fond, opaque), front (le soleil, transparent) ou shelf (la bannière, opaque) ; la taille est celle
+     de la fenêtre. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script>
+      document.documentElement.className = new URLSearchParams(location.search).get("layer") ?? "shelf";
+    </script>
+    <style>
+      :root {
+        --sun: #f5b700;
+      }
+
+      /* Logotype : Bebas Neue (SIL OFL), celle de l'application. */
+      @font-face {
+        font-family: "Bebas Neue";
+        src: url("../node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2") format("woff2");
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .back body,
+      .shelf body {
+        background:
+          radial-gradient(45vw 80vh at 50% 50%, color-mix(in srgb, var(--sun) 24%, transparent), transparent 75%),
+          #0c0c0c;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4vh;
+      }
+
+      /* Le soleil tient dans la zone que tvOS ne rogne jamais, même agrandi par la sélection. */
+      svg {
+        width: 62vh;
+        height: 62vh;
+      }
+
+      h1 {
+        margin: 5vh 0 0;
+        color: var(--sun);
+        font: 400 46vh/1 "Bebas Neue", sans-serif;
+        letter-spacing: 0.04em;
+      }
+
+      .shelf svg {
+        width: 42vh;
+        height: 42vh;
+      }
+
+      .back svg,
+      .back h1,
+      .front h1 {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="92 92 328 328">
+      <defs>
+        <mask id="stripes">
+          <rect width="512" height="512" fill="#fff" />
+          <rect y="282" width="512" height="12" fill="#000" />
+          <rect y="318" width="512" height="18" fill="#000" />
+          <rect y="360" width="512" height="24" fill="#000" />
+        </mask>
+      </defs>
+      <circle cx="256" cy="256" r="164" fill="var(--sun)" mask="url(#stripes)" />
+    </svg>
+    <h1>MAKU</h1>
+  </body>
+</html>

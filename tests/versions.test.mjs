@@ -2,11 +2,11 @@
 //   node --test tests/versions.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cargoVersion, problems } from "../scripts/check-version.mjs";
+import { cargoVersion, problems, xcodeVersion } from "../scripts/check-version.mjs";
 
-const same = { "package.json": "0.31.0", "src-tauri/tauri.conf.json": "0.31.0", "src-tauri/Cargo.toml": "0.31.0", "server/Cargo.toml": "0.31.0" };
+const same = { "package.json": "0.31.0", "src-tauri/tauri.conf.json": "0.31.0", "src-tauri/Cargo.toml": "0.31.0", "server/Cargo.toml": "0.31.0", "apple-tv/core/Cargo.toml": "0.31.0", "apple-tv/project.yml": "0.31.0" };
 
-test("les quatre fichiers concordent, avec ou sans étiquette", () => {
+test("les six fichiers concordent, avec ou sans étiquette", () => {
   assert.deepEqual(problems(same), []);
   assert.deepEqual(problems(same, "v0.31.0"), []);
   // Hors publication d'une version : une branche, ou l'étiquette du plugin Jellyfin.
@@ -33,4 +33,10 @@ test("une version illisible est signalée", () => {
 test("la version d'un Cargo.toml est celle du paquet", () => {
   assert.equal(cargoVersion('[package]\nname = "plexr"\nversion = "0.31.0"\n\n[dependencies]\ntauri = { version = "2" }\n'), "0.31.0");
   assert.equal(cargoVersion("[package]\nname = \"x\"\n"), null);
+});
+
+test("la version de l'app Apple TV est celle de son projet Xcode", () => {
+  assert.equal(xcodeVersion('settings:\n  base:\n    MARKETING_VERSION: "0.31.0"\n'), "0.31.0");
+  // Un renvoi à ce réglage n'est pas une version.
+  assert.equal(xcodeVersion("CFBundleShortVersionString: $(MARKETING_VERSION)\n"), null);
 });

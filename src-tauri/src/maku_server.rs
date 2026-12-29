@@ -255,6 +255,25 @@ pub async fn discover(http: &Client, server: &SavedServer, pinned: Option<&str>)
     None
 }
 
+/// Le calendrier d'un relais (Maku Server, ou le plugin Maku de Jellyfin à l'adresse du serveur), ou rien s'il ne le
+/// propose pas : version d'avant le calendrier, ou ni Radarr ni Sonarr réglé.
+pub async fn calendar(http: &Client, base: &str, relay: Relay, start: &str, end: &str) -> anyhow::Result<Option<serde_json::Value>> {
+    let unreachable = || anyhow::anyhow!(crate::i18n::tr("calendar.unreachable"));
+    let resp = http
+        .get(format!("{base}/maku/calendar"))
+        .query(&[("start", start), ("end", end)])
+        .headers(relay_headers(Some(relay)))
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|_| unreachable())?;
+    match resp.status() {
+        reqwest::StatusCode::NOT_FOUND => Ok(None),
+        s if s.is_success() => Ok(Some(resp.json().await.map_err(|_| unreachable())?)),
+        _ => Err(unreachable()),
+    }
+}
+
 /// Pourquoi l'adresse donnée à la main n'est pas retenue.
 #[derive(Debug, PartialEq)]
 pub enum Missing {

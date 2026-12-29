@@ -17,6 +17,7 @@ pub fn platform() -> &'static str {
     match std::env::consts::OS {
         "android" => "Android",
         "ios" => "iOS",
+        "tvos" => "tvOS",
         "macos" => "macOS",
         "windows" => "Windows",
         "linux" => "Linux",
@@ -51,7 +52,7 @@ impl Device {
 }
 
 /// Texte sans danger dans un en-tête, même entre guillemets.
-#[cfg(any(target_os = "android", target_os = "ios", target_os = "macos", test))]
+#[cfg(any(target_os = "android", target_os = "ios", target_os = "tvos", target_os = "macos", test))]
 fn clean(text: &str) -> Option<String> {
     let text: String = text.chars().filter(|c| c.is_ascii_alphanumeric() || " -_.+/,".contains(*c)).take(60).collect();
     let text = text.trim().to_owned();
@@ -66,6 +67,12 @@ fn from_android(described: &str) -> Device {
     Device { kind: next().unwrap_or_else(|| "Android".into()), model: next(), version: next() }
 }
 
+/// Apple TV, avec son modèle (« AppleTV14,1 » ; le simulateur donne celui du Mac).
+#[cfg(any(target_os = "tvos", test))]
+fn from_tvos(model: Option<&str>) -> Device {
+    Device { kind: "Apple TV".into(), model: model.filter(|m| m.starts_with("AppleTV")).and_then(clean), version: None }
+}
+
 /// iPhone ou iPad, d'après le modèle (« iPad14,1 »).
 #[cfg(any(target_os = "ios", test))]
 fn from_ios(model: Option<&str>) -> Device {
@@ -77,7 +84,7 @@ fn from_ios(model: Option<&str>) -> Device {
     Device { kind: kind.into(), model: model.filter(|_| kind != "iOS").and_then(clean), version: None }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "tvos"))]
 fn sysctl(name: &std::ffi::CStr) -> Option<String> {
     use std::ffi::{c_char, c_int, c_void};
     extern "C" {
@@ -103,12 +110,17 @@ fn detect() -> Device {
     from_ios(sysctl(c"hw.machine").as_deref())
 }
 
+#[cfg(target_os = "tvos")]
+fn detect() -> Device {
+    from_tvos(sysctl(c"hw.machine").as_deref())
+}
+
 #[cfg(target_os = "macos")]
 fn detect() -> Device {
     Device { kind: "Mac".into(), model: sysctl(c"hw.model").as_deref().and_then(clean), version: None }
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "macos")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "tvos", target_os = "macos")))]
 fn detect() -> Device {
     Device { kind: platform().into(), model: None, version: None }
 }
@@ -169,6 +181,12 @@ mod tests {
         assert_eq!(from_ios(Some("iPhone15,2")).full_name(), "Maku (iPhone - iPhone15.2)");
         assert_eq!(from_ios(None).name(), "Maku (iOS)");
         assert_eq!(from_ios(Some("arm64")).full_name(), "Maku (iOS)", "simulateur : pas de modèle");
+    }
+
+    #[test]
+    fn appareil_tvos() {
+        assert_eq!(from_tvos(Some("AppleTV14,1")).full_name(), "Maku (Apple TV - AppleTV14.1)");
+        assert_eq!(from_tvos(Some("x86_64")).full_name(), "Maku (Apple TV)", "simulateur : pas de modèle");
     }
 
     /// Ce que reçoivent vraiment les serveurs : plus de « Maku (PC) » pour tout le monde.

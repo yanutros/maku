@@ -21,14 +21,6 @@ pub(crate) struct MusicQueue {
     index: usize,
 }
 
-/// Mélange de Fisher-Yates, sans dépendance supplémentaire : l'aléa vient d'UUID v4.
-pub(crate) fn shuffle<T>(list: &mut [T]) {
-    for i in (1..list.len()).rev() {
-        let j = (uuid::Uuid::new_v4().as_u128() % (i as u128 + 1)) as usize;
-        list.swap(i, j);
-    }
-}
-
 /// Arrête la lecture précédente (une seule à la fois, vidéo ou musique), et annule celle qui se prépare.
 pub(crate) fn stop_player(state: &AppState) {
     let mut slot = state.player.lock().unwrap();
@@ -188,50 +180,6 @@ pub fn platform() -> &'static str {
     std::env::consts::OS
 }
 
-/// Construit une file de lecture musicale (voir `play_music`) sans la lancer.
-pub(crate) async fn build_queue(
-    server: &media::MediaServer,
-    rating_key: &str,
-    keys: Option<Vec<String>>,
-    start: Option<String>,
-    shuffle: Option<bool>,
-    radio: bool,
-) -> anyhow::Result<(Vec<QueueTrack>, usize)> {
-    let mut tracks: Vec<QueueTrack> = match keys {
-        _ if radio => server.radio(rating_key).await?,
-        Some(keys) => {
-            // Plusieurs playlists d'un coup (« Écouter tout », « Mix of Three ») : un titre présent dans
-            // deux d'entre elles ne passe qu'une fois.
-            let mut seen = std::collections::HashSet::new();
-            futures::future::join_all(keys.iter().map(|k| server.queue(k)))
-                .await
-                .into_iter()
-                .filter_map(Result::ok)
-                .flatten()
-                .filter(|t| seen.insert(t.rating_key.clone()))
-                .collect()
-        }
-        None => server.queue(rating_key).await?,
-    };
-    if tracks.is_empty() {
-        return Err(anyhow!(crate::i18n::tr("app.nothingToPlay")));
-    }
-    let mut index = start
-        .as_deref()
-        .and_then(|key| tracks.iter().position(|t| t.rating_key == key))
-        .unwrap_or(0);
-    if shuffle == Some(true) {
-        // Le titre choisi (s'il y en a un) reste en tête.
-        let first = start.is_some().then(|| tracks.remove(index));
-        self::shuffle(&mut tracks);
-        if let Some(t) = first {
-            tracks.insert(0, t);
-        }
-        index = 0;
-    }
-    Ok((tracks, index))
-}
-
 /// File de lecture pour le lecteur intégré (mobile) : les titres et l'adresse de leur fichier.
 #[tauri::command]
 pub async fn music_queue(
@@ -243,11 +191,12 @@ pub async fn music_queue(
     radio: Option<bool>,
 ) -> CmdResult<MusicQueue> {
     let server = state.server()?;
-    let (tracks, index) = build_queue(&server, &rating_key, keys, start, shuffle, radio.unwrap_or(false)).await?;
+    let (tracks, index) = music_queue::build(&server, &rating_key, keys, start, shuffle, radio.unwrap_or(false)).await?;
     Ok(MusicQueue { session: uuid::Uuid::new_v4().to_string(), tracks, index })
 }
 
-/// Vidéo pour le lecteur intégré (mobile) : flux HLS du transcodeur Plex.
+/// Vidéo pour le lecteur intégré (mobile) : flux HLS du transcodeur Plex. Jamais sur l'iPad ni l'iPhone, qui lisent
+/// toujours le fichier d'origine : la demande y est refusée ici, quoi que fasse la page.
 #[tauri::command]
 pub async fn video_stream(
     state: State<'_, AppState>,
@@ -258,6 +207,9 @@ pub async fn video_stream(
     media_index: Option<usize>,
     copy_video: Option<bool>,
 ) -> CmdResult<WebStream> {
+    if cfg!(target_os = "ios") {
+        return Err(anyhow::anyhow!(crate::i18n::tr("player.originalOnly")).into());
+    }
     let session = uuid::Uuid::new_v4().simple().to_string();
     // `copy_video` : seul le son est illisible (lecteur Android) ; la vidéo d'origine est gardée.
     let copy = copy_video.unwrap_or(false) && max_kbps.is_none();
@@ -348,7 +300,7 @@ pub async fn report_timeline(
     let server = state.server()?;
     let session = session.unwrap_or_default();
     if playback == "stopped" {
-        player::finished(&server, &rating_key, time_ms, duration_ms, &session, watched == Some(true)).await?;
+        ending::finished(&server, &rating_key, time_ms, duration_ms, &session, watched == Some(true)).await?;
         return Ok(None);
     }
     Ok(server.timeline(&rating_key, &playback, time_ms, duration_ms, &session).await?)
@@ -368,7 +320,7 @@ pub async fn play_music(
 ) -> CmdResult<MusicQueue> {
     let server = state.server()?;
     let turn = state.play_turn.begin();
-    let (tracks, index) = build_queue(&server, &rating_key, keys, start, shuffle, radio.unwrap_or(false)).await?;
+    let (tracks, index) = music_queue::build(&server, &rating_key, keys, start, shuffle, radio.unwrap_or(false)).await?;
     #[cfg(target_os = "macos")]
     let mpv = player::find_mpv_or_library(state.cfg().mpv_path.as_deref())?;
     #[cfg(not(target_os = "macos"))]

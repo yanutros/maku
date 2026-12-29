@@ -2,6 +2,7 @@
 
 /** Lecteur vidéo natif d'Android (NativeVideo.kt), quand l'application le fournit. */
 type VideoBridge = {
+  originalOnly?: boolean;
   videoOpen?(json: string): void;
   videoCommand?(name: string, value: string): void;
   videoClose?(): void;
@@ -12,6 +13,8 @@ type VideoBridge = {
 };
 export const bridge = (globalThis as { PlexrDevice?: VideoBridge }).PlexrDevice;
 export const nativeVideo = !!bridge?.videoOpen;
+/** iPad et iPhone : toujours le fichier d'origine. Le serveur ne convertit jamais, ni en secours ni sur demande. */
+export const originalOnly = nativeVideo && bridge?.originalOnly === true;
 
 /** Journal de diagnostic d'Android (DiagLog.kt) : lignes de la page, à transmettre en cas de blocage. */
 export const diagAvailable = !!bridge?.diagText;

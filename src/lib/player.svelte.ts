@@ -7,7 +7,7 @@ import { device } from "./device";
 import { nav, notify, toast } from "./nav.svelte";
 import { conversionFor, fileKey, forgetConversion, rememberConversion } from "./player/converted";
 import { hasEndScreen, loadUpNext, player, type MpvTrack, type NativeInfo, type PlayOptions, type Previews } from "./player/state.svelte";
-import { bridge, diag, nativeVideo, passthroughMode, setPassthroughMode } from "./player/bridge";
+import { bridge, diag, nativeVideo, originalOnly, passthroughMode, setPassthroughMode } from "./player/bridge";
 import { SIZE_KEY, SYNC_KEY, saveSubtitleOffset, saveSubtitleSize, saveSubtitleSync, subStyle, subtitleAbility, subtitleOffset, subtitleStream } from "./player/subtitles.svelte";
 import { serverLost } from "./serverCheck";
 import { cast, castCommand, sendToCast, type CastDevice } from "./player/cast.svelte";
@@ -301,7 +301,7 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
     },
     () => {},
   );
-  const maxKbps = player.quality || null;
+  const maxKbps = originalOnly ? null : player.quality || null;
   const startMs = opts.startMs ?? null;
   const turn = playTurn;
   /** Arrêtée ou remplacée pendant l'attente : la conversion que le serveur vient de lancer pour elle est libérée. */
@@ -322,7 +322,7 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
       return;
     }
     // Android, fichier que cet appareil n'a déjà pas pu lire tel quel : la conversion d'office, sans nouvel essai.
-    const remembered = player.web && nativeVideo ? conversionFor(fileKey(nav.serverId, ratingKey, mediaIndex)) : null;
+    const remembered = player.web && nativeVideo && !originalOnly ? conversionFor(fileKey(nav.serverId, ratingKey, mediaIndex)) : null;
     if (remembered) {
       const s = await invoke<WebStreamInfo>("video_stream", { ratingKey, ...streams, maxKbps: null, mediaIndex, copyVideo: remembered === "audio" });
       if (stale(s.session)) return;
@@ -332,7 +332,8 @@ export async function play(ratingKey: string, opts: PlayOptions = {}) {
       web.startNativeStream(s.url, startMs ?? (opts.fromStart ? 0 : s.offsetMs), streams, remembered === "audio");
       return;
     }
-    // Android : le fichier d'origine, lu par le lecteur natif (le serveur ne convertit qu'en secours).
+    // Android, iPad et iPhone : le fichier d'origine, lu par le lecteur natif (le serveur ne convertit qu'en secours
+    // sur Android, et jamais sur l'iPad et l'iPhone).
     if (player.web && nativeVideo) {
       const s = await invoke<NativeInfo>("native_video", { ratingKey, ...streams, fromStart: opts.fromStart ?? false, startMs, mediaIndex });
       if (stale()) return;
@@ -967,6 +968,11 @@ const web = (() => {
 
   /** `network` : après une coupure du serveur ; le fichier n'est alors pas retenu comme illisible ici. */
   async function fallback(copyVideo: boolean, network = false) {
+    // iPad et iPhone : rien n'est converti. La lecture s'arrête, et Maku dit pourquoi.
+    if (originalOnly) {
+      notify({ kind: "error", title: t("player.unplayableTitle"), text: t(network ? "player.unreachableText" : "player.unplayableText") });
+      return stop();
+    }
     // La conversion qui a échoué est arrêtée avant la suivante.
     if (transcoding && player.session) invoke("stop_transcode", { session: player.session }).catch(() => {});
     fallbackTried = true;

@@ -25,6 +25,7 @@
     unstall,
     useAddedSubtitle,
   } from "../lib/player.svelte";
+  import { originalOnly } from "../lib/player/bridge";
   import Icon from "./Icon.svelte";
   import EndScreen from "./EndScreen.svelte";
   import SubtitleSearch from "./SubtitleSearch.svelte";
@@ -620,10 +621,13 @@
 {#snippet settingsMenu()}
   <div class="menu">
     <div class="menu-title">{t("sidebar.settings")}</div>
-    <button data-panel="quality" onclick={() => (menu = "quality")}>
-      {#if !device.tv}<Icon name="sliders" size={16} />{/if}
-      {t("player.quality")}<span class="value">{shownQuality(player.quality)}</span>
-    </button>
+    <!-- iPad et iPhone : toujours le fichier d'origine, donc aucune qualité à choisir. -->
+    {#if !originalOnly}
+      <button data-panel="quality" onclick={() => (menu = "quality")}>
+        {#if !device.tv}<Icon name="sliders" size={16} />{/if}
+        {t("player.quality")}<span class="value">{shownQuality(player.quality)}</span>
+      </button>
+    {/if}
     <button data-panel="sub" onclick={() => (menu = "sub")}>
       {#if !device.tv}<Icon name="subtitles" size={16} />{/if}
       {t("player.subtitles")}<span class="value">{subLabel}</span>
@@ -889,7 +893,7 @@
           <button class="btn" onclick={() => unstall("decodeAudio")}><Icon name="audio" size={18} /> {t("player.stalledDecode")}</button>
         {/if}
         <!-- Le fichier d'origine : le serveur peut le convertir (pas pour un téléchargement, ni déjà converti). -->
-        {#if !player.transcoded && !player.offline}
+        {#if !player.transcoded && !player.offline && !originalOnly}
           <button class="btn" onclick={() => unstall("transcode")}><Icon name="server" size={18} /> {t("player.stalledTranscode")}</button>
         {/if}
       </div>
@@ -978,6 +982,7 @@
     z-index: 40;
     color: #fff;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   /* Ordinateur, avant la première image de mpv : fond noir, la roue de chargement au milieu. */

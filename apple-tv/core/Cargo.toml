@@ -1,0 +1,35 @@
+# Cœur de Maku pour l'Apple TV : les mêmes fichiers que l'application (src-tauri/src), sans Tauri ni page web.
+# Appelé par l'interface SwiftUI (apple-tv/App/Core.swift) ; construit par apple-tv/build-core.sh.
+[package]
+name = "maku-tv-core"
+version = "0.62.0"
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[lib]
+name = "maku_tv_core"
+# Dans src-tauri/src, pour que `mod plex;` et les autres y soient trouvés sans rien recopier.
+path = "../../src-tauri/src/tv_core.rs"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "cookies", "gzip"] }
+tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros", "rt-multi-thread"] }
+futures = "0.3"
+anyhow = "1"
+uuid = { version = "1", features = ["v4"] }
+urlencoding = "2"
+# Preuve de Maku Server (maku_server.rs) ; déjà employé par rustls.
+ring = "0.17"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[profile.release]
+strip = "debuginfo"
+
+[workspace]
