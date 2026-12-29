@@ -419,8 +419,8 @@
 
   /** Au retour d'une fiche : recharge autant de titres qu'avant, puis remet le défilement et la sélection. */
   async function restore() {
-    // Téléviseur : la page se remet elle-même à la jaquette quittée (placeSpot), il ne manque que ses titres.
-    const placed = device.tv && !!returnSpot();
+    // Retour : la page se remet elle-même à l'endroit quitté (restoreSpot), il ne manque que ses titres.
+    const placed = !!returnSpot();
     const scroller = document.querySelector<HTMLElement>(".content");
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
     if (tab === "library") {

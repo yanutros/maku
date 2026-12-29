@@ -1144,7 +1144,7 @@
     background: none;
   }
 
-  /* Téléviseur, retour sur une page : elle n'est montrée qu'une fois à l'endroit quitté (voir placeSpot). */
+  /* Retour sur une page : elle n'est montrée qu'une fois à l'endroit quitté (voir restoreSpot). */
   .content:global(.placing) {
     opacity: 0;
   }

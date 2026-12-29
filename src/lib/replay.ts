@@ -1,11 +1,11 @@
-// Retour sur une page, au téléviseur : ce qu'elle avait lu lui est rendu aussitôt, sans attendre le serveur. Elle se
+// Retour sur une page : ce qu'elle avait lu lui est rendu aussitôt, sans attendre le serveur. Elle se
 // dessine ainsi entière dès la première image, à l'endroit quitté, puis relit ses données sur place (`onRefresh`).
-import { device } from "./device";
-
-/** Lectures gardées : seulement celles de pages qui savent se mettre à jour sur place. */
+/** Lectures gardées : seulement celles de pages qui savent se mettre à jour sur place, et les filtres d'une
+ *  bibliothèque, dont la liste ne change pas. */
 const READS = new Set([
   "plex_section_items",
   "plex_section_hubs",
+  "plex_section_filters",
   "plex_collections",
   "plex_genres",
   "plex_first_characters",
@@ -14,6 +14,10 @@ const READS = new Set([
   "plex_search",
   "plex_search_section",
   "plex_playlists_with",
+  "plex_children",
+  "plex_tracks",
+  "artist_extras",
+  "artist_playlists",
   "seerr_search",
   "seerr_slider",
   "seerr_recent_requests",
@@ -64,7 +68,7 @@ export function endReplay(): boolean {
 }
 
 export function replayed<T>(cmd: string, args: unknown, ask: () => Promise<T>): Promise<T> {
-  if (!device.tv || !READS.has(cmd)) return ask();
+  if (!READS.has(cmd)) return ask();
   const key = cmd + JSON.stringify(args ?? {});
   if (again?.has(key)) {
     used = true;

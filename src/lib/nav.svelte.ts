@@ -183,6 +183,8 @@ export type Spot = {
   index?: number;
   /** Place de l'élément à l'écran, depuis le coin de la page. */
   at?: { top: number; left: number };
+  /** Hors du téléviseur, le titre qui sert de repère, sa place à l'écran, et combien de fois il est dans la page. */
+  mark?: { key: string; count: number; top: number; left: number };
 };
 
 const SELECTABLE = "button:not(:disabled), a[href], [tabindex]:not([tabindex=\"-1\"])";
@@ -199,6 +201,23 @@ let cancelRestore: (() => void) | null = null;
 /** L'endroit où la page est en train d'être remise. */
 let placing: Spot | null = null;
 
+const keyed = (content: HTMLElement, key: string) => [...content.querySelectorAll<HTMLElement>("[data-key]")].filter((el) => el.dataset.key === key);
+
+/** Le titre ouvert ; à défaut (Safari ne sélectionne pas ce qu'on clique), le premier entièrement à l'écran. */
+function mark(content: HTMLElement): Spot["mark"] {
+  const box = content.getBoundingClientRect();
+  const seen = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.top >= box.top && r.bottom <= box.bottom && r.left >= box.left && r.right <= box.right;
+  };
+  const active = document.activeElement?.closest<HTMLElement>("[data-key]");
+  const el = active && content.contains(active) && seen(active) ? active : [...content.querySelectorAll<HTMLElement>("[data-key]")].find(seen);
+  if (!el) return undefined;
+  const r = el.getBoundingClientRect();
+  const key = el.dataset.key!;
+  return { key, count: keyed(content, key).length, top: r.top - box.top, left: r.left - box.left };
+}
+
 function spot(): Spot {
   const el = document.activeElement as HTMLElement | null;
   const content = document.querySelector<HTMLElement>(".content");
@@ -211,6 +230,7 @@ function spot(): Spot {
     index: index >= 0 ? index : undefined,
     at: r && box ? { top: r.top - box.top - (scroll - content!.scrollTop), left: r.left - box.left } : undefined,
     scroll,
+    mark: content && !device.tv ? mark(content) : undefined,
     key: el?.closest<HTMLElement>("[data-key]")?.dataset.key,
     cell: el?.closest<HTMLElement>("[data-cell]")?.dataset.cell,
   };
@@ -226,32 +246,87 @@ export function takeSpot(): Spot | null {
   return s;
 }
 
+/** Page en place. Dessinée d'après ce qu'elle avait lu : ses données sont relues, sans qu'elle bouge. */
+function reread() {
+  placing = null;
+  if (endReplay()) for (const read of [...refreshers]) read({ back: true });
+}
+
+/** Remise en place commune : `attempt` à chaque image, jusqu'à ce qu'elle appelle `stop` ou que l'utilisateur agisse. */
+function restoring(content: HTMLElement, s: Spot, attempt: (stop: () => void) => void) {
+  cancelRestore?.();
+  let frame = 0;
+  let done = false;
+  const events = ["keydown", "pointerdown", "wheel"];
+  const stop = () => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(frame);
+    for (const e of events) removeEventListener(e, stop, true);
+    content.classList.remove("placing");
+    if (cancelRestore === stop) cancelRestore = null;
+    reread();
+  };
+  cancelRestore = stop;
+  placing = s;
+  for (const e of events) addEventListener(e, stop, { capture: true, passive: true });
+  const step = () => {
+    attempt(stop);
+    if (!done) frame = requestAnimationFrame(step);
+  };
+  step();
+}
+
 /**
- * Ramène la page rechargée à l'endroit quitté. Ses données arrivent après coup : on attend (5 s au plus)
- * que la page soit assez haute et que l'élément réapparaisse. Une touche ou un clic de l'utilisateur arrête tout.
+ * Ramène la page à l'endroit quitté. Elle n'est montrée qu'une fois en place (`.placing`, App.svelte) : dessinée au fur
+ * et à mesure, elle s'ouvrait en haut puis sautait plus bas. Une touche, un clic ou la molette arrête tout.
  */
 export function restoreSpot(content: HTMLElement, s: Spot) {
   if (device.tv) return placeSpot(content, s);
-  const started = Date.now();
-  let timer: ReturnType<typeof setTimeout>;
-  cancelRestore?.();
-  const stop = () => {
-    clearTimeout(timer);
-    removeEventListener("keydown", stop, true);
-    removeEventListener("pointerdown", stop, true);
-    if (cancelRestore === stop) cancelRestore = null;
-  };
-  cancelRestore = stop;
-  addEventListener("keydown", stop, true);
-  addEventListener("pointerdown", stop, true);
-  const attempt = () => {
-    if (content.scrollHeight - content.clientHeight >= s.scroll || Date.now() - started > 5000) {
-      content.scrollTop = s.scroll;
-      return stop();
+  const started = performance.now();
+  let placed = 0;
+  let height = -1;
+  let changed = started;
+  restoring(content, s, (stop) => {
+    const now = performance.now();
+    const moved = content.scrollHeight !== height;
+    if (moved) [height, changed] = [content.scrollHeight, now];
+    const settled = now - changed > GONE_MS;
+    // En place : ce qui arrive encore au-dessus ne la décale pas (Safari ne s'en charge pas).
+    if (placed > 2) {
+      if ((settled && now - started > REREAD_MS) || now - started > 5000) return stop();
+      if (!moved) return;
     }
-    timer = setTimeout(attempt, 100);
-  };
-  attempt();
+    if (content.querySelector(".error-card")) return stop();
+    const tall = height - content.clientHeight >= s.scroll - 1;
+    const found = s.mark ? keyed(content, s.mark.key) : [];
+    const whole = (!s.mark || found.length >= s.mark.count) && !waiting(content);
+    const late = now - started > 5000;
+    if ((tall && whole) || settled || late) {
+      if (!placed) content.scrollTop = s.scroll;
+      const el = nearest(content, s, found);
+      // Sans repère, la hauteur quittée fait foi, même si la page s'allonge encore.
+      if (el) putBack(content, el, s.mark!);
+      else content.scrollTop = s.scroll;
+      content.classList.remove("placing");
+      // Quelques images encore : les hauteurs estimées se corrigent en se dessinant.
+      if ((tall || late) && ++placed === 3) reread();
+    } else if (!placed) content.classList.toggle("placing", s.scroll > 0 && now - started < HIDDEN_MS);
+  });
+}
+
+/** Une partie de la page, à l'écran ou au-dessus, attend encore ses données. */
+function waiting(content: HTMLElement) {
+  const { bottom } = content.getBoundingClientRect();
+  return [...content.querySelectorAll(".skeleton")].some((el) => el.getBoundingClientRect().top < bottom);
+}
+
+/** Le repère, dans la page redessinée : le plus proche de sa place, s'il n'en est pas à plus d'un écran. */
+function nearest(content: HTMLElement, s: Spot, found: HTMLElement[]): HTMLElement | null {
+  const top = content.getBoundingClientRect().top;
+  const away = (el: HTMLElement) => Math.abs(el.getBoundingClientRect().top - top - s.mark!.top);
+  const el = found.sort((a, b) => away(a) - away(b))[0];
+  return el && away(el) < content.clientHeight ? el : null;
 }
 
 /** L'élément quitté, dans la page redessinée. */
@@ -271,33 +346,18 @@ const spotIndex = (content: HTMLElement, s: Spot) => (s.index === undefined ? nu
 const HIDDEN_MS = 1500;
 /** Le titre quitté n'est pas revenu, et plus rien n'arrive : la sélection va sur celui qui a pris sa place. */
 const GONE_MS = 700;
+/** Le temps que les données relues arrivent : la page reste calée jusque-là. */
+const REREAD_MS = 3000;
 
 /**
- * Téléviseur : la page n'est montrée qu'une fois à l'endroit quitté, l'élément à sa place exacte. Dessinée au fur et à
- * mesure, elle s'ouvrait en haut puis sautait à la jaquette. `placing` (App.svelte) la cache et coupe ses animations.
+ * Téléviseur : de même, et la sélection revient à l'élément quitté, à sa place exacte.
  */
 function placeSpot(content: HTMLElement, s: Spot) {
-  cancelRestore?.();
   const started = performance.now();
-  let frame = 0;
   let steady = 0;
   let cards = -1;
   let changed = started;
-  const stop = () => {
-    cancelAnimationFrame(frame);
-    removeEventListener("keydown", stop, true);
-    removeEventListener("pointerdown", stop, true);
-    content.classList.remove("placing");
-    if (cancelRestore === stop) cancelRestore = null;
-    placing = null;
-    // Dessinée d'après ce qu'elle avait lu : ses données sont relues, sur place.
-    if (endReplay()) for (const read of [...refreshers]) read();
-  };
-  cancelRestore = stop;
-  placing = s;
-  addEventListener("keydown", stop, true);
-  addEventListener("pointerdown", stop, true);
-  const attempt = () => {
+  restoring(content, s, (stop) => {
     const now = performance.now();
     const count = content.querySelectorAll("[data-key], [data-cell]").length;
     if (count !== cards) [cards, changed] = [count, now];
@@ -321,9 +381,7 @@ function placeSpot(content: HTMLElement, s: Spot) {
       content.scrollTop = s.scroll;
       return stop();
     }
-    frame = requestAnimationFrame(attempt);
-  };
-  attempt();
+  });
 }
 
 export function go(view: View) {
@@ -352,10 +410,12 @@ export function replace(view: View) {
   nav.view = view;
 }
 
-const refreshers: (() => unknown)[] = [];
+/** `back` : relecture au Retour sur la page, où rien n'a été modifié ; ce qui est gardé en mémoire vaut encore. */
+type Read = (why: { back: boolean }) => unknown;
+const refreshers: Read[] = [];
 
 /** La page affichée sait relire ses données sur place : voir `refresh`. Renvoie de quoi s'en défaire (`onMount`). */
-export function onRefresh(read: () => unknown): () => void {
+export function onRefresh(read: Read): () => void {
   refreshers.push(read);
   return () => void refreshers.splice(refreshers.indexOf(read), 1);
 }
@@ -366,7 +426,7 @@ export function onRefresh(read: () => unknown): () => void {
  */
 export function refresh() {
   if (!refreshers.length) return reload();
-  for (const read of [...refreshers]) read();
+  for (const read of [...refreshers]) read({ back: false });
 }
 
 /** Recharge la vue affichée (après une modification). */

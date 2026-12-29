@@ -25,7 +25,7 @@
   import TrackGrid from "../components/TrackGrid.svelte";
   import TrackList from "../components/TrackList.svelte";
   import LetterBar, { letterOf } from "../components/LetterBar.svelte";
-  import { go, nav, onRefresh, toast } from "../lib/nav.svelte";
+  import { go, nav, onRefresh, returnSpot, toast } from "../lib/nav.svelte";
   import { playMusic } from "../lib/player.svelte";
   import TvRows from "../components/TvRows.svelte";
   import TvGrid from "../components/TvGrid.svelte";
@@ -497,7 +497,7 @@
   }
 
   /**
-   * Téléviseur : au retour d'une fiche, la liste de l'onglet est redemandée, aussi loin qu'elle l'était, pour y retrouver
+   * Au retour d'une fiche, la liste de l'onglet est redemandée, aussi loin qu'elle l'était, pour y retrouver
    * la case quittée (ailleurs, c'est le bas de la liste, à l'écran, qui la demande).
    */
   async function refill() {
@@ -513,11 +513,11 @@
   onMount(() => {
     loadRecommended();
     if (tab === "styles" && !style) loadStyles();
-    if (device.tv && tab !== "recommended") refill();
-    const offRefresh = onRefresh(() => {
+    if ((device.tv || returnSpot()) && tab !== "recommended") refill();
+    const offRefresh = onRefresh(({ back }) => {
       loadRecommended();
       rereadList();
-      if (tab === "styles" && !style) loadStyles(true);
+      if (tab === "styles" && !style) loadStyles(!back);
     });
     const observer = new IntersectionObserver(
       (entries) => {
