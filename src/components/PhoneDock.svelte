@@ -2,13 +2,14 @@
      amène la sienne ; un glissé, à gauche comme à droite et sans fin, passe de l'une à l'autre ; l'arrêt rend la place à
      la navigation. -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { flushSync, untrack } from "svelte";
   import type { Section } from "../lib/api";
-  import { flight, TICK, type Motion } from "../lib/glassMotion";
+  import { BRISK, flight, TICK, type Motion } from "../lib/glassMotion";
   import { t } from "../lib/i18n";
   import { reducedMotion } from "../lib/motion";
+  import { ownGesture } from "../lib/ownGesture";
   import { floatPlayer } from "../lib/floatPlayer.svelte";
-  import { phoneDock, smoothScreen } from "../lib/phoneDock";
+  import { HOLD, phoneDock, smoothScreen } from "../lib/phoneDock";
   import { player } from "../lib/player.svelte";
   import MusicBar from "./MusicBar.svelte";
   import PhoneTabs from "./PhoneTabs.svelte";
@@ -21,24 +22,32 @@
   let nav: HTMLDivElement;
   let music = $state<HTMLDivElement>();
 
-  // Place de la barre montrée : 0 au repos. L'autre la suit, une largeur d'écran plus loin, du côté qui se découvre.
+  // Place de la barre montrée : 0 au repos. Les deux barres forment un ruban sans fin, où elles alternent : changer de
+  // barre au milieu d'un mouvement le prolonge, sans que rien ne saute.
   let at: Motion = { x: 0, vx: 0, lift: 0 };
   let trip: { path: Motion[]; plays: Animation[] } | null = null;
   const width = () => dock.offsetWidth;
   const shift = (x: number) => `translateX(${x}px)`;
 
-  /** Les deux barres et leur place, `side` étant le côté d'où vient celle qu'on montre. */
-  function places(side: number): [HTMLElement, (x: number) => string][] {
+  /** Les deux barres et leur place sur l'écran, d'après celle du ruban. */
+  function places(): [HTMLElement, (x: number) => number][] {
     const [shown, other] = page === "music" ? [music, nav] : [nav, listening ? music : undefined];
     const w = width();
-    const list: [HTMLElement, (x: number) => string][] = [];
-    if (shown) list.push([shown, shift]);
-    if (other) list.push([other, (x) => shift(x - side * w)]);
+    const wrap = (x: number) => ((((x + w) % (2 * w)) + 2 * w) % (2 * w)) - w;
+    const list: [HTMLElement, (x: number) => number][] = [];
+    if (shown) list.push([shown, wrap]);
+    if (other) list.push([other, (x) => wrap(x + w)]);
     return list;
   }
 
   function draw() {
-    for (const [el, place] of places(at.x < 0 ? -1 : 1)) el.style.transform = place(at.x);
+    for (const [el, place] of places()) el.style.transform = shift(place(at.x));
+  }
+
+  /** Le trajet d'une barre ; sortie d'un côté, elle reparaît de l'autre d'un coup, sans retraverser l'écran. */
+  function frames(path: Motion[], place: (x: number) => number): Keyframe[] {
+    const spots = path.map((m) => place(m.x));
+    return spots.map((x, i) => ({ transform: shift(x), easing: Math.abs((spots[i + 1] ?? x) - x) > width() ? "steps(1)" : "linear" }));
   }
 
   /** Arrête le trajet, les barres restant où elles sont à cet instant. */
@@ -65,9 +74,9 @@
     halt();
     smoothScreen(true);
     moving = true;
-    const { path } = flight(at, 0);
+    const { path } = flight(at, 0, BRISK);
     const duration = (path.length - 1) * TICK * 1000;
-    const plays = places(at.x < 0 ? -1 : 1).map(([el, place]) => el.animate(path.map((m) => ({ transform: place(m.x) })), duration));
+    const plays = places().map(([el, place]) => el.animate(frames(path, place), duration));
     trip = { path, plays };
     plays[0].onfinish = settle;
   }
@@ -77,7 +86,7 @@
     if (page === next) return;
     halt();
     page = next;
-    at = { x: side * width(), vx: 0, lift: 0 };
+    at = { x: (listening ? at.x : 0) + side * width(), vx: 0, lift: 0 };
     glide();
   }
 
@@ -103,21 +112,23 @@
   function leave(_: Element) {
     if (page !== "music" || reducedMotion()) return { duration: 0 };
     const w = width();
-    const { path } = flight({ x: -w, vx: 0, lift: 0 }, 0);
+    const { path } = flight({ x: -w, vx: 0, lift: 0 }, 0, BRISK);
     return { duration: (path.length - 1) * TICK * 1000, css: (_: number, u: number) => `transform: ${shift(path[Math.round(u * (path.length - 1))].x + w)}` };
   }
 
   // ---------- Le doigt ----------
-  let start: { x: number; y: number } | null = null;
+  let start: { x: number; y: number; time: number; onTheWay: boolean } | null = null;
   let base = 0;
   let sliding = false;
   /** Un glissé n'est pas un appui sur le bouton d'où il part. */
   let slid = false;
   let last = { x: 0, time: 0 };
+  /** Heure du dernier appui compté par `press`. */
+  let pressed = -1000;
 
   function down(e: PointerEvent) {
     if (!listening || !e.isPrimary || e.button) return;
-    start = { x: e.clientX, y: e.clientY };
+    start = { x: e.clientX, y: e.clientY, time: e.timeStamp, onTheWay: !!trip };
     slid = false;
     if (!reducedMotion()) smoothScreen(true);
   }
@@ -131,20 +142,24 @@
       dock.setPointerCapture(e.pointerId);
       halt();
       base = at.x - Math.sign(dx) * 8;
-      last = { x: e.clientX, time: e.timeStamp };
+      // L'élan compte depuis le doigt posé : un geste vif tient parfois en une ou deux images.
+      last = { x: start.x, time: start.time };
       at.vx = 0;
     }
     const dt = (e.timeStamp - last.time) / 1000;
     const speed = dt > 0 ? (e.clientX - last.x) / dt : at.vx;
+    const first = last.time === start.time;
     if (dt > 0) last = { x: e.clientX, time: e.timeStamp };
-    at = { x: Math.max(-width(), Math.min(width(), base + dx)), vx: at.vx * 0.4 + speed * 0.6, lift: 0 };
+    at = { x: base + dx, vx: first ? speed : at.vx * 0.4 + speed * 0.6, lift: 0 };
     draw();
   }
 
   function up(e: PointerEvent) {
     if (!start || !e.isPrimary) return;
+    const { x: fromX, y: fromY, time, onTheWay } = start;
     start = null;
     if (!sliding) {
+      if (onTheWay && e.type === "pointerup" && e.timeStamp - time < HOLD && Math.hypot(e.clientX - fromX, e.clientY - fromY) < 8) press(e);
       if (!trip) smoothScreen(false);
       return;
     }
@@ -154,23 +169,37 @@
     if (e.timeStamp - last.time > 80) at.vx = 0;
     at.vx = Math.max(-1800, Math.min(1800, at.vx));
     const { x, vx } = at;
-    const passes = e.type === "pointerup" && listening && x !== 0 && (Math.abs(vx) > 300 ? vx > 0 === x > 0 : Math.abs(x) > width() * 0.3);
+    const w = width();
+    const dx = e.clientX - fromX;
+    // Un geste vif passe à la barre suivante, de son côté, même si la précédente n'est pas encore posée. Un geste lent
+    // laisse celle qui prend le plus de place, un peu plus tôt en partant du repos.
+    const quick = Math.abs(vx) > 300;
+    const passes = e.type === "pointerup" && listening && (quick ? vx > 0 === dx > 0 : Math.abs(x) > w * (onTheWay ? 0.5 : 0.3));
     if (passes) {
       page = page === "nav" ? "music" : "nav";
-      at.x = x - Math.sign(x) * width();
+      at.x = x - Math.sign(quick ? vx : x) * w;
     }
     glide();
   }
 
+  /** Un appui pendant que les barres bougent vaut pour le bouton qui arrive à cet endroit, pas pour celui qui y passait. */
+  function press(e: PointerEvent) {
+    flushSync(settle);
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    pressed = e.timeStamp;
+    if (target && dock.contains(target)) (target.closest("button") ?? (target as HTMLElement)).click();
+  }
+
   function click(e: MouseEvent) {
-    if (!slid) return;
+    // Le clic du navigateur pour un appui déjà compté (press) : il porte la même heure, même s'il arrive bien après.
+    if (!slid && !(e.isTrusted && Math.abs(e.timeStamp - pressed) < 50)) return;
     e.stopPropagation();
     e.preventDefault();
   }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="phone-dock" class:shared={listening} bind:this={dock} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
+<div class="phone-dock" class:shared={listening} class:moving bind:this={dock} use:ownGesture={() => sliding || phoneDock.grabbed || floatPlayer.dragging} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclickcapture={click}>
   <div class="slot" class:off={page !== "nav" && !moving} bind:this={nav}><PhoneTabs {sections} /></div>
   {#if listening}
     <div class="slot" class:off={page !== "music" && !moving} bind:this={music} out:leave><MusicBar /></div>
@@ -194,6 +223,12 @@
     /* La barre qui sort et la lueur de la pochette n'élargissent pas la page : elle glisserait de côté. */
     overflow-x: clip;
     pointer-events: none;
+  }
+
+  /* Pendant le mouvement, un doigt posé entre les deux barres les tient aussi : il toucherait la page derrière. */
+  .shared.moving {
+    pointer-events: auto;
+    touch-action: none;
   }
 
   .slot {

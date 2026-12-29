@@ -2,6 +2,7 @@
 <script lang="ts">
   import { device } from "../lib/device";
   import { dockPlayer, dragPlayer, floatPlayer } from "../lib/floatPlayer.svelte";
+  import { ownGesture } from "../lib/ownGesture";
   import { t } from "../lib/i18n";
   import { canMini, openMini } from "../lib/miniPlayer.svelte";
   import { look } from "../lib/look.svelte";
@@ -42,6 +43,7 @@
     role="region"
     aria-label={t("musicBar.floating")}
     use:dragPlayer
+    use:ownGesture={() => floatPlayer.dragging}
   >
     {#if track?.cover}<div class="halo"><div class="ambient" style:background-image={`url("${track.cover}")`}></div></div>{/if}
     {#if glass}<GlassPane name="float-glass" radius={22} />{/if}

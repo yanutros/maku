@@ -81,7 +81,9 @@
   }
 
   /* Les onglets de la page sont des cases de la barre, comme l'accueil. */
-  .page-set {
+  .tabs .page-set {
+    /* Rien n'y défile : pris pour un défilement, un glissé parti d'un de ces onglets était coupé (tablist, app.css). */
+    overflow: visible;
     display: contents;
   }
 

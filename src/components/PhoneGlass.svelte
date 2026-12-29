@@ -6,6 +6,7 @@
   import { advance, flight, TICK, type Motion } from "../lib/glassMotion";
   import { canBend, glassFilter, mapUrl, type Glass } from "../lib/liquidGlass";
   import { reducedMotion } from "../lib/motion";
+  import { ownGesture } from "../lib/ownGesture";
   import { HOLD, phoneDock, smoothScreen as screen } from "../lib/phoneDock";
   import GlassPane from "./GlassPane.svelte";
 
@@ -265,6 +266,7 @@
     bar.addEventListener("pointerup", up);
     bar.addEventListener("pointercancel", up);
     bar.addEventListener("click", click, true);
+    const own = ownGesture(bar, () => held);
 
     const measure = () => {
       size = { w: pane.offsetWidth, h: pane.offsetHeight };
@@ -289,6 +291,7 @@
       bar.removeEventListener("pointerup", up);
       bar.removeEventListener("pointercancel", up);
       bar.removeEventListener("click", click, true);
+      own.destroy();
     };
   });
 </script>

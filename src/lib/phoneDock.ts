@@ -10,5 +10,14 @@ export const phoneDock = {
 /** Maintien qui prend la bulle, en ms. */
 export const HOLD = 200;
 
-/** La cadence la plus haute de l'écran, le temps d'un mouvement (Android). */
-export const smoothScreen = (on: boolean) => (window as { PlexrDevice?: { smoothScreen?(on: boolean): void } }).PlexrDevice?.smoothScreen?.(on);
+const cadence = (on: boolean) => (window as { PlexrDevice?: { smoothScreen?(on: boolean): void } }).PlexrDevice?.smoothScreen?.(on);
+let fast = false;
+let resting: ReturnType<typeof setTimeout> | undefined;
+
+/** La cadence la plus haute de l'écran, le temps d'un mouvement (Android). Rendue un peu après : changer de cadence fait
+ *  sauter des images, et un autre geste suit souvent le premier. */
+export function smoothScreen(on: boolean) {
+  clearTimeout(resting);
+  if (!on) resting = setTimeout(() => cadence((fast = false)), 800);
+  else if (!fast) cadence((fast = true));
+}

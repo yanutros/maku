@@ -212,3 +212,121 @@ test("verre : le titre de la musique se lit sur une page et une pochette blanche
   }, png);
   expect(1.05 / (clarte + 0.05)).toBeGreaterThan(4.5);
 });
+
+/** Un doigt, avec les vrais événements tactiles du navigateur : il peut reprendre le geste, ce que la souris ne montre pas. */
+async function doigt(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const envoyer = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  return {
+    async glisser(x: number, dx: number, pas = 5) {
+      await envoyer("touchStart", x, 700);
+      for (let i = 1; i <= pas; i++) {
+        await page.waitForTimeout(12);
+        await envoyer("touchMove", x + (dx * i) / pas, 700 - i);
+      }
+      await envoyer("touchEnd");
+    },
+    async toucher(x: number, y: number) {
+      await envoyer("touchStart", x, y);
+      await page.waitForTimeout(40);
+      await envoyer("touchEnd");
+    },
+  };
+}
+
+for (const vue of ["musique", "vide"]) {
+  test(`${vue} : au doigt, un glissé change de barre d'où qu'il parte, même s'il est bref`, async ({ page }, info) => {
+    await ouvrir(page, info, vue);
+    await page.setViewportSize({ width: 360, height: 740 });
+    if (vue === "vide") await lancer(page);
+    await seule(page, "musique");
+    const { glisser } = await doigt(page);
+    let barre: "nav" | "musique" = "musique";
+    for (const [x, dx] of [[110, 80], [110, 80], [250, -80], [250, -80], [180, 80], [180, -80], [250, -60], [110, 60]]) {
+      // Le dernier tour tient en un seul mouvement : l'écran était occupé.
+      await glisser(x, dx, Math.abs(dx) === 60 ? 1 : 5);
+      barre = barre === "nav" ? "musique" : "nav";
+      await seule(page, barre);
+    }
+  });
+}
+
+test("deux glissés d'affilée, dans tous les sens, comptent tous les deux", async ({ page }, info) => {
+  await ouvrir(page, info, "musique");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seule(page, "musique");
+  const { glisser } = await doigt(page);
+  const vers = (sens: number) => glisser(sens < 0 ? 250 : 110, sens * 70);
+  for (const [un, deux] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    for (const attente of [0, 90, 250]) {
+      await vers(un);
+      await page.waitForTimeout(attente);
+      await vers(deux);
+      await page.waitForTimeout(550);
+      await seule(page, "musique");
+    }
+  }
+});
+
+test("de retour sur la musique, ses boutons servent aussitôt, et une seule fois", async ({ page }, info) => {
+  await ouvrir(page, info, "musique");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seule(page, "musique");
+  const { glisser, toucher } = await doigt(page);
+  const lecture = musique(page).locator(".ctl.play");
+  const b = (await lecture.boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  await page.evaluate(() => {
+    const w = window as unknown as { __clics: string[] };
+    w.__clics = [];
+    document.querySelector(".phone-dock")!.addEventListener("click", (e) => w.__clics.push((e.target as Element).closest("button")?.className.split(" ").slice(0, 2).join(" ") ?? "?"));
+  });
+  const clics = () => page.evaluate(() => (window as unknown as { __clics: string[] }).__clics.splice(0));
+  for (const sens of [-1, 1]) {
+    for (const attente of [0, 100, 220]) {
+      await glisser(sens < 0 ? 250 : 110, sens * 80);
+      await seule(page, "nav");
+      await glisser(sens < 0 ? 250 : 110, sens * 80);
+      await page.waitForTimeout(attente);
+      await toucher(x, y);
+      await page.waitForTimeout(150);
+      expect(await clics(), `${attente} ms après`).toEqual(["ctl play"]);
+      await seule(page, "musique");
+    }
+  }
+});
+
+for (const s of ["classic", "glass"]) {
+  test(`${s} : barre posée après un glissé, le premier appui compte, sur elle comme sur la page`, async ({ page }, info) => {
+    await ouvrir(page, info, "vide");
+    await style(page, s);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await lancer(page);
+    await seule(page, "musique");
+    const { glisser } = await doigt(page);
+    const clics = () => page.evaluate(() => (window as unknown as { __clics: number }).__clics);
+    await page.evaluate(() => {
+      const w = window as unknown as { __clics: number };
+      w.__clics = 0;
+      window.addEventListener("click", (e) => e.isTrusted && w.__clics++, true);
+    });
+    // Le navigateur prenait le glissé pour un défilement lancé, et l'appui suivant pour un doigt qui l'arrête.
+    await glisser(250, -90);
+    await seule(page, "nav");
+    await page.waitForTimeout(700);
+    await nav(page).locator("button", { hasText: "Biblio" }).tap();
+    await expect.poll(() => page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).nav.view.name)).toBe("libraries");
+    expect(await clics()).toBe(1);
+    await glisser(250, -90);
+    await seule(page, "musique");
+    await page.waitForTimeout(700);
+    await musique(page).locator(".ctl.play").tap();
+    await expect.poll(clics).toBe(2);
+    await glisser(110, 90);
+    await seule(page, "nav");
+    await page.waitForTimeout(700);
+    await page.touchscreen.tap(180, 620);
+    await expect.poll(clics).toBe(3);
+  });
+}

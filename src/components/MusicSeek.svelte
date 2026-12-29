@@ -2,6 +2,7 @@
 <script lang="ts">
   import { formatClock } from "../lib/api";
   import { t } from "../lib/i18n";
+  import { ownGesture } from "../lib/ownGesture";
   import { mpv, player } from "../lib/player.svelte";
 
   let bar = $state<HTMLElement>();
@@ -43,6 +44,7 @@
     class="seek"
     class:dragging
     bind:this={bar}
+    use:ownGesture
     onpointerdown={onBarDown}
     onpointermove={onBarMove}
     onpointerup={onBarUp}

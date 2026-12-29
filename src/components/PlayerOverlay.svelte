@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ownGesture } from "../lib/ownGesture";
   import { onDestroy, onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api, errorText } from "../lib/api";
@@ -751,6 +752,7 @@
     <div
       class="bar"
       bind:this={bar}
+      use:ownGesture
       onpointerdown={onBarDown}
       onpointermove={onBarMove}
       onpointerup={onBarUp}
