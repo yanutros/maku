@@ -5,17 +5,37 @@ import { nav } from "./nav.svelte";
 import { device } from "./device";
 import { t } from "./i18n";
 
-/** Vérifie les droits du compte Seerr connecté (`hasSeerr` : une adresse de Seerr est enregistrée). */
-export async function checkSeerrManager(hasSeerr: boolean) {
+/** Numéro de la dernière question posée sur les droits : une réponse plus ancienne est oubliée. */
+let asking = 0;
+/** Seerr n'a pas répondu : la même question, à reposer. */
+let again: { ask: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
+
+/**
+ * Vérifie les droits du compte Seerr connecté (`hasSeerr` : une adresse de Seerr est enregistrée). Sans réponse
+ * (réseau du téléphone pas encore prêt…), on ne sait pas : Maku redemande un peu plus tard, au lieu de cacher la gestion
+ * des demandes jusqu'au redémarrage.
+ */
+export async function checkSeerrManager(hasSeerr: boolean, delay = 10_000) {
+  if (again) clearTimeout(again.timer);
+  again = null;
+  const turn = ++asking;
+  const { serverId } = nav;
   // Téléviseur : pas de gestion des demandes, inutile de demander à Seerr.
   const none = { create: false, manage: false };
   const [manager, rights] = await Promise.all([
-    hasSeerr && !device.tv ? api.seerrCanManage().catch(() => false) : false,
-    hasSeerr ? api.seerrIssueRights().catch(() => none) : none,
+    hasSeerr && !device.tv ? api.seerrCanManage().catch(() => null) : false,
+    hasSeerr ? api.seerrIssueRights().catch(() => null) : none,
   ]);
-  nav.seerrManager = manager;
-  nav.canReport = rights.create;
-  nav.issueManager = rights.manage;
+  if (turn !== asking || nav.serverId !== serverId) return;
+  nav.seerrManager = manager ?? false;
+  nav.canReport = rights?.create ?? false;
+  nav.issueManager = rights?.manage ?? false;
+  if (manager === null || rights === null) {
+    const ask = () => {
+      if (nav.serverId === serverId) void checkSeerrManager(true, Math.min(delay * 2, 300_000));
+    };
+    again = { ask, timer: setTimeout(ask, delay) };
+  }
   await refreshPending();
 }
 
@@ -41,17 +61,23 @@ export async function refreshPending() {
 /** Entre deux comptages, tant que Maku est à l'écran. */
 const EVERY = 60_000;
 
-/** Une demande ou un signalement peut arriver à tout moment : recomptés chaque minute, et au retour dans Maku. Rend de
- * quoi arrêter. */
+/** Une demande ou un signalement peut arriver à tout moment : recomptés chaque minute, et au retour dans Maku (ou du
+ * réseau), où des droits restés sans réponse sont aussi redemandés. Rend de quoi arrêter. */
 export function watchPending(): () => void {
   const check = () => {
     if (nav.seerrManager && !document.hidden) void refreshPending();
   };
+  const back = () => {
+    if (again && !document.hidden) again.ask();
+    else check();
+  };
   const timer = setInterval(check, EVERY);
-  document.addEventListener("visibilitychange", check);
+  document.addEventListener("visibilitychange", back);
+  window.addEventListener("online", back);
   return () => {
     clearInterval(timer);
-    document.removeEventListener("visibilitychange", check);
+    document.removeEventListener("visibilitychange", back);
+    window.removeEventListener("online", back);
   };
 }
 

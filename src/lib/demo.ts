@@ -1704,6 +1704,7 @@ function handle(cmd: string, a: Args): unknown {
     }
     // Tout le monde peut signaler un problème, sauf avec `&sanssignaler` ; l'administrateur gère ceux des autres.
     case "seerr_issue_rights": {
+      if ((window as unknown as { __seerrMuet?: boolean }).__seerrMuet) throw "Seerr ne répond pas";
       const q = new URLSearchParams(location.search);
       return { create: !q.has("sanssignaler"), manage: q.has("admin") };
     }
@@ -1752,8 +1753,9 @@ function handle(cmd: string, a: Args): unknown {
       return seerrDetail(a.tmdbId);
     case "seerr_tv_seasons":
       return [1, 2].map((n) => ({ seasonNumber: n, name: `Saison ${n}`, episodeCount: 8, status: n === 1 ? 5 : 0 }));
-    // Administrateur de Seerr : avec `?demo=…&admin`, comme l'administrateur du serveur.
+    // Administrateur de Seerr : avec `?demo=…&admin`, comme l'administrateur du serveur. `__seerrMuet` : il ne répond pas.
     case "seerr_can_manage":
+      if ((window as unknown as { __seerrMuet?: boolean }).__seerrMuet) throw "Seerr ne répond pas";
       return new URLSearchParams(location.search).has("admin");
     case "seerr_request_counts": {
       const list = requestList();

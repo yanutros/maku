@@ -77,6 +77,28 @@ test("demandes : page ouverte, la demande qui arrive s'ajoute à la liste ; à l
   await expect(page.getByRole("tab", { name: "En attente (3)" })).toBeVisible();
 });
 
+const muet = (page: Page, oui: boolean) => page.evaluate((oui) => void ((window as unknown as { __seerrMuet: boolean }).__seerrMuet = oui), oui);
+
+for (const retour of ["un peu plus tard", "au retour dans Maku", "au retour du réseau"]) {
+  test(`demandes : Seerr muet au démarrage, « Demandes » revient sans redémarrer, ${retour}`, async ({ page }, info) => {
+    test.skip(appareil(info) === "tv", "pas de gestion des demandes au téléviseur");
+    await page.clock.install();
+    await page.addInitScript(() => void ((window as unknown as { __seerrMuet: boolean }).__seerrMuet = true));
+    await ouvrir(page, info, "vide&admin");
+    const nombre = await pastille(page, info);
+    const entree = page.locator(appareil(info) === "telephone" ? "button.library" : "button.item", { hasText: "Demandes" });
+    await expect(entree).toHaveCount(0);
+    // Toujours rien au deuxième essai : Maku n'abandonne pas.
+    if (retour === "un peu plus tard") await page.clock.runFor(11_000);
+    await expect(entree).toHaveCount(0);
+    await muet(page, false);
+    if (retour === "un peu plus tard") await page.clock.runFor(21_000);
+    else await page.evaluate((reseau) => void (reseau ? window : document).dispatchEvent(new Event(reseau ? "online" : "visibilitychange")), retour === "au retour du réseau");
+    await expect(entree).toBeVisible();
+    await expect(nombre).toHaveText("2");
+  });
+}
+
 test("demandes : réservées à l'administrateur de Seerr", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de gestion des demandes au téléviseur");
   await ouvrir(page, info, "demandes-admin");
