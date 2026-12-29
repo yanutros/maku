@@ -1,5 +1,5 @@
 // Signalements (« Issues » de Seerr) : leurs types, et l'ouverture de la fenêtre depuis un titre.
-import type { Item, SeerrMedia } from "./api";
+import type { Item } from "./api";
 import { nav } from "./nav.svelte";
 import type { PlaybackReport } from "./playbackReport";
 import { t } from "./i18n";
@@ -30,8 +30,4 @@ export function reportItem(item: Item, playback?: PlaybackReport) {
     episode: item.kind === "episode" ? item.index : null,
     playback,
   };
-}
-
-export function reportMedia(m: SeerrMedia) {
-  nav.reporting = { title: m.title, media: { mediaType: m.mediaType, tmdbId: m.tmdbId }, season: null, episode: null };
 }

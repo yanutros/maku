@@ -1699,8 +1699,9 @@ function handle(cmd: string, a: Args): unknown {
       const q = new URLSearchParams(location.search);
       return { create: !q.has("sanssignaler"), manage: q.has("admin") };
     }
+    // `film-502` : un film qui a déjà un signalement (`&signalements`).
     case "seerr_title":
-      return { mediaType: "tv", tmdbId: 504 };
+      return a.ratingKey === "film-502" ? { mediaType: "movie", tmdbId: 502 } : { mediaType: "tv", tmdbId: 504 };
     case "seerr_open_issues":
       return issueList().filter((i) => !i.resolved).length;
     case "seerr_issues": {

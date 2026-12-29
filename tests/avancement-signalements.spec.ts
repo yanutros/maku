@@ -161,6 +161,9 @@ test("signaler : depuis le menu d'un épisode, avec son type et un mot", async (
   expect(envoi).toEqual([{ mediaType: "tv", tmdbId: 504, kind: 2, season: 1, episode: 4, message: appareil(info) === "tv" ? "Son" : "Coupé à 45 minutes" }]);
 });
 
+/** Un film de la bibliothèque, que la démo retrouve dans Seerr. */
+const FILM = { ...EPISODE, ratingKey: "film-502", kind: "movie", title: "Le Phare", showTitle: null, showKey: null, parentIndex: null, index: null };
+
 test("signaler : ni pour la musique, ni sans le droit de Seerr", async ({ page }, info) => {
   await ouvrir(page, info, "accueil");
   await signaler(page, info, { ...EPISODE, kind: "album", title: "Marées" });
@@ -173,15 +176,19 @@ test("signaler : ni pour la musique, ni sans le droit de Seerr", async ({ page }
   await expect(page.getByRole("menuitem", { name: "Signaler un problème" })).toHaveCount(0);
 });
 
-test("signaler : sur la fiche de Seerr, avec les signalements déjà faits et leurs réponses", async ({ page }, info) => {
+test("signaler : pas depuis une fiche de Seerr, même disponible et avec le droit de signaler", async ({ page }, info) => {
   await ouvrir(page, info, "decouvrir&signalements");
-  // Pas encore sur le serveur : rien à signaler.
-  await aller(page, { name: "seerr", mediaType: "movie", tmdbId: 508 });
-  await expect(page.locator("h1")).toContainText("Ondes Courtes");
-  await expect(page.getByRole("button", { name: "Signaler un problème" })).toHaveCount(0);
-
   await aller(page, { name: "seerr", mediaType: "movie", tmdbId: 502 });
-  await page.getByRole("button", { name: "Signaler un problème" }).click();
+  await expect(page.locator(".detail .head .badge.ok")).toHaveText("Disponible");
+  expect(await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts" as string)).nav.canReport)).toBe(true);
+  await expect(page.locator(".detail .head .actions")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Signaler un problème" })).toHaveCount(0);
+});
+
+test("signaler : avec les signalements déjà faits sur le titre et leurs réponses", async ({ page }, info) => {
+  await ouvrir(page, info, "accueil&signalements");
+  await signaler(page, info, FILM);
+  await page.getByRole("menuitem", { name: "Signaler un problème" }).click();
   const fenetre = page.getByRole("dialog", { name: "Signaler un problème" });
   await expect(fenetre.getByText("Déjà signalé")).toBeVisible();
   await expect(fenetre.locator("article.issue")).toHaveCount(1);
@@ -246,9 +253,11 @@ test("signalements : l'administrateur modifie ses réponses, et supprime une ré
 
 test("signaler : on corrige ou retire son propre signalement, pas celui d'un autre", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "au téléviseur, on n'écrit pas");
-  await ouvrir(page, info, "decouvrir&signalements");
-  await aller(page, { name: "seerr", mediaType: "movie", tmdbId: 502 });
-  const ouvrirFenetre = () => page.getByRole("button", { name: "Signaler un problème" }).click();
+  await ouvrir(page, info, "accueil&signalements");
+  const ouvrirFenetre = async () => {
+    await signaler(page, info, FILM);
+    await page.getByRole("menuitem", { name: "Signaler un problème" }).click();
+  };
   await ouvrirFenetre();
   const fenetre = page.getByRole("dialog", { name: "Signaler un problème" });
   const cartes = fenetre.locator("article.issue");

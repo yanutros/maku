@@ -15,7 +15,7 @@
   const target = nav.reporting!;
   const scope = issueScope(target.season, target.episode);
 
-  let media = $state(target.media ?? null);
+  let media = $state<{ mediaType: "movie" | "tv"; tmdbId: number } | null>(null);
   let known = $state<SeerrIssue[]>([]);
   let kind = $state<number | null>(null);
   let message = $state("");
@@ -41,7 +41,7 @@
     // Télécommande : la sélection entre dans la fenêtre, sur le premier type.
     if (device.tv) tick().then(() => dialog?.querySelector<HTMLElement>(".kinds button")?.focus({ preventScroll: true }));
     try {
-      media ??= await api.seerrTitle(target.ratingKey!);
+      media = await api.seerrTitle(target.ratingKey);
     } catch (e) {
       error = errorText(e);
       return;

@@ -11,7 +11,6 @@
   import { locale, t } from "../lib/i18n";
   import { device } from "../lib/device";
   import { mediaProgress, watchProgress } from "../lib/progress.svelte";
-  import { reportMedia } from "../lib/issues";
   import { browse } from "../lib/browse";
   import ProgressBox from "../components/ProgressBox.svelte";
 
@@ -137,12 +136,6 @@
           {#if item.trailer}
             <button class="btn round big" onclick={() => openLink(item!.trailer!)} title={t("seerr.detail.trailer")} aria-label={t("seerr.detail.trailer")}>
               <Icon name="film" size={18} />
-            </button>
-          {/if}
-          <!-- Déjà sur le serveur, en tout ou partie : de quoi dire ce qui ne va pas. -->
-          {#if nav.canReport && item.status >= 4}
-            <button class="btn round big" onclick={() => reportMedia(item!)} title={t("issues.report")} aria-label={t("issues.report")}>
-              <Icon name="alert" size={18} />
             </button>
           {/if}
         </div>

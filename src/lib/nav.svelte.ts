@@ -94,8 +94,8 @@ export const nav = $state({
   history: [] as View[],
   /** Média Seerr dont la fenêtre de demande est ouverte. */
   requesting: null as SeerrMedia | null,
-  /** Titre dont la fenêtre « Signaler un problème » est ouverte : connu de Seerr (`media`), ou de la bibliothèque. */
-  reporting: null as { title: string; media?: { mediaType: "movie" | "tv"; tmdbId: number }; ratingKey?: string; season: number | null; episode: number | null; playback?: PlaybackReport } | null,
+  /** Titre dont la fenêtre « Signaler un problème » est ouverte, pris dans la bibliothèque. */
+  reporting: null as { title: string; ratingKey: string; season: number | null; episode: number | null; playback?: PlaybackReport } | null,
   /** Lecteur vidéo : ferme le menu ouvert (qualité, sous-titres, audio) ; Retour le ferme avant de quitter le film. */
   closePlayerMenu: null as (() => void) | null,
   /** Menu « ⋮ » ouvert sur une jaquette, à la position du clic. */
