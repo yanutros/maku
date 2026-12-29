@@ -26,8 +26,8 @@ defaults:
     shell: bash
 
 env:
-  # AetherEngine demande Swift 6.2 : le même Xcode que sur le poste du développeur, pas celui par défaut de la machine.
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  # Le même Xcode que sur le poste du développeur : le Swift d'Xcode 26.6 ne compile pas AetherEngine 7.87.0.
+  XCODE: /Applications/Xcode_26.3.app
   XCODEGEN: "2.49.1"
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 
@@ -38,6 +38,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Pour toute la machine, et non par DEVELOPER_DIR : Tauri lance xcodebuild sans transmettre cette variable.
+      - name: Xcode
+        run: &xcode |
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -99,6 +105,9 @@ jobs:
       APPLE_DEVELOPMENT_TEAM: "0000000000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Xcode
+        run: *xcode
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

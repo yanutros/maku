@@ -1069,6 +1069,150 @@ impl PlexServer {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub username: String,
+    pub email: Option<String>,
+    pub thumb: Option<String>,
+    /// Plex Pass actif.
+    pub plex_pass: bool,
+    /// Jellyfin : le compte administre-t-il le serveur ? (Plex : voir `is_admin`.)
+    pub admin: Option<bool>,
+}
+
+/// Compte plex.tv connecté (nom, adresse, Plex Pass).
+pub async fn account(http: &reqwest::Client, client_id: &str, token: &str) -> Result<Account> {
+    let v: Value = crate::plex::with_plex_headers(http.get("https://plex.tv/api/v2/user"), client_id, Some(token))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(Account {
+        username: text(&v["username"]),
+        email: v["email"].as_str().map(str::to_owned),
+        thumb: v["thumb"].as_str().map(str::to_owned),
+        plex_pass: v["subscription"]["active"].as_bool().unwrap_or(false),
+        admin: None,
+    })
+}
+
+// ---------- Corriger l'association, dissocier (films et séries) ----------
+
+/// Clé d'une image de morceau proposée comme pochette d'album (voir `track_covers`).
+const TRACK_COVER: &str = "track:";
+
+/// Titre proposé par l'agent de Plex pour « Corriger l'association ».
+#[derive(Serialize)]
+pub struct MatchResult {
+    /// Identifiant du titre chez l'agent (« plex://movie/… »), à renvoyer pour l'association.
+    pub guid: String,
+    pub name: String,
+    pub year: Option<u32>,
+    /// Ressemblance avec le fichier, sur 100.
+    pub score: Option<u32>,
+    pub thumb: Option<String>,
+    pub summary: Option<String>,
+    /// Album : son artiste chez l'agent.
+    pub artist: Option<String>,
+}
+
+/// Ce qui distingue un résultat : son résumé (film, série) ou, pour un artiste, sa description et son pays.
+fn match_summary(r: &Value) -> Option<String> {
+    let text = |k: &str| r[k].as_str().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(summary) = text("summary") {
+        return Some(summary.to_owned());
+    }
+    let parts: Vec<&str> = [text("disambiguation"), text("area")].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
+}
+
+fn number(v: &Value) -> Option<u64> {
+    v.as_u64().or_else(|| v.as_str()?.parse().ok())
+}
+
+impl PlexServer {
+    /// Titres qui pourraient correspondre à un film, une série, un artiste ou un album. Sans titre : ceux que Plex
+    /// propose d'après le titre actuel ; avec un titre (une année, et l'artiste d'un album), une recherche avec
+    /// l'agent et la langue de la bibliothèque. Morceaux, saisons et épisodes suivent leur album ou leur série.
+    pub async fn matches(&self, rating_key: &str, title: Option<&str>, year: Option<u32>, artist: Option<&str>) -> Result<Vec<MatchResult>> {
+        let (container, item) = self.metadata_value(rating_key).await?;
+        let kind = item["type"].as_str().unwrap_or_default();
+        if !matches!(kind, "movie" | "show" | "artist" | "album") {
+            bail!(crate::i18n::tr("admin.matchOnlyMovieShow"));
+        }
+        let mut query = String::from("manual=1");
+        if let Some(title) = title.map(str::trim).filter(|t| !t.is_empty()) {
+            query.push_str(&format!("&title={}", urlencoding::encode(title)));
+            if let Some(year) = year {
+                query.push_str(&format!("&year={year}"));
+            }
+            // Album : son artiste aussi, comme Plex Web.
+            if let Some(artist) = artist.map(str::trim).filter(|a| !a.is_empty() && kind == "album") {
+                query.push_str(&format!("&parentTitle={}", urlencoding::encode(artist)));
+            }
+            // L'agent et la langue de la bibliothèque, comme Plex Web.
+            let section = number(&item["librarySectionID"]).or_else(|| number(&container["librarySectionID"]));
+            if let Some(section) = section {
+                let sections = self.json(Method::GET, "/library/sections").await.unwrap_or_default();
+                let dir = sections["MediaContainer"]["Directory"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|d| number(&d["key"]) == Some(section));
+                if let Some(dir) = dir {
+                    if let Some(agent) = dir["agent"].as_str() {
+                        query.push_str(&format!("&agent={}", urlencoding::encode(agent)));
+                    }
+                    if let Some(language) = dir["language"].as_str() {
+                        query.push_str(&format!("&language={}", urlencoding::encode(language)));
+                    }
+                }
+            }
+        }
+        let c = self.json(Method::GET, &format!("/library/metadata/{rating_key}/matches?{query}")).await?;
+        Ok(c["MediaContainer"]["SearchResult"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|r| {
+                let thumb = r["thumb"].as_str().filter(|t| !t.is_empty()).map(|t| {
+                    if t.starts_with('/') {
+                        self.image(t, 160, 240)
+                    } else {
+                        t.to_owned()
+                    }
+                });
+                Some(MatchResult {
+                    guid: r["guid"].as_str()?.to_owned(),
+                    name: r["name"].as_str().unwrap_or_default().to_owned(),
+                    year: number(&r["year"]).map(|y| y as u32),
+                    score: number(&r["score"]).map(|s| s as u32),
+                    thumb,
+                    summary: match_summary(r),
+                    artist: r["parentName"].as_str().filter(|s| !s.is_empty()).map(str::to_owned),
+                })
+            })
+            .take(30)
+            .collect())
+    }
+
+    /// Associe le film ou la série au titre choisi ; Plex en télécharge ensuite les informations et les images.
+    pub async fn fix_match(&self, rating_key: &str, guid: &str, name: &str, year: Option<u32>) -> Result<()> {
+        let mut query = format!("guid={}&name={}", urlencoding::encode(guid), urlencoding::encode(name));
+        if let Some(year) = year {
+            query.push_str(&format!("&year={year}"));
+        }
+        self.send(Method::PUT, &format!("/library/metadata/{rating_key}/match?{query}")).await
+    }
+
+    /// Retire l'association : le titre garde son fichier mais perd ses informations, jusqu'à une nouvelle association.
+    pub async fn unmatch(&self, rating_key: &str) -> Result<()> {
+        self.send(Method::PUT, &format!("/library/metadata/{rating_key}/unmatch")).await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1337,149 +1481,5 @@ mod tests {
         assert_eq!(type_id("playlist"), None);
         assert!(fields_for("movie").iter().any(|f| f.0 == "summary"));
         assert!(has_genres("album") && !has_genres("episode"));
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Account {
-    pub username: String,
-    pub email: Option<String>,
-    pub thumb: Option<String>,
-    /// Plex Pass actif.
-    pub plex_pass: bool,
-    /// Jellyfin : le compte administre-t-il le serveur ? (Plex : voir `is_admin`.)
-    pub admin: Option<bool>,
-}
-
-/// Compte plex.tv connecté (nom, adresse, Plex Pass).
-pub async fn account(http: &reqwest::Client, client_id: &str, token: &str) -> Result<Account> {
-    let v: Value = crate::plex::with_plex_headers(http.get("https://plex.tv/api/v2/user"), client_id, Some(token))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
-    Ok(Account {
-        username: text(&v["username"]),
-        email: v["email"].as_str().map(str::to_owned),
-        thumb: v["thumb"].as_str().map(str::to_owned),
-        plex_pass: v["subscription"]["active"].as_bool().unwrap_or(false),
-        admin: None,
-    })
-}
-
-// ---------- Corriger l'association, dissocier (films et séries) ----------
-
-/// Clé d'une image de morceau proposée comme pochette d'album (voir `track_covers`).
-const TRACK_COVER: &str = "track:";
-
-/// Titre proposé par l'agent de Plex pour « Corriger l'association ».
-#[derive(Serialize)]
-pub struct MatchResult {
-    /// Identifiant du titre chez l'agent (« plex://movie/… »), à renvoyer pour l'association.
-    pub guid: String,
-    pub name: String,
-    pub year: Option<u32>,
-    /// Ressemblance avec le fichier, sur 100.
-    pub score: Option<u32>,
-    pub thumb: Option<String>,
-    pub summary: Option<String>,
-    /// Album : son artiste chez l'agent.
-    pub artist: Option<String>,
-}
-
-/// Ce qui distingue un résultat : son résumé (film, série) ou, pour un artiste, sa description et son pays.
-fn match_summary(r: &Value) -> Option<String> {
-    let text = |k: &str| r[k].as_str().map(str::trim).filter(|s| !s.is_empty());
-    if let Some(summary) = text("summary") {
-        return Some(summary.to_owned());
-    }
-    let parts: Vec<&str> = [text("disambiguation"), text("area")].into_iter().flatten().collect();
-    (!parts.is_empty()).then(|| parts.join(" · "))
-}
-
-fn number(v: &Value) -> Option<u64> {
-    v.as_u64().or_else(|| v.as_str()?.parse().ok())
-}
-
-impl PlexServer {
-    /// Titres qui pourraient correspondre à un film, une série, un artiste ou un album. Sans titre : ceux que Plex
-    /// propose d'après le titre actuel ; avec un titre (une année, et l'artiste d'un album), une recherche avec
-    /// l'agent et la langue de la bibliothèque. Morceaux, saisons et épisodes suivent leur album ou leur série.
-    pub async fn matches(&self, rating_key: &str, title: Option<&str>, year: Option<u32>, artist: Option<&str>) -> Result<Vec<MatchResult>> {
-        let (container, item) = self.metadata_value(rating_key).await?;
-        let kind = item["type"].as_str().unwrap_or_default();
-        if !matches!(kind, "movie" | "show" | "artist" | "album") {
-            bail!(crate::i18n::tr("admin.matchOnlyMovieShow"));
-        }
-        let mut query = String::from("manual=1");
-        if let Some(title) = title.map(str::trim).filter(|t| !t.is_empty()) {
-            query.push_str(&format!("&title={}", urlencoding::encode(title)));
-            if let Some(year) = year {
-                query.push_str(&format!("&year={year}"));
-            }
-            // Album : son artiste aussi, comme Plex Web.
-            if let Some(artist) = artist.map(str::trim).filter(|a| !a.is_empty() && kind == "album") {
-                query.push_str(&format!("&parentTitle={}", urlencoding::encode(artist)));
-            }
-            // L'agent et la langue de la bibliothèque, comme Plex Web.
-            let section = number(&item["librarySectionID"]).or_else(|| number(&container["librarySectionID"]));
-            if let Some(section) = section {
-                let sections = self.json(Method::GET, "/library/sections").await.unwrap_or_default();
-                let dir = sections["MediaContainer"]["Directory"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find(|d| number(&d["key"]) == Some(section));
-                if let Some(dir) = dir {
-                    if let Some(agent) = dir["agent"].as_str() {
-                        query.push_str(&format!("&agent={}", urlencoding::encode(agent)));
-                    }
-                    if let Some(language) = dir["language"].as_str() {
-                        query.push_str(&format!("&language={}", urlencoding::encode(language)));
-                    }
-                }
-            }
-        }
-        let c = self.json(Method::GET, &format!("/library/metadata/{rating_key}/matches?{query}")).await?;
-        Ok(c["MediaContainer"]["SearchResult"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|r| {
-                let thumb = r["thumb"].as_str().filter(|t| !t.is_empty()).map(|t| {
-                    if t.starts_with('/') {
-                        self.image(t, 160, 240)
-                    } else {
-                        t.to_owned()
-                    }
-                });
-                Some(MatchResult {
-                    guid: r["guid"].as_str()?.to_owned(),
-                    name: r["name"].as_str().unwrap_or_default().to_owned(),
-                    year: number(&r["year"]).map(|y| y as u32),
-                    score: number(&r["score"]).map(|s| s as u32),
-                    thumb,
-                    summary: match_summary(r),
-                    artist: r["parentName"].as_str().filter(|s| !s.is_empty()).map(str::to_owned),
-                })
-            })
-            .take(30)
-            .collect())
-    }
-
-    /// Associe le film ou la série au titre choisi ; Plex en télécharge ensuite les informations et les images.
-    pub async fn fix_match(&self, rating_key: &str, guid: &str, name: &str, year: Option<u32>) -> Result<()> {
-        let mut query = format!("guid={}&name={}", urlencoding::encode(guid), urlencoding::encode(name));
-        if let Some(year) = year {
-            query.push_str(&format!("&year={year}"));
-        }
-        self.send(Method::PUT, &format!("/library/metadata/{rating_key}/match?{query}")).await
-    }
-
-    /// Retire l'association : le titre garde son fichier mais perd ses informations, jusqu'à une nouvelle association.
-    pub async fn unmatch(&self, rating_key: &str) -> Result<()> {
-        self.send(Method::PUT, &format!("/library/metadata/{rating_key}/unmatch")).await
     }
 }

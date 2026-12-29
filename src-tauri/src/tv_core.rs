@@ -465,7 +465,7 @@ pub unsafe extern "C" fn maku_start(config: *const c_char, language: *const c_ch
     let Ok(runtime) = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() else { return false };
     let Ok(core) = Core::new(&config, Box::new(move |json| save(c_text(json).as_ptr()))) else { return false };
     let core = Arc::new(core);
-    let _ = core.unified.changed.set(Box::new(move || changed()));
+    let _ = core.unified.changed.set(Box::new(changed));
     runtime.spawn(core.clone().watch_unified());
     CORE.set((core, runtime)).is_ok()
 }
