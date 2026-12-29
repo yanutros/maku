@@ -391,7 +391,8 @@
     flex: none;
     place-items: center;
     align-self: flex-start;
-    height: var(--text-height);
+    /* Avant la mesure, à peu près la bonne : trop grande, elle ferait passer le texte à la ligne, puis la carte rétrécirait. */
+    height: var(--text-height, 118px);
     aspect-ratio: 2 / 3;
     color: var(--text-faint);
     overflow: hidden;

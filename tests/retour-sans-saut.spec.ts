@@ -120,7 +120,18 @@ for (const { nom, vue } of [
 ])
   test(`Retour, ${nom} : sans jaquette pour repère, et ses données en retard, la page garde sa hauteur`, async ({ page }, info) => {
     test.skip(appareil(info) !== "pc");
+    // Machine chargée : la hauteur mesurée d'une carte n'est connue qu'à l'image suivante.
+    await page.addInitScript(() => {
+      const Vrai = ResizeObserver;
+      window.ResizeObserver = class extends Vrai {
+        constructor(cb: ResizeObserverCallback) {
+          super((...a) => requestAnimationFrame(() => cb(...a)));
+        }
+      };
+    });
     await ouvrir(page, info, "vide&admin");
+    // Une police plus large que celle d'ici : à côté d'une jaquette pas encore réduite, le texte des cartes passe à la ligne.
+    await page.addStyleTag({ content: ".session .body { letter-spacing: 0.12em }" });
     await aller(page, vue);
     await page.waitForTimeout(1300);
     // Un texte au milieu de l'écran : au Retour, il est à la même place sur chaque image où la page se voit.
