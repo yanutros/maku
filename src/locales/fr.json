@@ -1578,7 +1578,16 @@
     "playlist": "Supprimer cette playlist ?",
     "playlistText": "« {{title}} » sera supprimée. Ses titres restent dans ta bibliothèque.",
     "confirm": "Supprimer",
-    "done": "« {{title}} » : suppression faite"
+    "done": "« {{title}} » : suppression faite",
+    "checking": "Recherche dans tes playlists…",
+    "inPlaylists": "Dans tes playlists",
+    "replaceBy": "Remplacer par",
+    "keepOut": "Ne pas remplacer",
+    "noChoice": "Aucun morceau pour le remplacer : il quittera ces playlists.",
+    "replaceConfirm": "Remplacer et supprimer",
+    "replaced": "« {{title}} » : supprimé et remplacé dans tes playlists",
+    "unread": "Playlists illisibles : impossible de savoir s'il s'y trouve.",
+    "replaceFailed": "Remplacement impossible, rien n'a été supprimé :"
   },
   "playlistShare": {
     "title": "Accorder l'accès",

@@ -368,6 +368,31 @@ const people = [
 ] as { userId: number | null; name: string; username: string; thumb: string | null; home: boolean; shareId: number | null; pending: boolean }[];
 /** Ordre des playlists changé pendant la démo : leurs entrées, dans l'ordre. */
 const movedEntries: Record<string, string[]> = {};
+/** `&doublons` : des morceaux rangés dans des playlists, et d'autres fichiers des mêmes morceaux dans la bibliothèque. */
+const doubles = (() => {
+  if (!new URLSearchParams(location.search).has("doublons")) return null;
+  const albumTracks = new Map(albums.map((a) => [a.ratingKey, tracksOf(a)]));
+  const own = albumTracks.get(albums[0].ratingKey)!;
+  const [one, two, three, four] = own;
+  // `index` décide aussi de la qualité donnée par « audio_formats ».
+  const copy = (tr: Item, more: Partial<Item>) => {
+    const made = item({ ...tr, albumTitle: "Édition 2026", albumKey: "edition-2026", ...more, ratingKey: `copie-${tr.index}-${more.index}` });
+    givenTracks.set(made.ratingKey, made);
+    return made;
+  };
+  const copies = [
+    copy(one, { title: `${one.title} (Remastered)`, index: 1, durationMs: one.durationMs! + 1000 }),
+    copy(one, { index: 3, albumTitle: "Les plus belles", durationMs: one.durationMs! + 12_000 }),
+    copy(two, { index: 5 }),
+    copy(three, { index: 2 }),
+    copy(three, { title: `${three.title} (Live)`, index: 4 }),
+  ];
+  const other = albumTracks.get(albums[1].ratingKey)!;
+  let entry = 5000;
+  const put = (tr: Item) => ({ ...tr, playlistItemId: String(entry++) });
+  const lists = new Map([[playlists[0].ratingKey, [other[0], one, two, other[1]].map(put)], [playlists[1].ratingKey, [three, one, four].map(put)], [playlists[3].ratingKey, [other[2]].map(put)]]);
+  return { albumTracks, copies, lists, put };
+})();
 
 function tracks(key: string): Item[] {
   const album = [...albums, ...releases].find((a) => a.ratingKey === key) ?? albums[0];
@@ -1554,7 +1579,15 @@ function handle(cmd: string, a: Args): unknown {
     case "plex_children":
       return children(a.ratingKey);
     // Playlist : chaque titre a son entrée, pour l'en retirer (« Concentration » est intelligente : aucun ne se retire).
+    case "playlist_choices":
+      return doubles && playlists.filter((p) => p.title !== "Concentration");
+    case "add_to_playlist":
+      if (new URLSearchParams(location.search).has("ajout-refuse")) throw "Le serveur refuse l'ajout.";
+      if (doubles) doubles.lists.get(a.playlist)!.push(doubles.put(givenTracks.get(a.ratingKey)!));
+      return null;
     case "plex_tracks": {
+      const fixed = doubles?.lists.get(a.ratingKey) ?? doubles?.albumTracks.get(a.ratingKey);
+      if (fixed) return [...fixed];
       const kept = (list: Item[]) => list.filter((tr) => !deletedTracks.has(spotOf(tr)));
       const playlist = playlists.find((p) => p.ratingKey === a.ratingKey);
       if (!playlist || playlist.title === "Concentration") return kept(tracks(a.ratingKey));
@@ -1564,6 +1597,12 @@ function handle(cmd: string, a: Args): unknown {
         .sort((x, y) => (movedEntries[a.ratingKey] ?? []).indexOf(x.playlistItemId) - (movedEntries[a.ratingKey] ?? []).indexOf(y.playlistItemId));
     }
     case "move_in_playlist": {
+      const list = doubles?.lists.get(a.playlist);
+      if (list) {
+        const [moved] = list.splice(list.findIndex((tr) => tr.playlistItemId === a.entry), 1);
+        list.splice(a.after ? list.findIndex((tr) => tr.playlistItemId === a.after) + 1 : 0, 0, moved);
+        return null;
+      }
       const order = ((handle("plex_tracks", { ratingKey: a.playlist })) as Item[]).map((tr) => tr.playlistItemId!).filter((e) => e !== a.entry);
       order.splice(a.after ? order.indexOf(a.after) + 1 : 0, 0, a.entry);
       movedEntries[a.playlist] = order;
@@ -1574,6 +1613,11 @@ function handle(cmd: string, a: Args): unknown {
       for (const list of [playlists, albums]) {
         const at = list.findIndex((x) => x.ratingKey === a.ratingKey);
         if (at >= 0) list.splice(at, 1);
+      }
+      // Comme le serveur : le morceau quitte aussi son album et ses playlists.
+      for (const list of doubles ? [...doubles.lists.values(), ...doubles.albumTracks.values()] : []) {
+        const kept = list.filter((tr) => tr.ratingKey !== a.ratingKey && tr.albumKey !== a.ratingKey);
+        list.splice(0, list.length, ...kept);
       }
       if (givenTracks.has(a.ratingKey)) deletedTracks.add(spotOf(givenTracks.get(a.ratingKey)));
       return null;
@@ -1591,13 +1635,17 @@ function handle(cmd: string, a: Args): unknown {
       Object.assign(people.find((p) => p.shareId === a.shareId)!, { shareId: null, pending: false });
       return null;
     case "remove_from_playlist":
+      for (const list of doubles?.lists.values() ?? []) {
+        const at = list.findIndex((tr) => tr.playlistItemId === a.entry);
+        if (at >= 0) list.splice(at, 1);
+      }
       removedEntries.add(a.entry);
       return null;
     case "plex_search":
       return [...movies, ...shows].filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
     case "plex_search_section": {
       const wanted = SECTIONS.find((s) => s.key === a.key)?.items ?? [];
-      const all = a.kind === "artist" ? [...artists, ...albums, ...tracksOf(albums[0])] : wanted;
+      const all = a.kind === "artist" ? [...artists, ...albums, ...(doubles ? [...doubles.albumTracks.get(albums[0].ratingKey) ?? [], ...doubles.copies] : tracksOf(albums[0]))] : wanted;
       return all.filter((m) => m.title.toLowerCase().includes(String(a.query).toLowerCase()));
     }
     // Un artiste présent seulement sur une compilation (« Invités ») n'a pas de page. `&playlists=hs` : le serveur refuse ;

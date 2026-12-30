@@ -1578,7 +1578,16 @@
     "playlist": "Deze playlist verwijderen?",
     "playlistText": "‘{{title}}’ wordt verwijderd. De nummers blijven in je bibliotheek.",
     "confirm": "Verwijderen",
-    "done": "‘{{title}}’ verwijderd"
+    "done": "‘{{title}}’ verwijderd",
+    "checking": "Je playlists worden doorzocht…",
+    "inPlaylists": "In je playlists",
+    "replaceBy": "Vervangen door",
+    "keepOut": "Niet vervangen",
+    "noChoice": "Geen nummer om het te vervangen: het verdwijnt uit deze playlists.",
+    "replaceConfirm": "Vervangen en verwijderen",
+    "replaced": "‘{{title}}’ verwijderd en vervangen in je playlists",
+    "unread": "Playlists niet leesbaar: het kan erin staan.",
+    "replaceFailed": "Vervangen mislukt, er is niets verwijderd:"
   },
   "playlistShare": {
     "title": "Toegang geven",

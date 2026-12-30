@@ -1578,7 +1578,16 @@
     "playlist": "¿Eliminar esta lista?",
     "playlistText": "«{{title}}» se eliminará. Sus canciones siguen en tu biblioteca.",
     "confirm": "Eliminar",
-    "done": "«{{title}}»: eliminación hecha"
+    "done": "«{{title}}»: eliminación hecha",
+    "checking": "Buscando en tus listas…",
+    "inPlaylists": "En tus listas",
+    "replaceBy": "Reemplazar por",
+    "keepOut": "No reemplazar",
+    "noChoice": "Ninguna canción para reemplazarla: saldrá de estas listas.",
+    "replaceConfirm": "Reemplazar y eliminar",
+    "replaced": "«{{title}}»: eliminada y reemplazada en tus listas",
+    "unread": "No se pueden leer tus listas: podría estar en alguna.",
+    "replaceFailed": "No se pudo reemplazar, no se ha eliminado nada:"
   },
   "playlistShare": {
     "title": "Dar acceso",

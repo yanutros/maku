@@ -1578,7 +1578,16 @@
     "playlist": "Delete this playlist?",
     "playlistText": "“{{title}}” will be deleted. Its tracks stay in your library.",
     "confirm": "Delete",
-    "done": "“{{title}}” deleted"
+    "done": "“{{title}}” deleted",
+    "checking": "Checking your playlists…",
+    "inPlaylists": "In your playlists",
+    "replaceBy": "Replace with",
+    "keepOut": "Don't replace",
+    "noChoice": "No track to replace it: it will leave these playlists.",
+    "replaceConfirm": "Replace and delete",
+    "replaced": "“{{title}}” deleted and replaced in your playlists",
+    "unread": "Couldn't read your playlists: it may be in some of them.",
+    "replaceFailed": "Couldn't replace it, nothing was deleted:"
   },
   "playlistShare": {
     "title": "Grant access",

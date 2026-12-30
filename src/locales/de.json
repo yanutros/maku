@@ -1578,7 +1578,16 @@
     "playlist": "Diese Playlist löschen?",
     "playlistText": "„{{title}}“ wird gelöscht. Ihre Titel bleiben in deiner Mediathek.",
     "confirm": "Löschen",
-    "done": "„{{title}}“ gelöscht"
+    "done": "„{{title}}“ gelöscht",
+    "checking": "Deine Playlists werden geprüft…",
+    "inPlaylists": "In deinen Playlists",
+    "replaceBy": "Ersetzen durch",
+    "keepOut": "Nicht ersetzen",
+    "noChoice": "Kein Ersatztitel gefunden: Er verschwindet aus diesen Playlists.",
+    "replaceConfirm": "Ersetzen und löschen",
+    "replaced": "„{{title}}“ gelöscht und in deinen Playlists ersetzt",
+    "unread": "Playlists nicht lesbar: Er könnte darin enthalten sein.",
+    "replaceFailed": "Ersetzen nicht möglich, nichts wurde gelöscht:"
   },
   "playlistShare": {
     "title": "Zugriff gewähren",
