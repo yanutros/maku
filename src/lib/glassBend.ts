@@ -7,7 +7,7 @@ import { canBend, glassFilter, mapUrl, type Glass } from "./liquidGlass";
 import { look } from "./look.svelte";
 
 /** Vitres de la barre du haut et menu ; sur tablette, seulement elles : son processeur graphique est plus modeste. */
-const BARS = "aside.desk, main > header .btn, header .search, header .slot > .tabs, #topbar-tools :is(.pick, .stepper), #topbar-slot .seg, .books :is(.back, .search, .modes)";
+const BARS = "aside.desk, main > header .btn, header .search, header .slot > .tabs, #topbar-tools :is(.pick, .stepper, .find), #topbar-slot :is(.seg, .modes), .books :is(.back, .search, .modes)";
 const REST = ".btn, .actions > :is(.ghost, .resume), .now-playing .close, button.nav, .find, .toolbar .modes, .panels > .panel, .menu[role=menu]";
 
 /** Au-delà de la hauteur de la barre de musique, le bord bombé ne grandit plus. */

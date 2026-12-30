@@ -1008,6 +1008,45 @@ test("longue série : du dernier au premier, et « Aller au n° » (volume ou ch
   await expect(page.getByText("Aucun volume ni chapitre ne correspond.")).toBeVisible();
 });
 
+for (const [forme, largeur] of [["ordinateur", 1440], ["demi-fenêtre", 760], ["tablette", 800]] as const) {
+  test(`${forme} : la recherche d'un n° et l'ordre sur la ligne du retour, la couverture juste dessous`, async ({ page }, info) => {
+    test.skip(!["pc", "safari"].includes(appareil(info)), "le téléphone les garde au-dessus des volumes");
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await ouvrir(page, info, `accueil&kavita${forme === "tablette" ? "&device=tablet" : ""}`);
+    const fiche = (id: number) => page.evaluate(async (id) => (await import("/src/lib/nav.svelte.ts")).go({ name: "book", id }), id);
+    const boite = async (s: string) => (await page.locator(s).boundingBox())!;
+    await fiche(301);
+    await expect(page.locator(".tile .name")).toHaveCount(15);
+    await page.waitForTimeout(900);
+    const [retour, numero, ordre, couverture, volumes] = [await boite("main > header > .btn"), await boite(".find"), await boite(".modes"), await boite(".head .cover"), (await page.locator(".detail h2").first().boundingBox())!];
+    for (const b of [numero, ordre]) expect(b.y + b.height / 2).toBeCloseTo(retour.y + retour.height / 2, 0);
+    expect(numero.x - (retour.x + retour.width)).toBeCloseTo(12, 0);
+    // L'ordre finit au bord droit de la page, comme la grille.
+    const grille = await boite(".detail .grid");
+    expect(ordre.x + ordre.width).toBeCloseTo(grille.x + grille.width, 0);
+    // Pas de grand bandeau vide : la couverture commence sous la barre, et les volumes sous elle.
+    expect(couverture.y - (retour.y + retour.height)).toBeLessThan(40);
+    expect(volumes.y - (couverture.y + couverture.height)).toBeLessThan(60);
+    // Le fond s'arrête avant le bas de l'écran.
+    expect((await boite(".backdrop")).height).toBeLessThan(700);
+    // Une série courte n'y pose rien, et la recherche de la précédente s'en va avec elle.
+    await fiche(12);
+    await expect(page.getByRole("heading", { name: "Le Gardien des Marées" })).toBeVisible();
+    await expect(page.locator(".find")).toHaveCount(0);
+    await expect(page.locator(".modes")).toHaveCount(0);
+    await expect.poll(async () => (await boite(".head .cover")).y).toBe(couverture.y);
+  });
+}
+
+test("téléphone : la recherche d'un n° et l'ordre restent au-dessus des volumes", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "la fiche du téléphone");
+  await ouvrir(page, info, "accueil&kavita");
+  await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts")).go({ name: "book", id: 301 }));
+  const toolbar = page.locator(".detail .toolbar");
+  await expect(toolbar.getByRole("searchbox", { name: "Aller au n°…" })).toBeVisible();
+  await expect(toolbar.getByRole("radiogroup", { name: "Ordre" })).toBeVisible();
+});
+
 test("bibliothèque Kavita : « À la une », tri retenu, recherche par titre ou auteur, progression sous les couvertures", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavita");

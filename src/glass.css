@@ -36,7 +36,7 @@ html[data-look]:not(.tv) :is(
   header .search,
   header .slot > .tabs.tabs,
   #topbar-tools :is(.pick, .stepper),
-  #topbar-slot .seg,
+  #topbar-slot :is(.seg, .modes),
   .books :is(.search, .modes),
   .find,
   .toolbar .modes,

@@ -275,11 +275,11 @@ test("livres : recherche d'une seule teinte, « Reprise » en simple texte, « �
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 301 }));
   await verre(page);
   // Le champ ne dessine rien dans sa pilule, qui porte seule la vitre.
-  const champ = page.locator(".toolbar .find");
+  const champ = page.locator("#topbar-tools .find");
   await expect(champ).toBeVisible();
   const fond = await champ.locator("input").evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopWidth]; });
   expect(fond).toEqual(["rgba(0, 0, 0, 0)", "0px"]);
-  for (const s of [".toolbar .find", ".toolbar .modes"]) expect(await flou(page, s), s).toContain("brightness");
+  for (const s of ["#topbar-tools .find", "#topbar-slot .modes"]) expect(await flou(page, s), s).toContain("brightness");
   // Le bord prend la couleur du thème quand on y écrit.
   const bord = () => champ.evaluate((e) => getComputedStyle(e).borderTopColor);
   expect(await bord()).toBe("rgba(0, 0, 0, 0)");

@@ -11,6 +11,7 @@
   import { bookLength, books, seriesArt } from "../lib/books.svelte";
   import { toast } from "../lib/nav.svelte";
   import { device } from "../lib/device";
+  import { inTopbar } from "../lib/topbar.svelte";
   import { t } from "../lib/i18n";
   import ErrorCard from "../components/ErrorCard.svelte";
   import Icon from "../components/Icon.svelte";
@@ -211,13 +212,14 @@
       </div>
     </div>
 
+    <!-- Ordinateur et tablette : dans la barre du haut, la recherche après le retour et l'ordre au bout de la ligne. -->
     {#if long}
       <div class="toolbar">
-        <label class="find">
+        <label class="find" use:inTopbar={"tools"}>
           <Icon name="search" size={16} />
           <input type="search" bind:value={find} placeholder={t("books.findNumber")} aria-label={t("books.findNumber")} />
         </label>
-        <div class="modes" role="radiogroup" aria-label={t("books.order")}>
+        <div class="modes" role="radiogroup" aria-label={t("books.order")} use:inTopbar>
           <button role="radio" aria-checked={!newestFirst} class:on={!newestFirst} onclick={() => (newestFirst = false)}>{t("books.oldestFirst")}</button>
           <button role="radio" aria-checked={newestFirst} class:on={newestFirst} onclick={() => (newestFirst = true)}>{t("books.newestFirst")}</button>
         </div>
@@ -321,6 +323,31 @@
       linear-gradient(180deg, #00000070 0%, transparent 14%);
   }
 
+  /* Ordinateur et tablette : un bandeau à la hauteur de l'en-tête, et les volumes juste dessous, sur le fond uni. */
+  :global(html:not(.phone)) .backdrop {
+    bottom: auto;
+    height: min(620px, 80vh);
+  }
+
+  :global(html:not(.phone)) .backdrop .art {
+    height: 100%;
+    object-position: center 25%;
+    mask-image: linear-gradient(#000 40%, transparent 100%);
+  }
+
+  :global(html:not(.phone)) .backdrop .cover-art {
+    height: 100%;
+  }
+
+  /* Vers la couleur de la page, et non vers le noir : le bandeau s'arrête au milieu de l'écran. */
+  :global(html:not(.phone)) .backdrop::after {
+    background:
+      linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 30%, color-mix(in srgb, var(--bg) 20%, transparent) 60%, transparent 80%),
+      linear-gradient(90deg, #000000a0 0%, transparent 55%),
+      linear-gradient(180deg, #00000070 0%, transparent 14%);
+    mask-image: linear-gradient(#000 60%, transparent 100%);
+  }
+
   @keyframes unveil {
     from {
       opacity: 0;
@@ -337,12 +364,11 @@
     z-index: 1;
   }
 
-  /* L'en-tête occupe le haut de l'écran, comme le bandeau d'un film : le fond se voit avant les volumes. */
+  /* Juste sous la barre du haut : la couverture en haut, et les textes alignés sur son bas. */
   .head {
     display: flex;
     gap: 32px;
     align-items: flex-end;
-    min-height: calc(62vh - var(--page-top));
     animation: rise 0.7s 0.1s var(--ease) backwards;
   }
 
@@ -354,10 +380,6 @@
   }
 
   :global(html.phone) .head {
-    min-height: 0;
-  }
-
-  :global(html.phone) .head {
     flex-direction: column;
     align-items: center;
     text-align: center;
@@ -366,6 +388,7 @@
   .cover,
   .cover-skeleton {
     flex: none;
+    align-self: flex-start;
     width: 220px;
     aspect-ratio: 2 / 3;
     padding: 0;
@@ -382,6 +405,10 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  :global(html.phone) :is(.cover, .cover-skeleton) {
+    align-self: center;
   }
 
   .eyebrow {
@@ -482,6 +509,36 @@
 
   .find:focus-within {
     border-color: var(--accent);
+  }
+
+  /* Dans la barre du haut : la hauteur et le fond vitré de la recherche des autres pages. */
+  :global(#topbar-tools) .find,
+  :global(#topbar-slot) .modes {
+    height: 40px;
+    border: 1px solid var(--border);
+    background: #0000006b;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  :global(#topbar-tools) .find {
+    width: 320px;
+  }
+
+  :global(#topbar-tools) .find:focus-within {
+    border-color: var(--accent);
+  }
+
+  :global(#topbar-slot) .modes {
+    padding: 3px;
+  }
+
+  :global(#topbar-slot) .modes button {
+    height: 32px;
+  }
+
+  .toolbar:not(:has(*)) {
+    display: none;
   }
 
   .find input {

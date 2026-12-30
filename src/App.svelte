@@ -114,9 +114,9 @@
     const fit = () => {
       const style = getComputedStyle(bar);
       const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      // Le retour (40 px), la recherche à sa largeur minimale (200 px), et 12 px entre chaque élément. Certaines pages
-      // n'ont ni l'un ni l'autre (voir noSearch).
-      const base = bar.querySelector(".search") ? 40 + 12 + 200 + 12 : 0;
+      // Le retour (40 px), la recherche à sa largeur minimale (200 px), et 12 px entre chaque élément. Une série
+      // Kavita n'a que le retour ; certaines pages n'ont ni l'un ni l'autre (voir noSearch).
+      const base = bar.querySelector("header > .search") ? 40 + 12 + 200 + 12 : bar.querySelector("header > .btn") ? 40 + 12 : 0;
       const [w, o] = [width(tools), width(tabs)];
       stack = o > 0 && base + o > room;
       tight = w > 0 && (stack || base + w + (o ? 12 + o : 0) > room);
