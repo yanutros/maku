@@ -180,39 +180,7 @@
   margin-bottom: 24px;
 }
 
-/* Les tuiles se répartissent sur deux colonnes (une seule si la fenêtre est étroite), sans trous : chacune
-   reste entière, et le bandeau ou le profil prend toute la largeur au-dessus. */
-.settings.desk .panel {
-  columns: 2 440px;
-  column-gap: 20px;
-}
-
-.settings.desk .panel > * {
-  break-inside: avoid;
-}
-
-.settings.desk .panel > .invite-panel,
-.settings.desk .panel > .banner,
-.settings.desk .panel > .hero {
-  column-span: all;
-}
-
-/* WebKit (Linux, Mac, iPad, seul à connaître `hanging-punctuation`) reportait la marge de la dernière carte d'une colonne
-   en haut de la suivante, qui commençait 20 px trop bas. Une carte « en ligne » garde sa marge avec elle. */
-@supports (hanging-punctuation: first) {
-  .settings.desk .panel:not(.solo) > :is(.card, .tile) {
-    display: inline-grid;
-    width: 100%;
-    vertical-align: top;
-  }
-
-  .settings.desk .panel:not(.solo) > .tile {
-    display: inline-block;
-  }
-}
-
-.settings.desk .card,
-.settings.desk .group-title {
+.settings.desk .card {
   max-width: none;
 }
 
@@ -220,36 +188,22 @@
   margin-bottom: 20px;
 }
 
-/* Le titre d'un groupe (Seerr, Accueil, Notes…) entre dans son panneau : la tuile devient le panneau. */
-.settings.desk .tile {
-  display: flow-root;
-  margin-bottom: 20px;
-  padding-top: 20px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: #ffffff05;
-}
-
-.settings.desk .tile .group-title {
-  margin: 0 20px;
-}
-
-.settings.desk .tile > .card {
+/* Un bandeau ouvert prend toute la largeur : ses lignes se rangent deux par deux quand la place le permet. */
+.settings.desk .fold .card {
   margin-bottom: 0;
-  padding-top: 12px;
-  border: none;
-  background: none;
 }
 
-.settings.desk .tile > .card.list {
-  padding-top: 0;
+.settings.desk .fold .card.list:has(> .line ~ .line) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  column-gap: 48px;
 }
 
-/* Compte et Lecteur n'ont qu'une liste : chacune de ses lignes devient une tuile, deux par rangée. */
-.settings.desk .panel.solo {
-  columns: auto;
+.settings.desk .fold .card.list > :not(.line) {
+  grid-column: 1 / -1;
 }
 
+/* Compte n'a qu'une liste : chacune de ses lignes devient une tuile, deux par rangée. */
 .settings.desk .panel.solo > .card.list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
@@ -265,12 +219,6 @@
   border: 1px solid var(--border);
   border-radius: 16px;
   background: #ffffff05;
-}
-
-/* Lecteur : l'épisode suivant à côté de mpv, deux cartes hautes ; le son et les sous-titres, sans explication, ensemble. */
-.settings.desk .card.list > [data-pref="audio"],
-.settings.desk .card.list > [data-pref="audio"] ~ :not([data-pref="next"]) {
-  order: 1;
 }
 
 .settings-tabs {
@@ -441,15 +389,6 @@
 }
 
 /* ---------- Lignes et groupes, les mêmes sur toutes les rubriques ---------- */
-
-.settings .group-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 720px;
-  margin: 26px 0 10px;
-  font-size: 17px;
-}
 
 /* Contenu sous une ligne (champ, étapes, erreur) : aligné sur les lignes de la carte. */
 .settings .line-body {
@@ -811,7 +750,7 @@ html.phone .settings :is(.hero-actions, .line-body.row, .row.icons, .grow-row) {
 }
 
 /* Un contenu large (champ, code, adresse) se replie dans sa carte, au lieu de l'élargir au-delà de l'écran. */
-html.phone .settings :is(.panel, .tile, .card, .line-stack) {
+html.phone .settings :is(.panel, .card, .line-stack) {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -897,8 +836,4 @@ html.phone .settings .swatch {
   height: 32px;
 }
 
-/* Remettre à zéro : à droite du titre du groupe. */
-html.phone .settings .group-title > .btn {
-  margin: -10px 0 -10px auto;
-}
 

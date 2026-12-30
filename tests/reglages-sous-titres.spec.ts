@@ -1,7 +1,7 @@
 // Réglages des sous-titres pendant la lecture : couleur, position, taille, décalage et synchronisation automatique par
 // le serveur (Plex). Chacun part au lecteur aussitôt ; ce que la piste ou le serveur ne permet pas est grisé, avec la raison.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir, retour, touche } from "./outils";
+import { appareil, deplier, ouvrir, retour, touche } from "./outils";
 
 type Appel = { cmd: string; args: Record<string, unknown> };
 const LECTEUR = "/src/lib/player.svelte.ts";
@@ -246,6 +246,7 @@ test("Réglages › Lecteur : la même apparence, choisie d'avance", async ({ pa
   await ouvrir(page, info, "reglages");
   const lien = appareil(info) === "telephone" ? page.locator(".settings .menu button", { hasText: "Lecteur" }) : page.getByRole("tab", { name: "Lecteur" });
   await lien.first().click();
+  await deplier(page, "Sous-titres");
   await page.locator('[data-pref="subtitle-color"] select').selectOption({ label: "Jaune" });
   await page.locator('[data-pref="subtitle-position"] select').selectOption({ label: "Haut" });
   await page.locator('[data-pref="subtitle-size"] select').selectOption({ label: "Grande" });

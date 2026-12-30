@@ -1,6 +1,5 @@
-<!-- Groupe d'une page des Réglages. Au téléphone, un panneau replié sous son nom : la page tient dans l'écran, et en
-     ouvrir un referme l'autre. Au téléviseur, une ligne qui ouvre sa propre page. Ailleurs, le titre puis son contenu
-     (`bare` : sans titre, et au téléviseur directement sur la page). -->
+<!-- Groupe d'une page des Réglages : un bandeau replié sous son nom ; en ouvrir un referme l'autre. Au téléviseur, une
+     ligne qui ouvre sa propre page (`bare` : directement sur la page). -->
 <script module lang="ts">
   import { tick } from "svelte";
   import { device } from "../../lib/device";
@@ -57,11 +56,11 @@
     const scroller = scrollerOf(fold!);
     const top = fold!.getBoundingClientRect().top - scroller.getBoundingClientRect().top - above;
     if (top < 12) scroller.scrollBy({ top: top - 12, behavior: smooth() });
-    // Une fois déplié, il se montre en entier au-dessus de la barre de navigation, ou depuis son nom s'il est trop haut.
+    // Une fois déplié, il se montre en entier au-dessus de la barre de navigation ou de musique, ou depuis son nom s'il est trop haut.
     else setTimeout(() => {
       if (!open || !fold) return;
       const box = fold.getBoundingClientRect();
-      const floor = document.querySelector(".phone-bar.tabs")?.getBoundingClientRect().top ?? innerHeight;
+      const floor = document.querySelector(".phone-bar.tabs, .dock > .bar")?.getBoundingClientRect().top ?? innerHeight;
       const by = Math.min(box.bottom + 12 - floor, box.top - scroller.getBoundingClientRect().top - 12);
       if (by > 0) scroller.scrollBy({ top: by, behavior: smooth() });
     }, UNFOLD + 20);
@@ -82,14 +81,15 @@
   }
 </script>
 
-{#if device.phone}
+{#if !device.tv}
   <section class="fold" class:open bind:this={fold}>
     <h2>
       <button type="button" class="head" class:with={open && action} aria-expanded={open} aria-controls="fold-{id}" onclick={toggle}>
         <Icon name={icon} size={20} />
         <span class="name">{title}</span>
-        <!-- Une coche : le mot, lu par les lecteurs d'écran, n'a pas la place à côté des noms longs. -->
-        {#if status}<span class="state" title={status}><Icon name="checkCircle" size={18} /><span class="said">{status}</span></span>{/if}
+        <!-- Au téléphone, une coche seule : le mot, lu par les lecteurs d'écran, n'a pas la place à côté des noms longs. -->
+        {#if status && device.phone}<span class="state" title={status}><Icon name="checkCircle" size={18} /><span class="said">{status}</span></span>
+        {:else if status}<span class="ok">● {status}</span>{/if}
         <span class="chevron"><Icon name="chevronDown" size={18} /></span>
       </button>
       {#if open && action}<span class="action">{@render action()}</span>{/if}
@@ -97,11 +97,11 @@
     <!-- Replié, le contenu reste en place : un réglage commencé s'y retrouve. -->
     <div class="body" id="fold-{id}" inert={!open}><div class="inner">{@render children()}</div></div>
   </section>
-{:else if device.tv && opened && !open}
+{:else if opened && !open}
   <!-- Un autre groupe occupe la page. -->
 {:else if bare}
   {@render children()}
-{:else if device.tv && open}
+{:else if open}
   <div class="sub" bind:this={fold}>
     <h2 class="sub-title">
       <button class="btn round sub-back" onclick={() => leaveFold()} aria-label={t("common.c1.back")}><Icon name="chevronLeft" size={20} /></button>
@@ -110,18 +110,13 @@
     </h2>
     <div class="sub-body">{@render children()}</div>
   </div>
-{:else if device.tv}
+{:else}
   <button class="sub-row" data-fold={id} onclick={enter}>
     <Icon name={icon} size={20} />
     <span class="name">{title}</span>
     {#if status}<span class="ok">● {status}</span>{/if}
     <Icon name="chevronRight" size={20} />
   </button>
-{:else}
-  <div class="tile">
-    <h2 class="group-title">{title} {#if status}<span class="ok">● {status}</span>{/if} {@render action?.()}</h2>
-    {@render children()}
-  </div>
 {/if}
 
 <style>
@@ -200,6 +195,10 @@
     text-align: left;
   }
 
+  :global(html:not(.phone)) .fold:not(.open):hover {
+    background: #ffffff0f;
+  }
+
   .head > :global(svg) {
     flex: none;
     color: var(--muted);
@@ -251,6 +250,7 @@
     top: 50%;
     right: 52px;
     display: flex;
+    font-size: 14px;
     translate: 0 -50%;
   }
 
@@ -288,5 +288,11 @@
 
   .inner > :global(.card.list) {
     margin-top: -8px;
+  }
+
+  /* Un interrupteur et une liste de choix, côte à côte : leurs noms ont la même allure. */
+  .inner :global(label.line) {
+    color: var(--text);
+    font-size: inherit;
   }
 </style>

@@ -247,6 +247,7 @@ test("une invitation montre ses adresses et attend un accord avant de s'y connec
   test.skip(appareil(info) !== "pc", "le code se colle sur ordinateur ; même mécanisme ailleurs");
   await ouvrir(page, info, "reglages");
   await page.getByRole("tab", { name: "Services" }).first().click();
+  await deplier(page, "Configuration rapide");
   const code = await page.evaluate(async () => {
     const { encodeInvite } = await import(/* @vite-ignore */ "/src/lib/invite.ts" as string);
     return encodeInvite({ seerr: "https://demandes.exemple.test", tracearr: "https://stats.exemple.test" });
@@ -300,6 +301,7 @@ test("au lancement, seule la langue choisie est chargée, et le lecteur de QR co
   await expect(page.getByRole("tab", { name: "Services" }).first()).toBeVisible();
   expect(qr()).toBe(false);
   await page.getByRole("tab", { name: "Services" }).first().click();
+  await deplier(page, "Configuration rapide");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
   await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
   await expect(page.locator(".settings .error-card .title")).toHaveText("Aucun QR code trouvé dans cette image.");
@@ -371,6 +373,7 @@ test("interface : chaque serveur garde sa couleur", async ({ page }, info) => {
   await entrer("plex");
   await expect(teinte).toHaveAttribute("data-theme", "rouge");
   await reglages("interface");
+  await deplier(page, "Apparence");
   await expect(page.getByRole("radio", { name: "Rouge" })).toBeChecked();
   if (type === "telephone") {
     // Le titre, puis les pastilles dessous ; les sept fonds tiennent sur une ligne.
@@ -399,6 +402,7 @@ test("interface : la couleur choisie avant la mise à jour reste celle des serve
   await page.addInitScript(() => localStorage.setItem("plexr.theme", "violet"));
   await page.goto("/?demo=reglages-interface");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "violet");
+  await deplier(page, "Apparence");
   await expect(page.getByRole("radio", { name: "Violet" })).toBeChecked();
 });
 
@@ -408,9 +412,11 @@ test("interface : le mode unifié prend la couleur du serveur principal, sauf s'
   await page.goto("/?demo=reglages-interface&unifie");
   const teinte = page.locator("html");
   await expect(teinte).toHaveAttribute("data-theme", "vert");
+  await deplier(page, "Apparence");
   await expect(page.getByRole("radio", { name: "Vert" })).toBeChecked();
   await page.getByRole("radiogroup", { name: "Couleur" }).getByRole("radio", { name: "Violet" }).click();
   await page.reload();
+  await deplier(page, "Apparence");
   await expect(page.getByRole("radio", { name: "Violet" })).toBeChecked();
   // Le serveur principal garde la sienne.
   await page.goto("/?demo=reglages-interface");

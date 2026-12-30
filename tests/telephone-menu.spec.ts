@@ -319,6 +319,7 @@ test("Réglages : rien ne dépasse d'une carte ni de l'écran, et les boutons d'
     await ouvrir(page, info, vue);
     for (const nom of ["Compte", "Lecteur", "Interface", "Services"]) {
       await page.locator(".settings .menu button", { hasText: nom }).click();
+      if (nom === "Lecteur") await deplier(page, "Sous-titres");
       if (nom === "Interface") await deplier(page, "Apparence");
       if (nom === "Services") await deplier(page, "Seerr");
       await expect(page.locator(".settings .card").filter({ visible: true }).first()).toBeVisible();

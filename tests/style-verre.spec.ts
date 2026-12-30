@@ -18,7 +18,7 @@ const courbes = (page: Page) => expect.poll(() => page.evaluate(() => [...docume
 test("le style se choisit dans Interface, s'applique aussitôt et se retient ; classique d'origine", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de flous au téléviseur");
   await ouvrir(page, info, "reglages-interface");
-  if (appareil(info) === "telephone") await deplier(page, "Apparence");
+  await deplier(page, "Apparence");
   const racine = page.locator("html");
   const choix = page.getByRole("combobox", { name: "Style de l'interface" });
   await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass"]);
@@ -75,15 +75,15 @@ test("fiche : menu, recherche, boutons et panneaux deviennent des vitres, sans q
 test("réglages : une seule vitre par panneau, pas de cadre dans le cadre", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de flous au téléviseur");
   await ouvrir(page, info, "reglages-interface");
-  if (appareil(info) === "telephone") await deplier(page, "Apparence");
+  await deplier(page, "Apparence");
   await verre(page);
   // Une carte rangée dans un panneau vitré ne porte pas de second reflet.
   const doubles = await page.evaluate(() => {
     const vitre = (e: Element) => getComputedStyle(e).boxShadow.includes("inset");
-    return [...document.querySelectorAll(".settings .card, .settings .tile, .settings .fold")].filter((e) => vitre(e) && [".tile", ".fold"].some((s) => { const p = e.parentElement?.closest(s); return p && vitre(p); })).length;
+    return [...document.querySelectorAll(".settings .card, .settings .fold")].filter((e) => vitre(e) && ((p) => p && vitre(p))(e.parentElement?.closest(".fold"))).length;
   });
   expect(doubles).toBe(0);
-  expect(await page.locator(".settings .tile, .settings .fold").first().evaluate((e) => getComputedStyle(e).boxShadow)).toContain("inset");
+  expect(await page.locator(".settings .fold").first().evaluate((e) => getComputedStyle(e).boxShadow)).toContain("inset");
 });
 
 test("devant une image toute blanche, le menu, la recherche et les boutons restent lisibles", async ({ page }, info) => {

@@ -1,6 +1,6 @@
 // Statistiques : le Top 10 se parcourt avec ses flèches sur ordinateur (barres de défilement masquées).
 import { expect, test } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, groupe, ouvrir } from "./outils";
 
 test("statistiques : les flèches du Top 10 le font défiler (ordinateur), absentes au téléphone et à la TV", async ({ page }, info) => {
   await ouvrir(page, info, "stats");
@@ -21,7 +21,8 @@ test("statistiques : une connexion à Tracearr faite dans les Réglages suffit, 
   test.skip(appareil(info) !== "pc", "même parcours partout ; l'ordinateur suffit");
   await ouvrir(page, info, "reglages&tracearrlogin");
   await page.getByRole("tab", { name: "Services" }).click();
-  const tracearr = page.locator("h2.group-title", { hasText: "Tracearr" }).locator("xpath=following-sibling::section[1]");
+  const tracearr = groupe(page, "Tracearr").carte;
+  await deplier(page, "Tracearr");
   await tracearr.getByRole("button", { name: "Connexion" }).click();
   // Les Réglages ouvrent Mes statistiques une fois la connexion validée : le tableau, pas une nouvelle demande.
   await expect(page.locator(".top")).toBeVisible({ timeout: 10_000 });

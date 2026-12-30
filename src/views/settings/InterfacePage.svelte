@@ -237,17 +237,17 @@
 </Fold>
 
 <Fold id="home" icon="home" title={t("settings.interface.home")}>
-{#snippet action()}{#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetHome")} confirm onclick={resetHome} />{/if}{/snippet}
+{#snippet action()}{#if !device.tv}<ActionButton icon="restart" label={t("settings.interface.resetHome")} confirm onclick={resetHome} />{/if}{/snippet}
 <section class="card">
   <p class="muted">{t("settings.interface.homeHint")}</p>
-  <HomeEditor reset={!device.phone} />
+  <HomeEditor reset={device.tv} />
 </section>
 </Fold>
 
 <!-- Téléviseur, tablette et téléphone : pas de menu à réordonner à la souris ; l'ordre et la visibilité se règlent ici. -->
 {#if listed}
   <Fold id="libraries" icon="library" title={t("settings.interface.libraries")}>
-  {#snippet action()}{#if device.phone}<ActionButton icon="restart" label={t("settings.interface.resetMenu")} confirm onclick={resetSidebar} />{/if}{/snippet}
+  {#snippet action()}{#if !device.tv}<ActionButton icon="restart" label={t("settings.interface.resetMenu")} confirm onclick={resetSidebar} />{/if}{/snippet}
   <section class="card">
     <div class="libs">
       {#each libraries as s, i (s.key)}
@@ -267,7 +267,7 @@
         </div>
       {/each}
     </div>
-    {#if !device.phone}<div><button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button></div>{/if}
+    {#if device.tv}<div><button class="btn" onclick={resetSidebar}>{t("settings.interface.resetMenu")}</button></div>{/if}
   </section>
   </Fold>
 {/if}

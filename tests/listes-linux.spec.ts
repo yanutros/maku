@@ -2,7 +2,7 @@
 // Windows (voir `src/lib/selectMenu.ts`). Les moteurs d'essai savent la styler : ils disent ici le contraire, comme
 // WebKitGTK 2.52.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil } from "./outils";
+import { appareil, deplier } from "./outils";
 
 const menu = (page: Page) => page.locator(".select-menu");
 const actif = (page: Page) => menu(page).locator(".active");
@@ -17,6 +17,7 @@ async function ouvrir(page: Page, vue: string, options = "&linux") {
   });
   await page.goto(`/?demo=${vue}${options}`);
   await page.locator("main").waitFor({ state: "attached" });
+  await deplier(page, "Apparence");
 }
 
 test.beforeEach(({}, info) => {
@@ -103,6 +104,8 @@ test("Linux : une longue liste tient dans la fenêtre et suit le choix en cours"
 test("Linux : sans place dessous, la liste s'ouvre au-dessus du champ", async ({ page }) => {
   await ouvrir(page, "reglages-interface");
   const langue = page.locator("select").filter({ has: page.locator('option[value="es"]') });
+  // Le bandeau qu'on vient d'ouvrir a fini de se montrer en entier : la fenêtre réduite ne le fait plus défiler.
+  await page.waitForTimeout(400);
   const bas = (await langue.boundingBox())!;
   await page.setViewportSize({ width: 1280, height: Math.round(bas.y + bas.height + 60) });
   await langue.evaluate((el) => el.scrollIntoView({ block: "end" }));

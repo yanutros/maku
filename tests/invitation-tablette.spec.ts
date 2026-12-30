@@ -8,7 +8,8 @@ test("tablette : code à coller, image à choisir, et QR code à scanner", async
   await page.setViewportSize({ width: 1180, height: 820 });
   await ouvrir(page, info, "reglages&device=tablet");
   await page.getByRole("tab", { name: "Services" }).click();
-  const carte = page.locator(".settings .card", { hasText: "Configuration rapide" });
+  await deplier(page, "Configuration rapide");
+  const carte = page.locator(".fold.open .card");
 
   // Sans déplier le QR code : l'image de l'invitation est lue, et ses adresses montrées avant tout accord.
   await expect(carte.getByPlaceholder("MAKU-INVITE:…")).toBeVisible();

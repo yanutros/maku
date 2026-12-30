@@ -2,7 +2,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { appareil, deplier, groupe, ouvrir } from "./outils";
 
-const encart = (page: Page) => page.getByRole("region", { name: /Configure Maku pour tes utilisateurs|Invitation de tes utilisateurs/ });
+const encart = (page: Page) => page.getByRole("region", { name: "Invitation de tes utilisateurs" });
 const seerr = (page: Page) => encart(page).getByLabel("Adresse de Seerr");
 const bouton = (page: Page, name: string) => encart(page).getByRole("button", { name, exact: true });
 
@@ -28,17 +28,10 @@ const lire = (page: Page, code: string) =>
 test("invitation : en tête de Services pour l'administrateur, absente pour les autres", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "vérifié plus bas : le téléviseur ne l'a pas");
   await services(page, info, "&admin");
-  if (appareil(info) !== "telephone") await expect(encart(page)).toContainText("Administrateur");
   await expect(encart(page).getByRole("heading", { level: 3 })).toHaveText([/Les adresses de ton serveur/, /Ton invitation à partager/]);
   await expect(encart(page).getByRole("img", { name: "QR code" })).toBeVisible();
-  // Safari mesure mal les blocs d'une page en colonnes : l'ordre y est celui de la page.
-  if (appareil(info) !== "safari") {
-    const [haut, rapide] = [(await encart(page).boundingBox())!, (await page.getByText("Configuration rapide").boundingBox())!];
-    expect(haut.y + haut.height).toBeLessThan(rapide.y);
-    // Ordinateur : toute la largeur de la page, au-dessus des deux colonnes.
-    const bandeau = appareil(info) === "pc" ? (await page.locator(".settings .panel > .banner").boundingBox())! : haut;
-    expect(Math.abs(haut.width - bandeau.width)).toBeLessThan(2);
-  }
+  const [haut, rapide] = [(await encart(page).boundingBox())!, (await page.getByText("Configuration rapide").boundingBox())!];
+  expect(haut.y + haut.height).toBeLessThan(rapide.y);
   await services(page, info);
   await expect(encart(page)).toHaveCount(0);
 });
@@ -53,14 +46,14 @@ test("invitation : sans adresse, l'encart dit quoi remplir ; une seule suffit po
     e.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await expect(encart(page).getByRole("img", { name: "QR code" })).toBeVisible();
-  // Au téléphone, c'est son panneau qui se replie.
-  if (appareil(info) !== "telephone") await expect(bouton(page, "Réduire")).toBeVisible();
 });
 
-test("invitation : copiée, elle est réduite à la visite suivante, avec ses adresses ; Modifier la rouvre", async ({ page }, info) => {
+test("invitation : copiée, son bandeau la dit prête et garde ses adresses, jusqu'à ce que celles du serveur changent", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "au téléviseur, le QR code se photographie : rien à copier");
   const copies = await pressePapiers(page);
   await services(page, info, "&admin");
+  const titre = groupe(page, "Invitation de tes utilisateurs").titre;
+  await expect(titre).not.toContainText("Prête");
   await seerr(page).fill("https://demandes.exemple.test/");
   await bouton(page, "Copier le code").click();
   await expect(page.getByText("Code d'invitation copié")).toBeVisible();
@@ -68,36 +61,14 @@ test("invitation : copiée, elle est réduite à la visite suivante, avec ses ad
   // Rien ne bouge sous le doigt : l'image peut encore être copiée.
   await expect(bouton(page, "Copier l'image")).toBeVisible();
 
-  if (appareil(info) === "telephone") {
-    // Son panneau, replié, dit qu'elle est prête ; ouvert, il a gardé les adresses.
-    await expect(groupe(page, "Invitation de tes utilisateurs").titre).toContainText("Prête");
-    await services(page, info, "&admin");
-    await expect(groupe(page, "Invitation de tes utilisateurs").titre).toContainText("Prête");
-    await expect(seerr(page)).toHaveValue("https://demandes.exemple.test/");
-    return;
-  }
+  await expect(titre).toContainText("Prête");
   await services(page, info, "&admin");
-  await expect(encart(page)).toContainText("Prête");
-  await expect(seerr(page)).toHaveCount(0);
-  expect((await encart(page).boundingBox())!.height).toBeLessThan(120);
-  await bouton(page, "Copier le code").click();
-  await expect.poll(async () => (await copies()).length).toBe(1);
-  expect(await lire(page, (await copies())[0])).toEqual({ seerr: "https://demandes.exemple.test", tracearr: "https://tracearr.exemple.fr" });
-  await expect(encart(page)).toContainText("Prête");
-  await bouton(page, "Modifier").click();
+  await expect(titre).toContainText("Prête");
   await expect(seerr(page)).toHaveValue("https://demandes.exemple.test/");
-});
-
-test("invitation : déjà partagée, elle se rouvre si les adresses du serveur ont changé", async ({ page }, info) => {
-  test.skip(appareil(info) !== "pc", "même code partout");
-  await services(page, info, "&admin");
-  await bouton(page, "Réduire").click();
-  await expect(encart(page)).toContainText("Prête");
-  await services(page, info, "&admin");
-  await expect(encart(page)).toContainText("Prête");
   // Le même appareil, avec d'autres adresses.
   await services(page, info, "&admin&sansservices");
   await expect(encart(page)).toContainText("Remplis une adresse");
+  await expect(titre).not.toContainText("Prête");
 });
 
 test("téléviseur : pas d'invitation à préparer, même pour l'administrateur", async ({ page }, info) => {

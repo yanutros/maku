@@ -86,18 +86,10 @@ test("la couleur, les notes et les langues par défaut se passent d'explication"
   await deplier(page, "Notes des films et séries");
   await seuls(["Rotten Tomatoes : presse", "Rotten Tomatoes : spectateurs", "Allociné : presse", "Allociné : spectateurs"]);
   if (appareil(info) === "pc") {
+    await deplier(page, "Apparence");
     await seuls(["Menu toujours replié", "Réinitialiser le menu"]);
     await expect(ligne("Réinitialiser le menu").getByRole("button", { name: "Réinitialiser le menu" })).toHaveText("Réinitialiser");
   }
   await onglets(page).nth(1).click();
   await seuls(["Langue du son par défaut", "Sous-titres par défaut"]);
-  if (appareil(info) === "pc") {
-    // Deux cartes basses côte à côte, sous les deux hautes.
-    const place = async (titre: string) => (await ligne(titre).boundingBox())!;
-    const [mpv, suivant, son, sousTitres] = [await place("Chemin de mpv"), await place("Épisode suivant automatique"), await place("Langue du son par défaut"), await place("Sous-titres par défaut")];
-    expect(suivant.y).toBe(mpv.y);
-    expect(sousTitres.y).toBe(son.y);
-    expect(son.y).toBeGreaterThan(mpv.y);
-    expect(son.height).toBeLessThan(mpv.height);
-  }
 });

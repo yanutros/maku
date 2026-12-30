@@ -18,9 +18,9 @@
   ]);
   const status = (s: { on: boolean; offered: boolean }) => (s.on ? "on" : s.offered ? "signin" : "off");
 
-  // Au téléphone, les panneaux sont repliés : les couleurs dont parle la carte sont ouvertes.
+  // Les bandeaux sont repliés : les couleurs dont parle la carte sont ouvertes.
   onMount(() => {
-    if (device.phone) openFold("look");
+    if (!device.tv) openFold("look");
   });
 
   function finish() {

@@ -328,7 +328,7 @@
 <section class="card list">
   <div class="line">
     <div class="line-text">
-      {#if !device.phone}<strong>{t("settings.invite.quickSetup")}</strong>{/if}
+      {#if device.tv}<strong>{t("settings.invite.quickSetup")}</strong>{/if}
       <span class="muted small">
         {device.tv ? t("settings.invite.phoneHint") : device.phone || device.tablet ? t("settings.invite.photoHint") : t("settings.invite.pasteHint")}
       </span>

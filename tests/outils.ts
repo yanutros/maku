@@ -94,13 +94,13 @@ export function ecart(a: { r: number; g: number; b: number }, b: { r: number; g:
   return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
 }
 
-/** Un groupe de Réglages → Interface ou Services : son titre (celui du panneau au téléphone) et sa carte. */
+/** Un groupe des Réglages : le titre de son bandeau (au téléviseur, sa ligne ou sa page) et sa carte. */
 export function groupe(page: Page, nom: string) {
-  const titre = page.locator(".settings :is(.fold > h2, h2.group-title, .sub-row, .sub-title)", { hasText: nom }).first();
+  const titre = page.locator(".settings :is(.fold > h2, .sub-row, .sub-title)", { hasText: nom }).first();
   return { titre, carte: titre.locator("xpath=..").locator("section.card") };
 }
 
-/** Ouvre un groupe de Réglages : replié au téléphone, sur sa propre page au téléviseur ; ailleurs (ou déjà ouvert), ne fait rien. */
+/** Ouvre un groupe de Réglages : replié sous son bandeau, sur sa propre page au téléviseur ; déjà ouvert, ne fait rien. */
 export async function deplier(page: Page, nom: string) {
   const tete = page.locator(".fold .head", { hasText: nom });
   await page.locator(".settings .panel").waitFor();

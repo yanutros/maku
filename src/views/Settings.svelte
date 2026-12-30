@@ -30,9 +30,6 @@
   const asked = memo?.current ?? initialPage;
   let page = $state(asked && !SERVER_PAGES.includes(asked) ? asked : "account");
 
-  /** Compte et Lecteur : une seule liste, sans les deux colonnes des autres rubriques. */
-  const solo = $derived(page === "account" || page === "player");
-
   // Ordinateur : les rubriques au pied du bandeau de la page (du profil, pour le Compte), sans barre du haut.
   // Téléviseur : en onglets au-dessus de la page, le contenu sur toute la largeur. Téléphone : une
   // bande de rubriques qui défile au doigt.
@@ -140,10 +137,7 @@
   {/if}
 
   <!-- `data-nav-lines` : haut / bas passent par chaque ligne, dans l'ordre (télécommande). -->
-  <!-- `#key` : le panneau est refait quand il passe de deux colonnes à une. WebKit (Linux, Mac) gardait sinon le bandeau
-       là où les colonnes l'avaient mis, sous les cartes. -->
-  {#key solo}
-  <div class="panel" class:solo data-nav-zone="settings-panel" data-nav-lines>
+  <div class="panel" class:solo={page === "account"} data-nav-zone="settings-panel" data-nav-lines>
     {#if desk && page !== "account"}
       <Banner icon={SECTIONS.find((s) => s.id === page)?.icon ?? "settings"} title={t(`settings.menu.${page}`)} text={t(`settings.banner.${page}`)} {tabs} />
     {/if}
@@ -158,5 +152,4 @@
       <ServicesPage {session} {onChange} {relay} />
     {/if}
   </div>
-  {/key}
 </div>

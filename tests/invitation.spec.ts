@@ -113,6 +113,7 @@ test("Emby : remettre à plus tard garde les adresses", async ({ page }, info) =
   await page.getByRole("tab", { name: "Interface" }).click();
   await page.getByRole("tab", { name: "Services" }).click();
   await expect(page.getByLabel("Adresse de Seerr").first()).toHaveValue(SEERR);
+  await deplier(page, "Seerr");
   const seerr = groupe(page, "Seerr").carte;
   await seerr.getByLabel("Identifiant").fill("moi");
   await seerr.locator("input[type=password]").fill("secret");

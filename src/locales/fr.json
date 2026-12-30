@@ -95,7 +95,6 @@
       "stepSeerr": "Demandes (Seerr) : {{status}}",
       "stepTracearr": "Statistiques (Tracearr) : {{status}}",
       "authorizeOnPhone": "à autoriser sur le téléphone",
-      "setupTitle": "Configure Maku pour tes utilisateurs",
       "setupIntro": "Remplis les adresses une fois : ton invitation fait le reste.",
       "stepAddresses": "Les adresses de ton serveur",
       "stepShare": "Ton invitation à partager",
@@ -103,8 +102,6 @@
       "shareEmpty": "Remplis une adresse : le QR code à partager s'affichera ici.",
       "readyTitle": "Invitation de tes utilisateurs",
       "ready": "Prête",
-      "edit": "Modifier",
-      "collapse": "Réduire",
       "copyCode": "Copier le code",
       "copyImage": "Copier l'image",
       "photoHint": "Colle le code d'invitation, ou choisis la photo du QR code.",
@@ -119,6 +116,10 @@
       "postponed": "Adresses enregistrées : il reste à se connecter dans Réglages › Services."
     },
     "player": {
+      "groupSound": "Son",
+      "groupSubtitles": "Sous-titres",
+      "groupPlayback": "Épisodes et musique",
+      "groupAdvanced": "Avancé",
       "saved": "Chemin de mpv enregistré",
       "intro": "La lecture se fait avec mpv. Laisse vide pour le chercher automatiquement.",
       "mpvPath": "Chemin de mpv",

@@ -95,7 +95,6 @@
       "stepSeerr": "Anfragen (Seerr): {{status}}",
       "stepTracearr": "Statistiken (Tracearr): {{status}}",
       "authorizeOnPhone": "auf dem Handy zu autorisieren",
-      "setupTitle": "Maku für deine Nutzer einrichten",
       "setupIntro": "Einmal ausfüllen, deine Einladung erledigt den Rest.",
       "stepAddresses": "Die Adressen deines Servers",
       "stepShare": "Deine Einladung zum Teilen",
@@ -103,8 +102,6 @@
       "shareEmpty": "Adresse ausfüllen: Hier erscheint der QR-Code zum Teilen.",
       "readyTitle": "Einladung für deine Nutzer",
       "ready": "Bereit",
-      "edit": "Bearbeiten",
-      "collapse": "Einklappen",
       "copyCode": "Code kopieren",
       "copyImage": "Bild kopieren",
       "photoHint": "Einladungscode einfügen oder Foto des QR-Codes wählen.",
@@ -119,6 +116,10 @@
       "postponed": "Adressen gespeichert: Du musst dich noch unter Einstellungen › Dienste anmelden."
     },
     "player": {
+      "groupSound": "Ton",
+      "groupSubtitles": "Untertitel",
+      "groupPlayback": "Folgen und Musik",
+      "groupAdvanced": "Erweitert",
       "saved": "mpv-Pfad gespeichert",
       "intro": "Die Wiedergabe läuft über mpv. Leer lassen, um es automatisch zu suchen.",
       "mpvPath": "mpv-Pfad",

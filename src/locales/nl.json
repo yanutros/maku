@@ -95,7 +95,6 @@
       "stepSeerr": "Verzoeken (Seerr): {{status}}",
       "stepTracearr": "Statistieken (Tracearr): {{status}}",
       "authorizeOnPhone": "autoriseren op de telefoon",
-      "setupTitle": "Stel Maku in voor je gebruikers",
       "setupIntro": "Vul de adressen één keer in: je uitnodiging doet de rest.",
       "stepAddresses": "De adressen van je server",
       "stepShare": "Je uitnodiging om te delen",
@@ -103,8 +102,6 @@
       "shareEmpty": "Vul een adres in: hier verschijnt de QR-code om te delen.",
       "readyTitle": "Uitnodiging voor je gebruikers",
       "ready": "Klaar",
-      "edit": "Bewerken",
-      "collapse": "Inklappen",
       "copyCode": "Code kopiëren",
       "copyImage": "Afbeelding kopiëren",
       "photoHint": "Plak de uitnodigingscode of kies de foto van de QR-code.",
@@ -119,6 +116,10 @@
       "postponed": "Adressen opgeslagen: je moet je nog aanmelden via Instellingen › Diensten."
     },
     "player": {
+      "groupSound": "Geluid",
+      "groupSubtitles": "Ondertitels",
+      "groupPlayback": "Afleveringen en muziek",
+      "groupAdvanced": "Geavanceerd",
       "saved": "mpv-pad opgeslagen",
       "intro": "Afspelen gebeurt met mpv. Laat leeg om het automatisch te zoeken.",
       "mpvPath": "mpv-pad",

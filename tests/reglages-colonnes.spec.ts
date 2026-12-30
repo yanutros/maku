@@ -1,5 +1,5 @@
-// Réglages sur ordinateur : le bandeau reste au-dessus des cartes d'une rubrique à l'autre, et les deux colonnes
-// commencent à la même hauteur. Les deux manquaient avec WebKit, le moteur de Linux et du Mac.
+// Réglages sur ordinateur : le bandeau de la page reste au-dessus d'une rubrique à l'autre, et les deux colonnes des
+// réglages du serveur commencent à la même hauteur. Les deux manquaient avec WebKit, le moteur de Linux et du Mac.
 import { expect, test, type Page } from "@playwright/test";
 import { appareil, ouvrir } from "./outils";
 
@@ -30,22 +30,11 @@ test("Réglages : le bandeau reste en haut en passant d'une rubrique à l'autre"
       .poll(() =>
         page.locator(".settings .panel").evaluate((panneau) => {
           const bas = panneau.querySelector(".banner-tabs")!.getBoundingClientRect().bottom;
-          const cartes = [...panneau.querySelectorAll(".card, .tile")].filter((c) => !c.querySelector(".banner-tabs") && c.getBoundingClientRect().height);
+          const cartes = [...panneau.querySelectorAll(".card, .fold")].filter((c) => !c.querySelector(".banner-tabs") && c.getBoundingClientRect().height);
           return cartes.length > 0 && cartes.every((c) => c.getBoundingClientRect().top >= bas);
         }),
       )
       .toBe(true);
-  }
-});
-
-test("Réglages : les deux colonnes commencent à la même hauteur", async ({ page }, info) => {
-  await ouvrir(page, info, "reglages-interface");
-  for (const nom of ["Interface", "Services"]) {
-    await page.getByRole("tab", { name: nom }).click();
-    await expect(page.getByRole("tab", { name: nom })).toHaveAttribute("aria-selected", "true");
-    const hauts = await colonnes(page, ".settings .panel > :is(.card, .tile)");
-    expect(hauts, nom).toHaveLength(2);
-    expect(Math.abs(hauts[0] - hauts[1]), nom).toBeLessThanOrEqual(1);
   }
 });
 

@@ -1,9 +1,11 @@
-<!-- Réglages → Lecteur : son vers l'ampli (Android), chemin de mpv, épisode suivant, paroles, journal. -->
+<!-- Réglages → Lecteur : son, sous-titres, épisode suivant et paroles, puis ce qu'on ne règle qu'en cas de besoin (mpv, journal).
+     Un bandeau par groupe ; au téléviseur, une seule liste. -->
 <script lang="ts">
   import ErrorCard from "../../components/ErrorCard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import QrCode from "../../components/QrCode.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import Fold from "./Fold.svelte";
   import QrButton from "./QrButton.svelte";
   import { revealQr } from "./qr";
   import { lyricsPrefs, setLyricsEnabled } from "../../lib/lyrics.svelte";
@@ -99,7 +101,7 @@
   }
 </script>
 
-<section class="card list">
+{#snippet sound()}
   {#if passthroughAvailable}
     <!-- Android : son envoyé tel quel à l'ampli, ou décodé sur l'appareil. -->
     <div class="line">
@@ -116,27 +118,6 @@
         {/each}
       </div>
     </div>
-  {:else if !device.tv}
-    <div class="line">
-      <div class="line-text">
-        <strong>{t("settings.player.mpvPath")}</strong>
-        <span class="muted small">{t("settings.player.intro")}</span>
-      </div>
-      <div class="row grow-row">
-        <input class="grow" bind:value={mpvPath} placeholder="C:\Program Files\mpv\mpv.exe" />
-        <ActionButton icon="check" label={t("settings.player.save")} onclick={saveMpv} />
-      </div>
-    </div>
-  {/if}
-  {#if device.os === "linux"}
-    <!-- Linux : mpv sous la fenêtre de Maku, qui garde les commandes (src-tauri/src/overlay.rs). -->
-    <label class="line" data-pref="linux-embed">
-      <span class="line-text">
-        <strong>{t("settings.player.linuxEmbed")}</strong>
-        <span class="muted small">{t("settings.player.linuxEmbedHint")}</span>
-      </span>
-      <input type="checkbox" class="switch" checked={embed} onchange={(e) => chooseEmbed(e.currentTarget.checked)} />
-    </label>
   {/if}
   <!-- Son et sous-titres préférés (src/lib/trackPrefs.ts). -->
   <div class="line" data-pref="audio">
@@ -145,6 +126,9 @@
     </div>
     <div class="pick"><TrackSelect bind:value={audioLang} options={audioOptions} label={t("settings.player.audioLanguage")} onchange={(v) => setAudioLanguage(String(v))} /></div>
   </div>
+{/snippet}
+
+{#snippet subtitleLines()}
   <div class="line" data-pref="subtitles">
     <div class="line-text">
       <strong>{t("settings.player.subtitles")}</strong>
@@ -165,6 +149,9 @@
     <div class="line-text"><strong>{t("settings.player.subtitleSize")}</strong></div>
     <div class="pick"><TrackSelect value={subStyle.size} options={sizeOptions} label={t("settings.player.subtitleSize")} onchange={(v) => saveSubtitleSize(Number(v))} /></div>
   </div>
+{/snippet}
+
+{#snippet playback()}
   <!-- Épisode suivant au générique, après un compte à rebours (PlayerOverlay.svelte). -->
   <div class="line" data-pref="next">
     <div class="line-text">
@@ -186,6 +173,31 @@
     </span>
     <input type="checkbox" class="switch" checked={lyricsPrefs.enabled} onchange={(e) => setLyricsEnabled(e.currentTarget.checked)} />
   </label>
+{/snippet}
+
+{#snippet advanced()}
+  {#if !passthroughAvailable && !device.tv}
+    <div class="line">
+      <div class="line-text">
+        <strong>{t("settings.player.mpvPath")}</strong>
+        <span class="muted small">{t("settings.player.intro")}</span>
+      </div>
+      <div class="row grow-row">
+        <input class="grow" bind:value={mpvPath} placeholder="C:\Program Files\mpv\mpv.exe" />
+        <ActionButton icon="check" label={t("settings.player.save")} onclick={saveMpv} />
+      </div>
+    </div>
+  {/if}
+  {#if device.os === "linux"}
+    <!-- Linux : mpv sous la fenêtre de Maku, qui garde les commandes (src-tauri/src/overlay.rs). -->
+    <label class="line" data-pref="linux-embed">
+      <span class="line-text">
+        <strong>{t("settings.player.linuxEmbed")}</strong>
+        <span class="muted small">{t("settings.player.linuxEmbedHint")}</span>
+      </span>
+      <input type="checkbox" class="switch" checked={embed} onchange={(e) => chooseEmbed(e.currentTarget.checked)} />
+    </label>
+  {/if}
   {#if diagAvailable}
     <!-- Android : journal à transmettre quand l'appareil se bloque ou qu'une lecture échoue (DiagLog.kt). -->
     <div class="line">
@@ -207,4 +219,18 @@
       {#if diagError}<ErrorCard message={diagError} />{/if}
     {/if}
   {/if}
-</section>
+{/snippet}
+
+{#if device.tv}
+  <section class="card list">
+    {@render sound()}
+    {@render subtitleLines()}
+    {@render playback()}
+    {@render advanced()}
+  </section>
+{:else}
+  <Fold id="sound" icon="volume" title={t("settings.player.groupSound")}><section class="card list">{@render sound()}</section></Fold>
+  <Fold id="subtitles" icon="subtitles" title={t("settings.player.groupSubtitles")}><section class="card list">{@render subtitleLines()}</section></Fold>
+  <Fold id="playback" icon="play" title={t("settings.player.groupPlayback")}><section class="card list">{@render playback()}</section></Fold>
+  <Fold id="advanced" icon="settings" title={t("settings.player.groupAdvanced")}><section class="card list">{@render advanced()}</section></Fold>
+{/if}

@@ -1,7 +1,7 @@
 // Menu « ⋮ » d'une bibliothèque, dans le menu de gauche (ordinateur) : l'entretien que l'administrateur faisait depuis
 // le tableau de bord, et de quoi masquer, modifier ou supprimer la bibliothèque.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 const ligne = (page: Page, titre: string) => page.locator("div.library", { hasText: titre });
 const choix = (page: Page) => page.getByRole("menu").getByRole("menuitem");
@@ -71,11 +71,12 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     const menu = page.locator("div.library .label");
     await expect(menu).toHaveText(["Films", "Séries TV", "Musique"]);
     await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts" as string)).go({ name: "settings", page: "interface" }));
+    await deplier(page, "Bibliothèques du menu");
     await page.getByRole("button", { name: "Descendre Films" }).click();
     await expect(menu).toHaveText(["Séries TV", "Films", "Musique"]);
     await page.getByRole("button", { name: "Masquer Musique" }).click();
     await expect(menu).toHaveText(["Séries TV", "Films"]);
-    // Un seul bouton pour tout remettre, sous la liste.
+    // Un seul bouton pour tout remettre, dans l'en-tête du bandeau.
     await page.getByRole("button", { name: "Réinitialiser le menu" }).click();
     await expect(menu).toHaveText(["Films", "Séries TV", "Musique"]);
     await page.locator("button.item", { hasText: "Dashboard" }).click();

@@ -245,7 +245,6 @@ html[data-look]:not(.tv) :is(aside.desk, header :is(.search, .slot), .books .sea
 html[data-look]:not(.tv) :is(
   .settings .card,
   .settings .fold,
-  .settings.desk .tile,
   .settings.desk .panel.solo > .card.list > .line,
   header.banner, .block, .issue, .req, .session, .pref, .kpi
 ) {
@@ -255,7 +254,7 @@ html[data-look]:not(.tv) :is(
 }
 
 /* Listes déjà rangées dans une carte, ou dont chaque ligne en est une : pas de second cadre. */
-html[data-look]:not(.tv) .settings :is(.panel.solo > .card.list:not(.line), .tile .card, .fold .card).card.card.card {
+html[data-look]:not(.tv) .settings :is(.panel.solo > .card.list:not(.line), .fold .card).card.card.card {
   background: none;
   box-shadow: none;
 }

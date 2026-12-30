@@ -1,4 +1,4 @@
-// Réglages → Interface et Services au téléphone : chaque groupe est un panneau replié sous son nom, et la page tient dans l'écran.
+// Réglages → Lecteur, Interface et Services : chaque groupe est un bandeau replié sous son nom, et la page tient dans l'écran.
 import { expect, test, type Page } from "@playwright/test";
 import { appareil, deplier, groupe, ouvrir } from "./outils";
 
@@ -60,13 +60,83 @@ test("téléphone : le panneau ouvert se retrouve en revenant, et un choix comme
   await expect.poll(() => ouverts(page)).toEqual(["Boutons de la barre"]);
 });
 
-test("ordinateur et tablette : les groupes restent ouverts, sous leur titre", async ({ page }, info) => {
-  test.skip(appareil(info) === "telephone" || appareil(info) === "tv", "tous les autres");
-  await ouvrir(page, info, "reglages-interface");
-  await expect(page.locator(".fold")).toHaveCount(0);
-  await expect(page.getByRole("radiogroup", { name: "Couleur" })).toBeAttached();
-  await expect(page.getByRole("heading", { name: "Apparence" })).toHaveCount(0);
-  await expect(page.locator(".settings .tile .group-title").first()).toHaveText(/Notes des films et séries/);
+const onglet = (page: Page, nom: string) => page.locator(".settings :is(nav.menu button, [role=tab])").filter({ hasText: nom });
+
+test("ordinateur et tablette : les mêmes bandeaux, de la largeur de la page ; en ouvrir un referme l'autre", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "ordinateur, et tablette simulée");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  for (const [options, noms] of [["", NOMS.slice(0, 1).concat(NOMS.slice(2, 4))], ["&device=tablet", NOMS.slice(0, 1).concat(NOMS.slice(2))]] as [string, string[]][]) {
+    await ouvrir(page, info, "reglages-interface" + options);
+    await expect(page.locator(".fold .name")).toHaveText(noms);
+    expect(await ouverts(page)).toEqual([]);
+    const page_ = (await page.locator(".settings .panel > .banner").boundingBox())!;
+    for (const f of await page.locator(".fold").all()) {
+      const b = (await f.boundingBox())!;
+      expect([b.x, b.width].map(Math.round)).toEqual([page_.x, page_.width].map(Math.round));
+      expect(await f.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThanOrEqual(b.height / 2 - 1);
+    }
+    for (const nom of noms) {
+      await deplier(page, nom);
+      expect(await ouverts(page)).toEqual([nom]);
+    }
+  }
+});
+
+test("Lecteur : quatre bandeaux, chacun avec ses réglages", async ({ page }, info) => {
+  test.skip(appareil(info) === "tv", "au téléviseur, une seule liste");
+  await ouvrir(page, info, "reglages");
+  await onglet(page, "Lecteur").click();
+  const groupes: [string, string[]][] = [
+    ["Son", ["Langue du son par défaut"]],
+    ["Sous-titres", ["Sous-titres par défaut", "Couleur des sous-titres", "Position des sous-titres", "Taille des sous-titres"]],
+    ["Épisodes et musique", ["Épisode suivant automatique", "Paroles (lrclib.net)"]],
+    ["Avancé", ["Chemin de mpv"]],
+  ];
+  await expect(page.locator(".fold .name")).toHaveText(groupes.map(([nom]) => nom));
+  expect(await ouverts(page)).toEqual([]);
+  for (const [nom, reglages] of groupes) {
+    await deplier(page, nom);
+    await expect(page.locator(".fold.open .line strong")).toHaveText(reglages);
+  }
+});
+
+test("téléviseur : Lecteur reste une seule liste, dans le même ordre", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  await ouvrir(page, info, "reglages");
+  await onglet(page, "Lecteur").focus();
+  await expect(page.locator(".settings .panel .card")).toHaveCount(1);
+  await expect(page.locator(".sub-row")).toHaveCount(0);
+  await expect(page.locator(".settings .line strong")).toHaveText([
+    "Langue du son par défaut", "Sous-titres par défaut", "Couleur des sous-titres", "Position des sous-titres", "Taille des sous-titres", "Épisode suivant automatique", "Paroles (lrclib.net)",
+  ]);
+});
+
+test("ordinateur : les réglages d'un bandeau se rangent deux par deux, sur une seule colonne quand la place manque", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "ordinateur");
+  await ouvrir(page, info, "reglages");
+  await onglet(page, "Lecteur").click();
+  await deplier(page, "Sous-titres");
+  const places = () => page.locator(".fold.open .line").evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }));
+  await page.setViewportSize({ width: 1500, height: 900 });
+  const [a, b, c, d] = await places();
+  expect([b[1], c[0], d[0], d[1]]).toEqual([a[1], a[0], b[0], c[1]]);
+  expect(b[0]).toBeGreaterThan(a[0]);
+  await page.setViewportSize({ width: 900, height: 900 });
+  expect(new Set((await places()).map(([x]) => x)).size).toBe(1);
+});
+
+test("ordinateur : un bandeau ouvert se montre au-dessus de la barre de musique", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "même code partout");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await ouvrir(page, info, "ecoute&admin");
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "settings", page: "interface" }));
+  // La lecture en plein écran, refermée : reste sa barre.
+  await page.evaluate(async () => void ((await import(/* @vite-ignore */ "/src/lib/player.svelte.ts" as string)).player.expanded = false));
+  const barre = page.locator(".dock > .bar");
+  await expect(barre).toBeVisible();
+  await deplier(page, "Accueil");
+  const haut = (await barre.boundingBox())!.y;
+  await expect.poll(async () => { const b = (await page.locator(".fold.open").boundingBox())!; return b.y + b.height; }).toBeLessThan(haut);
 });
 
 test("téléphone : Services se range pareil ; une coche dit ce qui est relié, et un panneau ouvert se montre en entier", async ({ page }, info) => {

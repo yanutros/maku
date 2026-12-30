@@ -1,6 +1,6 @@
 // Barre de musique de l'ordinateur et de la tablette : posée sur la page, classique ou en verre (Réglages → Interface).
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 test.beforeEach(({}, info) => test.skip(!["pc", "safari"].includes(appareil(info)), "ordinateur et tablette"));
 
@@ -19,6 +19,7 @@ for (const forme of ["", "&device=tablet"]) {
   test(`${forme ? "tablette" : "ordinateur"} : deux barres de musique au choix, visibles aussitôt et retenues`, async ({ page }, info) => {
     await ouvrir(page, info, `ecoute${forme}`);
     await aller(page, { name: "settings", page: "interface" });
+    await deplier(page, "Apparence");
     const choix = page.getByRole("combobox", { name: "Style de l'interface", exact: true });
     await expect(choix.locator("option")).toHaveText(["Classique", "Liquid Glass"]);
     await expect(choix).toHaveValue("classic");

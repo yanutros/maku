@@ -1,7 +1,7 @@
 // Linux : la vidéo dans la fenêtre de Maku (réglage expérimental). mpv garde sa fenêtre, en plein écran et sans ses
 // commandes ; celle de Maku passe par-dessus dès que l'image s'affiche.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 const module = <T>(page: Page, path: string, code: string, arg: unknown = null) =>
   page.evaluate(
@@ -33,7 +33,8 @@ async function reglagesLecteur(page: Page, info: Parameters<typeof ouvrir>[1], o
   await module(page, "/src/lib/device.ts", "m.device.os = arg;", os);
   await module(page, "/src/lib/nav.svelte.ts", 'm.go({ name: "settings" });');
   await page.getByRole("tab", { name: "Lecteur" }).click();
-  await expect(page.locator('[data-pref="audio"]')).toBeVisible();
+  await deplier(page, "Avancé");
+  await expect(page.getByText("Chemin de mpv")).toBeVisible();
 }
 
 test("Réglages → Lecteur : « vidéo dans Maku » n'est proposé que sous Linux, et désactivé au départ", async ({ page }, info) => {

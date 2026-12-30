@@ -1,7 +1,7 @@
 // Son et sous-titres préférés : la préférence des Réglages est gardée, et un choix fait sur un titre (dans le lecteur
 // ou sur sa fiche) est confié à Maku, qui le reprendra à la lecture suivante.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, ouvrir } from "./outils";
+import { appareil, deplier, ouvrir } from "./outils";
 
 /** Note chaque choix de piste confié à Maku (commande `remember_track`). */
 async function noterChoix(page: Page) {
@@ -30,7 +30,9 @@ test("Réglages → Lecteur : la langue du son et les sous-titres préférés so
   await expect(son).toHaveValue("fr");
   await expect(sousTitres).toHaveValue("off");
   expect(await prefs(page)).toEqual({ son: null, sousTitres: null });
+  await deplier(page, "Son");
   await son.selectOption({ label: "Anglais" });
+  await deplier(page, "Sous-titres");
   await sousTitres.selectOption({ label: "Français" });
   expect(await prefs(page)).toEqual({ son: "en", sousTitres: "fr" });
   await sousTitres.selectOption({ label: "Aucun" });
@@ -40,7 +42,9 @@ test("Réglages → Lecteur : la langue du son et les sous-titres préférés so
   await sousTitres.selectOption({ label: "Anglais" });
   expect((await prefs(page)).sousTitres).toBe("en");
   // « Choix du serveur » est gardé comme les autres : un réglage vide redeviendrait « français, aucun sous-titre ».
+  await deplier(page, "Son");
   await son.selectOption({ label: "Choix du serveur" });
+  await deplier(page, "Sous-titres");
   await sousTitres.selectOption({ label: "Choix du serveur" });
   expect(await prefs(page)).toEqual({ son: "server", sousTitres: "server" });
 });
