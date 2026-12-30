@@ -521,8 +521,9 @@
     backdrop-filter: blur(10px);
   }
 
+  /* Fenêtre étroite : elle rétrécit, pour que l'ordre reste sur la même ligne. */
   :global(#topbar-tools) .find {
-    width: 320px;
+    width: clamp(170px, 26vw, 320px);
   }
 
   :global(#topbar-tools) .find:focus-within {

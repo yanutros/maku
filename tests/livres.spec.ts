@@ -1015,6 +1015,8 @@ for (const [forme, largeur] of [["ordinateur", 1440], ["demi-fenêtre", 760], ["
     await ouvrir(page, info, `accueil&kavita${forme === "tablette" ? "&device=tablet" : ""}`);
     const fiche = (id: number) => page.evaluate(async (id) => (await import("/src/lib/nav.svelte.ts")).go({ name: "book", id }), id);
     const boite = async (s: string) => (await page.locator(s).boundingBox())!;
+    // Des lettres un peu plus larges, comme avec la police de Linux : tout tient encore sur la ligne.
+    await page.addStyleTag({ content: ".modes button { letter-spacing: 1.5px; }" });
     await fiche(301);
     await expect(page.locator(".tile .name")).toHaveCount(15);
     await page.waitForTimeout(900);
