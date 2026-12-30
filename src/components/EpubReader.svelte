@@ -31,6 +31,7 @@
     type EpubTheme,
   } from "../lib/books.svelte";
   import { t } from "../lib/i18n";
+  import { ownGesture } from "../lib/ownGesture";
   import ErrorCard from "./ErrorCard.svelte";
   import Icon from "./Icon.svelte";
 
@@ -97,6 +98,10 @@
       /* Les pages sont coupées au bord du texte, marges comprises : la colonne de l'écran suivant, déjà à côté, ne
          déborde plus dans la marge de droite. */
       .clip { height: 100%; overflow: hidden; }
+      /* Au doigt, le geste est à Maku : sans cela, Android le prend pour un défilement et l'interrompt. Dit ici, sur chaque
+         élément du livre : celui du lecteur, autour, s'arrête à ces blocs qui coupent leur contenu. */
+      .paged, .paged * { touch-action: none; }
+      .scroll, .scroll * { touch-action: pan-y; }
       .scroll .clip { height: auto; overflow: visible; }
       .scroll { overflow-y: auto; overscroll-behavior: contain; }
       .scroll .pages { max-width: 46em; margin: 0 auto; }
@@ -476,16 +481,20 @@
     else controls = !controls;
   }
 
-  let touchX: number | null = null;
+  // Doigt : glisser vers la gauche ou la droite tourne la page, ou passe à l'écran de texte suivant en défilement. Un geste
+  // que l'appareil interrompt compte jusqu'au dernier point suivi, comme un doigt qui se lève.
+  let swipe: { x: number; y: number; dx: number; dy: number } | null = null;
   function onTouchStart(e: TouchEvent) {
-    touchX = e.touches[0]?.clientX ?? null;
+    swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, dy: 0 } : null;
   }
-  function onTouchEnd(e: TouchEvent) {
-    const end = e.changedTouches[0]?.clientX;
-    if (touchX === null || end === undefined || settings.layout === "scroll") return;
-    const dx = end - touchX;
-    touchX = null;
-    if (Math.abs(dx) < 50) return;
+  function onTouchMove(e: TouchEvent) {
+    const at = e.touches[0];
+    if (swipe && at) Object.assign(swipe, { dx: at.clientX - swipe.x, dy: at.clientY - swipe.y });
+  }
+  function onTouchEnd() {
+    const { dx, dy } = swipe ?? { dx: 0, dy: 0 };
+    swipe = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
     if (dx < 0) next();
     else prev();
   }
@@ -534,7 +543,7 @@
   style:background={THEMES[settings.theme].bg}
 >
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="stage" onclick={onTap} ontouchstart={onTouchStart} ontouchend={onTouchEnd}>
+  <div class="stage" onclick={onTap} ontouchstart={onTouchStart} ontouchmove={onTouchMove} ontouchend={onTouchEnd} ontouchcancel={onTouchEnd} use:ownGesture={() => settings.layout === "paged"}>
     <div class="book" bind:this={host}></div>
   </div>
 

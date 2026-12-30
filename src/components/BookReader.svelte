@@ -36,6 +36,7 @@
   } from "../lib/books.svelte";
   import { device } from "../lib/device";
   import { t } from "../lib/i18n";
+  import { ownGesture } from "../lib/ownGesture";
   import ErrorCard from "./ErrorCard.svelte";
   import Icon from "./Icon.svelte";
 
@@ -409,22 +410,28 @@
       pan(a.clientX - touchLast.x, a.clientY - touchLast.y);
       touchLast = { x: a.clientX, y: a.clientY };
       dragged = true;
-    }
+    } else if (a && touchLast) touchLast = { x: a.clientX, y: a.clientY };
   }
+  /** Le doigt est parti d'au moins `min` px, plutôt de côté. */
+  const sideways = (at: { x: number; y: number }, min: number) => {
+    if (!touchStart) return false;
+    const [dx, dy] = [Math.abs(at.x - touchStart.x), Math.abs(at.y - touchStart.y)];
+    return dx >= min && dx >= dy;
+  };
   function onTouchEnd(e: TouchEvent) {
     if (pinch) {
       if (e.touches.length < 2) pinch = null;
       touchStart = null;
       return;
     }
-    const end = e.changedTouches[0];
-    const start = touchStart;
+    // Le dernier point suivi : un geste que l'appareil interrompt tourne la page comme un doigt qui se lève. Pas avant la
+    // fin : la page tournée emporte l'image touchée, et le reste du geste avec elle.
+    const [start, end] = [touchStart, touchLast];
+    const turned = zoom <= 1 && end && sideways(end, 50);
     touchStart = touchLast = null;
-    if (!start || !end || zoom > 1) return;
-    const [dx, dy] = [end.clientX - start.x, end.clientY - start.y];
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
+    if (!turned) return;
     // Vers la gauche, comme tourner la page de droite.
-    if (dx < 0) rightward();
+    if (end.x < start!.x) rightward();
     else leftward();
   }
 
@@ -564,6 +571,8 @@
       ontouchstart={onTouchStart}
       ontouchmove={onTouchMove}
       ontouchend={onTouchEnd}
+      ontouchcancel={onTouchEnd}
+      use:ownGesture={(e) => layout.fit === "screen" || sideways({ x: e.touches[0].clientX, y: e.touches[0].clientY }, 4)}
       onscroll={() => (lastScroll = Date.now())}
     >
       <div class="view" class:double={shown.length > 1} style:transform={zoom > 1 ? `translate(${tx}px, ${ty}px) scale(${zoom})` : undefined}>
