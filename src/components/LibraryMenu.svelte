@@ -5,6 +5,7 @@
   import { goTop, nav, toast } from "../lib/nav.svelte";
   import { expectChanges } from "../lib/libraryWatch";
   import { administers, libraryActions } from "../lib/libraryAdmin";
+  import { player } from "../lib/player.svelte";
   import { saveSidebar, sidebar } from "../lib/sidebar.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
@@ -39,6 +40,8 @@
 
   function access() {
     close();
+    // L'écran de lecture de la musique couvre la page : il se replie.
+    player.expanded = false;
     goTop({ name: "admin", page: "dashboard", tab: "users" });
   }
 

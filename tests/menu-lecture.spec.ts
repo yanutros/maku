@@ -89,3 +89,40 @@ test("ajouter à une playlist : la fenêtre passe devant ; Échap ne ferme que c
   await page.keyboard.press("Escape");
   await expect(ecran(page)).toHaveCount(0);
 });
+
+test("ouvrir une page du menu de gauche replie l'écran, la musique continue", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "le téléphone n'a pas ce menu");
+  const etendre = () =>
+    page.evaluate(async () => {
+      (await import(/* @vite-ignore */ "/src/lib/player/state.svelte.ts" as string)).player.expanded = true;
+    });
+  const films = page.locator("aside").getByRole("button", { name: "Films", exact: true });
+  await films.click();
+  await expect(ecran(page)).toHaveCount(0);
+  await expect(films).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".dock .title")).not.toBeEmpty();
+  // La page déjà ouverte dessous : son entrée la montre aussi.
+  await etendre();
+  await expect(ecran(page)).toBeVisible();
+  await films.click();
+  await expect(ecran(page)).toHaveCount(0);
+  // Et la carte du profil, qui ouvre les Réglages.
+  await etendre();
+  await expect(ecran(page)).toBeVisible();
+  await page.locator("aside .profile").click();
+  await expect(ecran(page)).toHaveCount(0);
+  await expect(page.locator(".settings")).toBeVisible();
+});
+
+test("ordinateur : replier le menu de gauche laisse l'écran de lecture ouvert ; gérer les accès d'une bibliothèque le replie", async ({ page }, info) => {
+  test.skip(appareil(info) !== "pc", "menu ⋮ des bibliothèques : ordinateur");
+  await ouvrir(page, info, "ecoute&admin");
+  await expect(ecran(page)).toBeVisible();
+  await page.locator("aside .toggle").click();
+  await page.locator("aside .toggle").click();
+  await expect(ecran(page)).toBeVisible();
+  await page.locator("aside").getByRole("button", { name: "Films", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /accès/i }).click();
+  await expect(ecran(page)).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Utilisateurs" })).toHaveAttribute("aria-selected", "true");
+});

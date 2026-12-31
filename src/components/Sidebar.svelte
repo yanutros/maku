@@ -60,7 +60,11 @@
   function open(view: View) {
     const v = nav.view;
     if (device.tv && v.name === view.name && (v.name !== "section" || (view.name === "section" && v.key === view.key))) moveFocus("ArrowRight");
-    else goTop(view);
+    else {
+      // L'écran de lecture de la musique couvre la page : il se replie, même sur l'entrée de la page déjà ouverte.
+      if (!device.tv) player.expanded = false;
+      goTop(view);
+    }
   }
 
   /** Téléviseur : la recherche s'ouvre prête à la saisie, clavier compris, sans second appui sur OK. */
