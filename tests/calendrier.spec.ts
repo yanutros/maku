@@ -116,7 +116,8 @@ test("une saison entière le même jour ne fait qu'une carte, et chaque carte di
   await expect(saison).toHaveCount(1);
   await expect(saison.locator(".line")).toHaveText("S2 · 10 épisodes · 09:00");
   await expect(saison.locator(".tag")).toHaveText("Nouvelle saison");
-  await expect(carte(page, "Horizon 9").locator(".tag")).toHaveText("Final de saison");
+  // Troisième sortie de son jour, donc une ligne : l'étiquette y tient en un mot.
+  await expect(carte(page, "Horizon 9").locator(".tag")).toHaveText("Final");
   await expect(carte(page, "Terminus Sud").locator(".tag")).toHaveText("Nouvelle série");
   // Un film : son étiquette et sa durée, sans heure.
   const film = carte(page, "Les Vents d'Ardoise");
@@ -663,15 +664,61 @@ test("la semaine : une horloge orange sur ce qui est sorti mais manque, à la pl
     await expect(absent).toHaveCSS("background-color", "rgb(255, 197, 107)");
     const la = sortie("Archipel").locator(".mark");
     await expect(la).toHaveCSS("background-color", "rgb(70, 192, 138)");
-    // Même pastille, à la même place sur sa carte.
+    // Même pastille, à la même place sur sa carte. (En colonnes, « Les Funambules » est une ligne : une affiche sert ici.)
+    const attendu = (await page.locator(".week .mini").count()) ? sortie("Le Cercle de Craie").locator(".mark.late") : absent;
     const place = async (m: typeof la) => m.evaluate((el) => { const [b, c] = [el.getBoundingClientRect(), el.closest(".card")!.getBoundingClientRect()]; return [Math.round(c.right - b.right), b.width, b.height]; });
     // (La semaine peut se redessiner juste après un changement de largeur : la mesure est alors reprise.)
     await expect(async () => {
-      const [a, b] = [await place(absent), await place(la)];
+      const [a, b] = [await place(attendu), await place(la)];
       expect(a[1]).toBeGreaterThan(0);
       expect(a).toEqual(b);
     }).toPass({ timeout: 5000 });
     // L'épisode de ce soir n'est pas encore sorti.
     await expect(page.locator(".card", { hasText: "E6" }).last().locator(".mark")).toHaveCount(0);
   }
+});
+
+test("la semaine : la première sortie du jour en affiche, les suivantes en lignes, sauf au téléviseur", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "ordinateur, tablette et téléviseur");
+  const tv = appareil(info) === "tv";
+  if (!tv) await page.setViewportSize({ width: 1600, height: 900 });
+  await ouvrir(page, info, "calendrier");
+  const mercredi = colonne(page, 2);
+  await expect(mercredi.locator(".card")).toHaveCount(3);
+  await expect(mercredi.locator(".tile")).toHaveCount(tv ? 3 : 1);
+  await expect(mercredi.locator(".mini")).toHaveCount(tv ? 0 : 2);
+  await expect(mercredi.locator(".tile .meta .title")).toHaveCount(tv ? 3 : 1);
+  if (tv) return;
+  // Trois sorties le même jour n'allongent pas la semaine de deux affiches de plus ; les colonnes restent alignées.
+  const affiche = (await mercredi.locator(".tile").boundingBox())!.height;
+  const hauteurs = await page.locator(".week .col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(new Set(hauteurs).size).toBe(1);
+  expect(hauteurs[0]).toBeLessThan(affiche * 2.2);
+  // Rien ne se perd : l'épisode, l'heure, l'étiquette et la pastille.
+  const [funambules, horizon] = [mercredi.locator(".mini").nth(0), mercredi.locator(".mini").nth(1)];
+  await expect(funambules.locator(".line > span")).toHaveText(["S3 · E4", "18:00"]);
+  await expect(funambules.locator(".mark.late")).toBeVisible();
+  await expect(horizon.locator(".tag")).toHaveText("Final");
+  await expect(horizon).toHaveAttribute("aria-label", /Final de saison/);
+  await expect(horizon.locator(".mark.ok")).toBeVisible();
+  // Les colonnes les plus étroites, avec un titre trop long : tout reste dans la ligne.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await horizon.locator(".title").evaluate((e) => (e.textContent = "Les Extraordinaires Aventures de la Constellation Perdue"));
+  for (const ligne of [funambules, horizon]) {
+    const dehors = await ligne.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".thumb, .mark, .title, .line > span, .tag")].filter((x) => {
+        const b = x.getBoundingClientRect();
+        return b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom;
+      }).length;
+    });
+    expect(dehors).toBe(0);
+    expect(await ligne.locator(".tag").evaluateAll((els) => els.every((e) => e.scrollWidth <= e.clientWidth))).toBe(true);
+    // La pastille reste dans le coin de la petite affiche, même quand le texte agrandit la ligne.
+    const coin = await ligne.evaluate((el) => { const [m, a] = [".mark", ".thumb"].map((s) => el.querySelector(s)!.getBoundingClientRect()); return [a.right - m.right, a.bottom - m.bottom].map(Math.round); });
+    expect(coin).toEqual([3, 3]);
+  }
+  // Elle ouvre la fiche du titre, comme une affiche.
+  await funambules.click();
+  await expect(page.locator(".week")).toHaveCount(0);
 });

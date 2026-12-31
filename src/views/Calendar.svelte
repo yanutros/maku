@@ -59,8 +59,10 @@
     { id: "shows", label: t("calendar.filter.shows") },
   ];
   const badge = (b: Badge) => t(`calendar.badge.${b}`);
-  // Téléviseur : les cartes sont étroites et lues de loin, l'étiquette tient en un mot (le nom complet reste lu à voix haute).
-  const tag = (b: Badge) => (device.tv && b !== "movie" ? t(`calendar.badgeShort.${b}`) : badge(b));
+  // Téléviseur (cartes étroites, lues de loin) et lignes de la semaine : l'étiquette tient en un mot, le nom complet
+  // reste lu à voix haute.
+  const shortBadge = (b: Badge) => (b !== "movie" ? t(`calendar.badgeShort.${b}`) : badge(b));
+  const tag = (b: Badge) => (device.tv ? shortBadge(b) : badge(b));
   const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const short = new Intl.DateTimeFormat(locale, { weekday: "short" });
   const weekday = (d: Date) => short.format(d).replace(".", "");
@@ -376,7 +378,8 @@
         {/each}
       </div>
     {:else if mode === "week"}
-      <!-- La semaine sur une ligne : une colonne par jour, ses sorties empilées. -->
+      <!-- La semaine sur une ligne : une colonne par jour. Sa première sortie en affiche, les suivantes en lignes : un jour
+           chargé n'allonge pas toute la semaine. Téléviseur : des affiches partout, leur hauteur suit le jour le plus chargé. -->
       <div class="week" style:--rows={tallest}>
         {#each columns as c (c.key)}
           <section class="col" class:today={c.key === todayKey} class:past={c.key < todayKey} data-day={c.key} aria-labelledby="day-{c.key}">
@@ -384,7 +387,7 @@
             {#each c.entries as e, i (e.key)}
               <svelte:element
                 this={opens(e) ? "button" : "div"}
-                class="card tile"
+                class="card {device.tv || i === 0 ? "tile" : "mini"}"
                 role={opens(e) ? undefined : "group"}
                 tabindex={device.tv && !opens(e) ? 0 : undefined}
                 data-nav-default={device.tv && i === 0 && c.key === firstDay ? "" : undefined}
@@ -392,13 +395,23 @@
                 title={e.episodeTitle ?? e.title}
                 onclick={opens(e) ? () => open(e) : undefined}
               >
-                {@render art(e, `${c.key}/${e.key}`)}
-                {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{tag(e.badge)}</span>{/if}
-                {@render mark(e)}
-                <span class="meta">
-                  <span class="title">{e.title}</span>
-                  <span class="line">{line(e)}</span>
-                </span>
+                {#if device.tv || i === 0}
+                  {@render art(e, `${c.key}/${e.key}`)}
+                  {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{tag(e.badge)}</span>{/if}
+                  {@render mark(e)}
+                  <span class="meta">
+                    <span class="title">{e.title}</span>
+                    <span class="line">{line(e)}</span>
+                  </span>
+                {:else}
+                  <span class="thumb">{@render art(e, `${c.key}/${e.key}`)}{@render mark(e)}</span>
+                  <span class="text">
+                    <span class="title">{e.title}</span>
+                    <!-- L'heure passe dessous quand la colonne est étroite. -->
+                    <span class="line"><span>{e.line}</span>{#if e.time}<span>{e.time}</span>{/if}</span>
+                    {#if e.badge}<span class="tag" class:film={e.badge === "movie"}>{shortBadge(e.badge)}</span>{/if}
+                  </span>
+                {/if}
               </svelte:element>
             {:else}
               <span class="none" aria-label={t("calendar.nothing")}></span>
@@ -721,6 +734,78 @@
     font-variant-numeric: tabular-nums;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Les sorties suivantes d'un jour : une ligne, à la largeur de l'affiche du dessus. */
+  .mini {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 9px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 6px;
+    border: none;
+    border-radius: 16px;
+    background: #ffffff0f;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    transition: background 0.15s;
+  }
+
+  button.mini:hover {
+    background: var(--bg-hover);
+  }
+
+  .mini .thumb {
+    position: relative;
+    border-radius: 11px;
+  }
+
+  .mini .text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mini .title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .mini .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 7px;
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mini .tag {
+    box-sizing: border-box;
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+
+  /* Dans le coin de la petite affiche. */
+  .mini .mark {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .col.past .mini img {
+    filter: saturate(0.75) brightness(0.8);
   }
 
   .tag {
