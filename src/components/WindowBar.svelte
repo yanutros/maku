@@ -62,13 +62,16 @@
     display: flex;
     justify-content: flex-end;
     height: var(--win-bar);
+    /* Au-dessus du menu de gauche, qui monte jusqu'en haut, elle s'arrête à ses premiers boutons ; ailleurs, le fondu
+       dépasse de 14 px. */
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% + 14px), var(--sidebar-w, 0px) calc(100% + 14px), var(--sidebar-w, 0px) 23px, 0 23px);
     transition: opacity 0.25s ease;
   }
 
   .win-bar::before {
     content: "";
     position: absolute;
-    inset: 0 0 -14px;
+    inset: 0 0 -14px var(--sidebar-w, 0px);
     background: linear-gradient(var(--bg) 40%, transparent);
     opacity: 0;
     pointer-events: none;

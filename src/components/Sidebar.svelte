@@ -724,6 +724,11 @@
     background: none;
   }
 
+  /* Windows : les boutons de la fenêtre sont à l'autre bout de sa barre transparente, le menu monte jusqu'en haut. */
+  :global(html.framed) .desk {
+    margin-top: 10px;
+  }
+
   /* Le fond vitré est sur un calque à part, derrière le contenu : posé sur le panneau lui-même, son flou
      d'arrière-plan empêcherait celui du bandeau (deux flous imbriqués ne se cumulent pas). */
   .desk::before {

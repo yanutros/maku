@@ -71,7 +71,8 @@ test("rien ne passe sous la barre, page par page", async ({ page }, info) => {
     const dessous = await page.evaluate((h) => {
       const b = document.querySelector(".win-bar")!;
       return [...document.querySelectorAll<HTMLElement>("button, a, input, h1, h2, h3")]
-        .filter((e) => !b.contains(e) && e.checkVisibility({ visibilityProperty: true }))
+        // Le menu de gauche monte exprès jusqu'en haut (voir plus bas).
+        .filter((e) => !b.contains(e) && !e.closest("aside") && e.checkVisibility({ visibilityProperty: true }))
         .filter((e) => {
           const r = e.getBoundingClientRect();
           return r.width > 0 && r.bottom > 0 && r.top < h;
@@ -93,6 +94,39 @@ test("rien ne passe sous la barre, page par page", async ({ page }, info) => {
   await page.locator(".rb-top").waitFor();
   await page.waitForTimeout(400);
   await libre("livre");
+});
+
+test("le menu de gauche monte jusqu'en haut, ouvert ou replié ; son bouton répond, et la barre se glisse encore au-dessus", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1200, height: 500 });
+  await ouvrir(page, info, "reglages&ordinateur");
+  await ecouter(page);
+  const menu = page.locator("aside");
+  const bouton = page.locator("aside .toggle");
+  const marges = async () => {
+    const m = (await menu.boundingBox())!;
+    return [m.y, page.viewportSize()!.height - m.y - m.height];
+  };
+  for (const ouvert of [true, false]) {
+    // Autant de marge en haut qu'en bas, et la page reste sous la barre.
+    expect(await marges(), ouvert ? "ouvert" : "replié").toEqual([10, 10]);
+    expect((await page.locator(".settings .hero").boundingBox())!.y).toBeGreaterThanOrEqual(HAUTEUR);
+    const b = (await bouton.boundingBox())!;
+    const largeur = (await menu.boundingBox())!.width;
+    // Tout en haut du bouton.
+    await page.mouse.click(b.x + b.width / 2, b.y + 2);
+    await expect.poll(async () => (await menu.boundingBox())!.width).not.toBe(largeur);
+    await page.waitForTimeout(400);
+  }
+  // Le fondu de la page ne passe pas sur le menu.
+  await page.locator(".content").first().evaluate((e) => (e.scrollTop = 200));
+  await expect(barre(page)).toHaveClass(/veiled/);
+  const [fondu, bord] = await page.evaluate(() => [parseFloat(getComputedStyle(document.querySelector(".win-bar")!, "::before").left), document.querySelector("aside")!.getBoundingClientRect().right]);
+  expect(fondu).toBeGreaterThanOrEqual(bord);
+  await page.mouse.move(120, 8);
+  await page.mouse.down();
+  await page.mouse.move(150, 12, { steps: 3 });
+  await page.mouse.up();
+  expect(await ordres(page)).toEqual(["start_dragging"]);
 });
 
 test("page sans barre de recherche : ce qui défile s'efface sous la barre", async ({ page }, info) => {
