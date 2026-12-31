@@ -1,8 +1,8 @@
 {
-  "version": "0.67.0",
-  "fr": "- Mes statistiques : « Mon année » raconte ton année, avec ton artiste, tes classements, ton marathon et ton mois record.\n- Chaque classement de l'année s'ouvre en entier, jusqu'à cent places.",
-  "en": "- My statistics: “My year” tells the story of your year, with your artist, rankings, marathon and record month.\n- Every ranking of the year opens in full, up to one hundred places.",
-  "de": "- Meine Statistiken: „Mein Jahr“ erzählt dein Jahr, mit Künstler, Ranglisten, Marathon und Rekordmonat.\n- Jede Rangliste des Jahres lässt sich ganz öffnen, bis zu hundert Plätze.",
-  "es": "- Mis estadísticas: «Mi año» cuenta tu año, con tu artista, tus clasificaciones, tu maratón y tu mes récord.\n- Cada clasificación del año se abre entera, hasta cien puestos.",
-  "nl": "- Mijn statistieken: ‘Mijn jaar’ vertelt je jaar, met je artiest, ranglijsten, marathon en recordmaand.\n- Elke ranglijst van het jaar opent volledig, tot honderd plaatsen."
+  "version": "0.68.0",
+  "fr": "- Musique d'un appareil à l'autre (avec Maku Server) : pilote depuis le téléphone ce qui joue sur l'ordinateur, ou reprends-le ici.\n- « Mon année » s'anime, et les classements glissent jusqu'à leur place.",
+  "en": "- Music across devices (with Maku Server): control from your phone what plays on the computer, or continue it here.\n- “My year” is now animated, and rankings slide into place.",
+  "de": "- Musik geräteübergreifend (mit Maku Server): Steuere vom Handy, was am Computer läuft, oder höre hier weiter.\n- „Mein Jahr“ ist jetzt animiert, und Ranglisten gleiten an ihren Platz.",
+  "es": "- Música entre dispositivos (con Maku Server): controla desde el teléfono lo que suena en el ordenador, o síguelo aquí.\n- «Mi año» ahora está animado, y las clasificaciones se deslizan a su sitio.",
+  "nl": "- Muziek op al je apparaten (met Maku Server): bedien op je telefoon wat op de computer speelt, of luister hier verder.\n- ‘Mijn jaar’ is nu geanimeerd, en ranglijsten schuiven op hun plaats."
 }
