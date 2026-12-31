@@ -122,6 +122,7 @@
     "refused": "verbinding geweigerd",
     "error": "Tracearr: {{message}}",
     "notSetUp": "Deze Tracearr is nog niet ingesteld: de beheerder moet eerst inloggen",
+    "yearAccount": "Tracearr vertelt niet welke weergaven van jou zijn: werk het bij om je jaar te zien.",
     "replied": "Tracearr antwoordde {{status}} voor {{path}}",
     "memberLoginOff": "Tracearr staat aanmelden van leden via Jellyfin nog niet toe. De beheerder moet het in Tracearr inschakelen: Instellingen → Aanmelden (en bij de Jellyfin-server onder Verbindingen).",
     "memberLoginServer": "Tracearr biedt geen aanmelding via de server ‘{{server}}’.",

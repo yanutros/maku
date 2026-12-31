@@ -192,3 +192,12 @@ test.describe("bouton ⋮ d'une bibliothèque", () => {
     await expect(page.getByRole("button", { name: "Vider la corbeille" })).toHaveCount(telephone ? 3 : 0);
   });
 });
+
+test("menu : « Mes statistiques » sous « Profil », sans le nom du service qui les fournit", async ({ page }, info) => {
+  test.skip(appareil(info) === "telephone", "pas de menu à gauche");
+  await ouvrir(page, info, "accueil");
+  const titre = page.locator("div.group", { hasText: "Profil" });
+  await expect(titre).toHaveCount(1);
+  await expect(titre.locator("xpath=following-sibling::*[1]")).toHaveText(/Mes statistiques/);
+  await expect(page.locator("div.group", { hasText: "Tracearr" })).toHaveCount(0);
+});

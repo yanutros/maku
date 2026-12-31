@@ -739,6 +739,31 @@ const dashboard: TracearrDashboard = {
   firstPlayArt: { ratingKey: movies[3].ratingKey, poster: movies[3].poster, backdrop: movies[3].backdrop },
 };
 
+/** Une année de lectures pour la rétrospective, toujours la même. `&sansmusique` : films et séries seulement ;
+ *  `&annevide` : rien du tout. Les six épisodes du 14 mars font le marathon. */
+function demoYear(months: number[]) {
+  const q = new URLSearchParams(location.search);
+  if (q.has("annevide")) return { plays: [], images: [] };
+  const images = albums.map((a) => ({ poster: a.poster, ratingKey: a.ratingKey }));
+  const plays: unknown[] = [];
+  const year = new Date(months[0]).getFullYear();
+  const until = Math.min(months[12], Date.now());
+  const add = (at: Date, p: object) => at.getTime() < until && plays.push({ show: null, artist: null, image: null, at: at.toISOString(), ...p });
+  for (let day = 0; day < 365; day++) {
+    const at = (hour: number) => new Date(year, 0, 1 + day, hour, 10);
+    const sunday = at(0).getDay() === 0;
+    if (!q.has("sansmusique"))
+      for (let n = 0; n < (sunday ? 9 : 3) + (at(0).getMonth() === 10 ? 5 : 0); n++) {
+        const i = (day * n) % 7 % albums.length;
+        add(at(sunday ? 21 : 18), { kind: "track", title: `Piste ${1 + (((day % 6) * (n + 1)) % 11)}`, artist: albums[i].subtitle ?? ARTISTS[i % ARTISTS.length], ms: 4 * MIN, image: i });
+      }
+    if (day % 3 === 0) add(at(20), { kind: "episode", title: `Épisode ${1 + day / 3}`, show: shows[day % 4].title, ms: 45 * MIN });
+    if (day % 9 === 4) add(at(21), { kind: "movie", title: movies[day % 6].title, ms: 110 * MIN });
+  }
+  for (let n = 0; n < 6; n++) add(new Date(year, 2, 14, 14 + n), { kind: "episode", title: `Marathon ${n + 1}`, show: shows[1].title, ms: 50 * MIN });
+  return { plays, images };
+}
+
 // Comptes du serveur dans les statistiques de la démo.
 const demoAccounts = [
   { id: 1, name: "Camille", thumb: avatar("Camille") },
@@ -1862,6 +1887,13 @@ function handle(cmd: string, a: Args): unknown {
       // Le serveur des animés a son propre profil par défaut.
       return { profiles: ARR_PROFILES, rootFolders: folders, activeProfileId: a.serverId === 2 ? 3 : 1, activeDirectory: folders[0].path };
     }
+    case "tracearr_year":
+      return demoYear(a.months as number[]);
+    case "tracearr_year_art":
+      return (a.wanted as { kind: string; title: string }[]).map((w) => {
+        const i = [...artists, ...shows, ...movies].find((x) => x.kind === w.kind && x.title === w.title);
+        return i ? { ratingKey: i.ratingKey, poster: i.poster, backdrop: i.backdrop } : null;
+      });
     case "tracearr_dashboard":
       return dashboard;
     case "kavita_configure":

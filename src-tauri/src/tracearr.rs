@@ -97,6 +97,78 @@ pub struct Art {
     pub backdrop: Option<String>,
 }
 
+/// Une lecture de l'année, réduite à ce que la rétrospective compte.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct YearPlay {
+    /// « movie », « episode » ou « track ».
+    pub kind: String,
+    pub title: String,
+    /// La série d'un épisode.
+    pub show: Option<String>,
+    pub artist: Option<String>,
+    /// Début de la lecture (ISO 8601).
+    pub at: String,
+    pub ms: u64,
+    /// Son image dans `Year::images` : un album y est une fois, pas une fois par écoute.
+    pub image: Option<usize>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct YearImage {
+    pub poster: String,
+    pub rating_key: Option<String>,
+}
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Year {
+    pub plays: Vec<YearPlay>,
+    pub images: Vec<YearImage>,
+}
+
+/// Un titre dont la rétrospective veut l'image : « movie », « show » ou « artist ».
+#[derive(Deserialize)]
+pub struct Wanted {
+    pub kind: String,
+    pub title: String,
+}
+
+/// L'image d'un titre précis de la bibliothèque ouverte : même nature et même nom, sinon rien (le portrait d'un autre
+/// artiste serait pire que pas de portrait).
+async fn exact_art(media: &MediaServer, wanted: &Wanted) -> Option<Art> {
+    let found = media.search(&wanted.title).await.ok()?;
+    let title = wanted.title.to_lowercase();
+    let item = found.into_iter().find(|i| i.kind == wanted.kind && i.title.to_lowercase() == title)?;
+    Some(Art { rating_key: item.rating_key, poster: item.poster, backdrop: item.backdrop })
+}
+
+pub async fn year_art(media: Option<&MediaServer>, wanted: &[Wanted]) -> Vec<Option<Art>> {
+    let Some(media) = media else { return wanted.iter().map(|_| None).collect() };
+    futures::future::join_all(wanted.iter().take(12).map(|w| exact_art(media, w))).await
+}
+
+/// L'adresse d'une image sur le serveur ouvert. Tracearr renvoie parfois celle de son propre proxy : on remonte au
+/// chemin d'origine.
+fn server_image(media: Option<&MediaServer>, path: &str) -> Option<String> {
+    let server_path = match path.find("url=") {
+        Some(i) => urlencoding::decode(path[i + 4..].split('&').next()?).ok()?.into_owned(),
+        None => path.to_owned(),
+    };
+    if !server_path.starts_with('/') {
+        return None;
+    }
+    match media? {
+        MediaServer::Unified(_) => None,
+        MediaServer::Plex(p) => Some(p.image_url(&server_path, 300, 450)),
+        MediaServer::Jellyfin(j) => {
+            let sep = if server_path.contains('?') { '&' } else { '?' };
+            Some(format!("{}{server_path}{sep}maxWidth=400&quality=90", j.base))
+        }
+    }
+}
+
 /// Cherche un titre dans la bibliothèque Plex pour en récupérer les images.
 async fn find_art(media: Option<&MediaServer>, title: Option<&str>) -> Option<Art> {
     let (media, title) = (media?, title?);
@@ -134,6 +206,13 @@ fn roster_servers(roster: &Value, user_id: &str) -> Option<Vec<String>> {
     Some(accounts.iter().filter(|a| a["removedAt"].is_null()).filter_map(|a| a["id"].as_str().map(str::to_owned)).collect())
 }
 
+/// Les comptes de la personne `user_id` sur chacun de ses serveurs, d'après la liste des utilisateurs (retirés exclus).
+fn roster_accounts(roster: &Value, user_id: &str) -> Vec<String> {
+    let row = roster["data"].as_array().into_iter().flatten().find(|r| r["userId"].as_str() == Some(user_id));
+    let accounts = row.and_then(|r| r["identityServers"].as_array()).into_iter().flatten();
+    accounts.filter(|a| a["removedAt"].is_null()).filter_map(|a| a["serverUserId"].as_str().map(str::to_owned)).collect()
+}
+
 /// Le compte est-il fusionné ? Dans Tracearr, une personne dont les comptes sont sur plusieurs serveurs (badge
 /// « Fusionné ») : ses statistiques les additionnent. Il faut que le serveur ouvert dans Maku en soit un.
 fn merged_on(own_servers: &[String], server_id: &str) -> bool {
@@ -144,6 +223,28 @@ fn merged_on(own_servers: &[String], server_id: &str) -> bool {
 fn proxy_server(path: &str) -> Option<&str> {
     let query = path.split_once('?')?.1;
     query.split('&').find_map(|p| p.strip_prefix("server=")).filter(|s| !s.is_empty())
+}
+
+/// La personne connectée à Tracearr, vue depuis le serveur ouvert dans Maku.
+struct View {
+    me: Value,
+    server_id: Option<String>,
+    merged: bool,
+}
+
+impl View {
+    /// Le filtre des lectures : le serveur ouvert seul, sauf pour un compte fusionné ou un serveur inconnu de Tracearr.
+    fn only(&self) -> String {
+        match (&self.server_id, self.merged) {
+            (Some(id), false) => format!("&serverId={}", urlencoding::encode(id)),
+            _ => String::new(),
+        }
+    }
+
+    /// Une image d'un autre serveur ne se charge pas sur celui de Maku.
+    fn foreign(&self, other: Option<&str>) -> bool {
+        self.merged && other.is_some_and(|o| Some(o) != self.server_id.as_deref())
+    }
 }
 
 /// Les serveurs de Tracearr d'un type (`jellyfin`, `emby`) ouverts à la connexion des membres.
@@ -336,7 +437,7 @@ impl Tracearr {
         let resp = self.builder(Method::GET, path).send().await?;
         match resp.status() {
             StatusCode::UNAUTHORIZED => bail!("SESSION_EXPIRED"),
-            s if !s.is_success() => bail!(crate::i18n::tr_with("tracearr.replied", &[("status", &s.to_string()), ("path", path)])),
+            s if !s.is_success() => bail!(crate::i18n::tr_with("tracearr.replied", &[("status", &s.to_string()), ("path", path.split('?').next().unwrap_or(path))])),
             _ => Ok(resp.json().await?),
         }
     }
@@ -361,13 +462,99 @@ impl Tracearr {
         }
     }
 
-    /// Tableau de bord personnel : lecture en cours, 30 derniers jours, top titres, tous les temps.
-    /// `media` et `server` : le serveur ouvert dans Maku. Les lectures en cours, les 30 derniers jours et le top 10
-    /// ne comptent que celles de ce serveur (Tracearr peut en suivre d'autres), sauf pour un compte fusionné dans
-    /// Tracearr : alors celles de tous ses comptes, serveur archivé compris, comme sur sa fiche Tracearr.
-    pub async fn dashboard(&self, media: Option<&MediaServer>, server: Option<&SavedServer>, timezone: &str) -> Result<Dashboard> {
+    /// De quoi ne demander que les lectures de la personne connectée. L'historique de Tracearr rend celles d'un membre
+    /// seul, mais **toutes** celles du serveur au propriétaire et à un administrateur, sans tenir compte de `self` : on
+    /// y nomme donc leurs comptes. Quand on ne les connaît pas, c'est une erreur, jamais l'historique des autres.
+    async fn own_history(&self, me: &Value) -> Result<String> {
+        let me = if me["user"].is_object() { &me["user"] } else { me };
+        match me["role"].as_str() {
+            Some("member") => Ok(String::new()),
+            Some(role @ ("owner" | "admin")) => {
+                let user_id = me["userId"].as_str().or(me["id"].as_str()).unwrap_or_default();
+                let roster = self.get(&format!("/users?role={role}&pageSize=100")).await?;
+                let accounts = roster_accounts(&roster, user_id);
+                if accounts.is_empty() {
+                    bail!(crate::i18n::tr("tracearr.yearAccount"));
+                }
+                Ok(format!("&serverUserIds={}", urlencoding::encode(&accounts.join(","))))
+            }
+            _ => bail!(crate::i18n::tr("tracearr.yearAccount")),
+        }
+    }
+
+    /// Les lectures d'une période, page après page (100 au plus chacune).
+    async fn history(&self, from: u64, to: u64, filter: &str) -> Result<Vec<Value>> {
+        let base = format!(
+            "/sessions/history?startDate={}&endDate={}&mediaTypes=movie,episode,track&excludeShortSessions=true&pageSize=100{filter}",
+            iso(from),
+            iso(to)
+        );
+        let mut all = Vec::new();
+        let mut cursor: Option<String> = None;
+        // Garde-fou : 20 000 lectures par période.
+        for _ in 0..200 {
+            let path = match &cursor {
+                Some(c) => format!("{base}&cursor={}", urlencoding::encode(c)),
+                None => base.clone(),
+            };
+            let mut page = self.get(&path).await?;
+            if let Some(list) = page["data"].as_array_mut() {
+                all.append(list);
+            }
+            let next = page["nextCursor"].as_str().filter(|_| page["hasMore"].as_bool() == Some(true)).map(str::to_owned);
+            if next.is_none() || next == cursor {
+                break;
+            }
+            cursor = next;
+        }
+        Ok(all)
+    }
+
+    /// Les lectures de la personne connectée pendant une année. `months` : le début de chacun de ses mois, puis la fin
+    /// du dernier (13 instants, à l'heure de l'appareil) ; les mois se lisent quatre à la fois. Même portée que le
+    /// tableau de bord : le serveur ouvert, ou tous les comptes d'une personne fusionnée.
+    pub async fn year(&self, media: Option<&MediaServer>, server: Option<&SavedServer>, months: &[u64]) -> Result<Year> {
+        use futures::{StreamExt, TryStreamExt};
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
-        let tz = urlencoding::encode(timezone);
+        let view = self.view(server).await?;
+        let filter = format!("{}{}", self.own_history(&view.me).await?, view.only());
+        let windows: Vec<(u64, u64)> = months.windows(2).map(|w| (w[0], w[1])).filter(|(from, to)| from < to && *from < now).collect();
+        let pages: Vec<Vec<Value>> =
+            futures::stream::iter(windows).map(|(from, to)| self.history(from, to, &filter)).buffered(4).try_collect().await?;
+
+        let mut year = Year::default();
+        let mut images = std::collections::HashMap::<String, Option<usize>>::new();
+        // Une lecture reprise après le changement de mois est dans les deux : elle compte une fois, avec tout son temps.
+        let mut seen = std::collections::HashMap::<String, usize>::new();
+        for row in pages.iter().flatten() {
+            let ms = row["durationMs"].as_u64().unwrap_or(0);
+            let id = row["id"].as_str().unwrap_or_default();
+            if let Some(&i) = seen.get(id) {
+                year.plays[i].ms += ms;
+                continue;
+            }
+            let (Some(at), Some(title)) = (row["startedAt"].as_str(), row["mediaTitle"].as_str()) else { continue };
+            let image = row["thumbPath"].as_str().filter(|_| !view.foreign(row["serverId"].as_str())).and_then(|path| {
+                *images.entry(path.to_owned()).or_insert_with(|| {
+                    let poster = server_image(media, path)?;
+                    year.images.push(YearImage { poster, rating_key: rating_key_of(path) });
+                    Some(year.images.len() - 1)
+                })
+            });
+            if !id.is_empty() {
+                seen.insert(id.to_owned(), year.plays.len());
+            }
+            let text = |key: &str| row[key].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+            let kind = row["mediaType"].as_str().unwrap_or_default().to_owned();
+            let parent = text("grandparentTitle");
+            let (show, artist) = if kind == "track" { (None, text("artistName").or(parent)) } else { (parent, None) };
+            year.plays.push(YearPlay { kind, title: title.to_owned(), show, artist, at: at.to_owned(), ms, image });
+        }
+        Ok(year)
+    }
+
+    /// Le compte connecté, et le serveur ouvert dans Maku tel que Tracearr le connaît.
+    async fn view(&self, server: Option<&SavedServer>) -> Result<View> {
         let (me, servers) = tokio::join!(self.get("/auth/me"), async {
             match server {
                 Some(_) => self.get("/servers").await.ok(),
@@ -380,12 +567,18 @@ impl Tracearr {
             Some(id) => self.own_servers(&me).await.is_some_and(|own| merged_on(&own, id)),
             None => false,
         };
-        // Une image d'un autre serveur ne se charge pas sur celui de Maku.
-        let foreign = |other: Option<&str>| merged && other.is_some_and(|o| Some(o) != server_id.as_deref());
-        let only = match (&server_id, merged) {
-            (Some(id), false) => format!("&serverId={}", urlencoding::encode(id)),
-            _ => String::new(),
-        };
+        Ok(View { me, server_id, merged })
+    }
+
+    /// Tableau de bord personnel : lecture en cours, 30 derniers jours, top titres, tous les temps.
+    /// `media` et `server` : le serveur ouvert dans Maku. Les lectures en cours, les 30 derniers jours et le top 10
+    /// ne comptent que celles de ce serveur (Tracearr peut en suivre d'autres), sauf pour un compte fusionné dans
+    /// Tracearr : alors celles de tous ses comptes, serveur archivé compris, comme sur sa fiche Tracearr.
+    pub async fn dashboard(&self, media: Option<&MediaServer>, server: Option<&SavedServer>, timezone: &str) -> Result<Dashboard> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
+        let tz = urlencoding::encode(timezone);
+        let view = self.view(server).await?;
+        let (me, merged, only) = (&view.me, view.merged, view.only());
         let window = |from: u64, to: u64| {
             format!("/sessions/history/aggregates?self=true&startDate={}&endDate={}{only}", iso(from), iso(to))
         };
@@ -399,25 +592,6 @@ impl Tracearr {
             self.get(&titles_path),
             self.get(&stats_path),
         );
-        let image = |path: Option<&str>| -> Option<String> {
-            let path = path?;
-            // Tracearr renvoie ses propres adresses de proxy : on remonte au chemin d'origine sur le serveur.
-            let server_path = match path.find("url=") {
-                Some(i) => urlencoding::decode(path[i + 4..].split('&').next()?).ok()?.into_owned(),
-                None => path.to_owned(),
-            };
-            if !server_path.starts_with('/') {
-                return None;
-            }
-            match media? {
-                MediaServer::Unified(_) => None,
-                MediaServer::Plex(p) => Some(p.image_url(&server_path, 300, 450)),
-                MediaServer::Jellyfin(j) => {
-                    let sep = if server_path.contains('?') { '&' } else { '?' };
-                    Some(format!("{}{server_path}{sep}maxWidth=400&quality=90", j.base))
-                }
-            }
-        };
         let totals = |v: Result<Value>| -> Totals {
             let v = v.unwrap_or_default();
             Totals {
@@ -435,13 +609,13 @@ impl Tracearr {
             .map(|list| {
                 list.iter()
                     .map(|t| {
-                        let poster_path = t["posterUrl"].as_str().filter(|p| !foreign(proxy_server(p)));
+                        let poster_path = t["posterUrl"].as_str().filter(|p| !view.foreign(proxy_server(p)));
                         TopTitle {
                             rank: t["rank"].as_u64().unwrap_or(0),
                             title: t["title"].as_str().unwrap_or_default().to_owned(),
                             year: t["year"].as_u64(),
                             kind: t["mediaType"].as_str().unwrap_or_default().to_owned(),
-                            poster: image(poster_path),
+                            poster: poster_path.and_then(|p| server_image(media, p)),
                             rating_key: poster_path.and_then(rating_key_of),
                             plays: t["plays"].as_u64().unwrap_or(0),
                             watch_ms: t["watchTimeMs"].as_u64().unwrap_or(0),
@@ -677,6 +851,20 @@ mod tests {
             } else if path.starts_with("/api/v1/sessions/history/aggregates") {
                 let plays = if on_j { 10 } else { 0 } + if on_e { 5 } else { 0 };
                 ok(json!({ "playCount": plays, "totalWatchTimeMs": plays * 60_000, "listenTimeMs": 0, "uniqueContent": plays }))
+            } else if path.starts_with("/api/v1/sessions/history?") {
+                let row = |id: &str, server: &str, kind: &str, title: &str, ms: u64| json!({
+                    "id": id, "serverId": server, "mediaType": kind, "mediaTitle": title, "startedAt": "2026-01-31T22:00:00.000Z", "durationMs": ms,
+                    "grandparentTitle": if kind == "movie" { Value::Null } else { json!("Parent") }, "artistName": if kind == "track" { json!("Artiste A") } else { Value::Null },
+                    "thumbPath": format!("/Items/{server}-{kind}/Images/Primary"),
+                });
+                // Janvier : deux pages ; février : la fin du film commencé fin janvier, et une lecture de l'autre serveur.
+                if path.contains("startDate=2026-01-01") && !path.contains("cursor=") {
+                    ok(json!({ "data": [row("1", "j", "track", "Morceau", 1000), row("2", "j", "track", "Morceau", 1000)], "hasMore": true, "nextCursor": "9_2" }))
+                } else if path.contains("startDate=2026-01-01") {
+                    ok(json!({ "data": [row("3", "j", "movie", "Titre A", 5000)], "hasMore": false }))
+                } else {
+                    ok(json!({ "data": [row("3", "j", "movie", "Titre A", 700), row("4", "e", "episode", "Pilote", 10)], "hasMore": false }))
+                }
             } else if path.starts_with("/api/v1/stats/me/titles") {
                 let mut titles = vec![json!({ "rank": 1, "title": "Titre A", "mediaType": "movie", "posterUrl": poster("j", "a"), "plays": 3, "watchTimeMs": 1 })];
                 if on_e {
@@ -698,6 +886,13 @@ mod tests {
     /// Le tableau de bord du serveur Jellyfin « Salon » de Maku, servi par le faux Tracearr (qui sert aussi de Jellyfin).
     /// `machine_id` : « mj » pour celui que Tracearr suit, un autre pour un serveur qu'il ne connaît pas.
     async fn stats_dashboard(me: Value, roster: Value, machine_id: &str) -> (Dashboard, Vec<String>) {
+        let (t, media, saved, seen) = stats_client(me, roster, machine_id).await;
+        let d = t.dashboard(Some(&media), Some(&saved), "Europe/Paris").await.unwrap();
+        let paths = seen.lock().unwrap().clone();
+        (d, paths)
+    }
+
+    async fn stats_client(me: Value, roster: Value, machine_id: &str) -> (Tracearr, MediaServer, SavedServer, Arc<std::sync::Mutex<Vec<String>>>) {
         let (base, seen) = fake_tracearr_stats(me, roster).await;
         let t = Tracearr::new(&base, None, None).unwrap();
         let jellyfin = crate::jellyfin::JellyfinServer {
@@ -705,9 +900,64 @@ mod tests {
         };
         let name = if machine_id == "mj" { "Salon" } else { "Grenier" };
         let saved = SavedServer { name: name.into(), machine_id: machine_id.into(), uri: base, token: String::new(), kind: "jellyfin".into(), user_id: None };
-        let d = t.dashboard(Some(&MediaServer::Jellyfin(jellyfin)), Some(&saved), "Europe/Paris").await.unwrap();
-        let paths = seen.lock().unwrap().clone();
-        (d, paths)
+        (t, MediaServer::Jellyfin(jellyfin), saved, seen)
+    }
+
+    /// Janvier et février 2026. Rend l'année et les demandes d'historique.
+    async fn stats_year(me: Value, roster: Value) -> (Result<Year>, Vec<String>) {
+        let (t, media, saved, seen) = stats_client(me, roster, "mj").await;
+        let year = t.year(Some(&media), Some(&saved), &[1_767_225_600_000, 1_769_904_000_000, 1_772_323_200_000]).await;
+        let paths = seen.lock().unwrap().iter().filter(|p| p.contains("/sessions/history")).cloned().collect();
+        (year, paths)
+    }
+
+    #[tokio::test]
+    async fn annee_page_apres_page_sans_compter_deux_fois() {
+        let me = json!({ "userId": "u", "role": "member", "serverIds": ["j", "e"] });
+        let (year, paths) = stats_year(me, json!({})).await;
+        let year = year.unwrap();
+        assert_eq!(paths.len(), 3, "{paths:?}");
+        assert!(paths.iter().any(|p| p.contains("cursor=9_2")), "{paths:?}");
+        // Un membre n'a que ses lectures : rien à nommer.
+        assert!(!paths.iter().any(|p| p.contains("serverUserIds")), "{paths:?}");
+        let plays: Vec<_> = year.plays.iter().map(|p| (p.kind.as_str(), p.title.as_str(), p.ms)).collect();
+        assert_eq!(plays, [("track", "Morceau", 1000), ("track", "Morceau", 1000), ("movie", "Titre A", 5700), ("episode", "Pilote", 10)]);
+        assert_eq!((year.plays[0].artist.as_deref(), year.plays[0].show.as_deref()), (Some("Artiste A"), None));
+        assert_eq!((year.plays[3].artist.as_deref(), year.plays[3].show.as_deref()), (None, Some("Parent")));
+        // La pochette une fois pour les deux écoutes ; aucune image de l'autre serveur.
+        assert_eq!(year.plays.iter().map(|p| p.image).collect::<Vec<_>>(), [Some(0), Some(0), Some(1), None]);
+        assert_eq!(year.images.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn annee_du_proprietaire_jamais_celle_des_autres() {
+        let me = |role: &str| json!({ "userId": "u", "role": role, "serverIds": ["j", "e"] });
+        let roster = json!({ "data": [
+            { "userId": "autre", "identityServers": [{ "id": "j", "serverUserId": "compte-autre", "removedAt": null }] },
+            { "userId": "u", "identityServers": [
+                { "id": "j", "serverUserId": "compte-j", "removedAt": null }, { "id": "e", "serverUserId": "vieux", "removedAt": "2026-10-01T00:00:00.000Z" },
+            ] },
+        ] });
+        for role in ["owner", "admin"] {
+            let (year, paths) = stats_year(me(role), roster.clone()).await;
+            assert!(year.is_ok());
+            assert!(!paths.is_empty() && paths.iter().all(|p| p.contains("&serverUserIds=compte-j&serverId=j")), "{paths:?}");
+        }
+        // Comptes inconnus (Tracearr plus ancien, rôle absent) : une erreur, et pas une seule demande d'historique.
+        let nameless = json!({ "data": [{ "userId": "u", "identityServers": [{ "id": "j", "removedAt": null }] }] });
+        for (me, roster) in [(me("owner"), nameless), (me("owner"), json!({})), (json!({ "userId": "u" }), roster)] {
+            let (year, paths) = stats_year(me, roster).await;
+            assert!(year.is_err());
+            assert!(paths.is_empty(), "{paths:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn image_du_bon_titre_ou_aucune() {
+        let (_, media, _, _) = stats_client(json!({}), json!({}), "mj").await;
+        let want = |kind: &str, title: &str| Wanted { kind: kind.into(), title: title.into() };
+        let art = year_art(Some(&media), &[want("movie", "Titre B"), want("artist", "Titre B"), want("show", "Absent")]).await;
+        assert_eq!(art.iter().map(|a| a.as_ref().map(|a| a.rating_key.as_str())).collect::<Vec<_>>(), [Some("b1"), None, None]);
     }
 
     /// Les chemins des lectures filtrées par serveur (30 jours, top 10, en cours).

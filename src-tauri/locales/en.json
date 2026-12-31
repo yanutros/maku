@@ -122,6 +122,7 @@
     "refused": "connection refused",
     "error": "Tracearr: {{message}}",
     "notSetUp": "This Tracearr isn't set up yet: its admin must sign in to it first",
+    "yearAccount": "Tracearr doesn't say which plays are yours: update it to see your year.",
     "replied": "Tracearr responded {{status}} for {{path}}",
     "memberLoginOff": "Tracearr doesn't accept member sign-in through Jellyfin yet. The administrator needs to turn it on in Tracearr: Settings → Sign in (and on the Jellyfin server under Connections).",
     "memberLoginServer": "Tracearr doesn't offer sign-in through the server “{{server}}”.",

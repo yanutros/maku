@@ -749,6 +749,38 @@
   },
   "stats": {
     "title": "Mijn statistieken",
+    "year": {
+      "tabMonth": "30 dagen",
+      "mostly": "vooral in {{month}}",
+      "sort": "Sorteren op",
+      "byCount": "Weergaven",
+      "byTime": "Tijd",
+      "tabYear": "Mijn jaar",
+      "eyebrow": "Jouw {{year}}",
+      "choose": "Jaar",
+      "loading": "Je {{year}} wordt berekend…",
+      "empty": "Niets afgespeeld in {{year}}.",
+      "music": "muziek",
+      "listens_one": "{{count}} keer beluisterd",
+      "listens_other": "{{count}} keer beluisterd",
+      "star": {
+        "artist": "Jouw artiest van het jaar",
+        "show": "Jouw serie van het jaar",
+        "movie": "Jouw film van het jaar"
+      },
+      "marathon": "Je grootste marathon",
+      "lists": {
+        "artists": "Topartiesten",
+        "tracks": "Topnummers",
+        "videos": "Films en series",
+        "shows": "Series",
+        "movies": "Films"
+      },
+      "months": "Maand voor maand",
+      "peak": "Record: {{month}}",
+      "moment": "Je favoriete moment",
+      "around": "rond {{hour}} uur"
+    },
     "loginPrompt": "Log in bij Tracearr met je Plex-account. Je browser opent om de toegang te bevestigen.",
     "waitingBrowser": "Wachten op bevestiging in de browser…",
     "loginWithPlex": "Inloggen met Plex",
@@ -1280,6 +1312,7 @@
     "stats": "Mijn statistieken",
     "settings": "Instellingen",
     "switchUser": "Gebruiker wisselen",
+    "profile": "Profiel",
     "admin": "Admin"
   },
   "history": {

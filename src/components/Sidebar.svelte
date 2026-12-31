@@ -273,7 +273,7 @@
         <Icon name="calendar" /> <span class="label">{t("sidebar.calendar")}</span>
       </button>
     {/if}
-    <div class="group"><span>Tracearr</span></div>
+    <div class="group"><span>{t("sidebar.profile")}</span></div>
     <button class="item" class:active={isActive("stats")}
             aria-current={isActive("stats") ? "page" : undefined} data-auto onclick={() => open({ name: "stats" })} title={t("sidebar.stats")}>
       <Icon name="stats" /> <span class="label">{t("sidebar.stats")}</span>

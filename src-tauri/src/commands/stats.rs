@@ -85,9 +85,32 @@ pub async fn tracearr_dashboard(state: State<'_, AppState>, timezone: String) ->
     let t = state.tracearr().await?;
     let media = state.main_server().ok();
     let saved = state.cfg().server;
-    match t.dashboard(media.as_ref(), saved.as_ref(), &timezone).await {
+    let result = t.dashboard(media.as_ref(), saved.as_ref(), &timezone).await;
+    answered(&state, &t, result).await
+}
+
+/// Les lectures d'une année, pour la rétrospective (voir `Tracearr::year`).
+#[tauri::command]
+pub async fn tracearr_year(state: State<'_, AppState>, months: Vec<u64>) -> CmdResult<crate::tracearr::Year> {
+    let t = state.tracearr().await?;
+    let media = state.main_server().ok();
+    let saved = state.cfg().server;
+    let result = t.year(media.as_ref(), saved.as_ref(), &months).await;
+    answered(&state, &t, result).await
+}
+
+/// Les images des artistes, films et séries de la rétrospective, dans le même ordre.
+#[tauri::command]
+pub async fn tracearr_year_art(state: State<'_, AppState>, wanted: Vec<crate::tracearr::Wanted>) -> CmdResult<Vec<Option<crate::tracearr::Art>>> {
+    let media = state.main_server().ok();
+    Ok(crate::tracearr::year_art(media.as_ref(), &wanted).await)
+}
+
+/// Une réponse de Tracearr : sa session prolongée est gardée, une session expirée est oubliée.
+async fn answered<T>(state: &AppState, t: &Tracearr, result: anyhow::Result<T>) -> CmdResult<T> {
+    match result {
         Ok(d) => {
-            state.save_tracearr_cookies(&t)?;
+            state.save_tracearr_cookies(t)?;
             Ok(d)
         }
         Err(e) => {

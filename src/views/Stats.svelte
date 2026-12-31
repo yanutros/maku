@@ -1,4 +1,13 @@
+<script lang="ts" module>
+  /** Onglet ouvert : retrouvé au retour d'une fiche ouverte depuis la rétrospective. */
+  let lastTab: "month" | "year" = "month";
+  let lastYear: number | null = null;
+</script>
+
 <script lang="ts">
+  import YearStats from "../components/YearStats.svelte";
+  import TrackSelect from "../components/TrackSelect.svelte";
+  import { defaultYear, yearsSince } from "../lib/yearStats";
   import ErrorCard from "../components/ErrorCard.svelte";
   import ServiceSetup from "../components/ServiceSetup.svelte";
   import { reloadView } from "../lib/nav.svelte";
@@ -39,6 +48,16 @@
     load();
   }
 
+  /** Session expirée : le rafraîchissement s'arrête jusqu'à la reconnexion, et l'application n'est prévenue qu'une
+      fois (elle relit alors toute sa session : le refaire toutes les 15 s la rechargeait en boucle). */
+  function expired() {
+    clearInterval(timer);
+    timer = undefined;
+    if (needsLogin) return;
+    needsLogin = true;
+    onChange();
+  }
+
   async function load() {
     if (loading) return;
     loading = true;
@@ -48,18 +67,8 @@
       error = null;
     } catch (e) {
       const message = errorText(e);
-      if (message.includes("SESSION_EXPIRED")) {
-        // Session expirée : le rafraîchissement s'arrête jusqu'à la reconnexion, et l'application n'est prévenue
-        // qu'une fois (elle relit alors toute sa session : le refaire toutes les 15 s la rechargeait en boucle).
-        clearInterval(timer);
-        timer = undefined;
-        if (!needsLogin) {
-          needsLogin = true;
-          onChange();
-        }
-      } else {
-        error = message;
-      }
+      if (message.includes("SESSION_EXPIRED")) expired();
+      else error = message;
     } finally {
       loading = false;
     }
@@ -79,6 +88,15 @@
       connecting = false;
     }
   }
+
+  let tab = $state(lastTab);
+  const years = $derived(yearsSince(data?.allTime.firstPlay?.startedAt));
+  let picked = $state(lastYear);
+  const year = $derived(picked !== null && years.includes(picked) ? picked : defaultYear(years));
+  $effect(() => {
+    lastTab = tab;
+    lastYear = picked;
+  });
 
   // Variation par rapport aux 30 jours précédents.
   function delta(current: number, previous: number): number | null {
@@ -132,7 +150,10 @@
   );
 
   // Fond d'ambiance : l'affiche du titre le plus regardé.
-  const ambient = $derived(data?.topTitles[0]?.poster ?? data?.bingeArt?.backdrop ?? null);
+  const monthArt = $derived(data?.topTitles[0]?.poster ?? data?.bingeArt?.backdrop ?? null);
+  // « Mon année » : l'image de l'artiste ou du titre de l'année, dès qu'elle est connue.
+  let yearAmbient = $state<string | null>(null);
+  const ambient = $derived((tab === "year" ? yearAmbient : null) ?? monthArt);
   // Téléviseur : la page glisse quand le menu se déplie ; le fond, lui, reste derrière toute la fenêtre.
   $effect(() => (device.tv ? useAmbient(ambient) : undefined));
   const genres = $derived(data?.allTime.topGenres?.slice(0, 5) ?? []);
@@ -190,10 +211,22 @@
   {/if}
   <section class="hero">
     <div class="hero-body">
-      <div class="greet">
-        <h1>{t("stats.hero.hello", { name: data.username ?? "" })}</h1>
-        <div class="eyebrow">{t("stats.hero.last30Days")}</div>
+      <div class="head">
+        <div class="greet">
+          <h1>{t("stats.hero.hello", { name: data.username ?? "" })}</h1>
+          <div class="eyebrow">{tab === "year" ? t("stats.year.eyebrow", { year }) : t("stats.hero.last30Days")}</div>
+        </div>
+        <div class="choices">
+          {#if tab === "year" && years.length > 1}
+            <div class="years"><TrackSelect panel value={year} label={t("stats.year.choose")} options={years.map((y) => ({ value: y, label: String(y) }))} onchange={(y) => (picked = Number(y))} /></div>
+          {/if}
+          <div class="seg" role="group" aria-label={t("stats.title")}>
+            <button aria-pressed={tab === "month"} class:on={tab === "month"} onclick={() => (tab = "month")}>{t("stats.year.tabMonth")}</button>
+            <button aria-pressed={tab === "year"} class:on={tab === "year"} onclick={() => (tab = "year")}>{t("stats.year.tabYear")}</button>
+          </div>
+        </div>
       </div>
+      {#if tab === "month"}
       <div class="kpis">
         {#each kpis as k (k.label)}
           <div class="kpi">
@@ -210,9 +243,13 @@
           </div>
         {/each}
       </div>
+      {/if}
     </div>
   </section>
 
+  {#if tab === "year"}
+    <YearStats {year} account={`${session.serverId}|${session.tracearrUrl}|${data.username}`} onexpired={expired} bind:ambient={yearAmbient} />
+  {:else}
   <div class="page content">
     {#if data.topTitles.length}
       <h2 class="section">{t("stats.top.title")} <span class="muted">{t("stats.top.period")}</span><ScrollArrows target={topRow} /></h2>
@@ -313,6 +350,7 @@
       {/if}
     </div>
   </div>
+  {/if}
 {/if}
 
 <style>
@@ -403,6 +441,73 @@
 
   .hero-body {
     position: relative;
+  }
+
+  /* Le bonjour et les onglets sur la même ligne. */
+  .head,
+  .choices {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .head {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .greet {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #0000004d;
+  }
+
+  .seg button {
+    flex: 1;
+    height: 32px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-dim);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .seg button.on {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .years {
+    display: flex;
+    min-width: 96px;
+  }
+
+  :global(html.tv) .seg button {
+    height: 40px;
+    padding: 0 20px;
+    font-size: 16px;
+  }
+
+  :global(html.phone) .greet,
+  :global(html.phone) .choices {
+    flex: 1 0 100%;
+  }
+
+  :global(html.phone) .seg {
+    flex: 1;
+    order: -1;
   }
 
   /* Au téléphone, le bonjour et sa période sont au milieu de l'écran. */

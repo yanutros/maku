@@ -650,6 +650,8 @@ pub fn run() {
             tracearr_start_login,
             tracearr_poll_login,
             tracearr_dashboard,
+            tracearr_year,
+            tracearr_year_art,
             tracearr_jellyfin_login,
             tracearr_emby_login,
             tracearr_logout,

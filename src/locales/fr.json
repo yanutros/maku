@@ -749,6 +749,38 @@
   },
   "stats": {
     "title": "Mes statistiques",
+    "year": {
+      "tabMonth": "30 jours",
+      "mostly": "surtout en {{month}}",
+      "sort": "Classer par",
+      "byCount": "Lectures",
+      "byTime": "Temps",
+      "tabYear": "Mon année",
+      "eyebrow": "Ton année {{year}}",
+      "choose": "Année",
+      "loading": "Calcul de ton année {{year}}…",
+      "empty": "Aucune lecture en {{year}}.",
+      "music": "de musique",
+      "listens_one": "{{count}} écoute",
+      "listens_other": "{{count}} écoutes",
+      "star": {
+        "artist": "Ton artiste de l'année",
+        "show": "Ta série de l'année",
+        "movie": "Ton film de l'année"
+      },
+      "marathon": "Ton plus gros marathon",
+      "lists": {
+        "artists": "Top artistes",
+        "tracks": "Top morceaux",
+        "videos": "Films et séries",
+        "shows": "Séries",
+        "movies": "Films"
+      },
+      "months": "Mois par mois",
+      "peak": "Record : {{month}}",
+      "moment": "Ton moment préféré",
+      "around": "vers {{hour}}"
+    },
     "loginPrompt": "Connecte-toi à Tracearr avec ton compte Plex. Ton navigateur va s'ouvrir pour valider l'accès.",
     "waitingBrowser": "En attente de validation dans le navigateur…",
     "loginWithPlex": "Se connecter avec Plex",
@@ -1280,6 +1312,7 @@
     "stats": "Mes statistiques",
     "settings": "Réglages",
     "switchUser": "Changer d'utilisateur",
+    "profile": "Profil",
     "admin": "Admin"
   },
   "history": {

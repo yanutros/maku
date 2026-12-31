@@ -122,6 +122,7 @@
     "refused": "Verbindung abgelehnt",
     "error": "Tracearr: {{message}}",
     "notSetUp": "Dieses Tracearr ist noch nicht eingerichtet: Sein Admin muss sich zuerst dort anmelden",
+    "yearAccount": "Tracearr verrät nicht, welche Wiedergaben deine sind: Aktualisiere es, um dein Jahr zu sehen.",
     "replied": "Tracearr hat mit {{status}} für {{path}} geantwortet",
     "memberLoginOff": "Tracearr erlaubt die Anmeldung von Mitgliedern über Jellyfin noch nicht. Der Administrator muss sie in Tracearr aktivieren: Einstellungen → Anmelden (und beim Jellyfin-Server unter Verbindungen).",
     "memberLoginServer": "Tracearr bietet keine Anmeldung über den Server „{{server}}“ an.",

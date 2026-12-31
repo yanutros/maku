@@ -5,6 +5,7 @@ import { device } from "./device";
 import { nav } from "./nav.svelte";
 import { t } from "./i18n";
 import type { CalendarData } from "./calendar";
+import type { YearPlay } from "./yearStats";
 
 export type ServerKinds = "plex" | "jellyfin" | "both";
 
@@ -724,6 +725,12 @@ export interface TracearrDashboard {
   firstPlayArt: TracearrArt | null;
 }
 
+/** Les lectures d'une année ; `image` d'une lecture est sa place dans `images`. */
+export interface TracearrYear {
+  plays: YearPlay[];
+  images: { poster: string; ratingKey: string | null }[];
+}
+
 export interface TracearrArt {
   ratingKey: string;
   poster: string | null;
@@ -1193,6 +1200,9 @@ export const api = {
   tracearrJellyfinLogin: () => invoke<void>("tracearr_jellyfin_login"),
   /** Compte Emby : Tracearr 3.3 et suivants, par l'identifiant et le mot de passe (pas gardés). */
   tracearrEmbyLogin: (username: string, password: string) => invoke<void>("tracearr_emby_login", { username, password }),
+  /** `months` : le début de chaque mois, puis la fin du dernier. */
+  tracearrYear: (months: number[]) => invoke<TracearrYear>("tracearr_year", { months }),
+  tracearrYearArt: (wanted: { kind: string; title: string }[]) => invoke<Array<TracearrArt | null>>("tracearr_year_art", { wanted }),
   tracearrDashboard: () =>
     invoke<TracearrDashboard>("tracearr_dashboard", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   tracearrLogout: () => invoke<void>("tracearr_logout"),
