@@ -1,6 +1,6 @@
 <script lang="ts" module>
   // Icônes 24×24 au trait.
-  const PATHS = {
+  export const PATHS = {
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
     film: "M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4",
     book: "M3 5.5c2.7-1.4 5.7-1.4 9 0v14c-3.3-1.4-6.3-1.4-9 0zM12 5.5c3.3-1.4 6.3-1.4 9 0v14c-2.7-1.4-5.7-1.4-9 0z",

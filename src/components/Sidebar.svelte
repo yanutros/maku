@@ -6,11 +6,14 @@
   import { moveFocus, openField } from "../lib/spatial";
   import { ordered, saveSidebar, sidebar } from "../lib/sidebar.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
+  import LiveIcon from "./LiveIcon.svelte";
   import Logo from "./Logo.svelte";
   import Wordmark from "./Wordmark.svelte";
   import { device } from "../lib/device";
   import { current, player } from "../lib/player.svelte";
+  import { glider } from "../lib/glide";
   import { t } from "../lib/i18n";
+  import { reducedMotion } from "../lib/motion";
   import { showDownloads } from "../lib/offline.svelte";
 
   let { sections, serverName }: { sections: Section[]; serverName: string | null } = $props();
@@ -50,6 +53,56 @@
 
   // Ordinateur : le bouton ⋮ d'une bibliothèque, au survol (ou au clavier) ; clic droit, menu replié compris.
   const pc = !device.phone && !device.tv && !device.mobile;
+  // Ses petites animations : icônes, pastille de la page ouverte, soleil, musique en cours, demandes en attente. La
+  // tablette n'a pas de survol, et le téléviseur garde sa puissance pour les pages.
+  let glide: ReturnType<typeof glider> | undefined;
+  $effect.pre(() => {
+    void nav.view;
+    glide?.leave();
+  });
+  $effect(() => {
+    void nav.view;
+    glide?.arrive();
+  });
+
+  /** L'icône de l'entrée où la souris arrive fait son geste, une fois et jusqu'au bout. */
+  function wake(e: PointerEvent) {
+    const entry = (e.target as Element).closest(".item:not(.edit)");
+    if (!entry || e.pointerType === "touch" || entry.contains(e.relatedTarget as Node | null) || reducedMotion()) return;
+    const icon = entry.querySelector("svg.live");
+    icon?.addEventListener("animationend", () => icon.classList.remove("go"), { once: true });
+    icon?.classList.add("go");
+  }
+
+  /** Menu, sur ordinateur : la pastille qui glisse, et les icônes. */
+  function lively(node: HTMLElement) {
+    if (!pc) return;
+    glide = glider(node);
+    node.addEventListener("pointerover", wake);
+    return () => {
+      node.removeEventListener("pointerover", wake);
+      glide?.stop();
+      glide = undefined;
+    };
+  }
+
+  let rising = $state(false);
+
+  /** La musique joue ou attend : trois barres à côté de sa bibliothèque (la première, s'il y en a plusieurs). */
+  const playingIn = $derived(pc && player.active && !player.video ? shown.find((s) => s.kind === "artist")?.key : undefined);
+
+  const waiting = $derived(nav.pendingRequests + nav.openIssues);
+  /** La pastille des demandes rebondit quand leur nombre augmente. */
+  function bounce(node: HTMLElement) {
+    let before = 0;
+    $effect(() => {
+      const more = waiting > before;
+      before = waiting;
+      if (pc && more && !reducedMotion())
+        node.animate([{ transform: "scale(0.4)" }, { transform: "scale(1.3)", offset: 0.6 }, { transform: "none" }], { duration: 450, easing: "ease-out" });
+    });
+  }
+
   function openMenu(e: MouseEvent, section: Section) {
     e.preventDefault();
     const { left, bottom } = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -133,6 +186,10 @@
   }
 </script>
 
+{#snippet glyph(name: IconName)}
+  {#if pc}<LiveIcon {name} />{:else}<Icon {name} />{/if}
+{/snippet}
+
 {#snippet library(s: Section, sub: boolean)}
   <div class="library" class:open={nav.libraryMenu?.section.key === s.key} role="presentation" oncontextmenu={pc ? (e) => openMenu(e, s) : undefined}>
     <button
@@ -143,8 +200,9 @@
       data-auto onclick={() => open({ name: "section", key: s.key, title: s.title, kind: s.kind })}
       title={s.title}
     >
-      <Icon name={icon(s.kind)} />
+      {@render glyph(icon(s.kind))}
       <span class="label">{s.title}</span>
+      {#if s.key === playingIn}<span class="beat" class:still={player.paused} aria-hidden="true"><i></i><i></i><i></i></span>{/if}
     </button>
     {#if pc && !sidebar.collapsed}
       <button class="dots" onclick={(e) => openMenu(e, s)} aria-haspopup="menu" aria-label={t("libraryMenu.open", { title: s.title })} title={t("libraryMenu.actions")}><Icon name="more" size={16} /></button>
@@ -177,7 +235,7 @@
       <Icon name="menu" />
     </button>{/if}
     {#if !sidebar.collapsed}
-      <Logo size={device.tv ? 30 : 34} bare />
+      <span class="sun" role="presentation" onpointerenter={pc ? () => (rising = !reducedMotion()) : undefined}><Logo size={device.tv ? 30 : 34} bare {rising} onrisen={() => (rising = false)} /></span>
       <Wordmark size={32} />
     {:else if device.tv}
       <Logo size={30} bare />
@@ -185,7 +243,7 @@
   </div>
 
   <div class="scroll" bind:this={scroller} onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 2)}>
-  <nav>
+  <nav {@attach lively}>
     <!-- Téléviseur : la musique en cours, en tête du menu (le lecteur plein écran s'ouvre). -->
     {#if device.tv && player.active && !player.video && current()}
       <button class="item playing" onclick={() => (player.expanded = true)} title={t("common.c1.nowPlaying")}>
@@ -195,18 +253,18 @@
     {#if !device.phone}
       <button class="item" class:active={isActive("search")}
             aria-current={isActive("search") ? "page" : undefined} onclick={search} title={t("sidebar.search")}>
-        <Icon name="search" /> <span class="label">{t("sidebar.search")}</span>
+        {@render glyph("search")} <span class="label">{t("sidebar.search")}</span>
       </button>
     {/if}
     <button class="item" class:active={isActive("home")}
             aria-current={isActive("home") ? "page" : undefined} data-nav-home data-auto onclick={() => open({ name: "home" })} title={t("sidebar.home")}>
-      <Icon name="home" /> <span class="label">{t("sidebar.home")}</span>
+      {@render glyph("home")} <span class="label">{t("sidebar.home")}</span>
     </button>
     <!-- Tablette Android : les téléchargements, lisibles hors ligne. -->
     {#if showDownloads()}
       <button class="item" class:active={isActive("downloads")}
               aria-current={isActive("downloads") ? "page" : undefined} onclick={() => open({ name: "downloads" })} title={t("offline.title")}>
-        <Icon name="download" /> <span class="label">{t("offline.title")}</span>
+        {@render glyph("download")} <span class="label">{t("offline.title")}</span>
       </button>
     {/if}
 
@@ -252,7 +310,7 @@
 
         {#if hidden.length}
           <button class="item more" onclick={() => (sidebar.showHidden = !sidebar.showHidden)} title={t("sidebar.more")}>
-            <Icon name={sidebar.showHidden ? "chevronDown" : "chevronRight"} />
+            {@render glyph(sidebar.showHidden ? "chevronDown" : "chevronRight")}
             <span class="label">{t("sidebar.moreCount", { n: hidden.length })}</span>
           </button>
           {#if sidebar.showHidden}
@@ -265,18 +323,18 @@
     <div class="group"><span>{t("sidebar.requests")}</span></div>
     <button class="item" class:active={isActive("discover") || isActive("browse") || isActive("seerr")}
             aria-current={(isActive("discover") || isActive("browse") || isActive("seerr")) ? "page" : undefined} data-auto onclick={() => open({ name: "discover" })} title={t("sidebar.discover")}>
-      <Icon name="compass" /> <span class="label">{t("sidebar.discover")}</span>
+      {@render glyph("compass")} <span class="label">{t("sidebar.discover")}</span>
     </button>
     {#if nav.calendar}
       <button class="item" class:active={isActive("calendar")}
               aria-current={isActive("calendar") ? "page" : undefined} data-auto onclick={() => open({ name: "calendar" })} title={t("sidebar.calendar")}>
-        <Icon name="calendar" /> <span class="label">{t("sidebar.calendar")}</span>
+        {@render glyph("calendar")} <span class="label">{t("sidebar.calendar")}</span>
       </button>
     {/if}
     <div class="group"><span>{t("sidebar.profile")}</span></div>
     <button class="item" class:active={isActive("stats")}
             aria-current={isActive("stats") ? "page" : undefined} data-auto onclick={() => open({ name: "stats" })} title={t("sidebar.stats")}>
-      <Icon name="stats" /> <span class="label">{t("sidebar.stats")}</span>
+      {@render glyph("stats")} <span class="label">{t("sidebar.stats")}</span>
     </button>
     <!-- Admin : l'administrateur du serveur (Dashboard, Réglages serveur) et celui de Seerr (Demandes), partout sauf
          au téléviseur (le téléphone l'a dans l'onglet Bibliothèques). -->
@@ -286,28 +344,28 @@
     {#if (nav.admin || nav.jellyfinAdmin) && !device.tv}
       <button class="item" class:active={onDashboard}
               aria-current={onDashboard ? "page" : undefined} onclick={() => open({ name: "admin", page: "dashboard" })} title={t("admin.dashboard")}>
-        <Icon name="server" /> <span class="label">{t("admin.dashboard")}</span>
+        {@render glyph("server")} <span class="label">{t("admin.dashboard")}</span>
       </button>
     {/if}
     <!-- Réglages du serveur : ceux de Plex (Jellyfin et Emby gardent les leurs dans leur propre tableau de bord). -->
     {#if nav.admin && !device.tv}
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "settings"}
               aria-current={nav.view.name === "admin" && nav.view.page === "settings" ? "page" : undefined} onclick={() => open({ name: "admin", page: "settings" })} title={t("admin.serverSettings")}>
-        <Icon name="sliders" /> <span class="label">{t("admin.serverSettings")}</span>
+        {@render glyph("sliders")} <span class="label">{t("admin.serverSettings")}</span>
       </button>
     {/if}
     {#if nav.seerrManager && !device.tv}
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "requests"}
               aria-current={nav.view.name === "admin" && nav.view.page === "requests" ? "page" : undefined} onclick={() => open({ name: "admin", page: "requests" })} title={t("admin.requests")}>
-        <Icon name="inbox" /> <span class="label">{t("admin.requests")}</span>
-        {#if nav.pendingRequests + nav.openIssues}<span class="count" aria-label={pendingLabel()}>{nav.pendingRequests + nav.openIssues}</span>{/if}
+        {@render glyph("inbox")} <span class="label">{t("admin.requests")}</span>
+        {#if waiting}<span class="count" aria-label={pendingLabel()} {@attach bounce}>{waiting}</span>{/if}
       </button>
     {/if}
     <!-- Kavita par Maku Server : qui lit quoi se règle dans le Dashboard, avec les comptes ; à part seulement sans lui. -->
     {#if nav.kavitaAdmin && !nav.admin && !nav.jellyfinAdmin && !device.tv}
       <button class="item" class:active={nav.view.name === "admin" && nav.view.page === "books"}
               aria-current={nav.view.name === "admin" && nav.view.page === "books" ? "page" : undefined} onclick={() => open({ name: "admin", page: "books" })} title={t("admin.books")}>
-        <Icon name="book" /> <span class="label">{t("admin.books")}</span>
+        {@render glyph("book")} <span class="label">{t("admin.books")}</span>
       </button>
     {/if}
   </nav>
@@ -451,6 +509,9 @@
   }
 
   nav {
+    /* La pastille en route passe derrière les entrées, sans sortir du menu. */
+    position: relative;
+    z-index: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -496,6 +557,90 @@
 
   .item:has(.count) {
     position: relative;
+  }
+
+  /* Musique en cours : trois barres au bout de l'entrée, où le bouton ⋮ les remplace au survol. */
+  .beat {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    flex: none;
+    height: 12px;
+    transition: opacity 0.15s;
+  }
+
+  .beat i {
+    width: 3px;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: scaleY(0.3);
+    transform-origin: bottom;
+    animation: beat 0.9s ease-in-out infinite alternate;
+  }
+
+  .beat i:nth-child(2) {
+    animation-duration: 0.6s;
+  }
+
+  .beat i:nth-child(3) {
+    animation-duration: 0.75s;
+  }
+
+  .beat.still i {
+    animation: none;
+  }
+
+  @keyframes beat {
+    from {
+      transform: scaleY(0.25);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .beat i {
+      animation: none;
+    }
+  }
+
+  .library:has(.dots):is(:hover, .open) .beat,
+  .library:has(.dots:focus-visible) .beat {
+    opacity: 0;
+  }
+
+  /* Menu replié : elles prennent la place de la note, qui revient sous la souris ou au clavier. */
+  .collapsed .beat {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    gap: 3px;
+    height: 16px;
+    transform: translate(-50%, -50%);
+  }
+
+  .collapsed .beat i {
+    width: 4px;
+  }
+
+  .collapsed .item:has(.beat) :global(svg) {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .collapsed .item:is(:hover, :focus-visible) .beat {
+    opacity: 0;
+  }
+
+  .collapsed .item:has(.beat):is(:hover, :focus-visible) :global(svg) {
+    opacity: 1;
+  }
+
+  .sun {
+    display: grid;
+    flex: none;
   }
 
   .collapsed .count {
