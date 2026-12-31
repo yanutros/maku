@@ -184,8 +184,8 @@
   <div class="backdrop" aria-hidden="true">
     {#if ambient}<div class="ambient" style:background-image={`url("${ambient}")`}></div>{/if}
   </div>
-  <!-- Téléphone : l'en-tête laisse voir ce fond ; la page qui défile s'y éteint peu à peu au lieu d'être coupée net. -->
-  {#if ambient && device.phone}
+  <!-- Téléphone et Windows (barre de la fenêtre) : l'en-tête laisse voir ce fond ; la page qui défile s'y éteint peu à peu au lieu d'être coupée net. -->
+  {#if ambient && (device.phone || device.framed)}
     <div class="backdrop-fade-top" aria-hidden="true"><div class="ambient" style:background-image={`url("${ambient}")`}></div></div>
   {/if}
   <section class="hero">
@@ -390,6 +390,15 @@
     pointer-events: none;
     -webkit-mask-image: linear-gradient(to top, transparent, #000);
     mask-image: linear-gradient(to top, transparent, #000);
+  }
+
+  /* Windows : du haut de la fenêtre (la page a une marge de 6 px sous la barre transparente) à un peu sous la barre. */
+  :global(html.framed) .backdrop-fade-top {
+    top: calc(-6px - var(--bar));
+    height: calc(var(--bar) + 14px);
+    margin: calc(-6px - var(--bar)) 0 -8px;
+    -webkit-mask-image: linear-gradient(#000 60%, transparent);
+    mask-image: linear-gradient(#000 60%, transparent);
   }
 
   .hero-body {

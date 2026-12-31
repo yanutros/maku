@@ -13,6 +13,7 @@
   // plus, et reviennent au moindre mouvement. Au doigt, elles restent jusqu'à un appui au milieu : les pages se tiennent
   // alors entre elles, au lieu de passer derrière.
   import { smooth, span } from "../lib/motion";
+  import { frame as appFrame } from "../lib/windowFrame.svelte";
   import { flushSync, onMount } from "svelte";
   import { fly } from "svelte/transition";
   import "./readerBars.css";
@@ -55,6 +56,12 @@
   /** Barres rentrées faute de mouvement de la souris (le curseur s'efface aussi). */
   let idle = $state(false);
   let overBars = false;
+  // La barre de la fenêtre part et revient avec celles-ci.
+  $effect(() => {
+    appFrame.quiet = !controls;
+    return () => (appFrame.quiet = false);
+  });
+
   const bars = idleBars(
     () => {
       controls = true;

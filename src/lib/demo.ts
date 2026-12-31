@@ -3,6 +3,7 @@
 // (vues : accueil, films, categories, fiche, seerr, decouvrir, grille, stats, musique, lecteur).
 import { browse } from "./browse";
 import { unifiedDemo } from "./demoUnified";
+import { emit } from "@tauri-apps/api/event";
 import { mockConvertFileSrc, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type {
   Genre,
@@ -21,6 +22,7 @@ import { avatar, cover, logo, poster, scene } from "./demo-art";
 const MIN = 60_000;
 
 let next = 1000;
+let maximized = false;
 function item(p: Partial<Item> & Pick<Item, "kind" | "title">): Item {
   return {
     ratingKey: String(next++),
@@ -2011,6 +2013,13 @@ function handle(cmd: string, a: Args): unknown {
     case "mini_veil":
       ((window as unknown as { __mini?: unknown[] }).__mini ??= []).push({ cmd, ...a });
       return cmd === "mini_place" ? { x: 900, y: 500, width: 300 } : null;
+    case "plugin:window|is_maximized":
+      return maximized;
+    case "plugin:window|toggle_maximize":
+      maximized = !maximized;
+      // La vraie fenêtre change de taille : elle l'annonce.
+      emit("tauri://resize", { width: innerWidth, height: innerHeight });
+      return null;
     case "plugin:window|is_fullscreen":
       return false;
     // Plein écran demandé par un lecteur : noté pour les tests.

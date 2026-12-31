@@ -1,4 +1,10 @@
 {
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close Maku"
+  },
   "settings": {
     "groups": {
       "general": "General",

@@ -46,6 +46,7 @@
   import FloatingPlayer from "./components/FloatingPlayer.svelte";
   import { floatPlayer } from "./lib/floatPlayer.svelte";
   import MiniPlayer from "./components/MiniPlayer.svelte";
+  import WindowBar from "./components/WindowBar.svelte";
   import { mini } from "./lib/miniPlayer.svelte";
   import NowPlaying from "./components/NowPlaying.svelte";
   import TvNowPlaying from "./components/TvNowPlaying.svelte";
@@ -502,6 +503,17 @@
   const noBack = $derived(noSearch && nav.view.name !== "history");
   /** Barre du haut sans rien (pas même les onglets de la page) : elle s'efface, et la page commence en haut. */
   const emptyHeader = $derived(noBack && !topbar.filled);
+  /** Windows : la page passe derrière la barre transparente de la fenêtre. Les statistiques ont leur propre fondu, dans leur
+   *  fond coloré. */
+  let behind = $state(false);
+  $effect(() => {
+    if (!device.framed || !emptyHeader || !content) return;
+    const el = content;
+    const read = () => (behind = el.scrollTop > 4);
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    return () => el.removeEventListener("scroll", read);
+  });
 
   // Le champ suit la page : vide en ouvrant une bibliothèque, Découvrir, les téléchargements ou la recherche du menu, et
   // la recherche affichée quand on y revient. Pas pendant la saisie, que la page suit de son côté.
@@ -680,6 +692,8 @@
 {#if listening && player.expanded}
   {#if device.tv}<TvNowPlaying />{:else}<NowPlaying />{/if}
 {/if}
+
+{#if device.framed && !mini.on}<WindowBar veiled={behind && emptyHeader && nav.view.name !== "stats" && !player.expanded && !watching} />{/if}
 
 {#if mini.on}
   <MiniPlayer />

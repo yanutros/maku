@@ -1,4 +1,10 @@
 {
+  "window": {
+    "minimize": "Réduire",
+    "maximize": "Agrandir",
+    "restore": "Rétablir",
+    "close": "Fermer Maku"
+  },
   "settings": {
     "groups": {
       "general": "Général",

@@ -1,4 +1,10 @@
 {
+  "window": {
+    "minimize": "Minimaliseren",
+    "maximize": "Maximaliseren",
+    "restore": "Herstellen",
+    "close": "Maku sluiten"
+  },
   "settings": {
     "groups": {
       "general": "Algemeen",

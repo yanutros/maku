@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 const TV_WIDTH = 1280;
 
-export const device = { os: "", mobile: false, tv: false, touch: false, phone: false, tablet: false };
+export const device = { os: "", mobile: false, tv: false, touch: false, phone: false, tablet: false, framed: false };
 
 type AndroidBridge = { isTv(): boolean; insets?(): string };
 
@@ -58,7 +58,10 @@ export async function detectDevice() {
   if (tablet) Object.assign(device, { mobile: true, phone: false, tv: false });
   if (forced || tablet) device.touch = true;
   device.tablet = device.mobile && !device.phone && !device.tv;
+  // Windows : Maku dessine le haut de sa fenêtre (lib/windowFrame.svelte.ts).
+  device.framed = device.os === "windows";
   const root = document.documentElement;
+  root.classList.toggle("framed", device.framed);
   // Barres d'état et de navigation d'Android, que l'interface ne doit pas recouvrir.
   const [top, bottom] = (android?.insets?.() ?? "0,0").split(",").map(Number);
   root.style.setProperty("--inset-top", `${top || 0}px`);

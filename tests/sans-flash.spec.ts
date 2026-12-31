@@ -94,7 +94,7 @@ test("« Fermer » une vidéo en plein écran : un seul passage, fenêtre caché
   await suivre(page, ".overlay");
   await page.keyboard.press("f");
   await expect.poll(() => suite(page)).toEqual(["plein écran true"]);
-  await page.getByRole("button", { name: "Fermer" }).first().click();
+  await page.locator(".overlay").getByRole("button", { name: "Fermer" }).first().click();
   await expect(page.locator(".overlay")).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(await suite(page)).toEqual(["plein écran true", "cacher", "plein écran false", "montrer"]);

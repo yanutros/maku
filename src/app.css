@@ -41,6 +41,13 @@ html.tablet {
   --bar: max(0px, calc(var(--safe-top) - 6px));
 }
 
+/* Windows : la barre de la fenêtre, transparente (WindowBar.svelte), que la page laisse libre de la même façon. */
+html.framed {
+  --win-bar: 28px;
+  --safe-top: var(--win-bar);
+  --bar: var(--win-bar);
+}
+
 /* Fonds au choix (Réglages → Interface), avec leurs nuances : menu de gauche plus sombre, panneaux et survol plus
    clairs. Le fond par défaut est celui de :root. */
 [data-background="graphite"] {

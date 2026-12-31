@@ -2,6 +2,7 @@
   import { ownGesture } from "../lib/ownGesture";
   import { onDestroy, onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { frame } from "../lib/windowFrame.svelte";
   import { api, errorText } from "../lib/api";
   import { reportItem } from "../lib/issues";
   import { playbackReport } from "../lib/playbackReport";
@@ -238,9 +239,17 @@
   /** Ordinateur : la souris sort de la fenêtre, les commandes partent aussitôt (en pause comme en lecture). */
   function onPointerLeave(e: PointerEvent) {
     if (device.tv || e.pointerType === "touch") return;
+    // Vers la barre de la fenêtre, posée par-dessus : elle y est encore.
+    if ((e.relatedTarget as Element | null)?.closest?.(".win-bar")) return;
     clearTimeout(hideTimer);
     if (canHide()) visible = false;
   }
+
+  // La barre de la fenêtre part et revient avec les commandes.
+  $effect(() => {
+    frame.quiet = !visible;
+    return () => (frame.quiet = false);
+  });
 
   // Pause ou reprise : les commandes reviennent, puis repartent selon le nouvel état.
   $effect(() => {

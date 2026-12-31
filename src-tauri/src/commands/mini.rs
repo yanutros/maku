@@ -22,6 +22,8 @@ pub struct MiniPlayer(#[cfg(desktop)] std::sync::Mutex<Option<Before>>);
 #[cfg(desktop)]
 struct Before {
     maximized: bool,
+    /// Un cadre du système, là où Maku ne dessine pas le sien.
+    framed: bool,
     size: tauri::PhysicalSize<u32>,
     position: tauri::PhysicalPosition<i32>,
 }
@@ -271,7 +273,7 @@ pub fn mini_open(window: tauri::WebviewWindow, mini: State<'_, MiniPlayer>, rati
             if maximized {
                 window.unmaximize()?;
             }
-            let was = Before { maximized, size: window.inner_size()?, position: window.outer_position()? };
+            let was = Before { maximized, framed: window.is_decorated()?, size: window.inner_size()?, position: window.outer_position()? };
             // Portée en haut de l'écran, elle ne s'y agrandit pas toute seule.
             window.set_maximizable(false)?;
             window.set_decorations(false)?;
@@ -317,7 +319,7 @@ pub fn mini_close(app: AppHandle, window: tauri::WebviewWindow, mini: State<'_, 
         let grow = || -> tauri::Result<()> {
             hold_ratio(&window, 0.0);
             window.set_always_on_top(false)?;
-            window.set_decorations(true)?;
+            window.set_decorations(was.framed)?;
             window.set_maximizable(true)?;
             let smallest = app.config().app.windows.first().and_then(|w| Some(tauri::LogicalSize::new(w.min_width?, w.min_height?)));
             window.set_position(was.position)?;
