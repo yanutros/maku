@@ -1,7 +1,7 @@
 // Un seul bouton porte du texte dans une rangée d'actions : le principal (Lire, Reprendre, Continuer, Demander).
 // Les autres sont des icônes rondes, avec leur nom pour les lecteurs d'écran et en infobulle.
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { appareil, navigation, ouvrir } from "./outils";
+import { expect, test, type Locator } from "@playwright/test";
+import { appareil, ouvrir } from "./outils";
 
 async function unSeulTexte(rangee: Locator, noms: string[]) {
   await expect(rangee).toBeVisible();
@@ -26,14 +26,6 @@ async function unSeulTexte(rangee: Locator, noms: string[]) {
   }
 }
 
-async function versMangas(page: Page, info: TestInfo) {
-  if (appareil(info) === "telephone") {
-    await navigation(page);
-    await page.locator("nav.tabs button", { hasText: "Biblio" }).click();
-    await page.locator("button.library", { hasText: "Mangas" }).click();
-  } else await page.locator("button.item", { hasText: "Mangas" }).click();
-}
-
 test("Accueil : « Plus d'infos » est une icône ronde à côté de Reprendre", async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de bandeau à boutons au téléviseur");
   await ouvrir(page, info, "accueil");
@@ -51,9 +43,9 @@ test("Fiche Seerr : bande-annonce et signalement en icônes rondes à côté de 
 });
 
 test("Livres : « Fiche » est une icône ronde à côté de Continuer", async ({ page }, info) => {
-  test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
+  test.skip(["tv", "telephone"].includes(appareil(info)), "pas de Kavita au téléviseur, ni d'« À la une » au téléphone");
   await ouvrir(page, info, "accueil&kavita");
-  await versMangas(page, info);
+  await page.locator("button.item", { hasText: "Mangas" }).click();
   await unSeulTexte(page.locator(".hero-actions"), ["Fiche"]);
 });
 
