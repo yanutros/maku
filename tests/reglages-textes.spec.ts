@@ -91,5 +91,8 @@ test("la couleur, les notes et les langues par défaut se passent d'explication"
     await expect(ligne("Réinitialiser le menu").getByRole("button", { name: "Réinitialiser le menu" })).toHaveText("Réinitialiser");
   }
   await onglets(page).nth(1).click();
-  await seuls(["Langue du son par défaut", "Sous-titres par défaut"]);
+  await deplier(page, "Son");
+  await seuls(["Langue du son par défaut"]);
+  await deplier(page, "Sous-titres");
+  await seuls(["Sous-titres par défaut"]);
 });

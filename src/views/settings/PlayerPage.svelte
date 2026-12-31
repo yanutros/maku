@@ -1,5 +1,5 @@
 <!-- Réglages → Lecteur : son, sous-titres, épisode suivant et paroles, puis ce qu'on ne règle qu'en cas de besoin (mpv, journal).
-     Un bandeau par groupe ; au téléviseur, une seule liste. -->
+     Un bandeau par groupe ; au téléviseur, une ligne qui ouvre sa page. -->
 <script lang="ts">
   import ErrorCard from "../../components/ErrorCard.svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -89,6 +89,9 @@
     setLinuxEmbed(on);
     toast(t("settings.player.linuxEmbedRestart"));
   }
+
+  /** Au téléviseur, seul le journal reste ici : sans lui, pas de ligne vers une page vide. */
+  const hasAdvanced = !device.tv || diagAvailable || device.os === "linux";
 
   async function saveMpv() {
     try {
@@ -221,16 +224,7 @@
   {/if}
 {/snippet}
 
-{#if device.tv}
-  <section class="card list">
-    {@render sound()}
-    {@render subtitleLines()}
-    {@render playback()}
-    {@render advanced()}
-  </section>
-{:else}
-  <Fold id="sound" icon="volume" title={t("settings.player.groupSound")}><section class="card list">{@render sound()}</section></Fold>
-  <Fold id="subtitles" icon="subtitles" title={t("settings.player.groupSubtitles")}><section class="card list">{@render subtitleLines()}</section></Fold>
-  <Fold id="playback" icon="play" title={t("settings.player.groupPlayback")}><section class="card list">{@render playback()}</section></Fold>
-  <Fold id="advanced" icon="settings" title={t("settings.player.groupAdvanced")}><section class="card list">{@render advanced()}</section></Fold>
-{/if}
+<Fold id="sound" icon="volume" title={t("settings.player.groupSound")}><section class="card list">{@render sound()}</section></Fold>
+<Fold id="subtitles" icon="subtitles" title={t("settings.player.groupSubtitles")}><section class="card list">{@render subtitleLines()}</section></Fold>
+<Fold id="playback" icon="play" title={t("settings.player.groupPlayback")}><section class="card list">{@render playback()}</section></Fold>
+{#if hasAdvanced}<Fold id="advanced" icon="settings" title={t("settings.player.groupAdvanced")}><section class="card list">{@render advanced()}</section></Fold>{/if}

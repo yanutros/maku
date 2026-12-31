@@ -66,13 +66,15 @@
     }, UNFOLD + 20);
   }
 
-  /** Téléviseur : la page du groupe s'ouvre sur son premier réglage ; pas un champ, qui sortirait le clavier. */
+  /** Téléviseur : la page du groupe s'ouvre sur son premier réglage (sur le choix en cours, qu'un OK de trop ne change pas) ;
+   *  pas un champ, qui sortirait le clavier. */
   async function enter() {
     opened = id;
     await tick();
     fold?.closest(".content")?.scrollTo({ top: 0 });
     const first = ":is(button, input[type=checkbox], select, [tabindex='0']):not(:disabled)";
-    land(fold?.querySelector<HTMLElement>(`.sub-body ${first}`) ?? fold?.querySelector<HTMLElement>(".sub-back"));
+    const setting = fold?.querySelector<HTMLElement>(`.sub-body ${first}`);
+    land(setting?.closest("[role=radiogroup]")?.querySelector<HTMLElement>("[aria-checked=true]") ?? setting ?? fold?.querySelector<HTMLElement>(".sub-back"));
   }
 
   function scrollerOf(el: HTMLElement): HTMLElement {

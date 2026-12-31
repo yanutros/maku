@@ -1,6 +1,6 @@
 // Réglages → Lecteur, Interface et Services : chaque groupe est un bandeau replié sous son nom, et la page tient dans l'écran.
 import { expect, test, type Page } from "@playwright/test";
-import { appareil, deplier, groupe, ouvrir } from "./outils";
+import { appareil, deplier, groupe, ouvrir, retour } from "./outils";
 
 const NOMS = ["Apparence", "Boutons de la barre", "Notes des films et séries", "Accueil", "Bibliothèques du menu"];
 const tete = (page: Page, nom: string) => page.locator(".fold .head", { hasText: nom });
@@ -83,7 +83,7 @@ test("ordinateur et tablette : les mêmes bandeaux, de la largeur de la page ; e
 });
 
 test("Lecteur : quatre bandeaux, chacun avec ses réglages", async ({ page }, info) => {
-  test.skip(appareil(info) === "tv", "au téléviseur, une seule liste");
+  test.skip(appareil(info) === "tv", "au téléviseur, des lignes (essai suivant)");
   await ouvrir(page, info, "reglages");
   await onglet(page, "Lecteur").click();
   const groupes: [string, string[]][] = [
@@ -100,15 +100,51 @@ test("Lecteur : quatre bandeaux, chacun avec ses réglages", async ({ page }, in
   }
 });
 
-test("téléviseur : Lecteur reste une seule liste, dans le même ordre", async ({ page }, info) => {
+test("téléviseur : Lecteur en lignes, chacune ouvre ses réglages ; Retour ferme la liste, puis le groupe", async ({ page }, info) => {
+  test.skip(appareil(info) !== "tv", "téléviseur");
+  // Comme sur un vrai téléviseur Android : la sortie du son et le journal existent.
+  await page.addInitScript(() => {
+    (window as unknown as { PlexrDevice: object }).PlexrDevice = { isTv: () => true, setIconTheme() {}, videoOpen() {}, audioPassthrough: () => "", diagText: () => "journal" };
+  });
+  await ouvrir(page, info, "reglages");
+  await onglet(page, "Lecteur").focus();
+  const groupes: [string, string, string[]][] = [
+    ["sound", "Son", ["Son vers l'ampli ou la barre de son", "Langue du son par défaut"]],
+    ["subtitles", "Sous-titres", ["Sous-titres par défaut", "Couleur des sous-titres", "Position des sous-titres", "Taille des sous-titres"]],
+    ["playback", "Épisodes et musique", ["Épisode suivant automatique", "Paroles (lrclib.net)"]],
+    ["advanced", "Avancé", ["Journal de diagnostic"]],
+  ];
+  await expect(page.locator(".sub-row .name")).toHaveText(groupes.map(([, nom]) => nom));
+  await expect(page.locator(".settings .line")).toHaveCount(0);
+  const noms = page.locator(".sub-body .line strong");
+  for (const [id, nom, reglages] of groupes) {
+    const ligne = page.locator(`[data-fold=${id}]`);
+    await ligne.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".sub-title")).toContainText(nom);
+    for (const r of reglages) await expect(noms.filter({ hasText: r })).toHaveCount(1);
+    // La télécommande est déjà sur le premier réglage.
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".sub-body"))).toBe(true);
+    // Sur le choix en cours : un OK de trop n'y change rien.
+    if (id === "playback") await expect(page.getByRole("radio", { name: "30 s" })).toBeFocused();
+    if (id === "subtitles") {
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".sub-title")).toBeVisible();
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await retour(page);
+      await expect(page.getByRole("listbox")).toHaveCount(0);
+      await expect(page.locator(".sub-title")).toContainText(nom);
+    }
+    await retour(page);
+    await expect(ligne).toBeFocused();
+  }
+});
+
+test("téléviseur sans journal : pas de ligne « Avancé », qui ouvrirait une page vide", async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur");
   await ouvrir(page, info, "reglages");
   await onglet(page, "Lecteur").focus();
-  await expect(page.locator(".settings .panel .card")).toHaveCount(1);
-  await expect(page.locator(".sub-row")).toHaveCount(0);
-  await expect(page.locator(".settings .line strong")).toHaveText([
-    "Langue du son par défaut", "Sous-titres par défaut", "Couleur des sous-titres", "Position des sous-titres", "Taille des sous-titres", "Épisode suivant automatique", "Paroles (lrclib.net)",
-  ]);
+  await expect(page.locator(".sub-row .name")).toHaveText(["Son", "Sous-titres", "Épisodes et musique"]);
 });
 
 test("ordinateur : les réglages d'un bandeau se rangent deux par deux, sur une seule colonne quand la place manque", async ({ page }, info) => {
