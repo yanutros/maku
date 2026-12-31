@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       # GitHub manque parfois de machines macOS pendant des heures : la version sort alors sans ce paquet, construit
-      # plus tard. Seul, il crée un brouillon à part, dont le fichier est à joindre à la version déjà publiée.
+      # plus tard. Seul, il se joint à la version, déjà publiée ou non.
       paquets:
         description: Paquets à construire
         type: choice
@@ -20,15 +20,102 @@ permissions:
   contents: read
 
 jobs:
-  # Les tests de l'interface d'abord : une version ne se construit pas avec un test cassé.
+  # Le numéro de version vaut l'étiquette, et ce commit précis a-t-il déjà passé tous les tests à son envoi sur main ?
+  verifie:
+    name: Version et tests déjà passés
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verts: ${{ steps.tests.outputs.verts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/check-version.mjs "$TAG"
+
+      # Seul compte un envoi sur main entièrement vert, sur le même commit : une pull request pourrait avoir changé ses
+      # tests. Rouge, en cours, introuvable ou GitHub muet : les tests sont refaits.
+      - name: Tests de ce commit
+        id: tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nombre=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main&status=success" --jq .total_count) || nombre=0
+          if [ "$nombre" -gt 0 ]; then verts=true; else verts=false; fi
+          echo "verts=$verts" >> "$GITHUB_OUTPUT"
+          echo "Tests déjà passés sur $GITHUB_SHA : $verts" >> "$GITHUB_STEP_SUMMARY"
+
+  # Une version ne se construit pas avec un test cassé : ils passent ici s'ils n'ont pas déjà réussi sur ce commit.
   tests:
+    needs: verifie
+    if: ${{ needs.verifie.outputs.verts != 'true' }}
     uses: ./.github/workflows/tests.yml
 
-  # macOS d'abord : il crée la version brouillon, à laquelle Windows puis Linux joignent leurs paquets.
+  # La version en brouillon, créée une seule fois : les trois systèmes la remplissent ensuite en même temps, et aucun
+  # n'attend plus les autres.
+  brouillon:
+    name: Version en brouillon
+    needs: [verifie, tests]
+    if: ${{ !cancelled() && needs.verifie.result == 'success' && (needs.verifie.outputs.verts == 'true' || needs.tests.result == 'success') }}
+    runs-on: ubuntu-22.04
+    # Deux lancements à la fois (macOS à part) : le second trouve le brouillon du premier.
+    concurrency:
+      group: version-en-brouillon
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.version.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAQUETS: ${{ inputs.paquets || 'tous' }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::error::Ce commit n'est pas celui de l'étiquette v$VERSION : lancez Paquets sur l'étiquette."
+            exit 1
+          fi
+          if brouillon=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2> erreur.txt); then
+            # Des paquets déjà téléchargés ne changent pas. Seul macOS s'ajoute après coup.
+            if [ "$brouillon" = false ] && [ "$PAQUETS" != macos ]; then
+              echo "::error::La version v$VERSION est déjà publiée : ses paquets ne sont pas remplacés."
+              exit 1
+            fi
+          elif grep -q "release not found" erreur.txt; then
+            cat > notes.md <<FIN
+          Paquets de Maku v$VERSION.
+
+          - **Windows** : \`Maku_…_x64-setup.exe\` (ou le \`.msi\`), non signés pour l'instant.
+          - **Fedora / RHEL** : \`Maku-….x86_64.rpm\` — \`sudo dnf install ./Maku-*.rpm\` (installe aussi mpv).
+          - **Debian / Ubuntu** : \`Maku_…_amd64.deb\` — \`sudo apt install ./Maku_*.deb\`.
+          - **Autres Linux** : \`Maku_…_amd64.AppImage\` (mpv à installer avec le gestionnaire de paquets).
+          - **macOS** : \`Maku_…_universal.dmg\` (mpv est inclus). L'application n'est pas signée :
+            au premier lancement, clic droit sur Maku → Ouvrir.
+
+          Code signing policy : https://github.com/yanutros/maku#-signature-du-code
+          FIN
+            gh release create "v$VERSION" --draft --verify-tag --title "Maku v$VERSION" --notes-file notes.md
+          else
+            # GitHub n'a pas répondu : créer une version ici en ferait peut-être une seconde.
+            cat erreur.txt
+            exit 1
+          fi
+          id=$(gh release view "v$VERSION" --json databaseId --jq .databaseId)
+          [ -n "$id" ]
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   macos:
     name: macOS (Apple Silicon et Intel)
-    needs: tests
-    if: ${{ inputs.paquets != 'sans-macos' }}
+    needs: brouillon
+    if: ${{ !cancelled() && needs.brouillon.result == 'success' && inputs.paquets != 'sans-macos' }}
     runs-on: macos-latest
     permissions:
       contents: write
@@ -54,30 +141,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: Maku v__VERSION__
-          releaseBody: |
-            Paquets de Maku v__VERSION__.
-
-            - **Windows** : `Maku_…_x64-setup.exe` (ou le `.msi`), non signés pour l'instant.
-            - **Fedora / RHEL** : `Maku-….x86_64.rpm` — `sudo dnf install ./Maku-*.rpm` (installe aussi mpv).
-            - **Debian / Ubuntu** : `Maku_…_amd64.deb` — `sudo apt install ./Maku_*.deb`.
-            - **Autres Linux** : `Maku_…_amd64.AppImage` (mpv à installer avec le gestionnaire de paquets).
-            - **macOS** : `Maku_…_universal.dmg` (mpv est inclus). L'application n'est pas signée :
-              au premier lancement, clic droit sur Maku → Ouvrir.
-
-            Code signing policy : https://github.com/yanutros/maku#-signature-du-code
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.brouillon.outputs.id }}
           args: --target universal-apple-darwin
 
-  # Linux en dernier, même si Windows a échoué : ses dépendances (miroirs Ubuntu d'Azure) et les outils de
-  # l'AppImage, téléchargés au moment d'empaqueter, tombent régulièrement en panne ; il ne bloque plus les
-  # autres paquets.
+  # Linux à part : ses dépendances (miroirs Ubuntu d'Azure) et les outils de l'AppImage, téléchargés au moment
+  # d'empaqueter, tombent régulièrement en panne, sans gêner les autres paquets.
   linux:
     name: Linux (RPM, DEB et AppImage)
-    needs: [tests, macos, windows]
-    if: ${{ !cancelled() && needs.tests.result == 'success' && inputs.paquets != 'macos' && (needs.macos.result == 'success' || inputs.paquets == 'sans-macos') }}
+    needs: brouillon
+    if: ${{ !cancelled() && needs.brouillon.result == 'success' && inputs.paquets != 'macos' }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -114,42 +186,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: Maku v__VERSION__
-          releaseBody: |
-            Paquets de Maku v__VERSION__.
-
-            - **Windows** : `Maku_…_x64-setup.exe` (ou le `.msi`), non signés pour l'instant.
-            - **Fedora / RHEL** : `Maku-….x86_64.rpm` — `sudo dnf install ./Maku-*.rpm` (installe aussi mpv).
-            - **Debian / Ubuntu** : `Maku_…_amd64.deb` — `sudo apt install ./Maku_*.deb`.
-            - **Autres Linux** : `Maku_…_amd64.AppImage` (mpv à installer avec le gestionnaire de paquets).
-            - **macOS** : `Maku_…_universal.dmg` (mpv est inclus). L'application n'est pas signée :
-              au premier lancement, clic droit sur Maku → Ouvrir.
-
-            Code signing policy : https://github.com/yanutros/maku#-signature-du-code
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.brouillon.outputs.id }}
 
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         if: steps.tous.outcome == 'failure'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: Maku v__VERSION__
-          releaseBody: |
-            Paquets de Maku v__VERSION__.
-
-            - **Windows** : `Maku_…_x64-setup.exe` (ou le `.msi`), non signés pour l'instant.
-            - **Fedora / RHEL** : `Maku-….x86_64.rpm` — `sudo dnf install ./Maku-*.rpm` (installe aussi mpv).
-            - **Debian / Ubuntu** : `Maku_…_amd64.deb` — `sudo apt install ./Maku_*.deb`.
-            - **Autres Linux** : `Maku_…_amd64.AppImage` (mpv à installer avec le gestionnaire de paquets).
-            - **macOS** : `Maku_…_universal.dmg` (mpv est inclus). L'application n'est pas signée :
-              au premier lancement, clic droit sur Maku → Ouvrir.
-
-            Code signing policy : https://github.com/yanutros/maku#-signature-du-code
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.brouillon.outputs.id }}
           args: --bundles deb,rpm
 
       # La version sort alors sans AppImage, et ceux qui l'utilisent ne verraient jamais la mise à jour : c'est dit
@@ -161,11 +205,10 @@ jobs:
   # Windows à part : plexr.exe est signé avant d'être empaqueté, puis les installeurs à leur tour
   # (SignPath Foundation, chaque signature approuvée à la main dans SignPath). Tant que la variable
   # de dépôt SIGNPATH_ORGANIZATION_ID n'existe pas, les paquets sont construits sans signature.
-  # Ce job attend macOS pour que la version brouillon existe déjà.
   windows:
     name: Windows (installeur NSIS et MSI)
-    needs: [tests, macos]
-    if: ${{ !cancelled() && needs.tests.result == 'success' && inputs.paquets != 'macos' && (needs.macos.result == 'success' || inputs.paquets == 'sans-macos') }}
+    needs: brouillon
+    if: ${{ !cancelled() && needs.brouillon.result == 'success' && inputs.paquets != 'macos' }}
     runs-on: windows-latest
     permissions:
       contents: write
@@ -279,9 +322,6 @@ jobs:
             }
           }
           $version = "v${{ steps.version.outputs.version }}"
-          # Sans macOS, personne n'a encore créé la version brouillon.
-          gh release view $version *> $null
-          if ($LASTEXITCODE -ne 0) { gh release create $version --draft --verify-tag --title "Maku $version" --notes "Paquets de Maku $version." }
           gh release upload $version $fichiers.FullName --clobber
 
       # Paquet MSIX pour le Microsoft Store (voir scripts/build-msix.ps1) : non signé, il n'est pas joint à la

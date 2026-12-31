@@ -171,7 +171,7 @@ sélectionné, lignes des Réglages sans saut, plus de cases à cocher, pas de b
 comparent des captures à des images de référence (`tests/images/`). Après un changement voulu de l'affichage,
 `npm run test:update` met ces images à jour. Les navigateurs s'installent une fois avec
 `npx playwright install chromium webkit`. Sur GitHub, les tests passent à chaque envoi sur `main` et avant la
-construction des paquets d'une version (les images de référence, prises sous Windows, n'y sont pas comparées). Chaque
+construction des paquets d'une version, sauf s'ils ont déjà réussi sur le même commit (les images de référence, prises sous Windows, n'y sont pas comparées). Chaque
 appareil y a son propre job, pour qu'ils tournent en même temps ; avant eux, `npm run check` vérifie les types de
 l'interface (TypeScript et Svelte), où une erreur arrête l'envoi.
 
@@ -315,7 +315,8 @@ l'exécution pour vérification, pas pour être installé. Les tests du lecteur 
 ### Publier une version
 
 Le workflow [`.github/workflows/paquets.yml`](.github/workflows/paquets.yml) construit les paquets des trois
-systèmes sur GitHub Actions et les joint à une version en brouillon. Il se lance en poussant une étiquette
+systèmes en même temps, sur GitHub Actions, et les joint à une version en brouillon. Les tests ne sont pas refaits s'ils
+ont déjà tous réussi sur ce commit précis. Il se lance en poussant une étiquette
 (`git tag v0.2.0 && git push origin v0.2.0`, après avoir mis à jour la version dans `package.json`,
 `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json`, ainsi que `server/Cargo.toml`) ou à la main depuis l'onglet
 **Actions**. La même étiquette publie l'image Docker de Maku Server ([`.github/workflows/serveur.yml`](.github/workflows/serveur.yml)).
