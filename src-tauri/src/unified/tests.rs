@@ -634,6 +634,20 @@ async fn son_des_titres_demande_au_serveur_qui_les_a() {
     assert_eq!(formats.len(), 3);
 }
 
+/// La file d'un autre appareil : chaque titre à son serveur, en une demande, avec sa marque.
+#[tokio::test]
+async fn titres_precis_demandes_au_serveur_qui_les_a() {
+    let song = |key: &str, title: &str| json!({ "ratingKey": key, "type": "track", "title": title, "parentRatingKey": "7", "Media": [{ "Part": [{ "key": format!("/f/{key}") }] }] });
+    let home = Fake::start(vec![("/library/metadata/1,2", list(vec![song("1", "Comète"), song("2", "Rivages")]))]).await;
+    let friend = Fake::start(vec![("/library/metadata/1", list(vec![song("1", "Quai")]))]).await;
+    let mute = Fake::start(vec![("/library/metadata/1", json!(404))]).await;
+    let u = unified(vec![home.plex("Maison"), friend.plex("Ami"), mute.plex("Muet")]);
+    let found = u.tracks_of(&[id("Maison", "1"), id("Ami", "1"), id("Muet", "1"), id("Maison", "2")]).await.unwrap();
+    let title = |k: String| found.iter().find(|t| t.rating_key == k).map(|t| t.title.as_str());
+    assert_eq!((title(id("Maison", "1")), title(id("Maison", "2")), title(id("Ami", "1"))), (Some("Comète"), Some("Rivages"), Some("Quai")));
+    assert_eq!((found.len(), found[0].album_key.is_some()), (3, true));
+}
+
 /// Styles de musique : ceux des albums, réunis d'un serveur à l'autre, et les albums d'un style.
 #[tokio::test]
 async fn les_styles_de_musique_sont_reunis_et_ouvrent_leurs_albums() {

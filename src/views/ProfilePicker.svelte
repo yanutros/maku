@@ -2,7 +2,8 @@
   import ErrorCard from "../components/ErrorCard.svelte";
   import { onMount, tick } from "svelte";
   import { api, errorText, type HomeUser } from "../lib/api";
-  import { stop } from "../lib/player.svelte";
+  import { release, remote, stop } from "../lib/player.svelte";
+  import { relink } from "../lib/remoteLink.svelte";
   import Icon from "../components/Icon.svelte";
   import { t } from "../lib/i18n";
 
@@ -55,8 +56,10 @@
   async function switchTo(u: HomeUser, code: string | null) {
     busy = true;
     try {
-      stop();
+      if (remote.target) release();
+      else stop();
       await api.switchUser(u.uuid, code);
+      relink();
       onDone(true);
     } catch (e) {
       error = errorText(e);

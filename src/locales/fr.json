@@ -1584,6 +1584,30 @@
     "none": "Aucun appareil Chromecast trouvé sur le réseau.",
     "ended": "La diffusion s'est arrêtée."
   },
+  "remote": {
+    "title": "Appareils",
+    "thisDevice": {
+      "pc": "Ce PC",
+      "mac": "Ce Mac",
+      "phone": "Ce téléphone",
+      "tablet": "Cette tablette",
+      "tv": "Cette télé",
+      "other": "Cet appareil"
+    },
+    "kind": {
+      "pc": "PC",
+      "mac": "Mac",
+      "phone": "téléphone",
+      "tablet": "tablette",
+      "tv": "télé",
+      "other": "autre appareil"
+    },
+    "listenHere": "Écouter ici",
+    "playing": "En lecture",
+    "paused": "En pause",
+    "volume": "Volume de l’autre appareil",
+    "lost": "Cet appareil ne répond plus."
+  },
   "queue": {
     "playNext": "Lire ensuite",
     "add": "Ajouter à la file d’attente",

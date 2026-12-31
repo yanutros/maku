@@ -13,6 +13,7 @@
 //!   une clé Kavita vue depuis moins d'un jour auprès d'un utilisateur reconnu.
 
 use crate::auth::{self, Verdict};
+use crate::who::{self, error, Who};
 use crate::{App, Kind, Shared};
 use anyhow::{anyhow, bail, Context, Result};
 use axum::extract::{Path, State};
@@ -29,8 +30,6 @@ use std::time::{Duration, Instant};
 
 /// Une clé Kavita vue auprès d'un utilisateur reconnu ouvre les images pendant un jour.
 const SEEN_FOR: Duration = Duration::from_secs(24 * 3600);
-/// L'identité d'un jeton est gardée 10 minutes, comme sa validité.
-const WHO_FOR: Duration = Duration::from_secs(600);
 /// Sans limite d'âge (`AgeRating.NotApplicable` de Kavita).
 const NO_AGE_LIMIT: i64 = -1;
 /// Rôle Kavita qui autorise la connexion (avec « Pleb », qu'il ajoute lui-même).
@@ -56,15 +55,6 @@ struct Store {
     users: BTreeMap<String, Account>,
 }
 
-/// Qui porte un jeton du serveur multimédia.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Who {
-    pub id: String,
-    pub name: String,
-    /// Propriétaire (Plex) ou administrateur (Jellyfin, Emby) du serveur.
-    pub admin: bool,
-}
-
 pub struct Kavita {
     pub url: String,
     admin_key: String,
@@ -72,7 +62,6 @@ pub struct Kavita {
     store: Mutex<Store>,
     /// Clés Kavita vues auprès d'un utilisateur reconnu, et quand.
     seen: Mutex<HashMap<String, Instant>>,
-    who: Mutex<HashMap<String, (Who, Instant)>>,
     /// Une modification des comptes à la fois.
     writing: tokio::sync::Mutex<()>,
 }
@@ -100,7 +89,6 @@ impl Kavita {
             file,
             store: Mutex::new(store),
             seen: Mutex::default(),
-            who: Mutex::default(),
             writing: tokio::sync::Mutex::new(()),
         })
     }
@@ -279,98 +267,12 @@ pub fn valid_user_id(kind: Kind, id: &str) -> bool {
     !rest.is_empty() && rest.len() <= 64 && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// Qui porte ce jeton : `Ok(None)` s'il n'est pas un utilisateur du serveur, une erreur si le serveur ne répond pas.
-/// `account` : avec Plex, le jeton du compte plex.tv de l'utilisateur (`X-Maku-Plex`).
-pub async fn who(app: &App, k: &Kavita, token: &str, account: Option<&str>) -> Result<Option<Who>> {
-    match auth::check(app, token).await {
-        Verdict::Allowed => {}
-        Verdict::Denied => return Ok(None),
-        Verdict::Unavailable => bail!("media server unreachable"),
-    }
-    let key = format!("{token}|{}", account.unwrap_or_default());
-    if let Some((w, at)) = k.who.lock().unwrap().get(&key) {
-        if at.elapsed() < WHO_FOR {
-            return Ok(Some(w.clone()));
-        }
-    }
-    let w = match app.cfg.kind {
-        Kind::Plex => match plex_who(app, account.unwrap_or(token)).await? {
-            Some(w) => w,
-            None => return Ok(None),
-        },
-        Kind::Jellyfin | Kind::Emby => media_who(app, token).await?,
-    };
-    let mut cache = k.who.lock().unwrap();
-    if cache.len() > 2000 {
-        cache.clear();
-    }
-    cache.insert(key, (w.clone(), Instant::now()));
-    Ok(Some(w))
-}
-
-/// Plex : le compte plex.tv de ce jeton, s'il a accès à ce serveur, et s'il le possède. Le jeton d'un serveur partagé
-/// (celui d'un ami, `X-Maku-Token`) n'ouvre pas plex.tv : Maku joint donc celui du compte (`X-Maku-Plex`), qu'il confie
-/// déjà au relais pour se connecter à Seerr. Un compte qui n'a pas ce serveur parmi les siens n'est pas reconnu.
-async fn plex_who(app: &App, token: &str) -> Result<Option<Who>> {
-    let get = |path: &str| {
-        app.http
-            .get(format!("{}{path}", app.cfg.plextv))
-            .header("X-Plex-Token", token)
-            .header("X-Plex-Client-Identifier", "maku-server")
-            .header("X-Plex-Product", "Maku Server")
-            .header("Accept", "application/json")
-            .timeout(Duration::from_secs(15))
-            .send()
-    };
-    let (user, resources) = tokio::join!(get("/api/v2/user"), get("/api/v2/resources?includeHttps=1"));
-    let user = user.context("plex.tv injoignable")?;
-    if matches!(user.status().as_u16(), 401 | 403) {
-        return Ok(None);
-    }
-    let user: Value = user.error_for_status()?.json().await?;
-    let id = user["id"].as_i64().ok_or_else(|| anyhow!("plex.tv : compte sans numéro"))?;
-    let name = ["title", "friendlyName", "username"].iter().find_map(|f| user[*f].as_str().filter(|s| !s.is_empty())).unwrap_or("").to_owned();
-    let server = auth::server_id(app).await;
-    let resources: Value = resources.context("plex.tv injoignable")?.error_for_status()?.json().await?;
-    let Some(server) = server else { bail!("media server unreachable") };
-    let Some(mine) = resources.as_array().into_iter().flatten().find(|r| r["clientIdentifier"].as_str() == Some(server.as_str())) else {
-        return Ok(None);
-    };
-    Ok(Some(Who { id: format!("plex:{id}"), name, admin: mine["owned"].as_bool() == Some(true) }))
-}
-
-/// Jellyfin et Emby : l'utilisateur du jeton, et s'il administre le serveur.
-async fn media_who(app: &App, token: &str) -> Result<Who> {
-    let req = app.http.get(format!("{}/Users/Me", app.cfg.media));
-    let req = match app.cfg.kind {
-        Kind::Jellyfin => req.header("Authorization", format!("MediaBrowser Token=\"{token}\"")),
-        _ => req.header("X-Emby-Token", token),
-    };
-    let me: Value = req.header("Accept", "application/json").timeout(Duration::from_secs(10)).send().await?.error_for_status()?.json().await?;
-    let id = me["Id"].as_str().ok_or_else(|| anyhow!("utilisateur sans identifiant"))?;
-    Ok(Who {
-        id: format!("{}:{id}", app.cfg.kind.name()),
-        name: me["Name"].as_str().unwrap_or("").to_owned(),
-        admin: me["Policy"]["IsAdministrator"].as_bool() == Some(true),
-    })
-}
-
 // --- Routes ---
-
-fn error(status: StatusCode, message: &str) -> Response {
-    (status, Json(json!({ "error": message }))).into_response()
-}
 
 /// L'utilisateur reconnu, avec le Kavita du relais, ou la réponse à rendre.
 async fn caller<'a>(app: &'a App, headers: &HeaderMap) -> Result<(Who, &'a Kavita), Box<Response>> {
     let Some(k) = app.kavita.as_ref() else { return Err(Box::new(error(StatusCode::NOT_FOUND, "not found"))) };
-    let token = headers.get(crate::proxy::TOKEN_HEADER).and_then(|v| v.to_str().ok()).unwrap_or_default();
-    let account = headers.get(crate::proxy::PLEX_HEADER).and_then(|v| v.to_str().ok()).filter(|v| !v.is_empty() && v.len() <= 512);
-    match who(app, k, token, account).await {
-        Ok(Some(w)) => Ok((w, k)),
-        Ok(None) => Err(Box::new(error(StatusCode::UNAUTHORIZED, "not a user of this server"))),
-        Err(_) => Err(Box::new(error(StatusCode::BAD_GATEWAY, "media server unreachable"))),
-    }
+    Ok((who::caller(app, headers).await?, k))
 }
 
 /// La clé Kavita de l'utilisateur : celle de l'administrateur Kavita pour le propriétaire du serveur, sinon celle

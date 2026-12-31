@@ -10,16 +10,20 @@
 //! - `/seerr/api/v1/…` et `/tracearr/api/v1/…` : l'API de chacun, et rien d'autre (ni leur site web).
 //! - `/maku/kavita…` et `/kavita/api/…` : un compte Kavita par utilisateur, et l'API de Kavita (voir `kavita`).
 //! - `GET /maku/calendar` : les sorties attendues par Radarr et Sonarr, en lecture seule (voir `calendar`).
+//! - `/maku/remote/…` : la musique d'un appareil pilotée depuis un autre du même compte (voir `remote`).
 
 mod auth;
 mod calendar;
 mod kavita;
 mod proof;
 mod proxy;
+mod remote;
+mod who;
 
 use anyhow::{bail, Context, Result};
 use axum::extract::{Query, State};
-use axum::routing::{get, put};
+use axum::extract::DefaultBodyLimit;
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -136,6 +140,10 @@ pub struct App {
     pub kavita: Option<kavita::Kavita>,
     /// Calendrier des sorties : les dernières réponses de Radarr et Sonarr.
     pub calendar: calendar::Cache,
+    /// À qui sont les jetons déjà vus.
+    pub who: who::Cache,
+    /// Musique entre appareils : ceux qui sont là, et ce qu'ils jouent.
+    pub remote: remote::Hub,
 }
 
 pub type Shared = Arc<App>;
@@ -149,7 +157,7 @@ pub fn app(cfg: Config) -> Result<Router> {
         .build()?;
     let signer = cfg.key.as_ref().map(proof::Signer::new).transpose()?;
     let kavita = cfg.kavita.clone().map(|(url, key)| kavita::Kavita::open(url, key, cfg.data.clone())).transpose()?;
-    let state = Arc::new(App { cfg, http, auth: auth::Cache::default(), signer, kavita, calendar: calendar::Cache::default() });
+    let state = Arc::new(App { cfg, http, auth: auth::Cache::default(), signer, kavita, calendar: calendar::Cache::default(), who: who::Cache::default(), remote: remote::Hub::default() });
     Ok(Router::new()
         .route("/", get(|| async { format!("Maku Server {VERSION}\n") }))
         .route("/maku/info", get(info))
@@ -157,6 +165,9 @@ pub fn app(cfg: Config) -> Result<Router> {
         .route("/maku/kavita", get(kavita::session))
         .route("/maku/kavita/admin", get(kavita::admin_list))
         .route("/maku/kavita/admin/users/{id}", put(kavita::admin_set))
+        .route("/maku/remote/state", post(remote::state).layer(DefaultBodyLimit::max(remote::MAX_BODY)))
+        .route("/maku/remote/wait", get(remote::wait))
+        .route("/maku/remote/command", post(remote::send).layer(DefaultBodyLimit::max(remote::MAX_BODY)))
         .fallback(proxy::forward)
         .with_state(state))
 }
@@ -178,6 +189,7 @@ async fn info(State(app): State<Shared>, Query(q): Query<HashMap<String, String>
         "tracearr": app.cfg.tracearr.is_some(),
         "kavita": app.cfg.kavita.is_some(),
         "calendar": app.cfg.radarr.is_some() || app.cfg.sonarr.is_some(),
+        "remote": true,
     });
     if let Some(signer) = &app.signer {
         out["key"] = json!(signer.public());
@@ -260,3 +272,5 @@ mod tests;
 mod tests_calendar;
 #[cfg(test)]
 mod tests_kavita;
+#[cfg(test)]
+mod tests_remote;

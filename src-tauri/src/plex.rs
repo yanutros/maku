@@ -1317,7 +1317,7 @@ pub struct Genre {
 }
 
 /// Titre d'une file de lecture musicale.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueTrack {
     pub rating_key: String,
@@ -2467,6 +2467,14 @@ impl PlexServer {
     /// File de lecture prête pour mpv : chaque titre avec l'adresse de son fichier.
     pub async fn queue(&self, rating_key: &str) -> Result<Vec<QueueTrack>> {
         Ok(self.queue_tracks(self.raw_tracks(rating_key).await?))
+    }
+
+    /// Des titres précis, demandés cent par cent. Ceux que le serveur n'a plus manquent.
+    pub async fn tracks_of(&self, keys: &[String]) -> Result<Vec<QueueTrack>> {
+        let ids: Vec<&str> = keys.iter().map(String::as_str).filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit())).collect();
+        let paths: Vec<String> = ids.chunks(100).map(|some| format!("/library/metadata/{}", some.join(","))).collect();
+        let lists = futures::future::try_join_all(paths.iter().map(|p| self.container(p))).await?;
+        Ok(self.queue_tracks(lists.into_iter().flat_map(|c| c.metadata).filter(|t| t.kind == "track").collect()))
     }
 
     /// Radio d'un artiste, comme dans Plex : ses titres mêlés à ceux d'artistes proches, choisis par le serveur.

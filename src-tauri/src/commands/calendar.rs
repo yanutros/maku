@@ -6,11 +6,20 @@ use crate::*;
 use std::time::Instant;
 
 /// Le relais trouvé sur la machine du serveur (ou son absence) vaut cinq minutes : la page ne le cherche pas à chaque visite.
-static FOUND: Mutex<Option<(String, Instant, Option<String>)>> = Mutex::new(None);
+static FOUND: Mutex<Option<(String, Instant, Option<Offer>)>> = Mutex::new(None);
 const FOUND_FOR: Duration = Duration::from_secs(300);
 
-/// Adresses du relais de ce serveur : celle d'un service déjà réglé (Seerr, Tracearr, Kavita), sinon la machine du serveur.
-async fn bases(state: &AppState, c: &Config, server: &SavedServer) -> anyhow::Result<Vec<String>> {
+/// Le relais trouvé, et ce qu'il propose.
+#[derive(Clone)]
+pub(super) struct Offer {
+    base: String,
+    pub calendar: bool,
+    pub remote: bool,
+}
+
+/// Adresses du relais de ce serveur : celle d'un service déjà réglé (Seerr, Tracearr, Kavita), sinon la machine du
+/// serveur, si le relais qui s'y trouve propose ce qu'il faut (`wants`).
+pub(super) async fn bases(state: &AppState, c: &Config, server: &SavedServer, wants: fn(&Offer) -> bool) -> anyhow::Result<Vec<String>> {
     let mut bases: Vec<String> = [c.seerr_url.as_deref(), c.tracearr_url.as_deref(), c.kavita_url.as_deref()]
         .into_iter()
         .flatten()
@@ -22,17 +31,17 @@ async fn bases(state: &AppState, c: &Config, server: &SavedServer) -> anyhow::Re
         return Ok(bases);
     }
     let key = server.key();
-    if let Some((_, _, base)) = FOUND.lock().unwrap().as_ref().filter(|(k, at, _)| *k == key && at.elapsed() < FOUND_FOR) {
-        return Ok(base.iter().cloned().collect());
+    if let Some((_, _, offer)) = FOUND.lock().unwrap().as_ref().filter(|(k, at, _)| *k == key && at.elapsed() < FOUND_FOR) {
+        return Ok(offer.iter().filter(|o| wants(o)).map(|o| o.base.clone()).collect());
     }
     let pinned = c.relay_keys.get(&key).cloned();
     let found = maku_server::discover(&state.http, server, pinned.as_deref()).await;
     if let Some(pin) = found.as_ref().and_then(|f| f.pin.clone()) {
         state.update_cfg(|c| void(c.relay_keys.insert(key.clone(), pin)))?;
     }
-    let base = found.filter(|f| f.info.calendar).map(|f| f.base);
-    *FOUND.lock().unwrap() = Some((key, Instant::now(), base.clone()));
-    Ok(base.into_iter().collect())
+    let offer = found.map(|f| Offer { calendar: f.info.calendar, remote: f.info.remote, base: f.base });
+    *FOUND.lock().unwrap() = Some((key, Instant::now(), offer.clone()));
+    Ok(offer.into_iter().filter(wants).map(|o| o.base).collect())
 }
 
 /// Les sorties du `start` au `end` (dates « AAAA-MM-JJ », bornes comprises), ou rien si le serveur n'a pas de Maku
@@ -42,7 +51,7 @@ async fn bases(state: &AppState, c: &Config, server: &SavedServer) -> anyhow::Re
 pub async fn calendar(state: State<'_, AppState>, start: String, end: String) -> CmdResult<Option<Value>> {
     let c = state.cfg();
     let Some(server) = c.server.clone() else { return Ok(None) };
-    for base in bases(&state, &c, &server).await? {
+    for base in bases(&state, &c, &server, |o| o.calendar).await? {
         // Seulement le relais de ce serveur : le jeton ne part pas ailleurs.
         let Some(relay) = state.relay_token(&format!("{base}/kavita")).await.ok().flatten() else { continue };
         if let Some(found) = ask(&state.http, &base, relay, &start, &end).await? {

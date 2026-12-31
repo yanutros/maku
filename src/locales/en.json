@@ -1584,6 +1584,30 @@
     "none": "No Chromecast device found on the network.",
     "ended": "Casting stopped."
   },
+  "remote": {
+    "title": "Devices",
+    "thisDevice": {
+      "pc": "This PC",
+      "mac": "This Mac",
+      "phone": "This phone",
+      "tablet": "This tablet",
+      "tv": "This TV",
+      "other": "This device"
+    },
+    "kind": {
+      "pc": "PC",
+      "mac": "Mac",
+      "phone": "phone",
+      "tablet": "tablet",
+      "tv": "TV",
+      "other": "other device"
+    },
+    "listenHere": "Listen here",
+    "playing": "Playing",
+    "paused": "Paused",
+    "volume": "Volume of the other device",
+    "lost": "This device is no longer responding."
+  },
   "queue": {
     "playNext": "Play next",
     "add": "Add to queue",

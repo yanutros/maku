@@ -1643,6 +1643,14 @@ impl JellyfinServer {
         Ok(self.queue_tracks(self.tracks(id).await?))
     }
 
+    /// Des titres précis, demandés cinquante par cinquante. Ceux que le serveur n'a plus manquent.
+    pub async fn tracks_of(&self, keys: &[String]) -> Result<Vec<QueueTrack>> {
+        let ids: Vec<&str> = keys.iter().map(String::as_str).filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')).collect();
+        let paths: Vec<String> = ids.chunks(50).map(|some| format!("/Users/{}/Items?Ids={}&IncludeItemTypes=Audio&{FIELDS}", self.uid(), some.join(","))).collect();
+        let lists = futures::future::try_join_all(paths.iter().map(|p| self.items(p))).await?;
+        Ok(self.queue_tracks(lists.into_iter().flatten().collect()))
+    }
+
     fn queue_tracks(&self, items: Vec<Item>) -> Vec<QueueTrack> {
         items
             .into_iter()

@@ -384,8 +384,8 @@ pub enum Source {
     /// fenêtre est placée sous celle de Maku, qui garde les commandes (Linux, voir `overlay`).
     /// `screen` : le coin haut gauche de l'écran où ouvrir la fenêtre de mpv (celui de Maku), en pixels du bureau.
     Video { info: PlayInfo, parent: Option<isize>, under: bool, screen: Option<(i32, i32)> },
-    /// Une file de titres audio, sans fenêtre, en commençant par l'indice `start`.
-    Music { urls: Vec<String>, start: usize },
+    /// Une file de titres audio, sans fenêtre, en commençant par l'indice `start`, à `offset_ms` de ce titre.
+    Music { urls: Vec<String>, start: usize, offset_ms: u64 },
 }
 
 /// Fichier temporaire lisible par son seul propriétaire (Linux, macOS) : il contient des adresses avec leur jeton.
@@ -519,7 +519,7 @@ fn prepare(mpv: &std::path::Path, pipe: &str, source: &Source, sound: Sound) -> 
             offset_ms = info.offset_ms;
             parent = *wid;
         }
-        Source::Music { urls, start: first } => {
+        Source::Music { urls, start: first, offset_ms: from } => {
             // Une longue file dépasserait la limite de la ligne de commande : on passe par une playlist.
             let path = private_temp("queue.m3u", &format!("#EXTM3U\n{}\n", urls.join("\n"))).with_context(queue_failed)?;
             cmd.arg(format!("--playlist={}", path.display()))
@@ -531,6 +531,11 @@ fn prepare(mpv: &std::path::Path, pipe: &str, source: &Source, sound: Sound) -> 
                 // Sans blanc entre deux titres : le suivant est ouvert à l'avance et enchaîné sans coupure.
                 .arg("--gapless-audio=weak")
                 .arg("--prefetch-playlist=yes");
+            // Seulement pour ce titre : `follow` l'efface dès qu'il joue, les suivants partent du début.
+            if *from > 0 {
+                cmd.arg(format!("--start={}", *from as f64 / 1000.0));
+                offset_ms = *from;
+            }
             start = *first;
             temp.push(path);
         }
@@ -627,8 +632,8 @@ pub fn launch_in_window(app: AppHandle, reporter: Reporter, mpv: PathBuf, sessio
 
 /// macOS : lit une file de musique par libmpv, sans le programme mpv (voir `libmpv`).
 #[cfg(target_os = "macos")]
-pub fn launch_music_with_library(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, urls: Vec<String>, start: usize) -> Result<PlayerControl> {
-    launch_with_library(app, reporter, mpv, session_id, entries, Source::Music { urls, start })
+pub fn launch_music_with_library(app: AppHandle, reporter: Reporter, mpv: PathBuf, session_id: String, entries: Vec<Entry>, source: Source) -> Result<PlayerControl> {
+    launch_with_library(app, reporter, mpv, session_id, entries, source)
 }
 
 /// macOS : le programme mpv, ou à défaut son nom seul quand la bibliothèque embarquée lit à sa place (voir
@@ -753,6 +758,7 @@ impl<'a> Session<'a> {
                 // remplace celui qui n'a pas abouti.
                 let mut reporting: Option<Report<'a>> = None;
                 let mut fullscreen_asked = false;
+                let mut resumed = self.music && offset_ms > 0;
                 loop {
                     tokio::select! {
                         ended = async { reporting.as_mut().unwrap().await }, if reporting.is_some() => {
@@ -777,6 +783,11 @@ impl<'a> Session<'a> {
                             }
                             match name {
                                 "time-pos" => {
+                                    if resumed && data.is_number() {
+                                        resumed = false;
+                                        let clear = json!({ "command": ["set_property", "start", "none"] });
+                                        writer.write_all(format!("{clear}\n").as_bytes()).await?;
+                                    }
                                     position = data.as_f64().unwrap_or(position);
                                     // La position change à chaque image : on limite à 4 mises à jour par seconde.
                                     if last_time_event.elapsed() < Duration::from_millis(250) {
@@ -1195,7 +1206,7 @@ mod tests {
     #[test]
     fn l_episode_suivant_garde_le_volume() {
         let sound_args = |sound| {
-            let (args, _) = prepared_with(&Source::Music { urls: vec!["http://10.0.0.2/a".into()], start: 0 }, sound);
+            let (args, _) = prepared_with(&Source::Music { urls: vec!["http://10.0.0.2/a".into()], start: 0, offset_ms: 0 }, sound);
             args.into_iter().filter(|a| a.starts_with("--volume") || a.starts_with("--mute")).collect::<Vec<_>>()
         };
         // Première lecture : mpv garde son propre volume.
@@ -1274,9 +1285,13 @@ mod tests {
         );
 
         let urls = vec!["http://10.0.0.2:32400/a.flac?X-Plex-Token=SECRET".to_string(), "http://10.0.0.2:32400/b.flac?X-Plex-Token=SECRET".to_string()];
-        let (args, files) = prepared(&Source::Music { urls, start: 1 });
+        let (args, files) = prepared(&Source::Music { urls: urls.clone(), start: 1, offset_ms: 0 });
         assert!(args.iter().all(|a| !a.contains("SECRET")), "{args:?}");
         assert!(args.contains(&"--playlist-start=1".to_string()), "{args:?}");
+        assert!(!args.iter().any(|a| a.starts_with("--start")), "{args:?}");
+        // Reprise d'un autre appareil : à la même seconde.
+        let (resumed, _) = prepared(&Source::Music { urls, start: 1, offset_ms: 83_250 });
+        assert!(resumed.contains(&"--start=83.25".to_string()), "{resumed:?}");
         assert_eq!(files[0].lines().count(), 3);
     }
 

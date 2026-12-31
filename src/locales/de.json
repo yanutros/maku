@@ -1584,6 +1584,30 @@
     "none": "Kein Chromecast-Gerät im Netzwerk gefunden.",
     "ended": "Die Übertragung wurde beendet."
   },
+  "remote": {
+    "title": "Geräte",
+    "thisDevice": {
+      "pc": "Dieser PC",
+      "mac": "Dieser Mac",
+      "phone": "Dieses Handy",
+      "tablet": "Dieses Tablet",
+      "tv": "Dieser Fernseher",
+      "other": "Dieses Gerät"
+    },
+    "kind": {
+      "pc": "PC",
+      "mac": "Mac",
+      "phone": "Handy",
+      "tablet": "Tablet",
+      "tv": "Fernseher",
+      "other": "anderes Gerät"
+    },
+    "listenHere": "Hier hören",
+    "playing": "Läuft",
+    "paused": "Pausiert",
+    "volume": "Lautstärke des anderen Geräts",
+    "lost": "Dieses Gerät antwortet nicht mehr."
+  },
   "queue": {
     "playNext": "Als Nächstes abspielen",
     "add": "Zur Warteschlange hinzufügen",

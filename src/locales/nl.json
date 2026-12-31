@@ -1584,6 +1584,30 @@
     "none": "Geen Chromecast-apparaat gevonden op het netwerk.",
     "ended": "Het casten is gestopt."
   },
+  "remote": {
+    "title": "Apparaten",
+    "thisDevice": {
+      "pc": "Deze pc",
+      "mac": "Deze Mac",
+      "phone": "Deze telefoon",
+      "tablet": "Deze tablet",
+      "tv": "Deze tv",
+      "other": "Dit apparaat"
+    },
+    "kind": {
+      "pc": "pc",
+      "mac": "Mac",
+      "phone": "telefoon",
+      "tablet": "tablet",
+      "tv": "tv",
+      "other": "ander apparaat"
+    },
+    "listenHere": "Hier luisteren",
+    "playing": "Speelt af",
+    "paused": "Gepauzeerd",
+    "volume": "Volume van het andere apparaat",
+    "lost": "Dit apparaat reageert niet meer."
+  },
   "queue": {
     "playNext": "Hierna afspelen",
     "add": "Aan wachtrij toevoegen",
