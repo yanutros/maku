@@ -531,7 +531,7 @@
   {:else}
     <div class="page tv-page" class:lettered={tab === "library" && showTitleLetters}>
       {@render tvHead()}
-      {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
+      {#if error}<ErrorCard page message={error} onretry={reloadView} />{/if}
       {#if tab === "library"}
         <!-- Sur sa propre ligne : à droite des onglets, on ne l'atteindrait pas (un onglet s'ouvre dès qu'on y passe). -->
         {#if filterable}
@@ -558,7 +558,7 @@
     {/each}
   </div>
 
-  {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
+  {#if error}<ErrorCard page message={error} onretry={reloadView} />{/if}
 
   {#if tab === "recommended"}
     <!-- Chargement en cours (pas après un échec : la carte d'erreur dit déjà ce qui se passe). -->

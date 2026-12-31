@@ -200,7 +200,7 @@
 
 {#snippet empty()}
   {#if error}
-    <ErrorCard message={error} onretry={reloadView} />
+    <ErrorCard page message={error} onretry={reloadView} />
   {:else if !items.length && !loading && (!more || device.tv)}
     <p class="muted none">{t("browse.empty")}</p>
   {/if}

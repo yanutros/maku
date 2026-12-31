@@ -587,7 +587,7 @@
       {@render tvHead()}
       <!-- Sur sa propre ligne, et ouverte par OK : au passage des flèches, descendre vers la grille la changerait. -->
       {#if tab === "library"}<div class="tabs shelves" role="tablist" aria-label={t("library.tabs.library")} data-grid-bar>{@render shelves()}</div>{/if}
-      {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
+      {#if error}<ErrorCard page message={error} onretry={reloadView} />{/if}
       {#if tab === "styles" && !style && styles && !styles.length}<p class="muted">{t("music.library.noStyles")}</p>{/if}
       {#if tab !== "recommended"}<TvGrid bind:this={tvGrid} cards={tvItems} onEnd={loadMore} onRightEdge={enterLetters} />{/if}
       {#if showLetters}
@@ -627,7 +627,7 @@
     <div class="mix-bar" use:inTopbar={"tools"}>{@render listenButton(style)}</div>
   {/if}
 
-  {#if error}<ErrorCard message={error} onretry={reloadView} />{/if}
+  {#if error}<ErrorCard page message={error} onretry={reloadView} />{/if}
 
   {#if tab === "recommended"}
     {#if !hubs}

@@ -3,16 +3,18 @@
   import type { TracearrArt, TracearrYear } from "../lib/api";
 
   /** Années déjà lues, par compte : une année finie ne change plus, celle en cours est relue au bout de dix minutes. */
-  type Loaded = { at: number; year: TracearrYear; art: SvelteMap<string, TracearrArt | null> };
+  type Loaded = { at: number; year: TracearrYear; art: SvelteMap<string, TracearrArt | null>; /** Son ouverture s'est déjà animée : une fois suffit. */ played?: boolean };
   const loaded = new Map<string, Loaded>();
   const FRESH_MS = 10 * 60_000;
 </script>
 
 <script lang="ts">
   // Mes statistiques › Mon année : la rétrospective, calculée par `yearStats.ts` à partir des lectures de l'année.
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { api, errorText, formatLongDuration } from "../lib/api";
   import { t, locale } from "../lib/i18n";
+  import { device } from "../lib/device";
+  import { reducedMotion } from "../lib/motion";
   import { go } from "../lib/nav.svelte";
   import { monthStarts, summarize, type Ranked } from "../lib/yearStats";
   import ErrorCard from "./ErrorCard.svelte";
@@ -29,6 +31,39 @@
   let shown = $state.raw<Loaded | null>(null);
   let error = $state<string | null>(null);
   const summary = $derived(shown ? summarize(shown.year.plays) : null);
+
+  /** Ouverture d'une année : ses chiffres montent (`progress`, de 0 à 1) et ses mois poussent. Pas au téléviseur. */
+  const OPENING_MS = 900;
+  let progress = $state(1);
+  let opening = $state(false);
+  let frame = 0;
+  function animate(entry: Loaded) {
+    cancelAnimationFrame(frame);
+    opening = !entry.played && !device.tv && !reducedMotion();
+    entry.played = true;
+    progress = opening ? 0 : 1;
+    if (!opening) return;
+    let start = 0;
+    const step = (now: number) => {
+      start ||= now;
+      const at = Math.min(1, (now - start) / OPENING_MS);
+      progress = 1 - (1 - at) ** 3;
+      if (at < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+  onDestroy(() => cancelAnimationFrame(frame));
+
+  /** Les mois poussent quand on les voit : au téléphone, ils sont plus bas que l'écran. */
+  function whenSeen(node: HTMLElement) {
+    const watch = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      node.classList.add("seen");
+      watch.disconnect();
+    }, { threshold: 0.3 });
+    watch.observe(node);
+    return { destroy: () => watch.disconnect() };
+  }
 
   /** Classement ouvert en entier. */
   let opened = $state<string | null>(null);
@@ -75,6 +110,7 @@
       }
     }
     if (!current()) return;
+    animate(entry);
     shown = entry;
   }
 
@@ -107,14 +143,15 @@
     return all.filter((l) => l.list.length);
   });
 
+  const whole = (n: number) => Math.round(n).toLocaleString(locale);
   const kpis = $derived.by(() => {
     if (!summary) return [];
     const { videoMs, musicMs, plays, titles } = summary;
     return [
-      ...(videoMs ? [{ icon: "clock" as const, value: formatLongDuration(videoMs), label: t("stats.kpi.screenTime") }] : []),
-      ...(musicMs ? [{ icon: "music" as const, value: formatLongDuration(musicMs), label: t("stats.year.music") }] : []),
-      { icon: "play" as const, value: plays.toLocaleString(locale), label: t("stats.kpi.plays") },
-      ...(videoMs && !musicMs ? [{ icon: "film" as const, value: titles.toLocaleString(locale), label: t("stats.kpi.titles") }] : []),
+      ...(videoMs ? [{ icon: "clock" as const, value: videoMs, format: formatLongDuration, label: t("stats.kpi.screenTime") }] : []),
+      ...(musicMs ? [{ icon: "music" as const, value: musicMs, format: formatLongDuration, label: t("stats.year.music") }] : []),
+      { icon: "play" as const, value: plays, format: whole, label: t("stats.kpi.plays") },
+      ...(videoMs && !musicMs ? [{ icon: "film" as const, value: titles, format: whole, label: t("stats.kpi.titles") }] : []),
     ];
   });
 
@@ -143,7 +180,7 @@
 
 <div class="page year">
   {#if error}
-    <ErrorCard message={error} onretry={() => load(year, account)} />
+    <ErrorCard page message={error} onretry={() => load(year, account)} />
   {:else if !shown}
     <p class="wait" role="status">{t("stats.year.loading", { year })}</p>
     <div class="skeleton" style:height="280px"></div>
@@ -154,7 +191,7 @@
       {#each kpis as k (k.label)}
         <div class="card kpi">
           <span class="kpi-icon"><Icon name={k.icon} size={16} /></span>
-          <div class="value">{k.value}</div>
+          <div class="value">{k.format(k.value * progress)}</div>
           <div class="dim">{k.label}</div>
         </div>
       {/each}
@@ -202,10 +239,10 @@
     <div class="line">
       <section class="card months">
         <h2>{t("stats.year.months")} <span class="peak">{t("stats.year.peak", { month: monthName(summary.peak, "long") })}</span></h2>
-        <div class="bars">
+        <div class="bars" class:opening use:whenSeen>
           {#each summary.months as ms, m (m)}
             <div class="bar" class:best={m === summary.peak} role="img" aria-label={`${monthName(m, "long")} : ${formatLongDuration(ms)}`} title={`${monthName(m, "long")} : ${formatLongDuration(ms)}`}>
-              <span class="track"><span class="fill" style:height="{ms ? Math.max(4, (ms / top) * 100) : 0}%"></span></span>
+              <span class="track"><span class="fill" style:--m={m} style:height="{ms ? Math.max(4, (ms / top) * 100) : 0}%"></span></span>
               <span class="initial" aria-hidden="true">{monthName(m, "narrow")}</span>
             </div>
           {/each}
@@ -467,12 +504,28 @@
     width: 100%;
     max-width: 34px;
     height: 110px;
+    overflow: hidden;
   }
 
   .fill {
     width: 100%;
     border-radius: 999px;
     background: #ffffff3d;
+  }
+
+  /* À l'ouverture de l'année, les mois poussent l'un après l'autre. */
+  .bars.opening .fill {
+    transform: translateY(100%);
+  }
+
+  .bars.opening:global(.seen) .fill {
+    animation: sprout 0.6s var(--ease) calc(var(--m) * 45ms) both;
+  }
+
+  @keyframes sprout {
+    to {
+      transform: none;
+    }
   }
 
   .best .fill {

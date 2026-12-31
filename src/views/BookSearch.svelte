@@ -8,9 +8,10 @@
   import { go, reloadView } from "../lib/nav.svelte";
   import BookCard from "../components/BookCard.svelte";
   import BookMenu from "../components/BookMenu.svelte";
+  import EmptyPage from "../components/EmptyPage.svelte";
   import ErrorCard from "../components/ErrorCard.svelte";
 
-  let { libraryId, query }: { libraryId: number; query: string } = $props();
+  let { libraryId, title, query }: { libraryId: number; title: string; query: string } = $props();
 
   let results = $state<BookSeries[] | null>(null);
   let error = $state<string | null>(null);
@@ -25,7 +26,7 @@
 
 <div class="page">
   {#if error}
-    <ErrorCard message={error} onretry={reloadView} />
+    <ErrorCard page message={error} onretry={reloadView} />
   {:else if results}
     <h2>{t("books.results")}{" "}<span class="count">{results.length}</span></h2>
     <div class="grid">
@@ -34,6 +35,8 @@
     {#if !results.length}<p class="muted">{t("books.noResults")}</p>{/if}
   {:else if query}
     <p class="muted">{t("search.searching")}</p>
+  {:else}
+    <EmptyPage figure="loupe" icon="search" title={t("search.start")} text={t("search.hintSection", { title })} />
   {/if}
 </div>
 

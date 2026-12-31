@@ -143,7 +143,7 @@
 
 {#if error}
   <div class="page">
-    <ErrorCard message={error} onretry={reloadView} />
+    <ErrorCard page message={error} onretry={reloadView} />
     <!-- Sans réseau (train, avion) : les téléchargements restent lisibles. -->
     {#if showDownloads() && offline.items.length}
       <button class="btn primary" onclick={() => go({ name: "downloads" })}><Icon name="download" size={16} /> {t("offline.open")}</button>

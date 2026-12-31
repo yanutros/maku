@@ -323,7 +323,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="page calendar" class:month={mode === "month"} bind:this={root} bind:contentRect={box} data-nav-grid={device.tv ? "" : undefined} onkeydown={keys} onfocusin={remember}>
   {#if error}
-    <ErrorCard message={error} onretry={reloadView} />
+    <ErrorCard page message={error} onretry={reloadView} />
   {:else if absent}
     <div class="empty">
       <span class="mark"><Icon name="calendar" size={28} /></span>

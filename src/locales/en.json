@@ -368,7 +368,11 @@
     "chooseKind": "Other service (Jellyfin, Emby)"
   },
   "search": {
-    "hint": "Type the title of a movie, a show or an artist.",
+    "start": "What are you looking for?",
+    "hint": "A movie, a show, an artist, an album… Type a title or a name.",
+    "hintSeerr": "A movie, a show, an artist, an album… Anything missing from your library can be requested.",
+    "hintSection": "Type a title or a name: the search stays in {{title}}.",
+    "hintRequest": "A movie or show to request: type its title.",
     "inLibrary": "In your library",
     "inSection": "In {{title}}",
     "everywhere": "Search everywhere",

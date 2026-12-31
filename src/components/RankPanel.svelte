@@ -1,10 +1,14 @@
 <script lang="ts">
   // Mon année : un classement entier, par-dessus Maku flouté. Les lignes et leurs images arrivent en descendant.
   import { onMount, untrack } from "svelte";
+  import { flip } from "svelte/animate";
+  import { cubicOut } from "svelte/easing";
+  import { fade } from "svelte/transition";
   import { formatLongDuration } from "../lib/api";
   import { device } from "../lib/device";
   import { closeOnBack, go } from "../lib/nav.svelte";
   import { t } from "../lib/i18n";
+  import { span } from "../lib/motion";
   import { onTop } from "../lib/tvPanel";
   import type { Ranked } from "../lib/yearStats";
   import Icon from "./Icon.svelte";
@@ -29,6 +33,15 @@
     monthName: (month: number) => string;
     onclose: () => void;
   } = $props();
+
+  /** L'autre classement choisi, chaque ligne glisse jusqu'à sa nouvelle place ; au téléviseur, elle y est tout de suite. */
+  const glide = device.tv ? 0 : span(420);
+  /** Seules glissent les lignes qu'on voit partir ou arriver. */
+  function slide(node: HTMLElement, moved: { from: DOMRect; to: DOMRect }) {
+    const { top, bottom } = node.parentElement!.getBoundingClientRect();
+    const seen = [moved.from, moved.to].some((r) => r.bottom > top && r.top < bottom);
+    return flip(node, moved, { duration: seen ? glide : 0, easing: cubicOut });
+  }
 
   const STEP = 24;
   const MOST = 100;
@@ -99,7 +112,7 @@
       {#each rows as r, i (`${r.kind}\n${r.sub}\n${r.title}`)}
         {@const image = art(r)}
         <!-- Pas « disabled » sans fiche : à la télécommande, la liste doit défiler jusqu'en bas. -->
-        <button class="row" class:still={!image.ratingKey} aria-disabled={!image.ratingKey} onclick={() => open(image.ratingKey)}>
+        <button class="row" animate:slide in:fade={{ duration: glide }} class:still={!image.ratingKey} aria-disabled={!image.ratingKey} onclick={() => open(image.ratingKey)}>
           <span class="rank">{i + 1}</span>
           <span class="pic" class:round={r.kind === "artist"} class:tall={r.kind === "movie" || r.kind === "show"}>{#if image.poster}<img src={image.poster} alt="" loading="lazy" />{/if}</span>
           <span class="words">
@@ -223,6 +236,8 @@
     padding: 10px 14px 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Les lignes changent de place : la vue, elle, ne bouge pas. */
+    overflow-anchor: none;
   }
 
   .row {

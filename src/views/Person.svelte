@@ -54,7 +54,7 @@
   </header>
 
   {#if error}
-    <ErrorCard message={error} onretry={reloadView} />
+    <ErrorCard page message={error} onretry={reloadView} />
   {:else if credits}
     {#if device.tv}
       <TvGrid cards={credits.map((m) => ({ ...fromSeerr(m), eyebrow: name }))} />

@@ -6,6 +6,7 @@
   import { t } from "../lib/i18n";
   import { go } from "../lib/nav.svelte";
   import { guideUrl, openGuide, serviceState, usesPlugin, type Service } from "../lib/setup.svelte";
+  import Figure from "./Figure.svelte";
   import Icon from "./Icon.svelte";
   import QrCode from "./QrCode.svelte";
   import RelayForm from "./RelayForm.svelte";
@@ -26,7 +27,11 @@
 </script>
 
 <div class="setup" data-step={step}>
-  <span class="badge"><Icon name={service === "seerr" ? "compass" : "stats"} size={34} /></span>
+  {#if service === "seerr"}
+    <span class="badge"><Icon name="compass" size={34} /></span>
+  {:else}
+    <Figure name="plot"><span class="badge"><Icon name="stats" size={34} /></span></Figure>
+  {/if}
   <h2>{t(`setup.${service}.title`)}</h2>
   <p>{t(`setup.${service}.text`)}</p>
   {#if step === "search"}

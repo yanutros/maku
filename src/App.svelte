@@ -666,7 +666,7 @@
           {:else if nav.view.name === "person"}
             <Person id={nav.view.id} name={nav.view.personName} photo={nav.view.photo} seerr={nav.view.seerr ?? false} />
           {:else if nav.view.name === "search" && nav.view.section?.kind === "book"}
-            <BookSearch libraryId={bookLibraryId(nav.view.section.key) ?? 0} query={nav.view.query} />
+            <BookSearch libraryId={bookLibraryId(nav.view.section.key) ?? 0} title={nav.view.section.title} query={nav.view.query} />
           {:else if nav.view.name === "search"}
             <Search query={nav.view.query} section={nav.view.section} hasSeerr={!!session.seerrUrl} />
           {:else if nav.view.name === "discover"}

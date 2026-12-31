@@ -581,7 +581,7 @@
 <svelte:window onpointermove={pointerMove} onpointerup={pointerUp} />
 
 {#if error}
-  <div class="page"><ErrorCard message={error} onretry={reloadView} /></div>
+  <div class="page"><ErrorCard page message={error} onretry={reloadView} /></div>
 {:else if !item}
   <div class="page"><div class="skeleton" style:height="360px"></div></div>
 {:else if isMusic(item.kind)}

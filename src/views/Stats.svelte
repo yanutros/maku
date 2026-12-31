@@ -194,7 +194,7 @@
         {#if error}<ErrorCard message={error} />{/if}
       </div>
     {:else if error}
-      <ErrorCard message={error} onretry={reloadView} />
+      <ErrorCard page message={error} onretry={reloadView} />
     {:else}
       <div class="skeleton" style:height="320px"></div>
     {/if}

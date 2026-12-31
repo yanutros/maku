@@ -2,6 +2,7 @@
   import { fold } from "../lib/fold";
   // Téléchargements de l'appareil (Android) : films, séries et musique, lisibles sans réseau.
   import { onMount } from "svelte";
+  import EmptyPage from "../components/EmptyPage.svelte";
   import Icon from "../components/Icon.svelte";
   import SearchEverywhere from "../components/SearchEverywhere.svelte";
   import { errorText, formatDuration } from "../lib/api";
@@ -153,10 +154,7 @@
 
 <div class="page downloads">
   {#if offline.loaded && !offline.items.length}
-    <div class="empty">
-      <Icon name="download" size={40} />
-      <p>{t("offline.empty")}</p>
-    </div>
+    <EmptyPage figure="drawer" icon="download" text={t("offline.empty")} />
   {:else}
     {#if wanted}<SearchEverywhere query={search.trim()} />{/if}
     <p class="muted">{t("offline.used", { size: formatSize(used) })}</p>
@@ -397,18 +395,5 @@
   .actions {
     display: flex;
     gap: 6px;
-  }
-
-  .empty {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    margin-top: 80px;
-    color: var(--text-dim);
-    text-align: center;
-  }
-
-  .empty p {
-    max-width: 360px;
   }
 </style>

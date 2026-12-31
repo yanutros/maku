@@ -139,7 +139,7 @@
 <!-- La page ne répète pas son nom : il est dans le menu, et dans l'en-tête au téléphone. -->
 <div class="page discover" class:rows={!error}>
   {#if error}
-    <ErrorCard message={error} onretry={reloadView} />
+    <ErrorCard page message={error} onretry={reloadView} />
     <button class="btn" onclick={() => (openFold("seerr"), go({ name: "settings", page: "services" }))}>{t("discover.configureSeerr")}</button>
   {:else}
     {#each SOURCES as s (s.id)}

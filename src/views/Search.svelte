@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { api, errorText, isMusic, type Item, type SeerrMedia } from "../lib/api";
   import { go, onRefresh, type SearchSection } from "../lib/nav.svelte";
+  import EmptyPage from "../components/EmptyPage.svelte";
   import SearchEverywhere from "../components/SearchEverywhere.svelte";
   import PosterCard from "../components/PosterCard.svelte";
   import SeerrCard from "../components/SeerrCard.svelte";
@@ -92,7 +93,12 @@
 
 <div class="page">
   {#if !query}
-    <p class="muted hint">{t("search.hint")}</p>
+    <EmptyPage
+      figure="loupe"
+      icon="search"
+      title={t("search.start")}
+      text={section && !seerrOnly ? t("search.hintSection", { title: section.title }) : t(seerrOnly ? "search.hintRequest" : askSeerr ? "search.hintSeerr" : "search.hint")}
+    />
   {:else}
   <div class="row-title section">
     {section ? t("search.inSection", { title: section.title }) : t("search.inLibrary")}
@@ -104,7 +110,7 @@
   {#if seerrOnly}
     <!-- Que les titres de Seerr, plus bas. -->
   {:else if plexError}
-    <ErrorCard message={plexError} onretry={reloadView} />
+    <ErrorCard page message={plexError} onretry={reloadView} />
   {:else if !plex || (!rows.length && section?.kind === "artist" && !holding)}
     <p class="muted">{t("search.searching")}</p>
   {:else if !rows.length}

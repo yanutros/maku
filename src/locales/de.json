@@ -368,7 +368,11 @@
     "chooseKind": "Anderer Dienst (Jellyfin, Emby)"
   },
   "search": {
-    "hint": "Gib den Titel eines Films, einer Serie oder einen Künstler ein.",
+    "start": "Was suchst du?",
+    "hint": "Ein Film, eine Serie, ein Künstler, ein Album … Gib einen Titel oder Namen ein.",
+    "hintSeerr": "Ein Film, eine Serie, ein Künstler, ein Album … Was in deiner Mediathek fehlt, kannst du anfragen.",
+    "hintSection": "Gib einen Titel oder Namen ein: Gesucht wird nur in {{title}}.",
+    "hintRequest": "Ein Film oder eine Serie zum Anfragen: Gib den Titel ein.",
     "inLibrary": "In deiner Mediathek",
     "inSection": "In {{title}}",
     "everywhere": "Überall suchen",
