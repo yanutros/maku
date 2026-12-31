@@ -1,8 +1,8 @@
 {
-  "version": "0.65.0",
-  "fr": "- Supprimer un morceau indique dans quelles playlists il se trouve, et propose de l'y remplacer par un autre fichier.\n- Livres et BD : glisser ou toucher l'écran tourne la page à chaque fois.\n- Réglages mieux rangés, dans des bandeaux à dérouler.\n- Fiche des livres et BD plus compacte, recherche d'un numéro en haut.",
-  "en": "- Deleting a track shows which playlists it is in, and offers to replace it there with another file.\n- Books and comics: swiping or tapping turns the page every time.\n- Tidier settings, in sections that unfold.\n- More compact book and comic pages, with the number search at the top.",
-  "de": "- Beim Löschen eines Titels siehst du, in welchen Playlists er ist, und kannst ihn dort durch eine andere Datei ersetzen.\n- Bücher und Comics: Wischen oder Tippen blättert jedes Mal um.\n- Übersichtlichere Einstellungen in aufklappbaren Bereichen.\n- Kompaktere Seiten für Bücher und Comics, Nummernsuche ganz oben.",
-  "es": "- Al eliminar una canción, ves en qué listas está y puedes reemplazarla allí por otro archivo.\n- Libros y cómics: deslizar o tocar pasa la página siempre.\n- Ajustes mejor ordenados, en secciones desplegables.\n- Fichas de libros y cómics más compactas, con la búsqueda por número arriba.",
-  "nl": "- Bij het verwijderen van een nummer zie je in welke playlists het staat en kun je het daar vervangen door een ander bestand.\n- Boeken en strips: vegen of tikken slaat elke keer de pagina om.\n- Overzichtelijkere instellingen, in uitklapbare delen.\n- Compactere pagina's voor boeken en strips, met zoeken op nummer bovenaan."
+  "version": "0.66.0",
+  "fr": "- La barre du haut de la fenêtre est transparente : la page passe derrière.\n- Le menu de gauche monte jusqu'en haut de la fenêtre.\n- Musique en plein écran : ouvrir une page du menu la réduit et affiche la page.",
+  "en": "- The bar at the top of the window is transparent: the page shows behind it.\n- The left menu now reaches the top of the window.\n- Full-screen music: opening a page from the menu minimizes it and shows the page.",
+  "de": "- Die Leiste oben im Fenster ist transparent: Die Seite scheint dahinter durch.\n- Das linke Menü reicht jetzt bis zum oberen Fensterrand.\n- Musik im Vollbild: Eine Seite aus dem Menü zu öffnen verkleinert sie und zeigt die Seite.",
+  "es": "- La barra superior de la ventana es transparente: la página se ve detrás.\n- El menú izquierdo llega ahora hasta arriba de la ventana.\n- Música a pantalla completa: abrir una página del menú la reduce y muestra la página.",
+  "nl": "- De balk bovenaan het venster is doorzichtig: de pagina loopt erachter door.\n- Het linkermenu loopt nu door tot bovenaan het venster.\n- Muziek op volledig scherm: een pagina uit het menu openen verkleint haar en toont de pagina."
 }

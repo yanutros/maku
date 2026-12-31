@@ -1,8 +1,8 @@
 {
-  "version": "0.65.0",
-  "fr": "- Supprimer un morceau indique dans quelles playlists il se trouve, et propose de l'y remplacer par un autre fichier.\n- Livres et BD : glisser ou toucher l'écran tourne la page à chaque fois.\n- Réglages mieux rangés, dans des bandeaux à dérouler.",
-  "en": "- Deleting a track shows which playlists it is in, and offers to replace it there with another file.\n- Books and comics: swiping or tapping turns the page every time.\n- Tidier settings, in sections that unfold.",
-  "de": "- Beim Löschen eines Titels siehst du, in welchen Playlists er ist, und kannst ihn dort durch eine andere Datei ersetzen.\n- Bücher und Comics: Wischen oder Tippen blättert jedes Mal um.\n- Übersichtlichere Einstellungen in aufklappbaren Bereichen.",
-  "es": "- Al eliminar una canción, ves en qué listas está y puedes reemplazarla allí por otro archivo.\n- Libros y cómics: deslizar o tocar pasa la página siempre.\n- Ajustes mejor ordenados, en secciones desplegables.",
-  "nl": "- Bij het verwijderen van een nummer zie je in welke playlists het staat en kun je het daar vervangen door een ander bestand.\n- Boeken en strips: vegen of tikken slaat elke keer de pagina om.\n- Overzichtelijkere instellingen, in uitklapbare delen."
+  "version": "0.66.0",
+  "fr": "- Télé : les réglages du lecteur sont rangés en quatre groupes, chacun sur sa page.\n- Télé : un groupe de réglages s'ouvre sur le choix en cours, pour ne plus le changer par erreur.",
+  "en": "- TV: player settings are sorted into four groups, each on its own page.\n- TV: a settings group opens on the current choice, so you no longer change it by mistake.",
+  "de": "- TV: Die Player-Einstellungen sind in vier Gruppen geordnet, jede auf ihrer eigenen Seite.\n- TV: Eine Gruppe öffnet sich bei der aktuellen Auswahl, damit du sie nicht versehentlich änderst.",
+  "es": "- TV: los ajustes del reproductor están ordenados en cuatro grupos, cada uno en su página.\n- TV: un grupo de ajustes se abre en la opción actual, para no cambiarla por error.",
+  "nl": "- Tv: de spelerinstellingen staan in vier groepen, elk op een eigen pagina.\n- Tv: een groep opent op de huidige keuze, zodat je die niet per ongeluk wijzigt."
 }
