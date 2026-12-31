@@ -8,6 +8,9 @@
 
   let { open = $bindable() }: { open: boolean } = $props();
 
+  /** À la souris, tirer un titre suffit ; au doigt, il faut d'abord le maintenir. */
+  const mouse = matchMedia("(pointer: fine)").matches;
+
   // Raccourcis globaux tant qu'on ne tape pas dans un champ.
   function onKey(e: KeyboardEvent) {
     const target = e.target as HTMLElement;
@@ -45,9 +48,9 @@
   <div class="queue">
     <div class="queue-head">
       {t("common.c1.queue")} <span class="muted">{shown().index + 1} / {shown().queue.length}</span>
-      {#if shown().queue.length > 1}<span class="hint">{t("queue.reorderHint")}</span>{/if}
+      {#if shown().queue.length > 1}<span class="hint">{t(mouse ? "queue.dragHint" : "queue.reorderHint")}</span>{/if}
     </div>
-    <!-- Maintenir un titre puis le glisser : il change de place dans la file. -->
+    <!-- Glisser un titre (au doigt, le maintenir d'abord) : il change de place dans la file. -->
     <div class="queue-list" use:reorder={{ onmove: moveInQueue }}>
       {#each shown().queue as qt, i (qt.ratingKey + i)}
         <button class="q" data-index={i} class:current={i === shown().index} class:past={i < shown().index} onclick={() => mpv("set_property", "playlist-pos", i)}>
@@ -65,6 +68,8 @@
 
 <style>
   .queue {
+    /* Le cadre qui la porte laisse passer les clics vers la page : elle, non. */
+    pointer-events: auto;
     position: absolute;
     right: 24px;
     bottom: calc(100% - 2px);

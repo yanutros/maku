@@ -1587,7 +1587,8 @@
     "playNextDone_other": "{{count}} canciones sonarán justo después de la actual",
     "addedDone_one": "Añadida a la cola",
     "addedDone_other": "{{count}} canciones añadidas a la cola",
-    "reorderHint": "Mantén pulsada una canción y arrástrala para cambiar el orden"
+    "reorderHint": "Mantén pulsada una canción y arrástrala para cambiar el orden",
+    "dragHint": "Arrastra una canción para cambiar el orden"
   },
   "playlist": {
     "addTo": "Añadir a una lista…",

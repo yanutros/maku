@@ -1,10 +1,12 @@
-// Réordonner une liste ou une grille au doigt ou à la souris : maintenir un élément, puis le glisser à la place
-// voulue ; les autres s'écartent. Les lignes portent `data-index` (leur position dans la file) ; un simple clic reste un clic.
+// Réordonner une liste ou une grille : au doigt, maintenir un élément puis le glisser à la place voulue ; à la souris, le
+// tirer suffit (la molette fait défiler). Les autres s'écartent. Les lignes portent `data-index` (leur position dans la file) ; un simple clic reste un clic.
 // La liste elle-même défile, et défile toute seule quand on approche de son bord en glissant.
 
 const HOLD_MS = 280;
 /** Au-delà de ce déplacement avant la fin de l'appui, c'est un défilement : pas de glisser. */
 const SLOP = 8;
+/** À la souris : ce qui fait d'un clic un glisser. */
+const MOUSE_SLOP = 4;
 const EDGE = 48;
 
 export interface ReorderOptions {
@@ -18,7 +20,7 @@ export interface ReorderOptions {
 export function reorder(list: HTMLElement, options: ReorderOptions) {
   let opts = options;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let start: { x: number; y: number; id: number } | null = null;
+  let start: { x: number; y: number; id: number; row: HTMLElement; mouse: boolean } | null = null;
   let drag: {
     row: HTMLElement;
     rows: HTMLElement[];
@@ -140,23 +142,30 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
     if (e.button !== 0) return;
     const row = (e.target as HTMLElement).closest<HTMLElement>("[data-index]");
     if (!row || !list.contains(row)) return;
-    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, row, mouse: e.pointerType === "mouse" };
     clearTimeout(timer);
     if (opts.handle && (e.target as HTMLElement).closest(opts.handle)) {
       timer = undefined;
       begin(row);
-    } else timer = setTimeout(() => begin(row), opts.hold ?? HOLD_MS);
+    } else if (!start.mouse) timer = setTimeout(() => begin(row), opts.hold ?? HOLD_MS);
   }
 
   function move(e: PointerEvent) {
+    const moved = start && Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    // Bouton relâché hors de la liste : plus rien à glisser.
+    if (start?.mouse && !(e.buttons & 1)) return finish(false);
+    if (!drag && start?.mouse && moved! > MOUSE_SLOP) begin(start.row);
     if (drag) {
       drag.x = e.clientX;
       drag.y = e.clientY;
       layout();
       return;
     }
-    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) finish(false);
+    if (moved! > SLOP) finish(false);
   }
+
+  // Une pochette tirée partirait seule, avec le sens interdit du système, et couperait le geste.
+  const still = (e: Event) => e.preventDefault();
 
   // Pendant le glisser, le doigt ne fait plus défiler la page.
   function touchmove(e: TouchEvent) {
@@ -184,6 +193,7 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
   list.addEventListener("pointercancel", cancel);
   list.addEventListener("touchmove", touchmove, { passive: false });
   list.addEventListener("touchend", touchend, { passive: false });
+  list.addEventListener("dragstart", still);
   list.addEventListener("contextmenu", contextmenu, true);
   return {
     update(o: ReorderOptions) {
@@ -197,6 +207,7 @@ export function reorder(list: HTMLElement, options: ReorderOptions) {
       list.removeEventListener("pointercancel", cancel);
       list.removeEventListener("touchmove", touchmove);
       list.removeEventListener("touchend", touchend);
+      list.removeEventListener("dragstart", still);
       list.removeEventListener("contextmenu", contextmenu, true);
     },
   };

@@ -1587,7 +1587,8 @@
     "playNextDone_other": "{{count}} Titel werden direkt nach dem aktuellen gespielt",
     "addedDone_one": "Zur Warteschlange hinzugefügt",
     "addedDone_other": "{{count}} Titel zur Warteschlange hinzugefügt",
-    "reorderHint": "Titel gedrückt halten und ziehen, um die Reihenfolge zu ändern"
+    "reorderHint": "Titel gedrückt halten und ziehen, um die Reihenfolge zu ändern",
+    "dragHint": "Titel ziehen, um die Reihenfolge zu ändern"
   },
   "playlist": {
     "addTo": "Zu einer Playlist hinzufügen…",

@@ -1587,7 +1587,8 @@
     "playNextDone_other": "{{count}} titres lus juste après le titre en cours",
     "addedDone_one": "Ajouté à la file d’attente",
     "addedDone_other": "{{count}} titres ajoutés à la file d’attente",
-    "reorderHint": "Maintiens un titre puis glisse-le pour changer l’ordre"
+    "reorderHint": "Maintiens un titre puis glisse-le pour changer l’ordre",
+    "dragHint": "Glisse un titre pour changer l’ordre"
   },
   "playlist": {
     "addTo": "Ajouter à une playlist…",

@@ -298,3 +298,53 @@ test("télé : la barre flottante n'y est pas, même gardée sur l'appareil", as
   await ouvrir(page, info, "accueil");
   await expect(carte(page)).toHaveCount(0);
 });
+
+test("file d'attente, dans la barre comme dans la carte : un clic lance le titre, la molette défile, tirer déplace", async ({ page }, info) => {
+  test.skip(!["pc", "safari"].includes(appareil(info)), "souris");
+  await page.addInitScript(() => {
+    const w = window as unknown as { __demoHooks: Record<string, unknown>; __ordres: unknown[] };
+    w.__ordres = [];
+    w.__demoHooks = { player_command: { delay: (a: unknown) => (w.__ordres.push(a), 0) } };
+  });
+  await ouvrir(page, info, "accueil");
+  // Fenêtre basse : la file dépasse et défile.
+  await page.setViewportSize({ width: 1280, height: 560 });
+  const titres = () => page.locator(".queue .q-title").allTextContents();
+  for (const flottante of [false, true]) {
+    if (flottante) await detacher(page);
+    const zone = page.locator(flottante ? ".float-player" : ".dock");
+    await zone.getByRole("button", { name: "File d'attente", exact: true }).click();
+    const liste = page.locator(".queue-list");
+    await expect(liste).toBeVisible();
+    await page.waitForTimeout(300);
+    // La souris, et non un clic forcé sur l'élément : c'est ce qui se trouve sous elle qui répond.
+    const ligne = async (i: number): Promise<[number, number]> => {
+      const b = (await page.locator(".queue .q").nth(i).boundingBox())!;
+      return [b.x + 120, b.y + b.height / 2];
+    };
+    await page.mouse.click(...(await ligne(2)));
+    expect(JSON.stringify(await page.evaluate(() => (window as unknown as { __ordres: unknown[] }).__ordres.at(-1)))).toMatch(/playlist-pos.*2/);
+    const avant = await titres();
+    const suivante = await ligne(1);
+    // Par la pochette, et sans attendre.
+    const pochette = (await page.locator(".queue .q img").first().boundingBox())!;
+    await page.mouse.move(pochette.x + 20, pochette.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(...suivante, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(titres).toEqual([avant[1], avant[0], ...avant.slice(2)]);
+    // Le relâchement ne lance pas le titre, et un clic appuyé longtemps reste un clic.
+    const ordres = () => page.evaluate(() => JSON.stringify((window as unknown as { __ordres: unknown[] }).__ordres.filter((o) => JSON.stringify(o).includes("playlist-pos"))));
+    const lances = await ordres();
+    await page.mouse.move(...(await ligne(3)));
+    await page.mouse.down();
+    await page.waitForTimeout(400);
+    expect(await ordres()).toBe(lances);
+    await page.mouse.up();
+    await expect.poll(ordres).toMatch(/3\D*$/);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => liste.evaluate((l) => l.scrollTop)).toBeGreaterThan(20);
+    await zone.getByRole("button", { name: "File d'attente", exact: true }).click();
+    await expect(liste).toHaveCount(0);
+  }
+});

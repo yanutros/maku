@@ -1587,7 +1587,8 @@
     "playNextDone_other": "{{count}} nummers spelen direct na het huidige",
     "addedDone_one": "Aan de wachtrij toegevoegd",
     "addedDone_other": "{{count}} nummers aan de wachtrij toegevoegd",
-    "reorderHint": "Houd een nummer vast en sleep het om de volgorde te wijzigen"
+    "reorderHint": "Houd een nummer vast en sleep het om de volgorde te wijzigen",
+    "dragHint": "Sleep een nummer om de volgorde te wijzigen"
   },
   "playlist": {
     "addTo": "Aan afspeellijst toevoegen…",

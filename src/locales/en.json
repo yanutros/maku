@@ -1587,7 +1587,8 @@
     "playNextDone_other": "{{count}} tracks playing right after the current one",
     "addedDone_one": "Added to the queue",
     "addedDone_other": "{{count}} tracks added to the queue",
-    "reorderHint": "Hold a track, then drag it to reorder"
+    "reorderHint": "Hold a track, then drag it to reorder",
+    "dragHint": "Drag a track to reorder"
   },
   "playlist": {
     "addTo": "Add to playlist…",
