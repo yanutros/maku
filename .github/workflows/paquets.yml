@@ -53,6 +53,9 @@ jobs:
   tests:
     needs: verifie
     if: ${{ needs.verifie.outputs.verts != 'true' }}
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/tests.yml
 
   # La version en brouillon, créée une seule fois : les trois systèmes la remplissent ensuite en même temps, et aucun

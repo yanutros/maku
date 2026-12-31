@@ -170,10 +170,18 @@ corrigés (fond jusqu'au bord gauche, sélection entière à l'écran et de la c
 sélectionné, lignes des Réglages sans saut, plus de cases à cocher, pas de barres de défilement sur TV…) et
 comparent des captures à des images de référence (`tests/images/`). Après un changement voulu de l'affichage,
 `npm run test:update` met ces images à jour. Les navigateurs s'installent une fois avec
-`npx playwright install chromium webkit`. Sur GitHub, les tests passent à chaque envoi sur `main` et avant la
-construction des paquets d'une version, sauf s'ils ont déjà réussi sur le même commit (les images de référence, prises sous Windows, n'y sont pas comparées). Chaque
-appareil y a son propre job, pour qu'ils tournent en même temps ; avant eux, `npm run check` vérifie les types de
+`npx playwright install chromium webkit`. Sur GitHub, les tests passent sur la branche d'essai de chaque envoi (voir
+plus bas), à chaque envoi direct sur `main` et avant la
+construction des paquets d'une version, sauf s'ils ont déjà réussi sur le même commit (les images de référence, prises sous Windows, n'y sont pas comparées : `npm run test:images`, sous Windows,
+les compare seules). Les tests de chaque appareil y sont partagés entre deux ou trois machines, pour qu'ils tournent en même temps ; avant eux, `npm run check` vérifie les types de
 l'interface (TypeScript et Svelte), où une erreur arrête l'envoi.
+
+**Envoyer sur `main`.** `npm run envoyer` pousse le dernier commit sur une branche d'essai (`verif/…`), attend tous les
+contrôles de GitHub, puis fait avancer `main` seulement s'ils sont tous verts et supprime la branche
+([`scripts/envoyer.mjs`](scripts/envoyer.mjs)). Interrompu, il reprend où il en était quand on le relance. Les tests de
+l'interface ne sont pas refaits à l'arrivée sur `main`. L'app Apple TV et celle de l'iPhone et de l'iPad
+([`apple.yml`](.github/workflows/apple.yml)) ne sont compilées que si l'envoi touche à leur code ou à ce qu'elles
+partagent, et chaque nuit où `main` a bougé.
 
 **Tests du Rust.** Les règles qui ne dépendent ni d'un serveur ni d'un appareil ont leurs tests dans le code
 (`#[cfg(test)]`) : commandes que l'interface peut envoyer à mpv, redirections suivies, jetons retirés des messages

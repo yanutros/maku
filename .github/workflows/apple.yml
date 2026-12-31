@@ -3,13 +3,28 @@
 # installer sur un iPad, voir ipad.yml.
 name: Apple
 
-# Un envoi qui ne touche que le README, le site (docs/), Maku Server ou le plugin Jellyfin n'y change rien.
+# Seulement si l'envoi touche au code d'Apple ou à ce qu'il partage (une version, qui change package.json, en fait
+# partie). Le reste de l'interface n'empêche pas ces apps de se compiler, et les tests de Safari passent, eux, à chaque
+# envoi ; un contrôle complet a lieu chaque nuit où main a bougé.
 on:
   push:
-    branches: [main]
-    paths-ignore: ["README.md", "docs/**", "plugins/**", "server/**", ".github/workflows/plugin-jellyfin.yml"]
+    # « verif/… » : la branche d'essai d'un envoi (scripts/envoyer.mjs).
+    branches: [main, "verif/**"]
+    paths: &chemins
+      - "apple-tv/**"
+      - "src-tauri/**"
+      - "!src-tauri/gen/android/**"
+      # Les traductions de l'Apple TV, et le pont entre la page et l'iPad.
+      - "src/locales/**"
+      - "src/lib/iosBridge.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - ".github/workflows/apple.yml"
   pull_request:
-    paths-ignore: ["README.md", "docs/**", "plugins/**", "server/**", ".github/workflows/plugin-jellyfin.yml"]
+    paths: *chemins
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -32,8 +47,30 @@ env:
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
 
 jobs:
+  # La nuit : rien à refaire si ce commit a déjà passé ces contrôles.
+  deja:
+    name: Commit déjà contrôlé
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+    outputs:
+      verts: ${{ steps.controles.outputs.verts }}
+    steps:
+      - name: Contrôles de ce commit
+        id: controles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nombre=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/apple.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")] | length') || nombre=0
+          if [ "$nombre" -gt 0 ]; then verts=true; else verts=false; fi
+          echo "verts=$verts" >> "$GITHUB_OUTPUT"
+
   apple-tv:
     name: Apple TV
+    needs: deja
+    if: ${{ !cancelled() && needs.deja.outputs.verts != 'true' }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -56,6 +93,8 @@ jobs:
           workspaces: |
             apple-tv/core
             apple-tv/core -> ../build/core
+          # Une branche d'essai se sert du cache de main, sans remplir le sien.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Cœur Rust
         working-directory: apple-tv/core
@@ -98,6 +137,8 @@ jobs:
 
   iphone-ipad:
     name: iPhone et iPad
+    needs: deja
+    if: ${{ !cancelled() && needs.deja.outputs.verts != 'true' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -121,6 +162,7 @@ jobs:
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
 

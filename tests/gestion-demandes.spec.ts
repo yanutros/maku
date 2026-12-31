@@ -188,7 +188,7 @@ test("demandes : corriger le profil et le dossier, puis enregistrer et valider",
   await expect(cartes(page)).toHaveCount(1);
 });
 
-test("demandes : la page s'affiche", async ({ page }, info) => {
+test("demandes : la page s'affiche", { tag: "@images" }, async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "pas de gestion des demandes au téléviseur");
   await ouvrir(page, info, "demandes-admin&admin");
   await expect(cartes(page)).toHaveCount(2);

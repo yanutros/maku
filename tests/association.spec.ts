@@ -109,7 +109,7 @@ test("association : Dissocier, depuis la fiche d'un film", async ({ page }, info
   await expect(page.locator(".toast").filter({ hasText: "dissocié" })).toBeVisible();
 });
 
-test("association : la fenêtre s'affiche", async ({ page }, info) => {
+test("association : la fenêtre s'affiche", { tag: "@images" }, async ({ page }, info) => {
   test.skip(appareil(info) === "tv", "le menu « ⋮ » n'existe pas au téléviseur");
   await ouvrir(page, info, "films&admin");
   const { menu } = await menuJaquette(page);

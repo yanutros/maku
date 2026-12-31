@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { appareil, ouvrir, touche } from "./outils";
 
-test("TV : la pilule ne se déplie pas, ses icônes restent espacées", async ({ page }, info) => {
+test("TV : la pilule ne se déplie pas, ses icônes restent espacées", { tag: "@images" }, async ({ page }, info) => {
   test.skip(appareil(info) !== "tv", "téléviseur");
   await ouvrir(page, info, "vide", { simple: true });
   await expect(page.locator("aside.pill")).toBeVisible();

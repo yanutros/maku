@@ -19,7 +19,7 @@ test("aucune case à cocher : des interrupteurs partout", async ({ page }, info)
   }
 });
 
-test("les réglages s'affichent", async ({ page }, info) => {
+test("les réglages s'affichent", { tag: "@images" }, async ({ page }, info) => {
   await ouvrir(page, info, "reglages-interface");
   await expect(page.locator(".settings .panel")).toBeVisible();
   await expect(page).toHaveScreenshot("reglages-interface.png");

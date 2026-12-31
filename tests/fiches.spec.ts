@@ -4,7 +4,7 @@ import { appareil, ecart, ouvrir, pixel, retour, selectionVisible, touche } from
 
 const FOND = { r: 0x14, g: 0x15, b: 0x18 };
 
-test("le fond d'une fiche va jusqu'au bord gauche de l'écran", async ({ page }, info) => {
+test("le fond d'une fiche va jusqu'au bord gauche de l'écran", { tag: "@images" }, async ({ page }, info) => {
   test.skip(appareil(info) === "telephone", "pas de menu à gauche sur téléphone");
   await ouvrir(page, info, "fiche");
   await expect(page.locator(".backdrop img")).toBeVisible();

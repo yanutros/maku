@@ -2,7 +2,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { appareil, ecart, ouvrir, pixel, retour } from "./outils";
 
-test("l'accueil s'affiche avec ses rangées", async ({ page }, info) => {
+test("l'accueil s'affiche avec ses rangées", { tag: "@images" }, async ({ page }, info) => {
   await ouvrir(page, info, "vide");
   await expect(page.getByText(/Continuer à regarder/i).first()).toBeVisible();
   // Le carrousel change de diapositive tout seul : il est masqué dans la capture.
