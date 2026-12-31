@@ -2,6 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { untrack } from "svelte";
+import { remote } from "./remote.svelte";
 import { current, player } from "./state.svelte";
 
 /**
@@ -15,7 +16,8 @@ $effect.root(() => {
     void player.seeks;
     const track = current();
     // Android : la musique jouée dans la page seulement ; ailleurs, aussi la vidéo.
-    const nothing = !player.active || (android ? !player.web || !track : !track && !player.title);
+    // La musique d'un autre appareil n'est pas à commander ici.
+    const nothing = !player.active || !!remote.target || (android ? !player.web || !track : !track && !player.title);
     if (nothing) {
       if (android) android.mediaStop?.();
       else invoke("media_update", { json: null }).catch(() => {});

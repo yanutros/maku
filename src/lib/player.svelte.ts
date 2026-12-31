@@ -11,6 +11,7 @@ import { bridge, diag, nativeVideo, originalOnly, passthroughMode, setPassthroug
 import { SIZE_KEY, SYNC_KEY, saveSubtitleOffset, saveSubtitleSize, saveSubtitleSync, subStyle, subtitleAbility, subtitleOffset, subtitleStream } from "./player/subtitles.svelte";
 import { serverLost } from "./serverCheck";
 import { cast, castCommand, sendToCast, type CastDevice } from "./player/cast.svelte";
+import { hush, release, remote, remoteAdd, remoteCommand, remoteMove, remotePlay, remoteShuffle, remoteStop } from "./player/remote.svelte";
 import "./player/notification.svelte";
 import { subtitleSearchInfo } from "./subtitleSearch";
 import { rememberTrack } from "./trackPrefs";
@@ -20,6 +21,7 @@ import { rememberTrack } from "./trackPrefs";
 export * from "./player/state.svelte";
 export * from "./player/bridge";
 export * from "./player/cast.svelte";
+export * from "./player/remote.svelte";
 
 /** « Passer le générique » d'un épisode qui a une suite : la lecture s'interrompt sur l'écran de fin. */
 export function openEndScreen() {
@@ -244,6 +246,7 @@ export function playOffline(d: { id: string; ratingKey: string; title: string; s
 
 /** Musique téléchargée : une file de titres lus depuis l'appareil (protocole « asset » de Tauri, mpv sur ordinateur). */
 export function playOfflineMusic(tracks: QueueTrack[], index: number, ids: string[]) {
+  release(true);
   reset(false);
   player.session = OFFLINE_MUSIC;
   player.queue = tracks;
@@ -260,6 +263,8 @@ export function playOfflineMusic(tracks: QueueTrack[], index: number, ids: strin
 }
 
 export async function play(ratingKey: string, opts: PlayOptions = {}) {
+  // La musique d'un autre appareil y continue ; elle reviendra dans la barre après la vidéo.
+  release();
   // Une vidéo se regarde ici : la musique diffusée sur un appareil s'arrête.
   if (cast.device) {
     invoke("cast_stop").catch(() => {});
@@ -477,6 +482,11 @@ export async function playMusic(
 ) {
   const wasExpanded = player.expanded && !player.video;
   notePlay(ratingKey);
+  // Comme avec Chromecast : la nouvelle musique part sur l'appareil qui joue.
+  if (remote.target) {
+    remotePlay({ ratingKey, keys: opts.keys ?? [], start: opts.start ?? null, shuffle: opts.shuffle ?? false, radio: opts.radio ?? false });
+    return;
+  }
   const leaving = current() && { queue: shown().queue, index: shown().index };
   const { position, duration } = player;
   reset(false);
@@ -515,6 +525,41 @@ export async function playMusic(
   }
 }
 
+/** La musique d'un autre appareil continue ici : la même file, au même endroit, avec sa répétition. */
+export async function resumeMusic(keys: string[], start: number, position: number) {
+  const { repeat, repeatOne, shuffled, expanded } = player;
+  const leaving = player.queue.length && !player.video ? { queue: player.queue, index: player.index } : null;
+  const { duration } = player;
+  reset(false);
+  Object.assign(player, { leaving, position, duration, expanded, shuffled });
+  unshuffled = null;
+  const turn = playTurn;
+  const local = player.web || !!cast.device;
+  try {
+    const q = await invoke<{ session: string; tracks: QueueTrack[]; index: number }>("music_resume", {
+      keys,
+      index: start,
+      positionMs: Math.round(position * 1000),
+      launch: !local,
+    });
+    if (turn !== playTurn) return;
+    Object.assign(player, { session: q.session, queue: q.tracks, index: q.index, leaving: null, duration: (q.tracks[q.index]?.durationMs ?? 0) / 1000 });
+    if (cast.device) await sendToCast(cast.device, q.index, position);
+    else if (player.web) {
+      web.playTrack(q.index);
+      web.command(["seek", position, "absolute"]);
+      player.position = position;
+    }
+    if (repeat) mpv("set_property", "loop-playlist", "inf");
+    if (repeatOne) mpv("set_property", "loop-file", "inf");
+    Object.assign(player, { repeat, repeatOne });
+  } catch (e) {
+    if (turn !== playTurn || superseded(e)) return;
+    player.active = false;
+    throw e;
+  }
+}
+
 /**
  * Bouton Répéter, comme dans Plex : un appui répète la file, un deuxième le titre en cours, un troisième
  * arrête de répéter.
@@ -540,6 +585,7 @@ let unshuffled: string[] | null = null;
  * déjà écoutés restent à leur place) ; un second appui remet les titres à venir dans l'ordre d'origine.
  */
 export function toggleShuffle() {
+  if (remote.target) return remoteShuffle();
   const queue = player.queue;
   const head = player.index + 1;
   if (queue.length - head < 2 && !player.shuffled) {
@@ -595,6 +641,13 @@ export async function addToQueue(ratingKey: string, next: boolean) {
   }
   const at = next ? player.index + 1 : player.queue.length;
   let tracks: QueueTrack[];
+  if (remote.target) {
+    // La file affichée suit celle de l'autre appareil, dès qu'il l'a complétée.
+    remoteAdd({ ratingKey, next });
+    tracks = await invoke<QueueTrack[]>("music_tracks", { ratingKey });
+    toast(next ? t("queue.playNextDone", { count: tracks.length }) : t("queue.addedDone", { count: tracks.length }));
+    return;
+  }
   if (!player.web && !cast.device) {
     tracks = await invoke<QueueTrack[]>("player_queue_insert", { ratingKey, at });
   } else {
@@ -616,7 +669,8 @@ export function moveInQueue(from: number, to: number) {
   player.queue.splice(to, 0, moved);
   const i = player.index;
   player.index = i === from ? to : from < i && to >= i ? i - 1 : from > i && to <= i ? i + 1 : i;
-  if (cast.device) invoke("cast_queue_move", { from, to }).catch(() => {});
+  if (remote.target) remoteMove(from, to);
+  else if (cast.device) invoke("cast_queue_move", { from, to }).catch(() => {});
   else if (!player.web) invoke("player_queue_move", { from, to }).catch(() => {});
 }
 
@@ -633,6 +687,7 @@ function setBuffering(on: boolean) {
 /** Commande au lecteur, au format mpv (par ex. `["cycle", "pause"]`), quel que soit le moteur. */
 export function mpv(...args: unknown[]) {
   if (args[0] === "seek") jumpedAt = performance.now();
+  if (remote.target && !player.video) return Promise.resolve(remoteCommand(args));
   if (cast.device && !player.video) return Promise.resolve(castCommand(args));
   if (player.web) return Promise.resolve(web.command(args));
   return invoke<void>("player_command", { args }).catch(() => {});
@@ -683,6 +738,13 @@ function terminated(text: string) {
 }
 
 export function stop() {
+  // La musique d'un autre appareil : c'est là-bas qu'elle s'arrête.
+  if (remote.target) {
+    remoteStop();
+    hush(remote.target);
+    release();
+    return;
+  }
   playTurn++;
   tellFinished();
   if (cast.device) {

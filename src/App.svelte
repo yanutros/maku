@@ -9,6 +9,7 @@
   import { topbar } from "./lib/topbar.svelte";
   import { checkSeerrManager, watchPending } from "./lib/seerrAdmin.svelte";
   import { watchLibraries } from "./lib/libraryWatch";
+import { linkDevices } from "./lib/remoteLink.svelte";
   import { player, stop } from "./lib/player.svelte";
   import Login from "./views/Login.svelte";
   import ServerPicker from "./views/ServerPicker.svelte";
@@ -344,6 +345,7 @@
     document.addEventListener("visibilitychange", onVisibility);
     const stopPending = watchPending();
     const stopLibraries = watchLibraries();
+    const stopLink = linkDevices();
     window.addEventListener("online", onOnline);
     // Android (MainActivity.kt) : retour dans l'application et changement de réseau. La vérification est
     // rapide quand l'adresse répond toujours, on la fait donc à chaque retour.
@@ -359,6 +361,7 @@
       document.removeEventListener("visibilitychange", onVisibility);
       stopPending();
       stopLibraries();
+      stopLink();
       window.removeEventListener("online", onOnline);
       unified.then((f) => f());
     };

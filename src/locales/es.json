@@ -1584,6 +1584,30 @@
     "none": "No se encontró ningún dispositivo Chromecast en la red.",
     "ended": "La transmisión se ha detenido."
   },
+  "remote": {
+    "title": "Dispositivos",
+    "thisDevice": {
+      "pc": "Este PC",
+      "mac": "Este Mac",
+      "phone": "Este teléfono",
+      "tablet": "Esta tableta",
+      "tv": "Este televisor",
+      "other": "Este dispositivo"
+    },
+    "kind": {
+      "pc": "PC",
+      "mac": "Mac",
+      "phone": "teléfono",
+      "tablet": "tableta",
+      "tv": "televisor",
+      "other": "otro dispositivo"
+    },
+    "listenHere": "Escuchar aquí",
+    "playing": "Reproduciendo",
+    "paused": "En pausa",
+    "volume": "Volumen del otro dispositivo",
+    "lost": "Este dispositivo ya no responde."
+  },
   "queue": {
     "playNext": "Reproducir a continuación",
     "add": "Añadir a la cola",

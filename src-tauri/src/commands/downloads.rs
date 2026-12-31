@@ -136,6 +136,6 @@ pub async fn offline_play_music(app: AppHandle, state: State<'_, AppState>, ids:
     // Le nom que l'interface donne à cette file (`OFFLINE_MUSIC`) : la fin de mpv y est reconnue.
     let session = "offline-music".to_string();
     let start = index.min(urls.len() - 1);
-    super::playback::start_player(&state, turn, || player::launch(app, player::Reporter::Silent, mpv, session.clone(), entries, Source::Music { urls, start }))?;
+    super::playback::start_player(&state, turn, || player::launch(app, player::Reporter::Silent, mpv, session.clone(), entries, Source::Music { urls, start, offset_ms: 0 }))?;
     Ok(session)
 }

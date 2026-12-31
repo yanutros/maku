@@ -3,7 +3,7 @@
   import { nav, toast } from "../lib/nav.svelte";
   import { showsQuality } from "../lib/quality.svelte";
   import QualityBadge from "./QualityBadge.svelte";
-  import { current, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel, shown } from "../lib/player.svelte";
+  import { current, remote, remoteName, moveInQueue, mpv, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel, shown } from "../lib/player.svelte";
   import { reorder } from "../lib/reorder";
   import { device } from "../lib/device";
   import Icon from "./Icon.svelte";
@@ -101,8 +101,25 @@
             <button class="ctl" onclick={() => mpv("cycle", "mute")} aria-label={t("common.c1.mute")}>
               <Icon name={player.muted ? "mute" : "volume"} size={20} />
             </button>
-            <CastButton size={20} big />
+            {#if !remote.target}<CastButton size={20} big />{/if}
           </div>
+          <!-- La musique d'un autre appareil : lequel, et son volume. -->
+          {#if remote.target}
+            <div class="away">
+              <CastButton size={17} label={t("cast.on", { name: remoteName(remote.target) })} />
+              <Icon name={player.muted || player.volume === 0 ? "mute" : "volume"} size={18} />
+              <input
+                class="seek"
+                type="range"
+                min="0"
+                max="100"
+                value={player.muted ? 0 : Math.min(100, player.volume)}
+                style:--p="{player.muted ? 0 : Math.min(100, player.volume)}%"
+                oninput={(e) => mpv("set_property", "volume", Number(e.currentTarget.value))}
+                aria-label={t("remote.volume")}
+              />
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
@@ -154,6 +171,19 @@
     background-position: center;
     filter: blur(70px) saturate(1.5) brightness(0.45);
     transform: scale(1.1);
+  }
+
+  .away {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    color: #ffffffb0;
+  }
+
+  .away input {
+    flex: 1;
+    min-width: 0;
   }
 
   .close {

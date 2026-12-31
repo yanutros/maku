@@ -401,8 +401,13 @@ function tracks(key: string): Item[] {
   return tracksOf(album);
 }
 
-function queue(key: string): QueueTrack[] {
-  return tracks(key).map((t) => ({
+const queue = (key: string) => queueOf(tracks(key));
+
+/** Des titres déjà donnés, par identifiant. */
+const queueOfKeys = (keys: string[]) => queueOf(keys.map((k) => givenTracks.get(k)).filter((t): t is Item => !!t));
+
+function queueOf(list: Item[]): QueueTrack[] {
+  return list.map((t) => ({
     ratingKey: t.ratingKey,
     title: t.title,
     artist: t.subtitle,
@@ -413,6 +418,28 @@ function queue(key: string): QueueTrack[] {
     durationMs: t.durationMs ?? 200_000,
     url: "",
   }));
+}
+
+// ---------- Musique entre appareils ----------
+
+interface RemoteDemo {
+  on: boolean;
+  version: number;
+  devices: Record<string, unknown>[];
+  commands: unknown[];
+  sent: unknown[];
+  states: unknown[];
+}
+
+function remoteDemo(): RemoteDemo {
+  const w = window as unknown as { __remote?: RemoteDemo };
+  if (w.__remote) return w.__remote;
+  const mode = new URLSearchParams(location.search).get("appareils");
+  const list = queue(albums[0].ratingKey);
+  const playing = { keys: list.map((q) => q.ratingKey), offset: 0, index: 1, total: list.length, title: list[1].title, artist: list[1].artist, position: 62, duration: list[1].durationMs / 1000, paused: false, volume: 70, muted: false, repeat: 0, shuffled: false };
+  const phone = mode === "tel";
+  const device = { id: phone ? "demo-telephone" : "demo-ordinateur", name: phone ? "Modèle A" : "Windows", kind: phone ? "phone" : "pc", playing: mode === "libre" ? null : playing, age: 0 };
+  return (w.__remote = { on: mode !== null, version: 1, devices: [device], commands: [], sent: [], states: [] });
 }
 
 // ---------- Seerr ----------
@@ -1746,6 +1773,27 @@ function handle(cmd: string, a: Args): unknown {
       return { session: "demo-conversion", url: `demo://conversion?copy=${a.copyVideo ? 1 : 0}`, title: findItem(a.ratingKey)?.title ?? "", subtitle: null, offsetMs: 0, durationMs: 128 * 60_000 };
     case "play_music":
       return { session: "demo-music", tracks: queue(a.ratingKey), index: 2 };
+    // Musique entre appareils : `&appareils` (un PC joue), `&appareils=tel` (un téléphone joue), `&appareils=libre` (un PC
+    // où rien ne joue). Les essais lisent `__remote.sent` et changent `__remote.devices` (puis `version`).
+    case "remote_state":
+      remoteDemo().states.push(a);
+      return remoteDemo().on;
+    case "remote_wait": {
+      const r = remoteDemo();
+      if (!r.on) return null;
+      return (async () => {
+        while (r.version <= a.since && !r.commands.length) await new Promise((done) => setTimeout(done, 20));
+        return { version: r.version, devices: structuredClone(r.devices), commands: r.commands.splice(0) };
+      })();
+    }
+    case "remote_command":
+      remoteDemo().sent.push(a.order);
+      return true;
+    case "music_tracks_of":
+      return queueOfKeys(a.keys);
+    case "music_resume":
+      remoteDemo().sent.push({ action: "(reprise ici)", ...a });
+      return { session: "demo-resume", tracks: queueOfKeys(a.keys), index: a.index };
     // File d'un album, ou d'une playlist (deux titres de chacun des trois premiers albums, chacun avec sa pochette).
     case "music_queue": {
       const playlist = playlists.some((p) => p.ratingKey === a.ratingKey);

@@ -21,6 +21,7 @@ mod calendar;
 mod subtitles;
 mod unified;
 mod mini;
+mod remote;
 
 pub(crate) use session::*;
 pub(crate) use account::*;
@@ -42,3 +43,4 @@ pub(crate) use calendar::*;
 pub(crate) use subtitles::*;
 pub(crate) use unified::*;
 pub(crate) use mini::*;
+pub(crate) use remote::*;

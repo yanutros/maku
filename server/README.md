@@ -157,6 +157,18 @@ Ce qu'il faut savoir :
 Maku ne joint le jeton de l'utilisateur qu'à une adresse dont il a vérifié qu'elle est le relais de son
 serveur (`/maku/info`).
 
+## Musique d'un appareil à l'autre
+
+Rien à régler : dès que Maku est ouvert sur deux appareils du même compte, l'un montre la musique de l'autre, la pilote
+(pause, morceau, volume, file) ou la reprend au même endroit. Maku Server relaie ce que chacun joue et les commandes, sans
+rien enregistrer : un appareil disparaît une minute après son dernier signe, quelques secondes après la fermeture de Maku.
+
+- Les appareils sont rangés par compte, vérifié auprès du serveur comme pour Kavita : personne ne voit ni ne pilote ceux
+  d'un autre, l'administrateur non plus.
+- Seuls le titre, l'artiste, la position, le volume et les identifiants de la file passent, jamais d'adresse ni de jeton.
+- Chaque appareil garde une requête ouverte 25 s au plus : un proxy inverse devant le relais doit laisser au moins ce délai
+  (60 s d'ordinaire).
+
 ## Prouver son identité : `MAKU_KEY`
 
 Le relais dit à Maku de quel serveur il est le relais, mais l'identifiant d'un serveur n'est pas un secret. Sur un
@@ -237,6 +249,7 @@ passer les jetons : si cela vous gêne, préférez votre propre proxy inverse ou
 | `/seerr/api/v1/…` | API de Seerr (jeton `X-Maku-Token` obligatoire) |
 | `/tracearr/api/v1/…` | API de Tracearr (jeton `X-Maku-Token` obligatoire) |
 | `GET /maku/calendar?start=AAAA-MM-JJ&end=AAAA-MM-JJ` | sorties attendues, d'après Radarr et Sonarr (jeton obligatoire) |
+| `POST /maku/remote/state`, `GET /maku/remote/wait`, `POST /maku/remote/command` | musique entre les appareils d'un même compte (jeton obligatoire) |
 | `GET /maku/kavita` | clé du compte Kavita de l'utilisateur, s'il a accès (jeton obligatoire) |
 | `GET /maku/kavita/admin` | bibliothèques Kavita et accès de chacun (propriétaire du serveur) |
 | `PUT /maku/kavita/admin/users/{id}` | bibliothèques ouvertes à un utilisateur ; la première crée son compte |

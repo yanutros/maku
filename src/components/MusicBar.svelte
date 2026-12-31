@@ -1,9 +1,12 @@
 <script lang="ts">
   import { openAlbum, openArtist } from "../lib/trackPages";
-  import { cast, current, mpv, hasNext, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
+  import { cast, current, remote, remoteName, mpv, hasNext, next, player, previous, stop, cycleRepeat, toggleShuffle, repeatLabel } from "../lib/player.svelte";
   import { dragPlayer, emptySpot, floatPlayer } from "../lib/floatPlayer.svelte";
   import Icon from "./Icon.svelte";
   import CastButton from "./CastButton.svelte";
+  import { errorText } from "../lib/api";
+  import { toast } from "../lib/nav.svelte";
+  import { listenHere } from "../lib/remoteLink.svelte";
   import { t } from "../lib/i18n";
   import { device } from "../lib/device";
   import { canMini, openMini } from "../lib/miniPlayer.svelte";
@@ -46,12 +49,16 @@
         <div class="title">{#if track?.albumKey}<button class="link" onclick={() => openAlbum(track)}>{track.title}</button>{:else}{track?.title ?? t("common.c1.loading")}{/if}</div>
         <div class="sub">
           <!-- Diffusion en cours : l'appareil qui joue, à la place de l'artiste et de l'album. -->
-          {#if cast.device}<span class="on-cast"><Icon name="cast" size={13} /> {t("cast.on", { name: cast.device.name })}</span>{:else}
+          {#if cast.device}<span class="on-cast"><Icon name="cast" size={13} /> {t("cast.on", { name: cast.device.name })}</span>
+          {:else if remote.target}<span class="on-cast">{#if device.phone}<Icon name="devices" size={14} />{/if}{t("cast.on", { name: remoteName(remote.target) })}</span>{:else}
           {#if track?.artist}<button class="link" onclick={() => openArtist(track)}>{track.artist}</button>{/if}
           {#if track?.album}<span class="dot">·</span><button class="link" onclick={() => openAlbum(track)}>{track.album}</button>{/if}
           {/if}
         </div>
       </div>
+      {#if remote.target && !device.phone}
+        <button class="here" onclick={() => listenHere().catch((e) => toast(errorText(e), true))}>{t("remote.listenHere")}</button>
+      {/if}
     </div>
 
     <div class="mid">
@@ -78,6 +85,8 @@
         >
           <Icon name="forward" size={24} filled />
         </button>
+        <!-- Téléphone : les appareils, dès que Maku est ouvert sur un autre. -->
+        {#if device.phone && remote.devices.length}<div class="devices"><CastButton size={21} /></div>{/if}
         <button class="ctl small stop" onclick={stop} aria-label={t("common.c1.stop")} title={t("common.c1.stop")}><Icon name="stop" size={18} filled /></button>
       </div>
 
@@ -308,6 +317,22 @@
     align-items: center;
     justify-content: center;
     gap: 14px;
+  }
+
+  /* « Écouter ici » : la musique d'un autre appareil passe sur celui-ci. */
+  .here {
+    height: 34px;
+    padding: 0 16px;
+    flex: none;
+    margin-left: auto;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
   }
 
   .on-cast {

@@ -331,6 +331,29 @@ pub async fn play_music(
     let server = state.server()?;
     let turn = state.play_turn.begin();
     let (tracks, index) = music_queue::build(&server, &rating_key, keys, start, shuffle, radio.unwrap_or(false)).await?;
+    Ok(launch_queue(app, &state, turn, server, tracks, index, 0)?)
+}
+
+/// Reprend ici la musique d'un autre appareil : les mêmes titres (`keys`), au même endroit. Sur ordinateur, mpv la lance ;
+/// ailleurs, la page la joue elle-même (`launch` faux : la file seulement).
+#[tauri::command]
+pub async fn music_resume(app: AppHandle, state: State<'_, AppState>, keys: Vec<String>, index: usize, position_ms: u64, launch: bool) -> CmdResult<MusicQueue> {
+    let server = state.server()?;
+    let turn = launch.then(|| state.play_turn.begin());
+    let (tracks, index) = music_queue::resume(&server, &keys, index).await?;
+    match turn {
+        Some(turn) => Ok(launch_queue(app, &state, turn, server, tracks, index, position_ms)?),
+        None => Ok(MusicQueue { session: uuid::Uuid::new_v4().to_string(), tracks, index }),
+    }
+}
+
+/// Des titres précis, pour montrer la file d'un autre appareil.
+#[tauri::command]
+pub async fn music_tracks_of(state: State<'_, AppState>, keys: Vec<String>) -> CmdResult<Vec<QueueTrack>> {
+    Ok(state.server()?.tracks_of(&keys).await?)
+}
+
+fn launch_queue(app: AppHandle, state: &AppState, turn: u64, server: media::MediaServer, tracks: Vec<QueueTrack>, index: usize, offset_ms: u64) -> anyhow::Result<MusicQueue> {
     #[cfg(target_os = "macos")]
     let mpv = player::find_mpv_or_library(state.cfg().mpv_path.as_deref())?;
     #[cfg(not(target_os = "macos"))]
@@ -342,13 +365,14 @@ pub async fn play_music(
         .map(|t| Entry { rating_key: t.rating_key.clone(), duration_ms: t.duration_ms, url: t.url.clone() })
         .collect();
     let urls = tracks.iter().map(|t| t.url.clone()).collect();
+    let source = Source::Music { urls, start: index, offset_ms };
     // macOS : la bibliothèque de mpv embarquée lit la musique, sans le programme mpv (voir `libmpv`).
     #[cfg(target_os = "macos")]
     if crate::libmpv::usable() {
-        start_player(&state, turn, || player::launch_music_with_library(app, player::Reporter::Server(server), mpv, session.clone(), entries, urls, index))?;
+        start_player(state, turn, || player::launch_music_with_library(app, player::Reporter::Server(server), mpv, session.clone(), entries, source))?;
         return Ok(MusicQueue { session, tracks, index });
     }
-    start_player(&state, turn, || player::launch(app, player::Reporter::Server(server), mpv, session.clone(), entries, Source::Music { urls, start: index }))?;
+    start_player(state, turn, || player::launch(app, player::Reporter::Server(server), mpv, session.clone(), entries, source))?;
     Ok(MusicQueue { session, tracks, index })
 }
 

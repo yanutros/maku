@@ -250,6 +250,16 @@ impl Unified {
         Ok(no_repeat(lists, |t| (t.album.as_deref(), &t.title)))
     }
 
+    /// Des titres précis, demandés chacun à son serveur ; ceux d'un serveur injoignable manquent.
+    pub async fn tracks_of(&self, keys: &[String]) -> Result<Vec<QueueTrack>> {
+        let mut asked: std::collections::HashMap<usize, Vec<String>> = Default::default();
+        for (rank, raw) in keys.iter().filter_map(|k| self.locate(k).ok()) {
+            asked.entry(rank).or_default().push(raw);
+        }
+        let lists = futures::future::join_all(asked.iter().map(|(&rank, raws)| async move { (rank, self.sources[rank].server.tracks_of(raws).await) })).await;
+        Ok(lists.into_iter().filter_map(|(rank, l)| Some(self.sources[rank].stamp_queue(l.ok()?))).flatten().collect())
+    }
+
     /// Titres d'un artiste présent sur plusieurs serveurs : demandés à tous. Album, playlist ou titre : à son serveur.
     async fn ask_artist<T, F>(&self, id: &str, f: impl Fn(Source, String) -> F) -> Result<Vec<(usize, Vec<T>)>>
     where

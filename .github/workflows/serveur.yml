@@ -1,6 +1,7 @@
 # Maku Server (dossier server/) : image Docker du relais Seerr et Tracearr, publiée sur
 # ghcr.io/yanutros/maku-server à chaque version (étiquettes « 0.17.0 » et « latest »), pour les
-# ordinateurs et les serveurs ARM (Raspberry Pi, NAS).
+# ordinateurs et les serveurs ARM (Raspberry Pi, NAS). Lancé à la main sur une autre branche que main, il ne publie que
+# l'étiquette « essai » : la version de tout le monde ne bouge pas.
 name: Maku Server
 
 on:
@@ -41,7 +42,13 @@ jobs:
 
       - name: Étiquettes
         id: tags
+        env:
+          TRIAL: ${{ github.ref_type == 'branch' && github.ref_name != 'main' }}
         run: |
+          if [ "$TRIAL" = true ]; then
+            echo "list=ghcr.io/yanutros/maku-server:essai" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           version=$(grep -m1 '^version' server/Cargo.toml | cut -d'"' -f2)
           echo "list=ghcr.io/yanutros/maku-server:${version},ghcr.io/yanutros/maku-server:latest" >> "$GITHUB_OUTPUT"
 

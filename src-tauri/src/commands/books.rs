@@ -87,7 +87,7 @@ pub async fn kavita_relay(state: State<'_, AppState>) -> CmdResult<Option<Kavita
             .http
             .get(format!("{base}/maku/kavita"))
             .headers(maku_server::relay_headers(Some(relay)))
-            .headers(plex_account(&c))
+            .headers(plex_account_header(&c))
             .timeout(Duration::from_secs(20))
             .send()
             .await
@@ -124,7 +124,7 @@ pub async fn kavita_relay(state: State<'_, AppState>) -> CmdResult<Option<Kavita
 
 /// Avec Plex, le jeton du compte plex.tv : celui du serveur, chez un ami, n'ouvre pas plex.tv, et le relais ne saurait pas
 /// qui il est. Maku le confie déjà au relais pour se connecter à Seerr ; le relais ne le transmet pas plus loin.
-fn plex_account(c: &config::Config) -> reqwest::header::HeaderMap {
+pub(super) fn plex_account_header(c: &config::Config) -> reqwest::header::HeaderMap {
     let mut h = reqwest::header::HeaderMap::new();
     let plex = c.server.as_ref().is_some_and(|s| !s.is_jellyfin());
     if let Some(mut v) = c.plex_token.as_deref().filter(|_| plex).and_then(|t| reqwest::header::HeaderValue::from_str(t).ok()) {
@@ -149,7 +149,7 @@ async fn relay_admin(state: &AppState, method: reqwest::Method, path: &str, body
         .http
         .request(method, format!("{base}{path}"))
         .headers(maku_server::relay_headers(relay))
-        .headers(plex_account(&c))
+        .headers(plex_account_header(&c))
         .timeout(Duration::from_secs(60));
     if let Some(body) = body {
         req = req.json(&body);

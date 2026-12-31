@@ -6,7 +6,7 @@
   import { t } from "../lib/i18n";
   import { canMini, openMini } from "../lib/miniPlayer.svelte";
   import { look } from "../lib/look.svelte";
-  import { cast, current, cycleRepeat, mpv, hasNext, next, player, previous, repeatLabel, stop, toggleShuffle } from "../lib/player.svelte";
+  import { cast, current, remote, remoteName, cycleRepeat, mpv, hasNext, next, player, previous, repeatLabel, stop, toggleShuffle } from "../lib/player.svelte";
   import { openAlbum, openArtist } from "../lib/trackPages";
   import CastButton from "./CastButton.svelte";
   import GlassPane from "./GlassPane.svelte";
@@ -58,6 +58,7 @@
         <div class="title">{#if track?.albumKey}<button class="link" onclick={() => openAlbum(track)}>{track.title}</button>{:else}{track?.title ?? t("common.c1.loading")}{/if}</div>
         <div class="sub">
           {#if cast.device}<span class="on-cast"><Icon name="cast" size={13} /> {t("cast.on", { name: cast.device.name })}</span>
+          {:else if remote.target}<span class="on-cast"><Icon name="devices" size={14} /> {t("cast.on", { name: remoteName(remote.target) })}</span>
           {:else if track?.artist}<button class="link" onclick={() => openArtist(track)}>{track.artist}</button>{/if}
         </div>
       </div>
