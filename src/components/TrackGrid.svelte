@@ -1,6 +1,7 @@
 <script lang="ts">
   import { smooth } from "../lib/motion";
   import { errorText, type Item } from "../lib/api";
+  import { device } from "../lib/device";
   import { go, nav, toast } from "../lib/nav.svelte";
   import { current, player, playMusic } from "../lib/player.svelte";
   import Icon from "./Icon.svelte";
@@ -10,7 +11,8 @@
   import { t } from "../lib/i18n";
 
   // « Titres du moment » : quatre titres par colonne, les colonnes défilent ; un clic lance la
-  // sélection entière à partir du titre choisi.
+  // sélection entière à partir du titre choisi. Au téléphone, tout se fait au doigt : pas de flèches, et un seul bouton
+  // par ligne, l'album ; l'appui long ouvre le menu du titre.
   let { title, tracks }: { title: string; tracks: Item[] } = $props();
 
   let scroller = $state<HTMLElement>();
@@ -48,10 +50,10 @@
   <section>
     <div class="head over-rows">
       <h2>{title}</h2>
-      <div class="arrows">
+      {#if !device.phone}<div class="arrows">
         <button class="btn round" disabled={atStart} onclick={() => scrollBy(-1)} aria-label={t("trackGrid.previous")}><Icon name="chevronLeft" size={18} /></button>
         <button class="btn round" disabled={atEnd} onclick={() => scrollBy(1)} aria-label={t("trackGrid.next")}><Icon name="chevronRight" size={18} /></button>
-      </div>
+      </div>{/if}
     </div>
     <div class="columns" bind:this={scroller} onscroll={update}>
       {#each tracks as track (track.ratingKey)}
@@ -71,7 +73,7 @@
             <span class="a"><TrackLink to={track.showKey} text={track.subtitle ?? ""} /></span>
           </button>
           {#if showsQuality(track)}<QualityBadge keys={track.ratingKey} />{/if}
-          <button class="dots" onclick={(e) => openMenu(e, track)} aria-label={t("trackGrid.moreActions")}><Icon name="more" size={18} /></button>
+          {#if !device.phone}<button class="dots" onclick={(e) => openMenu(e, track)} aria-label={t("trackGrid.moreActions")}><Icon name="more" size={18} /></button>{/if}
           {#if track.albumKey}
             <button class="album" onclick={() => go({ name: "item", ratingKey: track.albumKey! })} title={track.albumTitle ?? ""} aria-label={t("trackGrid.openAlbum")}>
               <Icon name="chevronRight" size={16} />
@@ -227,6 +229,16 @@
   .album:hover {
     background: #ffffff14;
     color: var(--text);
+  }
+
+  /* Téléphone : le titre et l'espace au-dessus des autres rangées de la page. */
+  :global(html.phone) section {
+    margin-top: 22px;
+  }
+
+  :global(html.phone) h2 {
+    font-size: 17px;
+    font-weight: 700;
   }
 
   .eq {

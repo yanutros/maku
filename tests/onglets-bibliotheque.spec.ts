@@ -123,14 +123,14 @@ test("livres : pas de nom de bibliothèque, la recherche à la place de celle de
   await ouvrir(page, info, "accueil&kavita");
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "kavita:1", title: "Mangas", kind: "book" }));
   const livres = page.locator(".page.books");
-  await expect(livres.locator(".search")).toBeVisible();
+  await expect(livres.locator(".modes")).toBeVisible();
+  await expect(livres.locator(".search")).toHaveCount(a === "telephone" ? 0 : 1);
   await expect(livres.locator("h1")).toHaveCount(0);
   if (a === "telephone") {
     await expect(page.locator(".phone-header .brand")).toHaveText("Mangas");
-    // La loupe de l'en-tête ne cherche que films, séries et artistes : pas ici, ni sur la fiche d'une série de
-    // livres. La recherche des livres est dans la page ; la loupe revient dans une bibliothèque de films.
+    // La loupe de l'en-tête cherche dans ces livres (voir plus bas) ; pas de loupe sur la fiche d'une série.
     const loupe = page.locator(".phone-header").getByRole("button", { name: "Rechercher" });
-    await expect(loupe).toHaveCount(0);
+    await expect(loupe).toHaveCount(1);
     await expect(page.locator(".phone-header").getByRole("button", { name: "Retour" })).toBeVisible();
     await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "book", id: 12 }));
     await expect(page.locator(".phone-header")).toBeVisible();
@@ -227,4 +227,42 @@ test("ordinateur : un filtre posé dans la barre du haut s'ouvre devant la page 
   // Onglet sans filtres : la barre du haut les rend.
   await page.getByRole("tab", { name: "Recommandé" }).click();
   await expect(page.locator("main > header #topbar-tools > *")).toHaveCount(0);
+});
+
+test("livres au téléphone : une seule barre dans la page, la loupe de l'en-tête cherche dans cette bibliothèque", async ({ page }, info) => {
+  test.skip(appareil(info) !== "telephone", "en-tête du téléphone");
+  await ouvrir(page, info, "accueil&kavita");
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "kavita:1", title: "Mangas", kind: "book" }));
+  const entete = page.locator(".phone-header");
+  await expect(page.locator(".page.books .modes")).toBeVisible();
+  await expect(page.locator("main input[type=search]")).toHaveCount(0);
+  await entete.getByRole("button", { name: "Rechercher" }).click();
+  // Le champ prend la place du nom, prêt à écrire.
+  const champ = entete.getByRole("searchbox", { name: "Rechercher dans Mangas" });
+  await expect(champ).toBeFocused();
+  await expect(champ).toHaveAttribute("placeholder", "Titre, auteur, genre…");
+  await champ.fill("Tanaka");
+  const resultats = page.locator(".content .grid [data-series]");
+  await expect(resultats).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Résultats 3" })).toBeVisible();
+  // Le menu d'une série : marquée lue, sa carte le montre aussitôt.
+  const gardien = page.locator('.content [data-series="12"]');
+  await gardien.dispatchEvent("contextmenu", { clientX: 100, clientY: 300 });
+  await page.getByRole("menuitem", { name: "Marquer comme lu" }).click();
+  await expect(gardien.locator(".done")).toBeVisible();
+  // Une série, puis Retour : la recherche et ses résultats sont toujours là. Retour encore : la bibliothèque.
+  await resultats.first().getByRole("button").first().click();
+  await expect(entete.getByRole("button", { name: "Rechercher" })).toHaveCount(0);
+  await entete.getByRole("button", { name: "Retour" }).click();
+  await expect(champ).toHaveValue("Tanaka");
+  await expect(resultats).toHaveCount(3);
+  await entete.getByRole("button", { name: "Retour" }).click();
+  await expect(entete.locator(".brand")).toHaveText("Mangas");
+  await expect(page.locator(".page.books .modes")).toBeVisible();
+  // Ailleurs, la loupe cherche toujours partout.
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/nav.svelte.ts" as string)).go({ name: "section", key: "1", title: "Films", kind: "movie" }));
+  await entete.getByRole("button", { name: "Rechercher" }).click();
+  await expect(entete.getByRole("searchbox")).toHaveAttribute("placeholder", "Rechercher un film, une série, un artiste…");
+  await entete.getByRole("searchbox").fill("nuit");
+  await expect(page.getByText("Dans ta bibliothèque", { exact: true })).toBeVisible();
 });

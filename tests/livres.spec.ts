@@ -11,7 +11,7 @@ async function ouvrirMangas(page: Page) {
     const nav = await import("/src/lib/nav.svelte.ts");
     nav.go({ name: "section", key: "kavita:1", title: "Mangas", kind: "book" });
   });
-  await expect(page.getByRole("searchbox", { name: "Rechercher dans Mangas" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Trier" })).toBeVisible();
 }
 
 test("les bibliothèques Kavita rejoignent les autres, sauf au téléviseur", async ({ page }, info) => {
@@ -1053,13 +1053,23 @@ test("bibliothèque Kavita : « À la une », tri retenu, recherche par titre ou
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavita");
   await ouvrirMangas(page);
-  // À la une : la série en cours, avec « Continuer » et sa fiche.
+  // À la une : la série en cours, avec « Continuer » et sa fiche. Pas au téléphone, où il prendrait tout l'écran.
   const une = page.getByRole("region", { name: "À la une" });
-  await expect(une.getByRole("heading", { name: "La Lune de Papier" })).toBeVisible();
-  await expect(une.getByText("Lu à 38 %")).toBeVisible();
+  const telephone = appareil(info) === "telephone";
+  if (!telephone) {
+    await expect(une.getByRole("heading", { name: "La Lune de Papier" })).toBeVisible();
+    await expect(une.getByText("Lu à 38 %")).toBeVisible();
+  }
   // Sous les couvertures : la progression, « Lu », ou le nombre de pages.
   await expect(page.locator('[data-series="13"] .sub')).toHaveText("Lu");
   await expect(page.locator('[data-series="11"] .sub').last()).toHaveText("Lu à 38 %");
+  if (telephone) {
+    // « Continuer la lecture » vient juste sous le tri, et y reste une fois la page chargée.
+    await page.waitForLoadState("networkidle");
+    const [tri, suite] = [(await page.locator(".books .modes").boundingBox())!, (await page.getByRole("heading", { name: "Continuer la lecture" }).boundingBox())!];
+    expect(suite.y - tri.y - tri.height).toBeLessThan(40);
+    await expect(une).toHaveCount(0);
+  }
 
   // En cours seulement ; l'ordre est retenu pour la bibliothèque.
   await page.getByRole("radiogroup", { name: "Trier" }).getByRole("radio", { name: "En cours" }).click();
@@ -1070,6 +1080,8 @@ test("bibliothèque Kavita : « À la une », tri retenu, recherche par titre ou
   await expect(page.locator('[data-series="13"]')).toBeVisible();
 
   // Recherche : un titre, puis un auteur (toutes ses séries).
+  // Au téléphone, elle s'ouvre de la loupe de l'en-tête.
+  if (telephone) await page.locator(".phone-header").getByRole("button", { name: "Rechercher" }).click();
   const recherche = page.getByRole("searchbox", { name: "Rechercher dans Mangas" });
   await recherche.fill("gardien");
   await expect(page.getByRole("heading", { name: /^Résultats/ })).toBeVisible();
@@ -1078,6 +1090,11 @@ test("bibliothèque Kavita : « À la une », tri retenu, recherche par titre ou
   await expect(page.locator(".grid [data-series]")).toHaveCount(3);
   await recherche.fill("introuvable");
   await expect(page.getByText("Aucune série ne correspond.")).toBeVisible();
+  if (telephone) {
+    await page.locator(".phone-header").getByRole("button", { name: "Retour" }).click();
+    await expect(page.getByRole("heading", { name: "Continuer la lecture" })).toBeVisible();
+    return;
+  }
   await recherche.fill("");
   await expect(une).toBeVisible();
 
@@ -1126,19 +1143,21 @@ test("bibliothèque Kavita : « À la une », recherche, tri et couvertures alig
   test.skip(appareil(info) === "tv", "pas de Kavita au téléviseur");
   await ouvrir(page, info, "accueil&kavita");
   await ouvrirMangas(page);
+  const telephone = appareil(info) === "telephone";
   const une = page.getByRole("region", { name: "À la une" });
-  await expect(une).toBeVisible();
-  if (appareil(info) !== "telephone") await expect(page.getByRole("navigation", { name: "Aller à la lettre" })).toBeVisible();
+  if (!telephone) await expect(une).toBeVisible();
+  if (!telephone) await expect(page.getByRole("navigation", { name: "Aller à la lettre" })).toBeVisible();
   // Texte élargi, comme avec les polices plus larges de Linux : la recherche rétrécit, le tri reste sur la ligne.
   await page.addStyleTag({ content: ".page.books .head * { letter-spacing: 1.5px !important; }" });
   const droite = (selecteur: string) => page.locator(".page.books").locator(selecteur).first().evaluate((el) => Math.round(el.getBoundingClientRect().right));
   const grille = await droite(".grid");
-  for (const s of [".hero", ".head .tools", ".head .modes"]) expect(await droite(s), s).toBe(grille);
+  for (const s of [...(telephone ? [] : [".hero"]), ".head .tools", ".head .modes"]) expect(await droite(s), s).toBe(grille);
   // La recherche et le tri sur la même ligne, sans le nom de la bibliothèque ; « À la une » dessous.
   await expect(page.locator(".page.books h1")).toHaveCount(0);
   const haut = (selecteur: string) => page.locator(".page.books").locator(selecteur).first().evaluate((el) => el.getBoundingClientRect());
-  const [recherche, tri, bandeau] = [await haut(".search"), await haut(".head .modes"), await haut(".hero")];
-  if (appareil(info) !== "telephone") {
+  if (!telephone) {
+    const [tri, bandeau] = [await haut(".head .modes"), await haut(".hero")];
+    const recherche = await haut(".search");
     expect(Math.round(recherche.top + recherche.height / 2)).toBe(Math.round(tri.top + tri.height / 2));
     // La recherche est à gauche, juste après le retour ; le tri à droite.
     const retour = await haut(".back");
@@ -1146,10 +1165,10 @@ test("bibliothèque Kavita : « À la une », recherche, tri et couvertures alig
     expect(tri.left).toBeGreaterThan(recherche.right);
     // Même allure : deux pilules de même hauteur.
     expect(Math.round(recherche.height)).toBe(Math.round(tri.height));
+    expect(bandeau.top).toBeGreaterThan(tri.bottom);
+    // Aucun liseré autour du bandeau.
+    expect(await une.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe("0px");
   }
-  expect(bandeau.top).toBeGreaterThan(tri.bottom);
-  // Aucun liseré autour du bandeau.
-  expect(await une.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe("0px");
 });
 
 test("pages Kavita : pas de recherche de films et séries en haut ; le retour à côté de la recherche de la bibliothèque", async ({ page }, info) => {
@@ -1203,7 +1222,7 @@ test("bibliothèque Kavita : au retour d'une série, on retrouve l'endroit quitt
   await expect.poll(async () => Math.abs((await position()) - avant)).toBeLessThan(4);
 });
 
-test("téléphone : le tri des livres remplit la ligne sous la recherche, à parts égales, sur tous les écrans", async ({ page }, info) => {
+test("téléphone : le tri des livres remplit seul la ligne sous l'en-tête, à parts égales, sur tous les écrans", async ({ page }, info) => {
   test.skip(appareil(info) !== "telephone", "barre de tri du téléphone");
   await ouvrir(page, info, "accueil&kavita");
   await ouvrirMangas(page);
@@ -1211,11 +1230,10 @@ test("téléphone : le tri des livres remplit la ligne sous la recherche, à par
   await expect(tri).toBeVisible();
   for (const l of [360, 412, 480]) {
     await page.setViewportSize({ width: l, height: 800 });
-    const [barre, recherche] = [(await tri.boundingBox())!, (await page.locator(".page.books .search").boundingBox())!];
-    // Sous la recherche, de la même largeur qu'elle.
-    expect(barre.y).toBeGreaterThanOrEqual(recherche.y + recherche.height);
-    expect(Math.round(barre.x)).toBe(Math.round(recherche.x));
-    expect(Math.round(barre.width)).toBe(Math.round(recherche.width));
+    const [barre, entete] = [(await tri.boundingBox())!, (await page.locator(".phone-header").boundingBox())!];
+    // Juste sous l'en-tête : la recherche n'a plus de ligne à elle.
+    expect(barre.y - entete.y - entete.height).toBeGreaterThanOrEqual(0);
+    expect(barre.y - entete.y - entete.height).toBeLessThan(40);
     expect(barre.width).toBeGreaterThan(l - 40);
     const choix = await Promise.all((await tri.locator("button").all()).map(async (b) => ({ r: (await b.boundingBox())!, coupe: await b.evaluate((e) => [getComputedStyle(e).overflowX, getComputedStyle(e).textOverflow].join(" ")) })));
     expect(choix).toHaveLength(3);

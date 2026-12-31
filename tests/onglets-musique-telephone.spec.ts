@@ -71,3 +71,31 @@ test("ordinateur : les onglets de la musique restent sur la ligne de la recherch
   await expect(page.locator("#topbar-slot [role=tab]")).toHaveText(["Recommandé", "Bibliothèque", "Playlists", "Styles"]);
   await expect(page.locator("nav.tabs")).toHaveCount(0);
 });
+
+test("titres du moment : au téléphone, ni flèches ni « ⋮ », l'album d'un toucher et le menu à l'appui long", async ({ page }, info) => {
+  const telephone = appareil(info) === "telephone";
+  test.skip(appareil(info) === "tv", "le téléviseur a ses rangées");
+  await ouvrir(page, info, "musique");
+  const bloc = page.locator("main section", { has: page.locator(".columns .track") });
+  const ligne = bloc.locator(".track").first();
+  await expect(ligne).toBeVisible();
+  await expect(bloc.locator(".arrows button")).toHaveCount(telephone ? 0 : 2);
+  await expect(ligne.locator(".dots")).toHaveCount(telephone ? 0 : 1);
+  await expect(ligne.locator(".album")).toHaveCount(1);
+  if (!telephone) return;
+  // Le même titre que les rangées voisines.
+  const styles = await page.locator("main .content section h2").evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e); return `${s.fontSize} ${s.fontWeight}`; }));
+  expect(styles.length).toBeGreaterThan(2);
+  expect(new Set(styles).size, styles.join(", ")).toBe(1);
+  // Les colonnes défilent au doigt.
+  expect(await bloc.locator(".columns").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX === "auto")).toBe(true);
+  // Appui long (Android l'annonce ainsi) : le menu du titre.
+  await ligne.locator(".text").dispatchEvent("contextmenu", { clientX: 100, clientY: 400 });
+  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  await page.locator(".backdrop").first().click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  // « › » : l'album.
+  await ligne.locator(".album").click();
+  await expect(bloc).toHaveCount(0);
+  await expect(page.locator(".tracks").first()).toBeVisible();
+});

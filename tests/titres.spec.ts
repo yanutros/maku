@@ -56,7 +56,8 @@ test("sans logo, le titre garde la police de l'application : livres, BD, mangas"
     await page.evaluate(async (id) => (await import("/src/lib/nav.svelte.ts")).go({ name: "book", id }), id);
     await verifier(page, `série Kavita ${id}`);
   }
-  // « À la une » d'une bibliothèque.
+  // « À la une » d'une bibliothèque, sauf au téléphone.
+  if (appareil(info) === "telephone") return;
   await page.evaluate(async () => (await import("/src/lib/nav.svelte.ts")).go({ name: "section", key: "kavita:1", title: "Mangas", kind: "book" }));
   await expect(page.getByRole("region", { name: "À la une" })).toBeVisible();
   await verifier(page, "À la une");

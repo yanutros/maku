@@ -20,14 +20,17 @@
 
 <script lang="ts">
   // Bibliothèque Kavita (livres, BD, mangas) :
-  // - « À la une » : la série en cours de lecture, en grand avec son fond et son logo, et « Continuer » ;
+  // - « À la une », sauf au téléphone, où il prendrait tout l'écran : la série en cours de lecture, en grand avec son
+  //   fond et son logo, et « Continuer » ;
   // - les séries en cours, puis toutes les séries, chargées par pages au fil du défilement, par nom, par derniers
   //   ajouts, ou seulement celles en cours ;
-  // - une recherche dans la bibliothèque (titre, auteur, genre), comme celle de Kavita ;
+  // - une recherche dans la bibliothèque (titre, auteur, genre), comme celle de Kavita ; au téléphone, elle s'ouvre de la
+  //   loupe de l'en-tête (BookSearch) ;
   // - sur chaque couverture, la progression et le menu « ⋮ » (lu, non lu, fiche) ; sur ordinateur, par nom, le
   //   bandeau des lettres mène à la première série d'une lettre, comme dans les autres bibliothèques.
   import { onMount, tick, untrack } from "svelte";
   import { api, errorText } from "../lib/api";
+  import { seriesEntries } from "../lib/bookMenu";
   import { books, seriesArt } from "../lib/books.svelte";
   import { back, go, nav, toast } from "../lib/nav.svelte";
   import { device } from "../lib/device";
@@ -35,7 +38,7 @@
   import { t } from "../lib/i18n";
   import ErrorCard from "../components/ErrorCard.svelte";
   import BookCard from "../components/BookCard.svelte";
-  import BookMenu, { type BookMenuEntry } from "../components/BookMenu.svelte";
+  import BookMenu from "../components/BookMenu.svelte";
   import Icon from "../components/Icon.svelte";
   import LetterBar, { letterOf } from "../components/LetterBar.svelte";
   import TitleLogo from "../components/TitleLogo.svelte";
@@ -145,7 +148,7 @@
   let featuredFor = 0;
   $effect(() => {
     const s = reading[0];
-    if (!s || s.id === featuredFor) return;
+    if (device.phone || !s || s.id === featuredFor) return;
     featuredFor = s.id;
     api.kavitaSeriesDetail(s.id).then(
       async (detail) => {
@@ -195,20 +198,13 @@
   // --- Menu « ⋮ » d'une série ---
   let menu = $state<{ x: number; y: number; series: BookSeries } | null>(null);
 
-  async function markRead(s: BookSeries, read: boolean) {
-    await api.kavitaMarkRead({ seriesId: s.id, read });
-    // Les listes montrent tout de suite la série lue (ou non lue) ; « Continuer la lecture » suit Kavita.
-    const pagesRead = read ? s.pages : 0;
+  // Les listes montrent tout de suite la série lue (ou non lue) ; « Continuer la lecture » suit Kavita.
+  function marked(s: BookSeries, pagesRead: number) {
     for (const list of [series, reading, results ?? []]) for (const x of list) if (x.id === s.id) x.pagesRead = pagesRead;
     loadDeck();
-    toast(read ? t("books.markedRead") : t("books.markedUnread"));
   }
 
-  const entries = (s: BookSeries): BookMenuEntry[] => [
-    ...(s.pagesRead < s.pages ? [{ icon: "checkCircle" as const, label: t("books.markRead"), run: () => markRead(s, true) }] : []),
-    ...(s.pagesRead > 0 ? [{ icon: "restart" as const, label: t("books.markUnread"), run: () => markRead(s, false) }] : []),
-    { icon: "chevronRight", label: t("cardMenu.openDetails"), run: () => open(s) },
-  ];
+  const entries = (s: BookSeries) => seriesEntries(s, () => open(s), (pagesRead) => marked(s, pagesRead));
   const onmenu = (s: BookSeries) => (e: MouseEvent) => (menu = { x: e.clientX, y: e.clientY, series: s });
 
   // --- Bandeau des lettres (ordinateur seulement, par nom, comme dans les autres bibliothèques) ---
@@ -266,10 +262,12 @@
       </button>
     {/if}
     <div class="tools">
-      <label class="search">
-        <Icon name="search" size={18} />
-        <input type="search" bind:value={query} oninput={onSearch} placeholder={t("books.searchHint")} aria-label={t("books.search", { library: title })} />
-      </label>
+      {#if !device.phone}
+        <label class="search">
+          <Icon name="search" size={18} />
+          <input type="search" bind:value={query} oninput={onSearch} placeholder={t("books.searchHint")} aria-label={t("books.search", { library: title })} />
+        </label>
+      {/if}
       <div class="modes" role="radiogroup" aria-label={t("books.sort")}>
         {#each sorts as [id, label] (id)}
           <button role="radio" aria-checked={sort === id} class:on={sort === id} onclick={() => setSort(id)}>{t(label)}</button>
@@ -428,15 +426,6 @@
     box-shadow: 0 18px 40px #000b;
   }
 
-  :global(html.phone) .hero {
-    min-height: 260px;
-    padding: 20px;
-  }
-
-  :global(html.phone) .hero-cover {
-    display: none;
-  }
-
   .head {
     display: flex;
     flex-wrap: wrap;
@@ -454,7 +443,7 @@
   }
 
   /* La recherche à gauche, le tri à droite, sur la place qui reste après le bouton de retour : la recherche
-     rétrécit d'abord, le tri ne passe dessous que faute de place (téléphone). */
+     rétrécit d'abord. */
   .tools {
     display: flex;
     flex: 1 1 0;
@@ -504,15 +493,6 @@
     outline: none;
   }
 
-  :global(html.phone) .tools {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  :global(html.phone) .search {
-    flex: 1 1 100%;
-  }
-
   h2 {
     margin: 28px 0 14px;
     font-size: 20px;
@@ -549,7 +529,7 @@
     color: var(--accent-text);
   }
 
-  /* Téléphone : le tri remplit la ligne sous la recherche, ses trois choix à parts égales, quel que soit l'écran. */
+  /* Téléphone : le tri remplit la ligne, ses trois choix à parts égales, quel que soit l'écran. */
   :global(html.phone) .modes {
     flex: 1 1 100%;
     min-width: 0;

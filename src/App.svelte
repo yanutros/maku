@@ -77,6 +77,7 @@
   import { device } from "./lib/device";
   import { bookLibraryId, bookSections, books } from "./lib/books.svelte";
   import BookLibrary from "./views/BookLibrary.svelte";
+  import BookSearch from "./views/BookSearch.svelte";
   import BookSeries from "./views/BookSeries.svelte";
   import BookReader from "./components/BookReader.svelte";
   import EpubReader from "./components/EpubReader.svelte";
@@ -436,8 +437,7 @@
   // Téléphone : les rubriques des onglets n'ont pas de bouton Retour (le bouton d'Android suffit), sauf sorties de la
   // barre : elles s'ouvrent alors de l'onglet Bibliothèques.
   const TAB_VIEWS = ["home", "libraries", "discover", "stats", "settings"];
-  // Pages Kavita : la recherche du haut (films, séries, artistes) n'y sert pas. Une bibliothèque Kavita a sa propre
-  // recherche, et le bouton retour à côté de son titre : pas de barre du haut ; une série garde le retour seul, sur
+  // Pages Kavita, sauf au téléphone : la recherche du haut (films, séries, artistes) n'y sert pas. Une bibliothèque a la sienne, et le bouton retour à côté de son titre : pas de barre du haut ; une série garde le retour seul, sur
   // son fond, comme la fiche d'un film.
   const bookLibrary = $derived(nav.view.name === "section" && nav.view.kind === "book");
   const bookPage = $derived(bookLibrary || nav.view.name === "book");
@@ -456,6 +456,14 @@
     if (v.name === "admin") return t(v.page === "dashboard" ? "admin.dashboard" : v.page === "requests" ? "admin.requests" : v.page === "books" ? "admin.books" : "admin.serverSettings");
     return undefined;
   });
+
+  /** Téléphone : la bibliothèque de livres où l'on cherche, sinon rien. */
+  const bookSearch = $derived(nav.view.name === "search" && nav.view.section?.kind === "book" ? nav.view.section : null);
+  /** Téléphone, la loupe : partout, ou dans la bibliothèque de livres ouverte (la recherche générale ne les connaît pas). */
+  function openSearch() {
+    const v = nav.view;
+    go({ name: "search", query: "", section: v.name === "section" && v.kind === "book" ? { key: v.key, title: v.title, kind: v.kind } : undefined });
+  }
 
   function onSearchInput() {
     clearTimeout(searchTimer);
@@ -577,7 +585,7 @@
           {#if nav.view.name === "search"}
             <label class="search">
               <Icon name="search" size={18} />
-              <input type="search" placeholder={t("app.searchPlaceholder")} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
+              <input type="search" placeholder={bookSearch ? t("books.searchHint") : t("app.searchPlaceholder")} aria-label={bookSearch ? t("books.search", { library: bookSearch.title }) : undefined} bind:value={query} oninput={onSearchInput} use:tvAutofocus use:clearOnTvEdit />
             </label>
           {:else}
             <!-- Hors de l'accueil et des fiches, le nom de la page à la place de celui de Maku, dans la même
@@ -586,11 +594,10 @@
               <Logo size={30} bare />
               <Wordmark size={30} text={pageName} />
             </span>
-            <!-- Pas de loupe dans les livres : elle ne cherche que films, séries et artistes ; la bibliothèque de
-                 livres a sa propre recherche, dans la page. -->
+            <!-- Dans une bibliothèque de livres, la loupe ne cherche que là ; pas de loupe sur la fiche d'une série. -->
             <span class="side end">
-              {#if !bookPage}
-                <button class="icon-btn" onclick={() => go({ name: "search", query: "" })} aria-label={t("phone.search")}>
+              {#if nav.view.name !== "book"}
+                <button class="icon-btn" onclick={openSearch} aria-label={t("phone.search")}>
                   <Icon name="search" />
                 </button>
               {/if}
@@ -654,6 +661,8 @@
             <MixDetail id={nav.view.id} />
           {:else if nav.view.name === "person"}
             <Person id={nav.view.id} name={nav.view.personName} photo={nav.view.photo} seerr={nav.view.seerr ?? false} />
+          {:else if nav.view.name === "search" && nav.view.section?.kind === "book"}
+            <BookSearch libraryId={bookLibraryId(nav.view.section.key) ?? 0} query={nav.view.query} />
           {:else if nav.view.name === "search"}
             <Search query={nav.view.query} section={nav.view.section} hasSeerr={!!session.seerrUrl} />
           {:else if nav.view.name === "discover"}

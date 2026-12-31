@@ -59,7 +59,8 @@ export type View =
   | { name: "book"; id: number }
   /** Fiche d'un « Mix of Three » (lib/mixes.svelte.ts). */
   | { name: "mix"; id: string }
-  /** `section` : recherche faite depuis une bibliothèque, qui ne montre que ses titres ; absente, partout. */
+  /** `section` : recherche faite depuis une bibliothèque (de livres aussi, au téléphone), qui ne montre que ses titres ;
+   *  absente, partout. */
   | { name: "search"; query: string; section?: SearchSection }
   | { name: "discover" }
   /** Grille de Découvrir ; `pages` : pages déjà lues, relues au retour d'une fiche. */
