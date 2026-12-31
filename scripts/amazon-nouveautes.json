@@ -1,8 +1,8 @@
 {
-  "version": "0.66.0",
-  "fr": "- Télé : les réglages du lecteur sont rangés en quatre groupes, chacun sur sa page.\n- Télé : un groupe de réglages s'ouvre sur le choix en cours, pour ne plus le changer par erreur.",
-  "en": "- TV: player settings are sorted into four groups, each on its own page.\n- TV: a settings group opens on the current choice, so you no longer change it by mistake.",
-  "de": "- TV: Die Player-Einstellungen sind in vier Gruppen geordnet, jede auf ihrer eigenen Seite.\n- TV: Eine Gruppe öffnet sich bei der aktuellen Auswahl, damit du sie nicht versehentlich änderst.",
-  "es": "- TV: los ajustes del reproductor están ordenados en cuatro grupos, cada uno en su página.\n- TV: un grupo de ajustes se abre en la opción actual, para no cambiarla por error.",
-  "nl": "- Tv: de spelerinstellingen staan in vier groepen, elk op een eigen pagina.\n- Tv: een groep opent op de huidige keuze, zodat je die niet per ongeluk wijzigt."
+  "version": "0.67.0",
+  "fr": "- Mes statistiques : « Mon année » raconte ton année, avec ton artiste, tes classements, ton marathon et ton mois record.\n- Chaque classement de l'année s'ouvre en entier, jusqu'à cent places.",
+  "en": "- My statistics: “My year” tells the story of your year, with your artist, rankings, marathon and record month.\n- Every ranking of the year opens in full, up to one hundred places.",
+  "de": "- Meine Statistiken: „Mein Jahr“ erzählt dein Jahr, mit Künstler, Ranglisten, Marathon und Rekordmonat.\n- Jede Rangliste des Jahres lässt sich ganz öffnen, bis zu hundert Plätze.",
+  "es": "- Mis estadísticas: «Mi año» cuenta tu año, con tu artista, tus clasificaciones, tu maratón y tu mes récord.\n- Cada clasificación del año se abre entera, hasta cien puestos.",
+  "nl": "- Mijn statistieken: ‘Mijn jaar’ vertelt je jaar, met je artiest, ranglijsten, marathon en recordmaand.\n- Elke ranglijst van het jaar opent volledig, tot honderd plaatsen."
 }
