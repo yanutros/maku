@@ -87,7 +87,8 @@
   let sections = $state<Section[]>([]);
   let query = $state("");
   let content = $state<HTMLElement>();
-  /** Téléphone : le texte du bandeau de l'accueil arrive sous l'en-tête, posé sur l'image : il redevient plein. */
+  /** Téléphone : le texte du bandeau de l'accueil arrive sous l'en-tête, posé sur l'image : il redevient plein. Sur une
+   *  fiche, la page a défilé : son haut se fond sous l'en-tête (`.under-header`, app.css). */
   let scrolled = $state(false);
   // Tablette : la page a défilé sous la barre d'état, le bandeau flouté apparaît.
   let under = $state(false);
@@ -97,7 +98,8 @@
   function onPhoneScroll() {
     const text = content?.querySelector(".hero.bleed .hero-body");
     const bar = document.querySelector(".phone-header");
-    scrolled = !!text && !!bar && text.getBoundingClientRect().top < bar.getBoundingClientRect().bottom + 12;
+    if (!text) scrolled = CLEAR_VIEWS.includes(nav.view.name) && (content?.scrollTop ?? 0) > 4;
+    else scrolled = !!bar && text.getBoundingClientRect().top < bar.getBoundingClientRect().bottom + 12;
   }
   // Barre du haut : la page ouverte y pose ses outils et ses onglets (voir inTopbar). Quand tout ne tient pas sur
   // la ligne de la recherche, les outils passent dessous (« tight »), puis les onglets aussi (« stack ») ; la page
@@ -437,6 +439,8 @@
   // Téléphone : les rubriques des onglets n'ont pas de bouton Retour (le bouton d'Android suffit), sauf sorties de la
   // barre : elles s'ouvrent alors de l'onglet Bibliothèques.
   const TAB_VIEWS = ["home", "libraries", "discover", "stats", "settings"];
+  /** Téléphone : pages dont le fond (image ou couleur) passe derrière l'en-tête, transparent. */
+  const CLEAR_VIEWS = ["stats", "item", "mix", "seerr", "book"];
   // Pages Kavita, sauf au téléphone : la recherche du haut (films, séries, artistes) n'y sert pas. Une bibliothèque a la sienne, et le bouton retour à côté de son titre : pas de barre du haut ; une série garde le retour seul, sur
   // son fond, comme la fiche d'un film.
   const bookLibrary = $derived(nav.view.name === "section" && nav.view.kind === "book");
@@ -576,7 +580,7 @@
       {#if device.phone}
         <!-- Téléphone : en-tête compact (logo et recherche), sous la barre d'état. -->
         <!-- Le nom est au milieu de l'écran : les deux côtés (retour, loupe) ont la même largeur, même vides. -->
-        <header class="phone-header" class:searching={nav.view.name === "search"} class:clear={nav.view.name === "stats"} class:scrolled>
+        <header class="phone-header" class:searching={nav.view.name === "search"} class:clear={CLEAR_VIEWS.includes(nav.view.name)} class:scrolled>
           <span class="side">
             {#if nav.history.length && !(TAB_VIEWS.includes(nav.view.name) && phoneBar(sections).some((x) => x.id === nav.view.name))}
               <button class="icon-btn" onclick={back} aria-label={t("common.c1.back")}><Icon name="back" /></button>
@@ -899,7 +903,7 @@
     background: var(--bg);
   }
 
-  /* Statistiques : le fond coloré de la page passe derrière l'en-tête, comme derrière le menu de l'ordinateur. */
+  /* Statistiques et fiches : le fond de la page passe derrière l'en-tête, comme derrière le menu de l'ordinateur. */
   .phone-header.clear {
     background: none;
   }

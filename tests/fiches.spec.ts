@@ -7,7 +7,7 @@ const FOND = { r: 0x14, g: 0x15, b: 0x18 };
 test("le fond d'une fiche va jusqu'au bord gauche de l'écran", { tag: "@images" }, async ({ page }, info) => {
   test.skip(appareil(info) === "telephone", "pas de menu à gauche sur téléphone");
   await ouvrir(page, info, "fiche");
-  await expect(page.locator(".backdrop img")).toBeVisible();
+  await expect(page.locator(".content > .backdrop img")).toBeVisible();
   await page.waitForTimeout(1400); // fin du fondu d'arrivée de l'image
   await expect(page).toHaveScreenshot("fiche.png");
   // Tout à gauche, sous le menu : l'image, pas le fond uni de l'application.
@@ -215,7 +215,7 @@ test("téléphone : un épisode a son résumé sous la vignette, sur toute la la
 // vite après la fiche, pour la même image à l'écran.
 test("le fond d'une fiche est demandé en priorité, à la taille que l'écran peut montrer", async ({ page }, info) => {
   await ouvrir(page, info, "fiche");
-  const fond = page.locator(".backdrop img");
+  const fond = page.locator(".content > .backdrop img");
   await expect(fond).toHaveAttribute("fetchpriority", "high");
   const choix = await page.evaluate(async () => {
     const { heroBackdrop } = await import("/src/lib/heroArt.ts");

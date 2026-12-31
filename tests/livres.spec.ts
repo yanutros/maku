@@ -640,7 +640,7 @@ test("série : son fond couvre la fenêtre, sans bande sombre contre le menu en 
   // Le dégradé du haut ne couvre que la page : sur un fond qui va jusqu'au bord, il s'arrêtait net contre le menu.
   expect(await page.locator("main > header").evaluate((h) => getComputedStyle(h).backgroundImage)).toBe("none");
   // Le fond lui-même passe derrière le menu (et non sous le fond de la fenêtre).
-  expect(await page.locator(".backdrop").evaluate((b) => getComputedStyle(b).zIndex)).toBe("0");
+  expect(await page.locator(".content > .backdrop").evaluate((b) => getComputedStyle(b).zIndex)).toBe("0");
 });
 
 /** Bord droit de chaque groupe de boutons d'un panneau Affichage (ils doivent tous finir au même endroit). */
@@ -951,7 +951,7 @@ test("fiche de série immersive : fond et logo trouvés en ligne, informations, 
   // Le logo à la place du titre (son texte de remplacement est le nom de la série), le fond en grand.
   const titre = page.getByRole("heading", { name: "Le Gardien des Marées" });
   await expect(titre.getByRole("img")).toBeVisible();
-  await expect(page.locator(".backdrop img.art")).toHaveAttribute("src", /^data:image\/svg/);
+  await expect(page.locator(".content > .backdrop img.art")).toHaveAttribute("src", /^data:image\/svg/);
   // Auteurs · année · volumes · genres · statut, et où reprend « Continuer ».
   await expect(page.locator(".facts")).toHaveText(/Aiko Tanaka.*2019.*2 volumes.*Aventure, Fantastique.*En cours/);
   await expect(page.getByText("Reprise : vol. 2, page 6")).toBeVisible();
@@ -960,8 +960,8 @@ test("fiche de série immersive : fond et logo trouvés en ligne, informations, 
   await ouvrirMangas(page);
   await page.locator('[data-series="11"]').last().getByRole("button").first().click();
   await expect(page.getByRole("heading", { name: "La Lune de Papier" })).toBeVisible();
-  await expect(page.locator(".backdrop img.cover-art")).toBeVisible();
-  await expect(page.locator(".backdrop img.art")).toHaveCount(0);
+  await expect(page.locator(".content > .backdrop img.cover-art")).toBeVisible();
+  await expect(page.locator(".content > .backdrop img.art")).toHaveCount(0);
 
   // Elle reprend dans un hors-série, dont le « numéro » est le nom du fichier : son nom sans les mentions, sans « chap. ».
   await expect(page.locator(".resume")).toHaveText("Reprise : Carnet de croquis, page 5");
@@ -988,7 +988,7 @@ test("illustrations en ligne : un interrupteur dans Services › Kavita, et rien
   await ouvrirMangas(page);
   await page.locator('[data-series="12"]').last().getByRole("button").first().click();
   await expect(page.getByRole("heading", { name: "Le Gardien des Marées" })).toBeVisible();
-  await expect(page.locator(".backdrop img.cover-art")).toBeVisible();
+  await expect(page.locator(".content > .backdrop img.cover-art")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Le Gardien des Marées" }).getByRole("img")).toHaveCount(0);
 });
 

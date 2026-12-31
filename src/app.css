@@ -548,6 +548,26 @@ html.phone .page {
   --bleed: 14px;
 }
 
+/* Fiches : leur fond, fixé à la fenêtre, passe derrière l'en-tête transparent. Dès que la page défile, son haut s'y éteint
+   au lieu d'être coupé net : une bande y porte une copie du fond, qui se superpose exactement à l'original. */
+.under-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 24px;
+  margin-bottom: -24px;
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top, transparent, #000);
+  mask-image: linear-gradient(to top, transparent, #000);
+  transition: opacity 0.2s;
+}
+
+.phone-header.scrolled ~ .content .under-header {
+  opacity: 1;
+}
+
 html.phone .row-title {
   margin: 22px 0 10px;
   font-size: 17px;

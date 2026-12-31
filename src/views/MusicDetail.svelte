@@ -40,11 +40,11 @@
   let fade = $state(0);
   function fading(banner: HTMLElement) {
     const scroller = banner.closest<HTMLElement>(".content");
-    if (!scroller || device.phone) return;
+    if (!scroller) return;
     const update = () => (fade = Math.min(1, scroller.scrollTop / (window.innerHeight * 0.55)));
     update();
     scroller.addEventListener("scroll", update, { passive: true });
-    return { destroy: () => scroller.removeEventListener("scroll", update) };
+    return () => scroller.removeEventListener("scroll", update);
   }
 
   let allPopular = $state(false);
@@ -255,8 +255,12 @@
 <svelte:window onkeydowncapture={moveKey} onpointerdown={cancelMove} />
 
 <!-- Artiste : sa grande image, nette, en haut de la page ; sans elle, sa photo floutée, comme un album. -->
-{#if isArtist && item.backdrop && !device.tv}<div class="banner" style:opacity={0.42 * (1 - fade * 0.72)} style:background-image={`url("${item.backdrop}")`} use:fading></div>{/if}
-<div class="backdrop" style:background-image={item.poster ? `url("${item.poster}")` : undefined}></div>
+{#snippet scenery(copy: boolean)}
+  {#if isArtist && item.backdrop && !device.tv}<div class="banner" style:opacity={0.42 * (1 - fade * 0.72)} style:background-image={`url("${item.backdrop}")`} {@attach !copy && fading}></div>{/if}
+  <div class="backdrop" style:background-image={item.poster ? `url("${item.poster}")` : undefined}></div>
+{/snippet}
+{@render scenery(false)}
+{#if device.phone}<div class="under-header" aria-hidden="true">{@render scenery(true)}</div>{/if}
 
 <!-- `data-nav-lines` : à la télécommande, haut et bas passent par chaque ligne, sans sauter celle de « Lire ». -->
 <div class="page detail" data-nav-lines>
@@ -510,11 +514,6 @@
     background-size: cover;
     mask-image: linear-gradient(#000 25%, transparent);
     pointer-events: none;
-  }
-
-  /* Téléphone : pas de menu à gauche ; elle commence sous l'en-tête et défile avec la page. */
-  :global(html.phone) .banner {
-    position: absolute;
   }
 
   /* Titres populaires, et la dernière sortie à côté quand la page est assez large. */

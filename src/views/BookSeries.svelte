@@ -164,13 +164,17 @@
   const long = $derived(!!detail && detail.volumes.length + detail.chapters.length > 12);
 </script>
 
-<div class="backdrop" style:--tint={detail?.color ?? "transparent"} aria-hidden="true">
-  {#if art.backdrop}
-    <img class="art" src={art.backdrop} alt="" />
-  {:else if detail}
-    <img class="cover-art" src={detail.series.cover} alt="" />
-  {/if}
-</div>
+{#snippet scenery()}
+  <div class="backdrop" style:--tint={detail?.color ?? "transparent"} aria-hidden="true">
+    {#if art.backdrop}
+      <img class="art" src={art.backdrop} alt="" />
+    {:else if detail}
+      <img class="cover-art" src={detail.series.cover} alt="" />
+    {/if}
+  </div>
+{/snippet}
+{@render scenery()}
+{#if device.phone}<div class="under-header" aria-hidden="true">{@render scenery()}</div>{/if}
 
 <div class="page detail">
   {#if error}<ErrorCard message={error} />{/if}

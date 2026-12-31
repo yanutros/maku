@@ -590,10 +590,14 @@
   <!-- Le fond reste en place pendant que la page défile par-dessus, et s'assombrit peu à peu. Le défilement
        ne change que l'agrandissement de l'image et l'opacité du voile, chacun sur son calque : rien n'est
        redessiné à chaque image (une variable de style forçait à repeindre tout le fond, saccadé sur TV). -->
-  <div class="backdrop">
-    {#if heroArt}<img src={heroArt} fetchpriority="high" alt="" style:transform="scale({1 + fade * 0.05})" />{/if}
-    <div class="veil" style:opacity={fade * 0.72}></div>
-  </div>
+  {#snippet scenery()}
+    <div class="backdrop">
+      {#if heroArt}<img src={heroArt} fetchpriority="high" alt="" style:transform="scale({1 + fade * 0.05})" />{/if}
+      <div class="veil" style:opacity={fade * 0.72}></div>
+    </div>
+  {/snippet}
+  {@render scenery()}
+  {#if device.phone}<div class="under-header" aria-hidden="true">{@render scenery()}</div>{/if}
 
   <div class="page detail" bind:this={root} data-nav-rows>
     <section class="hero">
@@ -1260,6 +1264,13 @@
   :global(html.phone) .backdrop {
     inset: 0 0 auto;
     height: 72vh;
+  }
+
+  /* Le haut un peu plus sombre qu'ailleurs : l'heure, le logo et la loupe se lisent sur l'image. */
+  :global(html.phone) .backdrop::after {
+    background:
+      linear-gradient(0deg, var(--bg) 0%, #000000c8 22%, #00000040 50%, transparent 70%),
+      linear-gradient(180deg, #000000a6 0%, #00000073 calc(var(--phone-header) * 0.7), transparent calc(var(--phone-header) + 40px));
   }
 
   :global(html.phone) .hero {

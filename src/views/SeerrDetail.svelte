@@ -101,7 +101,11 @@
 {:else if !item}
   <div class="page"><div class="skeleton" style:height="360px"></div></div>
 {:else}
-  <div class="backdrop" style:background-image={item.backdrop ? `url("${item.backdrop}")` : undefined}></div>
+  {#snippet scenery(image: string | null | undefined)}
+    <div class="backdrop" style:background-image={image ? `url("${image}")` : undefined}></div>
+  {/snippet}
+  {@render scenery(item.backdrop)}
+  {#if device.phone}<div class="under-header" aria-hidden="true">{@render scenery(item.backdrop)}</div>{/if}
 
   <!-- Télécommande : la fiche se parcourt rangée par rangée, comme celles de la bibliothèque (boutons, distribution,
        recommandations, titres similaires) : la page descend jusqu'en bas. -->
