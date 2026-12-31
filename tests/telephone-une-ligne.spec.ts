@@ -204,18 +204,21 @@ test("téléphone : dans les réglages, l'interrupteur d'une note est à droite 
   await deplier(page, "Notes des films et séries");
   const lignes = page.locator(".settings label.line:has(.rating-logo)");
   await lignes.first().scrollIntoViewIfNeeded();
-  const n = await lignes.count();
-  expect(n).toBeGreaterThanOrEqual(4);
-  for (let i = 0; i < n; i++) {
-    const [ligne] = await boites(lignes.nth(i));
-    const [texte] = await boites(lignes.nth(i).locator(".line-text"));
-    const [bouton] = await boites(lignes.nth(i).locator(".switch"));
+  // Toutes les boîtes d'un coup : mesurées l'une après l'autre, elles se décalent si la page bouge encore.
+  const mesures = await lignes.evaluateAll((els) =>
+    els.map((el) => {
+      const [ligne, texte, bouton] = [el, el.querySelector(".line-text")!, el.querySelector(".switch")!].map((e) => e.getBoundingClientRect());
+      return { ecart: bouton.left - texte.right, hauteur: Math.abs(bouton.top + bouton.height / 2 - ligne.top - ligne.height / 2), marge: ligne.right - bouton.right, texte: texte.width };
+    }),
+  );
+  expect(mesures.length).toBeGreaterThanOrEqual(4);
+  for (const [i, m] of mesures.entries()) {
     // Sur la même ligne que le texte, à sa droite, dans la carte.
-    expect(bouton.x, `ligne ${i}`).toBeGreaterThanOrEqual(texte.r);
-    expect(Math.abs(bouton.cy - ligne.cy), `ligne ${i}`).toBeLessThanOrEqual(1);
-    expect(bouton.r, `ligne ${i}`).toBeLessThanOrEqual(ligne.r);
+    expect(m.ecart, `ligne ${i}`).toBeGreaterThanOrEqual(0);
+    expect(m.hauteur, `ligne ${i}`).toBeLessThanOrEqual(1);
+    expect(m.marge, `ligne ${i}`).toBeGreaterThanOrEqual(0);
     // Le libellé garde de la place : il se replie au lieu d'être écrasé.
-    expect(texte.w, `ligne ${i}`).toBeGreaterThan(150);
+    expect(m.texte, `ligne ${i}`).toBeGreaterThan(150);
   }
 });
 
