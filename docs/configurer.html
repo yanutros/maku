@@ -201,6 +201,14 @@ volumes:
         <li>Donnez à Maku Server leur adresse et leur clé : <code>RADARR_URL</code> et <code>RADARR_KEY</code>, <code>SONARR_URL</code> et <code>SONARR_KEY</code>, puis redémarrez-le.</li>
       </ol>
       <p>Les clés restent dans Maku Server : Maku ne reçoit que la liste des sorties (titre, date, affiche, épisode, déjà sur le serveur ou non), et seulement pour un utilisateur du serveur. Seuls les titres suivis (<em>monitored</em>) y figurent ; un film y est à la date de sa sortie numérique, et n'apparaît pas tant qu'elle n'est pas connue. Avec Jellyfin, le <a href="#plugin-jellyfin">plugin Maku</a> le propose de la même façon, sans Maku Server.</p>
+      <h3 id="appareils">La musique d'un appareil à l'autre</h3>
+      <p>Depuis la version 0.68.0, Maku Server relie aussi les appareils de chaque utilisateur : le téléphone montre et pilote <a href="musique.html#appareils">la musique de l'ordinateur</a>, ou la reprend au même endroit. Il n'y a rien de plus à régler : il suffit que Maku Server tourne, relié à au moins un service (Seerr, Tracearr, Kavita, Radarr ou Sonarr).</p>
+      <ul>
+        <li><strong>Mettez à jour</strong> Maku Server, puis Maku sur chaque appareil, en 0.68.0 ou plus : <code>docker compose pull</code>, puis <code>docker compose up -d</code>.</li>
+        <li><strong>Le même compte</strong> du même serveur sur les deux appareils, et Maku ouvert sur chacun.</li>
+        <li><strong>Derrière un proxy inverse</strong>, laissez-lui au moins 30 secondes avant de couper une requête : c'est le cas par défaut de la plupart.</li>
+      </ul>
+      <p>Maku Server ne transmet que les commandes, le titre en cours, sa position, le volume et les identifiants de la file, entre les appareils d'un même compte. Il n'enregistre rien. Le plugin Jellyfin ne le propose pas encore.</p>
       <h3>Côté Maku</h3>
       <ul>
         <li><strong>Sur le réseau de la maison</strong>, Maku trouve le relais tout seul (en <code>https</code> s'il le propose, sinon en <code>http</code>), vérifie que c'est bien celui de son serveur, et remplit les adresses de Seerr et de Tracearr. Réglages → Services affiche alors « Maku Server local détecté ».</li>
