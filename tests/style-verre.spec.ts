@@ -244,7 +244,9 @@ test("menu et demandes : ligne survolée, page ouverte, compte et états sont de
   const bord = (s: string) => page.locator(s).first().evaluate((e) => getComputedStyle(e).boxShadow);
   await page.locator("aside .item", { hasText: "Films" }).first().hover();
   await expect.poll(() => bord("aside .item:hover")).toContain("inset");
-  for (const s of ["aside .item.active", "aside .profile", ".req .state"]) expect(await bord(s), s).toContain("inset");
+  // La pastille de la page ouverte glisse encore : l'entrée ne prend son bord qu'à son arrivée.
+  await expect.poll(() => bord("aside .item.active")).toContain("inset");
+  for (const s of ["aside .profile", ".req .state"]) expect(await bord(s), s).toContain("inset");
   // La goutte dorée suffit à montrer la page ouverte : plus de trait sur le côté.
   expect(await page.locator("aside .item.active").evaluate((e) => getComputedStyle(e, "::before").display)).toBe("none");
   // Chaque état garde sa couleur.
