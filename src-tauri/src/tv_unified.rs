@@ -125,7 +125,7 @@ impl Core {
             fresh.push(Member {
                 owned: r.owned,
                 owner: (!r.owned).then_some(r.source_title).flatten(),
-                server: SavedServer { name: r.name, machine_id: r.client_identifier, uri, token: r.access_token.unwrap_or_else(|| token.clone()), kind: String::new(), user_id: None },
+                server: SavedServer { name: r.name, machine_id: r.client_identifier, uri, token: r.access_token.unwrap_or_else(|| token.clone()), kind: String::new(), ..Default::default() },
             });
         }
         if self.cfg().plex_token.as_deref() != Some(token.as_str()) {

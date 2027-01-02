@@ -156,7 +156,7 @@
   <div class="hero-actions">
     <!-- Téléphone : tout sur une ligne ; l'icône dit que c'est le serveur. -->
     <span class="chip"><Icon name="server" size={16} /> {#if !device.phone}{t(session.unified ? "settings.unified.mainServer" : "settings.account.server")}{/if} <strong>{session.serverName}</strong></span>
-    {#if device.phone && homeUsers.length > 1}
+    {#if device.phone && nav.homeProfiles > 1}
       <ActionButton icon="user" label={t("sidebar.switchUser")} onclick={() => (nav.profiles = true)} />
     {/if}
     <ActionButton icon="repeat" label={t("settings.account.changeServer")} confirm onclick={changeServer} />
@@ -166,7 +166,7 @@
 </section>
 
 <section class="card list">
-  {#if homeUsers.length > 1 && !restricted}
+  {#if nav.homeProfiles > 1 && !restricted}
     <label class="line">
       <div class="line-text">
         <strong>{t("settings.account.autoSignIn")}</strong>

@@ -356,6 +356,16 @@
     "showPassword": "Wachtwoord tonen",
     "hidePassword": "Wachtwoord verbergen"
   },
+  "accounts": {
+    "title": "Kies een {{brand}}-account",
+    "count": "{{count}} accounts",
+    "add": "Account toevoegen",
+    "expired": "Opnieuw aanmelden",
+    "manage": "Accounts beheren",
+    "done": "Klaar",
+    "otherService": "Andere dienst",
+    "confirm": "Van apparaat halen?"
+  },
   "servers": {
     "title": "Kies een server",
     "searching": "Servers zoeken…",

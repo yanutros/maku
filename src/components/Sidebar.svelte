@@ -29,12 +29,11 @@
   /** Téléviseur, barre simplifiée (Réglages → Interface) : une pilule d'icônes qui ne se déplie jamais. */
   const pill = $derived(device.tv && sidebar.simple);
   let account = $state<Account | null>(null);
-  let serverKind = $state<"plex" | "jellyfin">("plex");
   let serverBrand = $state("Plex");
   $effect(() => {
     if (!desk || !serverName) return;
     api.account().then((a) => (account = a), () => (account = null));
-    api.session().then((s) => ((serverKind = s.serverKind), (serverBrand = s.serverBrand)), () => {});
+    api.session().then((s) => (serverBrand = s.serverBrand), () => {});
   });
 
   function icon(kind: string): IconName {
@@ -371,8 +370,8 @@
   </nav>
 
   <div class="spacer"></div>
-  {#if desk && nav.homeProfiles > 1 && serverKind === "plex"}
-    <!-- Plex Home : la carte ouvre « Qui regarde ? », la roue dentée les Réglages. -->
+  {#if desk && nav.homeProfiles > 1}
+    <!-- Plex Home, ou plusieurs comptes Jellyfin ou Emby : la carte ouvre « Qui regarde ? », la roue dentée les Réglages. -->
     <div class="profile-card">
       <button class="profile" onclick={() => (nav.profiles = true)} title={t("sidebar.switchUser")}>
         {#if account?.thumb}<img class="avatar" src={account.thumb} alt="" />{:else}<span class="avatar"><Icon name="user" size={16} /></span>{/if}

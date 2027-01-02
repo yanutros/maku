@@ -71,7 +71,7 @@ async fn apply_relay(state: &AppState, server: &SavedServer, found: maku_server:
     if info.seerr && c.seerr_url.is_none() && (!server.is_jellyfin() || info.plugin) {
         let url = format!("{base}/seerr");
         let relay = if info.plugin {
-            maku_server::Relay::Plugin(crate::jellyfin::authorization(&c.client_id, Some(&server.token)))
+            maku_server::Relay::Plugin(crate::jellyfin::authorization(server.device(&c.client_id), Some(&server.token)))
         } else {
             maku_server::Relay::Server(server.token.clone())
         };

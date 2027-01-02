@@ -2,9 +2,10 @@
   import ErrorCard from "../components/ErrorCard.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import { api, errorText, type LoginPin, type Session } from "../lib/api";
+  import { api, errorText, type KeptAccount, type LoginPin, type Session } from "../lib/api";
   import { device } from "../lib/device";
   import { t } from "../lib/i18n";
+  import { release, remote, stop } from "../lib/player.svelte";
   import Logo from "../components/Logo.svelte";
   import Wordmark from "../components/Wordmark.svelte";
   import QrCode from "../components/QrCode.svelte";
@@ -12,8 +13,19 @@
   import Icon from "../components/Icon.svelte";
   import PosterWall from "../components/PosterWall.svelte";
   import ServerMark from "../components/ServerMark.svelte";
+  import AccountPicker from "../components/AccountPicker.svelte";
 
-  let { onDone }: { onDone: () => void } = $props();
+  /**
+   * `current` : « Qui regarde ? », au lancement ou depuis le menu, alors que ce compte Jellyfin ou Emby est ouvert.
+   * `cancel` : revenir sans changer. `onLeave` : son serveur vient d'être quitté, il n'y a plus où revenir.
+   */
+  let { onDone, current: opened = null, cancel, onLeave }: { onDone: (switched: boolean) => void; current?: string | null; cancel?: () => void; onLeave?: () => void } = $props();
+  let left = $state(false);
+  const current = $derived(left ? null : opened);
+  function leave() {
+    left = true;
+    onLeave?.();
+  }
 
   // D'abord le choix du serveur : Plex, Jellyfin ou Emby (le même formulaire, sans Quick Connect pour Emby).
   let server = $state<"plex" | "jellyfin" | "emby" | null>(null);
@@ -38,7 +50,7 @@
           if (await check()) {
             if (mine !== watching) return;
             watching++;
-            onDone();
+            onDone(true);
             return;
           }
         } catch (e) {
@@ -68,14 +80,18 @@
   }
 
   // Connexions gardées : on revient à Plex ou au serveur Jellyfin sans se reconnecter.
-  let remembered = $state<Pick<Session, "plexRemembered" | "jellyfinRemembered" | "embyRemembered" | "lastKind" | "serverKinds"> | null>(null);
+  let remembered = $state<Pick<Session, "plexRemembered" | "accounts" | "lastKind" | "serverKinds"> | null>(null);
   let resuming = $state<"jellyfin" | "emby" | null>(null);
   onMount(() => {
     api.session().then((s) => {
       remembered = s;
       // Plex seul (Réglages → Compte) : on va droit à sa connexion. « Jellyfin / Emby » laisse le choix
       // entre les deux, avec la connexion gardée : pas de formulaire vide à remplir à chaque changement.
-      if (s.serverKinds === "plex") choosePlex();
+      const open = s.accounts.find((a) => a.key === current);
+      if (open) picking = open.emby ? "emby" : "jellyfin";
+      else if (s.serverKinds === "plex") choosePlex();
+      // On quitte un serveur Jellyfin (ou Emby) où plusieurs comptes sont gardés : leur choix, tout de suite.
+      else if ((s.lastKind === "jellyfin" || s.lastKind === "emby") && kept(s.lastKind).length > 1) picking = s.lastKind;
     }, () => {});
   });
 
@@ -84,7 +100,7 @@
     if (remembered?.plexRemembered) {
       try {
         await api.resumePlex();
-        onDone();
+        onDone(true);
       } catch (e) {
         error = errorText(e);
       }
@@ -92,41 +108,85 @@
     else server = "plex";
   }
 
-  // Connexions gardées, chacune à part : passer de l'un à l'autre ne fait perdre ni Jellyfin ni Emby.
-  const savedJellyfin = $derived(remembered?.jellyfinRemembered ?? null);
-  const savedEmby = $derived(remembered?.embyRemembered ?? null);
+  // Comptes gardés, ceux de Jellyfin et ceux d'Emby à part. À plusieurs, on choisit le sien ; seul, il s'ouvre aussitôt.
+  type Brand = "jellyfin" | "emby";
+  let picking = $state<Brand | null>(null);
+  const kept = (kind: Brand) => remembered?.accounts.filter((a) => a.emby === (kind === "emby")) ?? [];
+
+  const hint = (kind: Brand, none: string) => {
+    const list = kept(kind);
+    return list.length > 1 ? t("accounts.count", { count: list.length }) : list.length ? (list[0].user ?? list[0].server) : none;
+  };
 
   // Les trois services, avec leur compte gardé s'il y en a un. Le dernier quitté est mis en avant.
   const choices = $derived([
     { kind: "plex" as const, name: "Plex", saved: !!remembered?.plexRemembered, hint: remembered?.plexRemembered ? t("login.connected") : t("login.plexHint") },
-    { kind: "jellyfin" as const, name: "Jellyfin", saved: !!savedJellyfin, hint: savedJellyfin?.name ?? t("login.jellyfinHint") },
-    { kind: "emby" as const, name: "Emby", saved: !!savedEmby, hint: savedEmby?.name ?? t("login.embyHint") },
+    { kind: "jellyfin" as const, name: "Jellyfin", saved: kept("jellyfin").length > 0, hint: hint("jellyfin", t("login.jellyfinHint")) },
+    { kind: "emby" as const, name: "Emby", saved: kept("emby").length > 0, hint: hint("emby", t("login.embyHint")) },
   ]);
   const known = $derived((choices.find((c) => c.saved && c.kind === remembered?.lastKind) ?? choices.find((c) => c.saved))?.kind ?? null);
   const BRANDS = { plex: "Plex", jellyfin: "Jellyfin", emby: "Emby" };
 
-  async function chooseJellyfin(emby = false) {
-    const saved = emby ? savedEmby : savedJellyfin;
-    if (!saved) return otherJellyfin(emby);
-    resuming = emby ? "emby" : "jellyfin";
+  async function chooseJellyfin(kind: Brand) {
+    const [saved, ...more] = kept(kind);
+    if (!saved) return addAccount(kind);
+    if (more.length) {
+      picking = kind;
+      return;
+    }
+    if (saved.expired) return signInAgain(saved);
+    resuming = kind;
     error = null;
     try {
-      await api.resumeJellyfin(emby);
-      onDone();
+      await api.resumeJellyfin(saved.key);
+      onDone(true);
     } catch (e) {
       // Session fermée ou serveur injoignable : le formulaire, avec l'adresse déjà remplie.
-      jfUrl = saved.url;
-      server = emby ? "emby" : "jellyfin";
-      error = errorText(e);
+      signInAgain(saved, errorText(e));
     } finally {
       resuming = null;
     }
   }
 
-  /** Jellyfin (ou Emby), avec un autre compte ou un autre serveur que celui gardé. */
-  function otherJellyfin(emby = false) {
-    jfUrl = (emby ? savedEmby : savedJellyfin)?.url ?? "";
-    server = emby ? "emby" : "jellyfin";
+  /** Un compte gardé qui demande à se reconnecter : il ne reste que le mot de passe à saisir. */
+  function signInAgain(a: KeptAccount, message?: string) {
+    jfUrl = a.url;
+    jfUser = a.user ?? "";
+    jfPassword = "";
+    server = a.emby ? "emby" : "jellyfin";
+    error = message ?? null;
+  }
+
+  /** Jellyfin (ou Emby), avec un autre compte. L'adresse est proposée s'il n'y a qu'un serveur connu. */
+  function addAccount(kind: Brand) {
+    const urls = new Set(kept(kind).map((a) => a.url));
+    jfUrl = urls.size === 1 ? [...urls][0] : "";
+    jfUser = jfPassword = "";
+    error = null;
+    server = kind;
+  }
+
+  /** Un compte a été retiré, ou son nom est arrivé. À un seul, il n'y a plus de choix à faire. */
+  function accountsChanged(list: KeptAccount[]) {
+    if (!remembered) return;
+    remembered = { ...remembered, accounts: list };
+    if (current && !list.some((a) => a.key === current)) leave();
+    if (picking && kept(picking).length < 2) void toServices();
+  }
+
+  /** L'écran des services. Un compte encore ouvert est quitté d'abord, et reste gardé. */
+  async function toServices() {
+    if (current) {
+      if (remote.target) release();
+      else stop();
+      try {
+        await api.forgetServer();
+      } catch (e) {
+        error = errorText(e);
+      }
+      leave();
+    }
+    picking = null;
   }
 
   // --- Jellyfin : adresse du serveur, identifiant, mot de passe ---
@@ -151,7 +211,7 @@
   }
 
   async function submitJellyfin(e: SubmitEvent) {
-    if (await loginJellyfin(e)) onDone();
+    if (await loginJellyfin(e)) onDone(true);
   }
 
   // Téléviseur : un QR code ouvre sur le téléphone une page où saisir l'adresse, l'identifiant et le mot
@@ -184,7 +244,7 @@
       await api.relayStatus(ok ? { step: "done" } : { step: "error", error }).catch(() => {});
       if (ok) {
         jfPassword = "";
-        onDone();
+        onDone(true);
       }
     }).then((f) => (closed ? f() : (unlisten = f)));
     return () => {
@@ -204,7 +264,7 @@
     try {
       const qc = await api.jellyfinQuickStart(jfUrl);
       quickCode = qc.code;
-      watch(() => api.jellyfinQuickPoll(jfUrl, qc.secret));
+      watch(() => api.jellyfinQuickPoll(jfUrl, qc.secret, qc.device));
     } catch (e) {
       error = errorText(e);
     }
@@ -226,6 +286,20 @@
   <div class="code">{#each value.split("") as c, i (i)}<span>{c}</span>{/each}</div>
 {/snippet}
 
+{#if picking && server === null}
+  {@const kind = picking}
+  <AccountPicker
+    accounts={kept(kind)}
+    brand={BRANDS[kind]}
+    {onDone}
+    onAdd={() => addAccount(kind)}
+    onSignIn={signInAgain}
+    {current}
+    {cancel}
+    onServices={toServices}
+    onChange={accountsChanged}
+  />
+{:else}
 <div class="login" class:sheet={device.phone} class:filling={server !== null} class:wide={device.tv && (server === "jellyfin" || server === "emby") && !quickCode}>
   {#if !device.phone}
     <PosterWall />
@@ -250,15 +324,16 @@
                 class:known={c.kind === known}
                 data-nav-default={c.kind === (known ?? "plex") ? "" : undefined}
                 disabled={!!resuming}
-                onclick={() => (c.kind === "plex" ? choosePlex() : chooseJellyfin(c.kind === "emby"))}
+                onclick={() => (c.kind === "plex" ? choosePlex() : chooseJellyfin(c.kind))}
               >
                 <ServerMark kind={c.kind} size={44} />
                 <span class="server-name">{c.name}</span>
                 <span class="hint">{resuming === c.kind ? t("login.connecting") : c.hint}</span>
                 <Icon name="chevronRight" size={18} />
               </button>
-              {#if c.saved && c.kind !== "plex"}
-                <button class="other" onclick={() => otherJellyfin(c.kind === "emby")} aria-label="{t("login.otherAccount")} · {c.name}" title="{t("login.otherAccount")} · {c.name}">
+              <!-- À plusieurs comptes, « Ajouter » est avec eux, sur l'écran de choix. -->
+              {#if c.kind !== "plex" && kept(c.kind).length === 1}
+                <button class="other" onclick={() => addAccount(c.kind as Brand)} aria-label="{t("login.otherAccount")} · {c.name}" title="{t("login.otherAccount")} · {c.name}">
                   <Icon name="userPlus" size={20} />
                 </button>
               {/if}
@@ -320,6 +395,7 @@
     </div>
   </div>
 </div>
+{/if}
 
 <style>
   .login {

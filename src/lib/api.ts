@@ -12,6 +12,20 @@ export type ServerKinds = "plex" | "jellyfin" | "both";
 /** Commande de Maku. Les adresses d'images d'un serveur que la page n'arrive pas à charger passent par Maku (imageRescue.ts). */
 const invoke = <T>(cmd: string, args?: InvokeArgs): Promise<T> => replayed(cmd, args, () => tauriInvoke<T>(cmd, args).then(rescueImages));
 
+/** Un compte Jellyfin ou Emby gardé sur cet appareil. */
+export interface KeptAccount {
+  /** Identité du serveur, puis de l'utilisateur (« jellyfin:…#… »). */
+  key: string;
+  /** Inconnu pour un compte gardé par une version précédente, jusqu'à `jellyfinAccounts`. */
+  user: string | null;
+  thumb: string | null;
+  server: string;
+  url: string;
+  emby: boolean;
+  /** Son mot de passe est à redonner. */
+  expired: boolean;
+}
+
 export interface Session {
   loggedIn: boolean;
   /** Serveur de médias : Plex ou Jellyfin (Emby compris : même API). */
@@ -20,8 +34,9 @@ export interface Session {
   serverBrand: "Plex" | "Jellyfin" | "Emby";
   /** Connexions gardées, pour revenir sans se reconnecter (écran de choix). */
   plexRemembered: boolean;
-  jellyfinRemembered: { name: string; url: string; emby: boolean } | null;
-  embyRemembered: { name: string; url: string; emby: boolean } | null;
+  accounts: KeptAccount[];
+  /** Compte en cours, parmi `accounts`. */
+  accountKey?: string | null;
   /** Type du dernier serveur quitté, mis en avant sur l'écran de connexion. */
   lastKind?: "plex" | "jellyfin" | "emby" | null;
   /** Serveurs utilisés : un seul (plus d'écran de choix), ou les deux. */
@@ -949,15 +964,18 @@ export const api = {
   pollLogin: (pinId: number) => invoke<boolean>("plex_poll_login", { pinId }),
   jellyfinLogin: (url: string, username: string, password: string, emby = false) =>
     invoke<string>("jellyfin_login", { url, username, password, emby }),
-  jellyfinQuickStart: (url: string) => invoke<{ code: string; secret: string }>("jellyfin_quick_start", { url }),
-  jellyfinQuickPoll: (url: string, secret: string) => invoke<boolean>("jellyfin_quick_poll", { url, secret }),
+  jellyfinQuickStart: (url: string) => invoke<{ code: string; secret: string; device: string }>("jellyfin_quick_start", { url }),
+  jellyfinQuickPoll: (url: string, secret: string, device: string) => invoke<boolean>("jellyfin_quick_poll", { url, secret, device }),
   logout: () => invoke<void>("plex_logout"),
   forgetServer: () => invoke<void>("plex_forget_server"),
   /** Oublie seulement le compte Plex : Jellyfin et Emby restent connectés. */
   switchPlexAccount: () => invoke<void>("plex_switch_account"),
   resumePlex: () => invoke<void>("resume_plex"),
-  /** Sans `emby` : la dernière des deux connexions gardées (Jellyfin ou Emby). */
-  resumeJellyfin: (emby?: boolean) => invoke<void>("resume_jellyfin", { emby }),
+  /** Un compte Jellyfin ou Emby gardé ; sans précision, le dernier utilisé. */
+  resumeJellyfin: (account?: string) => invoke<void>("resume_jellyfin", { account }),
+  /** Les comptes gardés, avec le nom et la photo de ceux qui n'en avaient pas encore. */
+  jellyfinAccounts: () => invoke<KeptAccount[]>("jellyfin_accounts"),
+  forgetJellyfinAccount: (account: string) => invoke<KeptAccount[]>("jellyfin_forget_account", { account }),
   setServerKinds: (kinds: ServerKinds) => invoke<void>("set_server_kinds", { kinds }),
   servers: () => invoke<ServerSummary[]>("plex_servers"),
   /** Mode unifié. `check` : chaque serveur est appelé d'abord. */

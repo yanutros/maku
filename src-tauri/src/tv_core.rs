@@ -111,6 +111,7 @@ impl Core {
         if fresh {
             config.client_id = uuid::Uuid::new_v4().to_string();
         }
+        config.services_by_account();
         let core = Self { http: net::api_client()?, config: Mutex::new(config), save, services: Default::default(), unified: Default::default() };
         if fresh {
             core.update(|_| {})?;
@@ -124,10 +125,10 @@ impl Core {
 
     fn update(&self, change: impl FnOnce(&mut Config)) -> Result<()> {
         let mut config = self.config.lock().unwrap();
-        let (before, token) = (config.services_key(), config.plex_token.clone());
+        let (before, token) = (config.account_key(), config.plex_token.clone());
         change(&mut config);
         // Chaque serveur a ses propres Seerr et Tracearr, ouverts au nom du compte.
-        if config.services_key() != before {
+        if config.account_key() != before {
             config.switch_services(before);
             self.services.forget();
         } else if config.plex_token != token {
@@ -184,12 +185,12 @@ impl Core {
         let list = plex::servers(&self.http, &client_id, token).await?;
         let res = list.into_iter().find(|r| r.client_identifier == machine_id).ok_or_else(|| anyhow!(i18n::tr("app.serverNotFound")))?;
         let uri = plex::pick_connection(&self.http, &client_id, &res).await?;
-        Ok(SavedServer { name: res.name, machine_id: res.client_identifier, uri, token: res.access_token.unwrap_or_else(|| token.to_owned()), kind: String::new(), user_id: None })
+        Ok(SavedServer { name: res.name, machine_id: res.client_identifier, uri, token: res.access_token.unwrap_or_else(|| token.to_owned()), kind: String::new(), ..Default::default() })
     }
 
     fn save_jellyfin(&self, base: String, login: jellyfin::Login, emby: bool) -> Result<()> {
         let kind = if login.is_emby(emby) { "emby" } else { "jellyfin" }.into();
-        let saved = SavedServer { name: login.server_name, machine_id: login.server_id, uri: base, token: login.token, kind, user_id: Some(login.user_id) };
+        let saved = SavedServer { name: login.server_name, machine_id: login.server_id, uri: base, token: login.token, kind, user_id: Some(login.user_id), user_name: login.user_name, thumb: login.thumb, ..Default::default() };
         self.unified.forget();
         self.update(|c| {
             // Un serveur de plus pour le mode unifié : celui en cours reste le principal.

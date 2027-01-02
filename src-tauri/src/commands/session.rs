@@ -6,10 +6,9 @@ use crate::*;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Session {
     logged_in: bool,
-    /// Connexions gardées pour l'écran de choix : compte Plex, serveur Jellyfin (nom, adresse).
+    /// Connexions gardées pour l'écran de choix : compte Plex, comptes Jellyfin et Emby.
     plex_remembered: bool,
-    jellyfin_remembered: Option<RememberedServer>,
-    emby_remembered: Option<RememberedServer>,
+    accounts: Vec<KeptAccount>,
     /// Type du dernier serveur quitté : « plex », « jellyfin » ou « emby ».
     last_kind: Option<String>,
     /// « plex », « jellyfin » ou « both ».
@@ -26,6 +25,8 @@ pub(crate) struct Session {
     server_id: Option<String>,
     /// Identité du serveur principal : la même, sauf en mode unifié (sa couleur y sert par défaut).
     main_server_id: Option<String>,
+    /// Compte en cours, parmi `accounts`.
+    account_key: Option<String>,
     /// Mode unifié : tous les serveurs vus comme un seul.
     unified: bool,
     seerr_url: Option<String>,
@@ -47,12 +48,20 @@ pub(crate) struct Session {
     store: bool,
 }
 
-#[derive(Serialize)]
-pub(crate) struct RememberedServer {
-    name: String,
+/// Un compte Jellyfin ou Emby gardé, pour l'écran de choix. Son jeton n'est jamais renvoyé à la page.
+#[derive(Debug, PartialEq, Serialize)]
+pub(crate) struct KeptAccount {
+    /// Identité du compte (voir `SavedServer::account_key`).
+    key: String,
+    /// Nom de l'utilisateur ; inconnu pour un compte gardé par une version précédente, jusqu'à `jellyfin_accounts`.
+    user: Option<String>,
+    thumb: Option<String>,
+    server: String,
     url: String,
     /// Serveur Emby (sinon Jellyfin).
     emby: bool,
+    /// Le mot de passe est à redonner : trente jours sans servir, ou session fermée par le serveur.
+    expired: bool,
 }
 
 /// Une connexion Jellyfin gardée ne sert plus au-delà de 30 jours sans utilisation.
@@ -62,33 +71,84 @@ pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// Connexion Jellyfin gardée et encore récente.
-pub(crate) fn remembered_jellyfin(c: &Config) -> Option<SavedServer> {
-    let at = c.jellyfin_saved_at?;
-    c.jellyfin_saved.clone().filter(|_| now_secs().saturating_sub(at) < JELLYFIN_REMEMBER_SECS)
+/// Tous les comptes Jellyfin et Emby gardés, avec la date de leur dernière utilisation. Un compte ajouté depuis le mode
+/// unifié n'en a pas : il y sert sans qu'on le choisisse, et ne s'oublie pas.
+fn kept_with_date(c: &Config) -> impl Iterator<Item = (&SavedServer, u64)> {
+    let last = |at: Option<u64>| at.unwrap_or(0);
+    let others = c.unified.others.iter().map(|s| (s, s.used_at.unwrap_or(u64::MAX)));
+    let current = c.account_key();
+    let kept = c.jellyfin_saved.iter().map(move |s| (s, last(c.jellyfin_saved_at))).chain(c.emby_saved.iter().map(move |s| (s, last(c.emby_saved_at)))).chain(others);
+    // Le compte en cours sert en ce moment même, depuis si longtemps qu'on l'ait choisi.
+    kept.map(move |(s, at)| (s, if current.as_ref() == Some(&s.account_key()) { now_secs() } else { at }))
 }
 
-/// Connexion Emby gardée et encore récente.
-pub(crate) fn remembered_emby(c: &Config) -> Option<SavedServer> {
-    let at = c.emby_saved_at?;
-    c.emby_saved.clone().filter(|_| now_secs().saturating_sub(at) < JELLYFIN_REMEMBER_SECS)
+/// La connexion gardée sert-elle encore ?
+fn usable(s: &SavedServer, at: u64) -> bool {
+    !s.token.is_empty() && now_secs().saturating_sub(at) < JELLYFIN_REMEMBER_SECS
 }
 
-/// Garde la connexion Jellyfin ou Emby, chacune à sa place, pour y revenir sans se reconnecter.
+/// Le compte `key`, si sa connexion sert encore. Sans précision : le dernier utilisé.
+pub(crate) fn remembered(c: &Config, key: Option<&str>) -> Option<SavedServer> {
+    let mut found: Vec<_> = kept_with_date(c).filter(|(s, at)| usable(s, *at) && key.is_none_or(|k| s.account_key() == k)).collect();
+    // « Sans date » n'est pas « le plus récent » ; à égalité, les derniers utilisés viennent en premier dans la liste.
+    found.sort_by_key(|(_, at)| std::cmp::Reverse(if *at == u64::MAX { 0 } else { *at }));
+    found.first().map(|(s, _)| (*s).clone())
+}
+
+pub(crate) fn kept_accounts(c: &Config) -> Vec<KeptAccount> {
+    kept_with_date(c)
+        .map(|(s, at)| KeptAccount {
+            key: s.account_key(),
+            user: s.user_name.clone(),
+            thumb: s.thumb.clone(),
+            server: s.name.clone(),
+            url: s.uri.clone(),
+            emby: s.is_emby(),
+            expired: !usable(s, at),
+        })
+        .collect()
+}
+
+/// Garde la connexion Jellyfin ou Emby pour y revenir sans se reconnecter. Le compte qui avait cette place rejoint les
+/// autres comptes gardés.
 pub(crate) fn remember_saved(c: &mut Config, s: SavedServer) {
-    // Mode unifié : un autre serveur du même type, qui avait cette place, reste parmi ceux qu'il réunit.
-    let place = if s.is_emby() { &c.emby_saved } else { &c.jellyfin_saved };
-    if let Some(other) = place.clone().filter(|o| c.unified.enabled && o.key() != s.key()) {
-        c.unified.others.retain(|o| o.key() != other.key());
+    let (key, current) = (s.account_key(), c.account_key());
+    c.unified.others.retain(|o| o.account_key() != key);
+    let (place, place_at) = if s.is_emby() { (&mut c.emby_saved, &mut c.emby_saved_at) } else { (&mut c.jellyfin_saved, &mut c.jellyfin_saved_at) };
+    let before = place.replace(s);
+    let before_at = place_at.replace(now_secs());
+    if let Some(mut other) = before.filter(|o| o.account_key() != key) {
+        // Le compte que l'on quitte vient de servir.
+        other.used_at = Some(if current == Some(other.account_key()) { now_secs() } else { before_at.unwrap_or(0) });
         c.unified.others.push(other);
     }
-    if s.is_emby() {
-        c.emby_saved = Some(s);
-        c.emby_saved_at = Some(now_secs());
-    } else {
-        c.jellyfin_saved = Some(s);
-        c.jellyfin_saved_at = Some(now_secs());
+}
+
+/// Modifie un compte gardé, où qu'il soit.
+pub(crate) fn update_account(c: &mut Config, key: &str, change: impl Fn(&mut SavedServer)) {
+    let places = [c.server.as_mut(), c.jellyfin_saved.as_mut(), c.emby_saved.as_mut()].into_iter().flatten();
+    places.chain(c.unified.others.iter_mut()).filter(|s| s.account_key() == key).for_each(change);
+}
+
+/// Oublie un compte gardé, avec ses Seerr, Tracearr et Kavita. Renvoie sa connexion, à fermer chez le serveur.
+pub(crate) fn forget_account(c: &mut Config, key: &str) -> Option<SavedServer> {
+    let found = c.kept().find(|s| s.account_key() == key).cloned()?;
+    if c.jellyfin_saved.as_ref().is_some_and(|s| s.account_key() == key) {
+        c.jellyfin_saved = None;
+        c.jellyfin_saved_at = None;
     }
+    if c.emby_saved.as_ref().is_some_and(|s| s.account_key() == key) {
+        c.emby_saved = None;
+        c.emby_saved_at = None;
+    }
+    c.unified.others.retain(|s| s.account_key() != key);
+    // C'était le compte en cours : Maku n'a plus de serveur. Ses réglages, rangés en le quittant, partent ensuite.
+    if c.account_key().as_deref() == Some(key) {
+        c.server = None;
+        c.switch_services(Some(key.to_owned()));
+    }
+    c.services.remove(key);
+    Some(found)
 }
 
 /// Quitte le serveur en cours, en retenant son type ; une connexion Jellyfin ou Emby est gardée pour y revenir.
@@ -103,7 +163,7 @@ pub(crate) fn leave_server(c: &mut Config) {
 /// Serveurs utilisés. Sans choix enregistré : d'après les connexions gardées.
 pub(crate) fn server_kinds(c: &Config) -> String {
     c.server_kinds.clone().unwrap_or_else(|| {
-        let jellyfin = remembered_jellyfin(c).is_some() || remembered_emby(c).is_some() || c.server.as_ref().is_some_and(|s| s.is_jellyfin());
+        let jellyfin = remembered(c, None).is_some() || c.server.as_ref().is_some_and(|s| s.is_jellyfin());
         match (c.plex_token.is_some(), jellyfin) {
             (true, false) => "plex",
             (false, true) => "jellyfin",
@@ -139,8 +199,7 @@ pub fn get_session(state: State<'_, AppState>) -> Session {
         plex_remembered: c.plex_token.is_some(),
         server_kinds: server_kinds(&c),
         last_kind: c.last_kind.clone(),
-        jellyfin_remembered: remembered_jellyfin(&c).map(|s| RememberedServer { emby: false, name: s.name, url: s.uri }),
-        emby_remembered: remembered_emby(&c).map(|s| RememberedServer { emby: true, name: s.name, url: s.uri }),
+        accounts: kept_accounts(&c),
         server_kind: if c.server.as_ref().is_some_and(|s| s.is_jellyfin()) { "jellyfin" } else { "plex" },
         server_brand: match c.server.as_ref() {
             Some(s) if s.is_emby() => "Emby",
@@ -148,6 +207,7 @@ pub fn get_session(state: State<'_, AppState>) -> Session {
             _ => "Plex",
         },
         main_server_id: c.services_key(),
+        account_key: c.account_key(),
         // Les bibliothèques communes ne sont celles d'aucun serveur.
         server_id: if c.unified.enabled { Some("unified".into()) } else { c.services_key() },
         unified: c.unified.enabled,
@@ -192,7 +252,7 @@ mod tests {
     use super::*;
 
     fn server(kind: &str) -> SavedServer {
-        SavedServer { name: "s".into(), machine_id: "m".into(), uri: "http://h".into(), token: "t".into(), kind: kind.into(), user_id: None }
+        SavedServer { name: "s".into(), machine_id: "m".into(), uri: "http://h".into(), token: "t".into(), kind: kind.into(), ..Default::default() }
     }
 
     #[test]
@@ -202,11 +262,102 @@ mod tests {
             leave_server(&mut c);
             assert_eq!(c.last_kind.as_deref(), Some(last));
             assert!(c.server.is_none());
-            assert_eq!(remembered_jellyfin(&c).is_some(), kind == "jellyfin");
-            assert_eq!(remembered_emby(&c).is_some(), kind == "emby");
+            assert_eq!(remembered(&c, None).map(|s| s.kind), (!kind.is_empty()).then(|| kind.to_owned()));
             // Rien à quitter : le dernier reste le même.
             leave_server(&mut c);
             assert_eq!(c.last_kind.as_deref(), Some(last));
         }
+    }
+
+    fn compte(kind: &str, machine: &str, user: &str) -> SavedServer {
+        SavedServer { machine_id: machine.into(), user_id: Some(user.into()), user_name: Some(user.into()), token: format!("jeton-{user}"), ..server(kind) }
+    }
+
+    fn gardes(c: &Config) -> Vec<String> {
+        let mut noms: Vec<_> = kept_accounts(c).into_iter().filter_map(|a| a.user).collect();
+        noms.sort();
+        noms
+    }
+
+    #[test]
+    fn plusieurs_comptes_sont_gardes_chacun_une_fois() {
+        let mut c = Config::default();
+        // Deux comptes d'un même serveur, un troisième ailleurs, et un Emby.
+        for (kind, machine, user) in [("jellyfin", "a", "camille"), ("jellyfin", "a", "leo"), ("jellyfin", "b", "zoe"), ("emby", "e", "noe"), ("jellyfin", "a", "camille")] {
+            c.server = Some(compte(kind, machine, user));
+            leave_server(&mut c);
+        }
+        assert_eq!(gardes(&c), ["camille", "leo", "noe", "zoe"]);
+        assert!(kept_accounts(&c).iter().all(|a| !a.expired));
+        // Chacun se retrouve avec son propre jeton ; sans précision, le dernier utilisé.
+        assert_eq!(remembered(&c, Some("jellyfin:a#leo")).unwrap().token, "jeton-leo");
+        c.emby_saved_at = Some(now_secs() - 60);
+        assert_eq!(remembered(&c, None).unwrap().user_id.as_deref(), Some("camille"));
+        assert_eq!(remembered(&c, Some("jellyfin:a#inconnu")), None);
+        // Nouvelle connexion d'un compte connu : son jeton est remplacé, il n'apparaît pas deux fois.
+        remember_saved(&mut c, SavedServer { token: "neuf".into(), ..compte("jellyfin", "a", "leo") });
+        assert_eq!(gardes(&c), ["camille", "leo", "noe", "zoe"]);
+        assert_eq!(remembered(&c, Some("jellyfin:a#leo")).unwrap().token, "neuf");
+    }
+
+    #[test]
+    fn un_compte_ancien_reste_affiche_mais_redemande_son_mot_de_passe() {
+        let mut c = Config::default();
+        remember_saved(&mut c, compte("jellyfin", "a", "camille"));
+        c.jellyfin_saved_at = Some(now_secs() - JELLYFIN_REMEMBER_SECS - 1);
+        // En rejoignant les autres comptes, il garde sa date.
+        remember_saved(&mut c, compte("jellyfin", "b", "leo"));
+        let expire = |c: &Config, user: &str| kept_accounts(c).iter().find(|a| a.user.as_deref() == Some(user)).unwrap().expired;
+        assert!(expire(&c, "camille") && !expire(&c, "leo"));
+        assert_eq!(remembered(&c, Some("jellyfin:a#camille")), None);
+        // Session fermée par le serveur.
+        update_account(&mut c, "jellyfin:b#leo", |s| s.token.clear());
+        assert!(expire(&c, "leo"));
+        assert_eq!(remembered(&c, None), None);
+    }
+
+    #[test]
+    fn oublier_un_compte_laisse_les_autres() {
+        let mut c = Config::default();
+        for user in ["camille", "leo", "zoe"] {
+            remember_saved(&mut c, compte("jellyfin", "a", user));
+            c.services.insert(format!("jellyfin:a#{user}"), Default::default());
+        }
+        assert_eq!(forget_account(&mut c, "jellyfin:a#leo").unwrap().token, "jeton-leo");
+        assert_eq!(forget_account(&mut c, "jellyfin:a#zoe").unwrap().token, "jeton-zoe");
+        assert_eq!(gardes(&c), ["camille"]);
+        assert_eq!(c.services.keys().collect::<Vec<_>>(), ["jellyfin:a#camille"]);
+        assert!(forget_account(&mut c, "jellyfin:a#leo").is_none());
+    }
+
+    /// Ouvert depuis des mois sans jamais en changer : ce compte n'est pas « à reconnecter », ni là ni une fois quitté.
+    #[test]
+    fn le_compte_en_cours_n_expire_pas() {
+        let mut c = Config::default();
+        remember_saved(&mut c, compte("jellyfin", "a", "camille"));
+        c.server = Some(compte("jellyfin", "a", "camille"));
+        c.jellyfin_saved_at = Some(1);
+        assert!(!kept_accounts(&c)[0].expired);
+        remember_saved(&mut c, compte("jellyfin", "a", "leo"));
+        c.server = Some(compte("jellyfin", "a", "leo"));
+        assert!(kept_accounts(&c).iter().all(|a| !a.expired));
+    }
+
+    #[test]
+    fn oublier_le_compte_en_cours_n_en_laisse_rien() {
+        let mut c = Config::default();
+        remember_saved(&mut c, compte("jellyfin", "a", "camille"));
+        c.server = Some(compte("jellyfin", "a", "camille"));
+        c.seerr_cookies = Some("s=camille".into());
+        assert!(forget_account(&mut c, "jellyfin:a#camille").is_some());
+        assert!(c.server.is_none() && c.seerr_cookies.is_none() && c.services.is_empty());
+    }
+
+    /// Ce que la page reçoit ne contient aucun jeton.
+    #[test]
+    fn la_page_ne_recoit_pas_les_jetons() {
+        let mut c = Config::default();
+        remember_saved(&mut c, compte("jellyfin", "a", "camille"));
+        assert!(!serde_json::to_string(&kept_accounts(&c)).unwrap().contains("jeton"));
     }
 }

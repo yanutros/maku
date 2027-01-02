@@ -87,6 +87,9 @@ pub async fn resolve_url(http: &Client, url: &str) -> String {
 pub struct Login {
     pub token: String,
     pub user_id: String,
+    pub user_name: Option<String>,
+    /// Photo de l'utilisateur, s'il en a une.
+    pub thumb: Option<String>,
     pub server_id: String,
     pub server_name: String,
     /// Ce que le serveur dit être : Emby (`Some(true)`), Jellyfin (`Some(false)`), ou on ne sait pas.
@@ -114,6 +117,23 @@ struct AuthResult {
 #[serde(rename_all = "PascalCase")]
 struct AuthUser {
     id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    primary_image_tag: Option<String>,
+}
+
+impl AuthResult {
+    fn login(self, base: &str, info: PublicInfo) -> Login {
+        let thumb = self.user.primary_image_tag.map(|tag| user_image(base, &self.user.id, &tag));
+        let emby = info.emby();
+        Login { token: self.access_token, user_id: self.user.id, user_name: self.user.name, thumb, server_id: self.server_id, emby, server_name: info.server_name }
+    }
+}
+
+/// Photo d'un utilisateur : publique, sans jeton.
+fn user_image(base: &str, user: &str, tag: &str) -> String {
+    format!("{base}/Users/{user}/Images/Primary?maxWidth=200&tag={tag}")
 }
 
 #[derive(Deserialize)]
@@ -156,7 +176,7 @@ pub async fn login(http: &Client, base: &str, client_id: &str, username: &str, p
         bail!(crate::i18n::tr("jellyfin.badCredentials"));
     }
     let auth: AuthResult = resp.error_for_status()?.json().await?;
-    Ok(Login { token: auth.access_token, user_id: auth.user.id, server_id: auth.server_id, emby: info.emby(), server_name: info.server_name })
+    Ok(auth.login(base, info))
 }
 
 /// Quick Connect : un code à valider dans Jellyfin (Profil → Quick Connect), sans mot de passe.
@@ -205,7 +225,7 @@ pub async fn quick_connect_poll(http: &Client, base: &str, client_id: &str, secr
         .json()
         .await?;
     let info = public_info(http, base).await?;
-    Ok(Some(Login { token: auth.access_token, user_id: auth.user.id, server_id: auth.server_id, emby: info.emby(), server_name: info.server_name }))
+    Ok(Some(auth.login(base, info)))
 }
 
 /// Ferme la session côté serveur : le jeton ne sert plus (Se déconnecter).
@@ -356,7 +376,7 @@ impl JellyfinServer {
             email: None,
             thumb: v["PrimaryImageTag"]
                 .as_str()
-                .map(|tag| format!("{}/Users/{}/Images/Primary?maxWidth=200&tag={tag}", self.base, self.user_id)),
+                .map(|tag| user_image(&self.base, &self.user_id, tag)),
             plex_pass: false,
             admin: Some(v["Policy"]["IsAdministrator"].as_bool().unwrap_or(false)),
         })
@@ -1957,7 +1977,7 @@ mod tests {
         assert_eq!(info(json!({ "ServerName": "Salon", "ProductName": "Emby Server", "Version": "11.0" })), Some(true));
         // Rien pour trancher : le bouton choisi décide.
         assert_eq!(info(json!({ "ServerName": "Salon" })), None);
-        let login = |emby| Login { token: "t".into(), user_id: "u".into(), server_id: "s".into(), server_name: "n".into(), emby };
+        let login = |emby| Login { token: "t".into(), user_id: "u".into(), user_name: None, thumb: None, server_id: "s".into(), server_name: "n".into(), emby };
         assert!(login(Some(true)).is_emby(false));
         assert!(!login(Some(false)).is_emby(true));
         assert!(login(None).is_emby(true));

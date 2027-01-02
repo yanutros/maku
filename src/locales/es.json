@@ -356,6 +356,16 @@
     "showPassword": "Mostrar la contraseña",
     "hidePassword": "Ocultar la contraseña"
   },
+  "accounts": {
+    "title": "Elige una cuenta de {{brand}}",
+    "count": "{{count}} cuentas",
+    "add": "Añadir una cuenta",
+    "expired": "Volver a conectar",
+    "manage": "Gestionar las cuentas",
+    "done": "Listo",
+    "otherService": "Otro servicio",
+    "confirm": "¿Quitar del dispositivo?"
+  },
   "servers": {
     "title": "Elige un servidor",
     "searching": "Buscando servidores…",

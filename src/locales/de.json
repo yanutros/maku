@@ -356,6 +356,16 @@
     "showPassword": "Passwort anzeigen",
     "hidePassword": "Passwort verbergen"
   },
+  "accounts": {
+    "title": "Wähle ein {{brand}}-Konto",
+    "count": "{{count}} Konten",
+    "add": "Konto hinzufügen",
+    "expired": "Neu anmelden",
+    "manage": "Konten verwalten",
+    "done": "Fertig",
+    "otherService": "Anderer Dienst",
+    "confirm": "Vom Gerät entfernen?"
+  },
   "servers": {
     "title": "Wähle einen Server",
     "searching": "Suche nach Servern…",

@@ -103,10 +103,10 @@ impl AppState {
 
     fn update_cfg(&self, f: impl FnOnce(&mut Config)) -> anyhow::Result<()> {
         let mut config = self.config.lock().unwrap();
-        let before = config.services_key();
+        let before = config.account_key();
         f(&mut config);
-        // Chaque serveur a ses propres Seerr et Tracearr.
-        if config.services_key() != before {
+        // Chaque serveur, et chaque compte Jellyfin ou Emby, a ses propres Seerr et Tracearr.
+        if config.account_key() != before {
             config.switch_services(before);
             self.seerr_stale.store(true, std::sync::atomic::Ordering::Relaxed);
             self.tracearr_stale.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -147,7 +147,7 @@ impl AppState {
     fn client(&self, c: &Config, s: SavedServer) -> media::MediaServer {
         // Son et sous-titres préférés : appliqués par le client du serveur, là où il lit une fiche.
         let tracks = std::sync::Arc::new(tracks::Prefs::from_config(c, Some(&s.key()), crate::i18n::language()));
-        let (http, client_id) = (self.http.clone(), c.client_id.clone());
+        let (http, client_id) = (self.http.clone(), s.device(&c.client_id).to_owned());
         if s.is_jellyfin() {
             media::MediaServer::Jellyfin(jellyfin::JellyfinServer { http, base: s.uri, token: s.token, user_id: s.user_id.unwrap_or_default(), client_id, tracks })
         } else {
@@ -270,12 +270,12 @@ impl AppState {
     /// jeton n'y part pas, et l'appel non plus.
     async fn relay_token(&self, url: &str) -> anyhow::Result<Option<maku_server::Relay>> {
         let c = self.cfg();
-        let client_id = c.client_id.clone();
+        let client_id = c.server.as_ref().map_or(c.client_id.as_str(), |s| s.device(&c.client_id));
         let server_key = c.server.as_ref().map(config::SavedServer::key);
         let pinned = server_key.as_ref().and_then(|k| c.relay_keys.get(k)).map(String::as_str);
         let decision = self
             .relays
-            .token_for(&self.http, url, c.server.as_ref(), pinned, |token| jellyfin::authorization(&client_id, Some(token)))
+            .token_for(&self.http, url, c.server.as_ref(), pinned, |token| jellyfin::authorization(client_id, Some(token)))
             .await;
         match decision {
             maku_server::Decision::Direct => Ok(None),
@@ -480,6 +480,8 @@ pub fn run() {
             plex_switch_account,
             resume_plex,
             resume_jellyfin,
+            jellyfin_accounts,
+            jellyfin_forget_account,
             set_server_kinds,
             plex_servers,
             plex_select_server,

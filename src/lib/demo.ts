@@ -1058,6 +1058,16 @@ let invitedTracearr: string | null = null;
 const demoHas = (name: string) => new URLSearchParams(location.search).has(name);
 let demoEntered: "plex" | "jellyfin" | "emby" | null = null;
 const demoOut = () => demoHas("deconnecte") && !demoEntered;
+/** `&souvenir` : un compte Jellyfin et un Emby gardés ; `&comptes` : quatre comptes Jellyfin, dont un à reconnecter et un
+ * dont le nom n'est pas encore connu (`&quatre` : « Anna » en plus). */
+const demoKept = (key: string, user: string | null, server: string, emby = false, expired = false) =>
+  ({ key, user, thumb: null, server, url: `http://${server.toLowerCase()}.lan:8096`, emby, expired });
+let keptCurrent = "jellyfin:maison#1";
+let keptAccounts = demoHas("comptes")
+  ? [demoKept("jellyfin:maison#1", "Camille", "Maison"), demoKept("jellyfin:chalet#4", null, "Chalet"), demoKept("jellyfin:maison#2", "Léo", "Maison"), demoKept("jellyfin:bureau#3", "Zoé", "Bureau", false, true), demoKept("emby:salon#5", "Léo", "Emby", true), ...(demoHas("quatre") ? [demoKept("jellyfin:maison#6", "Anna", "Maison")] : [])]
+  : demoHas("souvenir")
+    ? [demoKept("jellyfin:maison#1", "Camille", "Jellyfin"), demoKept("emby:salon#5", "Léo", "Emby", true)]
+    : [];
 /** `&serveurs` : le compte Plex a deux serveurs, à choisir après la connexion. */
 let demoServer: string | null = null;
 const demoPicking = () => demoHas("serveurs") && demoEntered === "plex" && !demoServer;
@@ -1083,7 +1093,7 @@ function handle(cmd: string, a: Args): unknown {
     case "plex_start_login":
       return { pinId: 1, code: "K7PD" };
     case "jellyfin_quick_start":
-      return { code: "482913", secret: "demo" };
+      return { code: "482913", secret: "demo", device: "demo" };
     case "plex_poll_login":
     case "jellyfin_quick_poll":
       return false;
@@ -1092,17 +1102,13 @@ function handle(cmd: string, a: Args): unknown {
       const emby = new URLSearchParams(location.search).has("emby");
       // `?demo=…&deconnecte` : l'écran de connexion ; `&souvenir` : avec des comptes gardés ; `&dernier=emby` : le
       // dernier serveur quitté.
-      const kept = new URLSearchParams(location.search).has("souvenir");
       return {
         lastKind: new URLSearchParams(location.search).get("dernier"),
         loggedIn: !demoOut(),
-        ...(kept
-          ? {
-              plexRemembered: true,
-              jellyfinRemembered: { name: "Camille", url: "http://jellyfin.lan:8096", emby: false },
-              embyRemembered: { name: "Léo", url: "http://emby.lan:8096", emby: true },
-            }
-          : {}),
+        accounts: keptAccounts,
+        accountKey: demoOut() || !keptAccounts.length ? null : keptCurrent,
+        autoSignIn: demoHas("auto"),
+        ...(keptAccounts.length ? { plexRemembered: true } : {}),
         // Personne n'est connecté : pas de serveur non plus, comme en vrai.
         serverName: demoOut() || demoPicking() ? null : "Maison",
         serverRoute: "https · plex.direct, IP publique, port 32400",
@@ -1228,9 +1234,25 @@ function handle(cmd: string, a: Args): unknown {
     case "resume_plex":
       if (demoHas("premier")) demoEntered = "plex";
       return null;
-    case "resume_jellyfin":
-      if (demoHas("premier")) demoEntered = a.emby ? "emby" : "jellyfin";
+    case "resume_jellyfin": {
+      const account = keptAccounts.find((x) => x.key === a.account);
+      (window as unknown as { __resumed: unknown }).__resumed = a.account;
+      // « Léo » : sa session a été fermée par le serveur.
+      if (demoHas("comptes") && a.account === "jellyfin:maison#2") {
+        keptAccounts = keptAccounts.map((x) => (x.key === a.account ? { ...x, expired: true } : x));
+        throw new Error("Ta session Jellyfin a expiré : reconnecte-toi.");
+      }
+      if (a.account === "jellyfin:chalet#4") throw new Error("Le serveur ne répond pas.");
+      if (demoHas("premier")) demoEntered = account?.emby ? "emby" : "jellyfin";
+      keptCurrent = String(a.account);
       return null;
+    }
+    case "jellyfin_accounts":
+      keptAccounts = keptAccounts.map((x) => ({ ...x, user: x.user ?? "Noé" }));
+      return keptAccounts;
+    case "jellyfin_forget_account":
+      keptAccounts = keptAccounts.filter((x) => x.key !== a.account);
+      return keptAccounts;
     // « Maku Server est déjà installé » : `maku.exemple.fr` est le bon, `autre.exemple.fr` celui d'un autre serveur.
     case "relay_use": {
       const url = String(a.url);

@@ -139,7 +139,8 @@ import { linkDevices } from "./lib/remoteLink.svelte";
   });
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // Plex Home : « Qui regarde ? » une fois au lancement, sauf avec la connexion automatique.
+  // Plex Home, ou plusieurs comptes Jellyfin ou Emby : « Qui regarde ? » une fois au lancement, sauf avec la connexion
+  // automatique.
   let choosingProfile = $state(false);
   let profileAsked = false;
 
@@ -229,7 +230,16 @@ import { linkDevices } from "./lib/remoteLink.svelte";
         return;
       }
       profileAsked = true;
-    }
+    } else if (session.loggedIn && session.serverKind === "jellyfin" && !session.unified) {
+      const emby = session.serverBrand === "Emby";
+      nav.homeProfiles = session.accounts.filter((a) => a.emby === emby).length;
+      if (!profileAsked && !session.autoSignIn && nav.homeProfiles > 1) {
+        profileAsked = true;
+        choosingProfile = true;
+        return;
+      }
+      profileAsked = true;
+    } else if (session.loggedIn) nav.homeProfiles = 0;
     if (wanted) {
       let kavita: Promise<unknown> = Promise.resolve();
       sections = await wanted.sections;
@@ -549,6 +559,25 @@ import { linkDevices } from "./lib/remoteLink.svelte";
   <div class="center muted">{t("common.c1.loading")}</div>
 {:else if !session.loggedIn}
   <Login onDone={connected} />
+{:else if (choosingProfile || nav.profiles) && session.serverKind === "jellyfin"}
+  <Login
+    current={session.accountKey}
+    cancel={choosingProfile ? undefined : () => (nav.profiles = false)}
+    onLeave={() => {
+      choosingProfile = true;
+      nav.profiles = false;
+    }}
+    onDone={(switched) => {
+      choosingProfile = false;
+      nav.profiles = false;
+      if (!switched) return refresh();
+      nav.history = [];
+      nav.view = { name: "home" };
+      // Autre compte, parfois du même serveur : son état « vu » et ses reprises ne sont pas ceux du précédent.
+      scopeChanged();
+      void connected();
+    }}
+  />
 {:else if choosingProfile || nav.profiles}
   <!-- Nouveau profil : on repart de l'accueil, avec ses bibliothèques et ses droits. -->
   <ProfilePicker

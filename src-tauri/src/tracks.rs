@@ -346,7 +346,7 @@ mod tests {
         assert_eq!((p.audio.as_deref(), p.subtitle.as_deref()), (None, Some("off")));
         c.ui.insert("maku.audioLang".into(), "en".into());
         c.ui.insert("maku.subtitles".into(), "auto".into());
-        c.server = Some(crate::config::SavedServer { name: "s".into(), machine_id: "abc".into(), uri: "http://h".into(), token: "t".into(), kind: String::new(), user_id: None });
+        c.server = Some(crate::config::SavedServer { name: "s".into(), machine_id: "abc".into(), uri: "http://h".into(), token: "t".into(), kind: String::new(), ..Default::default() });
         // Les choix retenus sont ceux du serveur en cours : le même numéro de titre, sur un autre, n'en hérite pas.
         c.track_memory.insert("plex:abc/42".into(), Memory { audio: Some("en".into()), subtitle: None, at: 1 });
         c.track_memory.insert("plex:autre/42".into(), Memory { audio: Some("de".into()), subtitle: None, at: 1 });

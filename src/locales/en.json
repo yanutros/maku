@@ -356,6 +356,16 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password"
   },
+  "accounts": {
+    "title": "Choose a {{brand}} account",
+    "count": "{{count}} accounts",
+    "add": "Add an account",
+    "expired": "Sign in again",
+    "manage": "Manage accounts",
+    "done": "Done",
+    "otherService": "Other service",
+    "confirm": "Remove from device?"
+  },
   "servers": {
     "title": "Choose a server",
     "searching": "Looking for servers…",

@@ -87,7 +87,8 @@ pub struct UnifiedConfig {
     pub off: Vec<String>,
     /// Serveurs du compte Plex, d'après la dernière réponse de plex.tv.
     pub plex: Vec<Member>,
-    /// Serveurs Jellyfin et Emby ajoutés depuis ce mode, en plus de ceux que Maku garde déjà.
+    /// Les autres comptes Jellyfin et Emby gardés, en plus des derniers utilisés (`jellyfin_saved`, `emby_saved`) :
+    /// ceux de l'écran de choix, et ceux ajoutés depuis ce mode.
     pub others: Vec<SavedServer>,
 }
 
@@ -103,7 +104,7 @@ pub struct Member {
     pub owner: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SavedServer {
     pub name: String,
     pub machine_id: String,
@@ -115,6 +116,18 @@ pub struct SavedServer {
     /// Jellyfin : identifiant de l'utilisateur connecté.
     #[serde(default)]
     pub user_id: Option<String>,
+    /// Jellyfin et Emby : nom et photo de l'utilisateur, pour l'écran de choix du compte.
+    #[serde(default)]
+    pub user_name: Option<String>,
+    #[serde(default)]
+    pub thumb: Option<String>,
+    /// Jellyfin et Emby : appareil déclaré à la connexion, propre à chaque compte (un même appareil pour deux comptes
+    /// d'un serveur : la connexion du second pouvait fermer celle du premier). Absent : celui de Maku.
+    #[serde(default)]
+    pub device_id: Option<String>,
+    /// Dernière utilisation d'un compte rangé dans `UnifiedConfig::others` (secondes depuis 1970).
+    #[serde(default)]
+    pub used_at: Option<u64>,
 }
 
 impl SavedServer {
@@ -141,12 +154,47 @@ impl SavedServer {
         let kind = if self.kind.is_empty() { "plex" } else { &self.kind };
         format!("{kind}:{}", self.machine_id)
     }
+
+    /// Identité du compte sur ce serveur : deux comptes Jellyfin d'un même serveur ont chacun leurs Seerr, Tracearr et
+    /// Kavita, ouverts à leur nom.
+    pub fn account_key(&self) -> String {
+        match self.user_id.as_deref().filter(|_| self.is_jellyfin()) {
+            Some(user) => format!("{}#{user}", self.key()),
+            None => self.key(),
+        }
+    }
+
+    /// L'appareil sous lequel ce compte s'est connecté.
+    pub fn device<'a>(&'a self, client_id: &'a str) -> &'a str {
+        self.device_id.as_deref().unwrap_or(client_id)
+    }
 }
 
 impl Config {
-    /// Serveur en cours, au sens de ses Seerr et Tracearr.
+    /// Identité du serveur en cours.
     pub fn services_key(&self) -> Option<String> {
         self.server.as_ref().map(SavedServer::key)
+    }
+
+    /// Compte en cours, au sens de ses Seerr, Tracearr et Kavita.
+    pub fn account_key(&self) -> Option<String> {
+        self.server.as_ref().map(SavedServer::account_key)
+    }
+
+    /// Tous les comptes Jellyfin et Emby gardés.
+    pub fn kept(&self) -> impl Iterator<Item = &SavedServer> {
+        self.jellyfin_saved.iter().chain(&self.emby_saved).chain(&self.unified.others)
+    }
+
+    /// Versions précédentes : les Seerr, Tracearr et Kavita d'un serveur Jellyfin ou Emby étaient rangés au nom du
+    /// serveur. Un seul compte y était gardé : ils sont à lui.
+    pub fn services_by_account(&mut self) {
+        let known: Vec<_> = self.server.iter().chain(self.kept()).map(|s| (s.key(), s.account_key())).filter(|(k, a)| k != a).collect();
+        for (key, account) in known {
+            if let Some(s) = self.services.remove(&key) {
+                self.services.entry(account).or_insert(s);
+            }
+        }
     }
 
     /// Tous les serveurs de l'utilisateur, du préféré au dernier : ceux du compte Plex, le serveur en cours, et les
@@ -158,8 +206,8 @@ impl Config {
             let shared = self.unified.plex.iter().find(|m| m.server.key() == s.key());
             Member { server: s.clone(), owned: shared.is_some_and(|m| m.owned), owner: shared.and_then(|m| m.owner.clone()) }
         });
-        let kept = self.jellyfin_saved.iter().chain(&self.emby_saved).chain(&self.unified.others);
-        let kept = kept.map(|s| Member { server: s.clone(), owned: false, owner: None });
+        // Sans jeton : la session a été fermée par le serveur, il faut s'y reconnecter.
+        let kept = self.kept().filter(|s| !s.token.is_empty()).map(|s| Member { server: s.clone(), owned: false, owner: None });
         for m in current.chain(self.unified.plex.iter().cloned()).chain(kept) {
             if !out.iter().any(|x| x.server.key() == m.server.key()) {
                 out.push(m);
@@ -173,17 +221,28 @@ impl Config {
 
     /// Serveur Jellyfin ou Emby ajouté depuis le mode unifié : le serveur en cours ne change pas.
     pub fn add_unified(&mut self, server: SavedServer) {
-        self.unified.off.retain(|k| *k != server.key());
-        // Nouvelle connexion à un serveur déjà connu : son jeton remplace l'ancien partout où il est gardé.
+        let (key, account) = (server.key(), server.account_key());
+        self.unified.off.retain(|k| *k != key);
+        // Nouvelle connexion à un serveur déjà connu : elle remplace l'ancienne partout où elle sert. Si c'était un
+        // autre compte, il reste parmi les comptes gardés.
         let mut known = false;
+        let mut displaced: Vec<SavedServer> = Vec::new();
         let places = [self.server.as_mut(), self.jellyfin_saved.as_mut(), self.emby_saved.as_mut()].into_iter().flatten();
-        for s in places.chain(self.unified.others.iter_mut()).filter(|s| s.key() == server.key()) {
-            *s = server.clone();
+        for s in places.filter(|s| s.key() == key) {
+            let old = std::mem::replace(s, server.clone());
             known = true;
+            if old.account_key() != account && !displaced.iter().any(|d| d.account_key() == old.account_key()) {
+                displaced.push(old);
+            }
         }
+        let others = &mut self.unified.others;
+        // Le mode unifié prend le premier compte d'un serveur : le nouveau passe devant.
+        let place = others.iter().position(|o| o.key() == key);
+        others.retain(|o| o.account_key() != account && !displaced.iter().any(|d| d.account_key() == o.account_key()));
         if !known {
-            self.unified.others.push(server);
+            others.insert(place.unwrap_or(others.len()).min(others.len()), server);
         }
+        others.extend(displaced);
     }
 
     /// Seerr en service (`None` : désactivé), avec la session d'un compte Jellyfin ou Emby s'il y en a une. L'adresse
@@ -222,7 +281,7 @@ impl Config {
     /// du nouveau serveur reviennent. Sans serveur avant (première connexion, configuration d'une version
     /// précédente, réglages faits par invitation), le nouveau serveur garde ceux en place s'il n'en a pas.
     pub fn switch_services(&mut self, old: Option<String>) {
-        let new = self.services_key();
+        let new = self.account_key();
         if old == new {
             return;
         }
@@ -267,6 +326,7 @@ impl Config {
             config.emby_saved = config.jellyfin_saved.take();
             config.emby_saved_at = config.jellyfin_saved_at.take();
         }
+        config.services_by_account();
         if config.client_id.is_empty() {
             config.client_id = uuid::Uuid::new_v4().to_string();
         }
@@ -311,11 +371,65 @@ mod tests {
     use super::*;
 
     fn server(kind: &str, id: &str) -> SavedServer {
-        SavedServer { name: id.into(), machine_id: id.into(), uri: String::new(), token: String::new(), kind: kind.into(), user_id: None }
+        SavedServer { name: id.into(), machine_id: id.into(), uri: String::new(), token: "jeton".into(), kind: kind.into(), ..Default::default() }
+    }
+
+    fn account(id: &str, user: &str) -> SavedServer {
+        SavedServer { user_id: Some(user.into()), token: format!("jeton-{user}"), ..server("jellyfin", id) }
+    }
+
+    /// Deux comptes d'un même serveur : la session Seerr et la clé Kavita de l'un ne servent jamais à l'autre.
+    #[test]
+    fn two_accounts_of_a_server_keep_their_own_services() {
+        let mut c = Config { server: Some(account("jf1", "camille")), ..Default::default() };
+        c.set_seerr(Some("https://seerr".into()), Some("s=camille".into()));
+        c.kavita_key = Some("cle-camille".into());
+        switch(&mut c, None);
+        switch(&mut c, Some(account("jf1", "leo")));
+        assert_eq!((c.seerr_url.as_deref(), c.seerr_cookies.as_deref(), c.kavita_key.as_deref()), (None, None, None));
+        switch(&mut c, Some(account("jf1", "camille")));
+        assert_eq!((c.seerr_cookies.as_deref(), c.kavita_key.as_deref()), (Some("s=camille"), Some("cle-camille")));
+    }
+
+    /// Réglages d'une version précédente, rangés au nom du serveur : ils vont au compte qui y était gardé.
+    #[test]
+    fn services_of_older_versions_go_to_their_account() {
+        let mut c = Config { jellyfin_saved: Some(account("jf1", "camille")), ..Default::default() };
+        let old = |url: &str| Services { seerr_url: Some(url.into()), ..Default::default() };
+        c.services.insert("jellyfin:jf1".into(), old("https://a"));
+        c.services.insert("plex:p1".into(), old("https://p"));
+        c.services_by_account();
+        assert_eq!(c.services.get("jellyfin:jf1#camille"), Some(&old("https://a")));
+        assert_eq!(c.services.get("plex:p1"), Some(&old("https://p")));
+        assert_eq!(c.services.len(), 2);
+    }
+
+    /// Mode unifié : se connecter à un serveur connu avec un autre compte prend sa place, sans oublier le premier.
+    #[test]
+    fn unified_sign_in_with_another_account_keeps_the_first() {
+        let mut c = Config { server: Some(account("jf1", "camille")), jellyfin_saved: Some(account("jf1", "camille")), ..Default::default() };
+        c.add_unified(account("jf1", "leo"));
+        assert_eq!(c.server.as_ref().unwrap().user_id.as_deref(), Some("leo"));
+        assert_eq!(c.unified.others, [account("jf1", "camille")]);
+        assert_eq!(c.unified_members().len(), 1);
+        // Et retour : toujours deux comptes, chacun une fois.
+        c.add_unified(account("jf1", "camille"));
+        assert_eq!(c.kept().map(|s| s.user_id.clone().unwrap()).collect::<Vec<_>>(), ["camille", "leo"]);
+        // Un serveur connu seulement parmi les autres : le nouveau compte passe devant.
+        c.add_unified(account("jf2", "zoe"));
+        c.add_unified(account("jf2", "noe"));
+        let jf2 = c.unified_members().into_iter().find(|m| m.server.machine_id == "jf2").unwrap();
+        assert_eq!(jf2.server.user_id.as_deref(), Some("noe"));
+        assert_eq!(c.kept().count(), 4);
+        // Session fermée par le serveur : il n'est plus réuni, tant qu'on ne s'y reconnecte pas.
+        for s in &mut c.unified.others {
+            s.token.clear();
+        }
+        assert!(!c.unified_members().iter().any(|m| m.server.machine_id == "jf2"));
     }
 
     fn switch(c: &mut Config, to: Option<SavedServer>) {
-        let old = c.services_key();
+        let old = c.account_key();
         c.server = to;
         c.switch_services(old);
     }

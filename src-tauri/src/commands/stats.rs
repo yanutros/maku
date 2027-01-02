@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn tracearr_par_mot_de_passe_pour_emby_seulement() {
-        let server = |kind: &str| config::SavedServer { name: "s".into(), machine_id: "m".into(), uri: String::new(), token: String::new(), kind: kind.into(), user_id: None };
+        let server = |kind: &str| config::SavedServer { name: "s".into(), machine_id: "m".into(), uri: String::new(), token: String::new(), kind: kind.into(), ..Default::default() };
         assert!(needs_password(Some(&server("emby"))));
         assert!(!needs_password(Some(&server("jellyfin"))));
         assert!(!needs_password(Some(&server(""))));

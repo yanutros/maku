@@ -96,7 +96,7 @@ async fn erreurs_rendues_sans_jeton_ni_panne() {
     assert!(ask(&core, "home", json!({})).await["error"].is_string());
     assert!(ask(&core, "video_stream", json!({})).await["error"].as_str().unwrap().contains("commande inconnue"));
     assert!(serde_json::from_str::<Value>(&core.clone().answer("session".into(), "pas du json".into()).await).unwrap()["error"].is_string());
-    core.update(|c| c.server = Some(SavedServer { name: "Essai".into(), machine_id: "s1".into(), uri: "http://127.0.0.1:1".into(), token: "jeton-invente".into(), kind: "jellyfin".into(), user_id: Some("u1".into()) })).unwrap();
+    core.update(|c| c.server = Some(SavedServer { name: "Essai".into(), machine_id: "s1".into(), uri: "http://127.0.0.1:1".into(), token: "jeton-invente".into(), kind: "jellyfin".into(), user_id: Some("u1".into()), ..Default::default() })).unwrap();
     let failed = ask(&core, "play", json!({ "key": "f1" })).await.to_string();
     assert!(failed.contains("error") && !failed.contains("jeton-invente"), "{failed}");
 }

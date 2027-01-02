@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn relais_du_bon_serveur() {
-        let server = SavedServer { name: "s".into(), machine_id: "abc".into(), uri: "http://h:32400".into(), token: "t".into(), kind: String::new(), user_id: None };
+        let server = SavedServer { name: "s".into(), machine_id: "abc".into(), uri: "http://h:32400".into(), token: "t".into(), kind: String::new(), ..Default::default() };
         let mut info = Info { app: "maku-server".into(), server: "plex".into(), id: Some("abc".into()), seerr: true, tracearr: false, kavita: false, calendar: false, remote: false, plugin: false, key: None, proof: None };
         assert!(serves(&info, &server));
         info.id = Some("autre".into());
@@ -376,7 +376,7 @@ mod tests {
     }
 
     fn server(kind: &str, uri: &str) -> SavedServer {
-        SavedServer { name: "s".into(), machine_id: "abc".into(), uri: uri.into(), token: "t".into(), kind: kind.into(), user_id: None }
+        SavedServer { name: "s".into(), machine_id: "abc".into(), uri: uri.into(), token: "t".into(), kind: kind.into(), ..Default::default() }
     }
 
     #[test]

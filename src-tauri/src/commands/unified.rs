@@ -159,7 +159,7 @@ pub(crate) async fn refresh_sources(state: &AppState, only: Option<&[String]>) -
         fresh.push(Member {
             owned: r.owned,
             owner: (!r.owned).then_some(r.source_title).flatten(),
-            server: SavedServer { name: r.name, machine_id: r.client_identifier, uri, token: r.access_token.unwrap_or_else(|| token.clone()), kind: String::new(), user_id: None },
+            server: SavedServer { name: r.name, machine_id: r.client_identifier, uri, token: r.access_token.unwrap_or_else(|| token.clone()), kind: String::new(), ..Default::default() },
         });
     }
     if state.cfg().plex_token.as_deref() != Some(token.as_str()) {
@@ -172,7 +172,8 @@ pub(crate) async fn refresh_sources(state: &AppState, only: Option<&[String]>) -
         }
         c.unified.plex = fresh;
         // Ces connexions servent : elles ne s'oublient pas au bout de trente jours.
-        for at in [&mut c.jellyfin_saved_at, &mut c.emby_saved_at].into_iter().flatten() {
+        let others = c.unified.others.iter_mut().map(|s| &mut s.used_at);
+        for at in [&mut c.jellyfin_saved_at, &mut c.emby_saved_at].into_iter().chain(others).flatten() {
             *at = now_secs();
         }
     })?;

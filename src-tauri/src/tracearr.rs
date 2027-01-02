@@ -699,7 +699,7 @@ mod tests {
             { "id": "e", "name": "Salon", "type": "emby", "machineIdentifier": null }
         ]});
         let saved = |kind: &str, id: &str, name: &str| SavedServer {
-            name: name.into(), machine_id: id.into(), uri: String::new(), token: String::new(), kind: kind.into(), user_id: None,
+            name: name.into(), machine_id: id.into(), uri: String::new(), token: String::new(), kind: kind.into(), ..Default::default()
         };
         // Par l'identifiant, même quand les noms se ressemblent.
         assert_eq!(tracearr_server_id(&servers, &saved("jellyfin", "0F1E2D3C4B5A69788796A5B4C3D2E1F0", "Maison")).as_deref(), Some("j"));
@@ -899,7 +899,7 @@ mod tests {
             http: reqwest::Client::new(), base: base.clone(), token: "t".into(), user_id: "u".into(), client_id: "c".into(), tracks: Default::default(),
         };
         let name = if machine_id == "mj" { "Salon" } else { "Grenier" };
-        let saved = SavedServer { name: name.into(), machine_id: machine_id.into(), uri: base, token: String::new(), kind: "jellyfin".into(), user_id: None };
+        let saved = SavedServer { name: name.into(), machine_id: machine_id.into(), uri: base, token: String::new(), kind: "jellyfin".into(), ..Default::default() };
         (t, MediaServer::Jellyfin(jellyfin), saved, seen)
     }
 

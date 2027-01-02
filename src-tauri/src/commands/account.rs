@@ -23,6 +23,7 @@ pub async fn plex_poll_login(state: State<'_, AppState>, pin_id: u64) -> CmdResu
         if let Some(s) = c.server.take().filter(|s| s.is_jellyfin()) {
             remember_saved(c, s);
         }
+        c.last_kind = Some("plex".into());
         remember_server_kinds(c);
     })?;
     state.choosing.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -69,7 +70,7 @@ pub async fn plex_switch_user(state: State<'_, AppState>, uuid: String, pin: Opt
                         uri,
                         token: res.access_token.unwrap_or_else(|| user_token.clone()),
                         kind: String::new(),
-                        user_id: None,
+                        ..Default::default()
                     })
                 }
                 None => None,
@@ -100,7 +101,8 @@ pub fn set_auto_sign_in(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
 }
 
 /// Enregistre le serveur Jellyfin (ou Emby) auquel on vient de se connecter : il devient le serveur de Maku.
-pub(crate) fn save_jellyfin(state: &AppState, base: String, login: jellyfin::Login, emby: bool) -> anyhow::Result<String> {
+/// `device` : l'appareil déclaré à la connexion.
+pub(crate) fn save_jellyfin(state: &AppState, base: String, login: jellyfin::Login, emby: bool, device: String) -> anyhow::Result<String> {
     let name = login.server_name.clone();
     let emby = login.is_emby(emby);
     let saved = SavedServer {
@@ -110,7 +112,16 @@ pub(crate) fn save_jellyfin(state: &AppState, base: String, login: jellyfin::Log
         token: login.token,
         kind: if emby { "emby" } else { "jellyfin" }.into(),
         user_id: Some(login.user_id),
+        user_name: login.user_name,
+        thumb: login.thumb,
+        device_id: Some(device),
+        used_at: None,
     };
+    // Reconnexion d'un compte déjà gardé : sa session précédente ne servira plus.
+    let c = state.cfg();
+    if let Some(old) = c.kept().find(|s| s.account_key() == saved.account_key() && s.token != saved.token) {
+        close_session(state, &c.client_id, old.clone());
+    }
     state.update_cfg(|c| {
         if c.unified.enabled && c.server.is_some() {
             // Un serveur de plus pour le mode unifié : celui en cours reste le principal.
@@ -125,48 +136,70 @@ pub(crate) fn save_jellyfin(state: &AppState, base: String, login: jellyfin::Log
     Ok(name)
 }
 
+/// Ferme une session chez son serveur, sans faire attendre (il peut être éteint).
+fn close_session(state: &AppState, client_id: &str, s: SavedServer) {
+    if s.token.is_empty() {
+        return;
+    }
+    let (http, client_id) = (state.http.clone(), client_id.to_owned());
+    tauri::async_runtime::spawn(async move { jellyfin::logout(&http, &s.uri, s.device(&client_id), &s.token).await });
+}
+
+/// Appareil déclaré à une nouvelle connexion : un par compte, comme Jellyfin le demande. L'utilisateur n'a pas encore
+/// d'identifiant à ce moment-là : son nom en tient lieu (résumé, jamais en clair), ou une valeur au hasard.
+fn device_for(client_id: &str, username: Option<&str>) -> String {
+    use sha2::Digest;
+    let mark = match username {
+        Some(name) => sha2::Sha256::digest(name.trim().to_lowercase()).iter().take(6).map(|b| format!("{b:02x}")).collect(),
+        None => uuid::Uuid::new_v4().simple().to_string()[..12].to_owned(),
+    };
+    format!("{client_id}-{mark}")
+}
+
 /// Écran de choix : Plex avec le compte déjà connecté (on passe au choix du serveur Plex).
 #[tauri::command]
 pub fn resume_plex(state: State<'_, AppState>) -> CmdResult<()> {
     if state.cfg().plex_token.is_none() {
         return Err(anyhow!(crate::i18n::tr("app.notLoggedIn")).into());
     }
+    // « Autre service » depuis les serveurs Plex ramène aux services, pas aux comptes du dernier serveur Jellyfin.
+    state.update_cfg(|c| c.last_kind = Some("plex".into()))?;
     state.choosing.store(false, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 
-/// Écran de choix : retour au serveur Jellyfin (ou Emby, `emby`) gardé, après vérification que la
-/// session vit encore. Sans précision : le dernier des deux utilisé.
-#[tauri::command]
-pub async fn resume_jellyfin(state: State<'_, AppState>, emby: Option<bool>) -> CmdResult<()> {
-    let c = state.cfg();
-    let emby = emby.unwrap_or_else(|| c.emby_saved_at.unwrap_or(0) > c.jellyfin_saved_at.unwrap_or(0));
-    let saved = if emby { remembered_emby(&c) } else { remembered_jellyfin(&c) };
-    let saved = saved.ok_or_else(|| anyhow!(crate::i18n::tr("jellyfin.sessionExpired")))?;
-    let server = jellyfin::JellyfinServer {
+/// Client d'un compte gardé, avant qu'il devienne le serveur de Maku.
+fn kept_client(state: &AppState, client_id: &str, s: &SavedServer) -> jellyfin::JellyfinServer {
+    jellyfin::JellyfinServer {
         http: state.http.clone(),
-        base: saved.uri.clone(),
-        token: saved.token.clone(),
-        user_id: saved.user_id.clone().unwrap_or_default(),
-        client_id: c.client_id,
+        base: s.uri.clone(),
+        token: s.token.clone(),
+        user_id: s.user_id.clone().unwrap_or_default(),
+        client_id: s.device(client_id).to_owned(),
         tracks: Default::default(),
-    };
-    if let Err(e) = server.account().await {
-        // Jeton refusé (session fermée dans Jellyfin) : il faut se reconnecter.
-        let refused = e.downcast_ref::<reqwest::Error>().and_then(|e| e.status()).is_some_and(|s| s.as_u16() == 401);
-        if refused {
-            state.update_cfg(|c| {
-                if emby {
-                    c.emby_saved = None;
-                    c.emby_saved_at = None;
-                } else {
-                    c.jellyfin_saved = None;
-                    c.jellyfin_saved_at = None;
-                }
-            })?;
-            return Err(anyhow!(crate::i18n::tr("jellyfin.sessionExpired")).into());
+    }
+}
+
+/// Écran de choix : retour à un compte Jellyfin ou Emby gardé (`account`), après vérification que la session vit
+/// encore. Sans précision : le dernier utilisé.
+#[tauri::command]
+pub async fn resume_jellyfin(state: State<'_, AppState>, account: Option<String>) -> CmdResult<()> {
+    let c = state.cfg();
+    let mut saved = remembered(&c, account.as_deref()).ok_or_else(|| anyhow!(crate::i18n::tr("jellyfin.sessionExpired")))?;
+    match kept_client(&state, &c.client_id, &saved).account().await {
+        Ok(a) => {
+            saved.user_name = Some(a.username).filter(|n| !n.is_empty());
+            saved.thumb = a.thumb;
         }
-        return Err(e.into());
+        Err(e) => {
+            // Jeton refusé (session fermée dans Jellyfin) : le compte reste, son mot de passe est à redonner.
+            let refused = e.downcast_ref::<reqwest::Error>().and_then(|e| e.status()).is_some_and(|s| s.as_u16() == 401);
+            if refused {
+                state.update_cfg(|c| update_account(c, &saved.account_key(), |s| s.token.clear()))?;
+                return Err(anyhow!(crate::i18n::tr("jellyfin.sessionExpired")).into());
+            }
+            return Err(e.into());
+        }
     }
     state.update_cfg(|c| {
         remember_saved(c, saved.clone());
@@ -176,13 +209,51 @@ pub async fn resume_jellyfin(state: State<'_, AppState>, emby: Option<bool>) -> 
     Ok(())
 }
 
+/// Les comptes Jellyfin et Emby gardés. Le nom et la photo de ceux d'une version précédente sont demandés à leur serveur ;
+/// un serveur éteint ne fait pas attendre plus de trois secondes.
+#[tauri::command]
+pub async fn jellyfin_accounts(state: State<'_, AppState>) -> CmdResult<Vec<KeptAccount>> {
+    let c = state.cfg();
+    let unnamed = c.kept().filter(|s| s.user_name.is_none() && !s.token.is_empty());
+    let found = futures::future::join_all(unnamed.map(|s| async {
+        let client = kept_client(&state, &c.client_id, s);
+        let a = tokio::time::timeout(Duration::from_secs(3), client.account()).await.ok()?.ok()?;
+        Some((s.account_key(), a))
+    }))
+    .await;
+    let found: Vec<_> = found.into_iter().flatten().filter(|(_, a)| !a.username.is_empty()).collect();
+    if !found.is_empty() {
+        state.update_cfg(|c| {
+            for (key, a) in &found {
+                update_account(c, key, |s| {
+                    s.user_name = Some(a.username.clone());
+                    s.thumb = a.thumb.clone();
+                });
+            }
+        })?;
+    }
+    Ok(kept_accounts(&state.cfg()))
+}
+
+/// Écran de choix : retire un compte de cet appareil. Sa session est fermée chez le serveur ; rien n'y est supprimé.
+#[tauri::command]
+pub fn jellyfin_forget_account(state: State<'_, AppState>, account: String) -> CmdResult<Vec<KeptAccount>> {
+    let c = state.cfg();
+    let mut gone = None;
+    state.update_cfg(|c| gone = forget_account(c, &account))?;
+    if let Some(s) = gone {
+        close_session(&state, &c.client_id, s);
+    }
+    Ok(kept_accounts(&state.cfg()))
+}
+
 /// Connexion à un serveur Jellyfin ou Emby (`emby`) par identifiant et mot de passe.
 #[tauri::command]
 pub async fn jellyfin_login(state: State<'_, AppState>, url: String, username: String, password: String, emby: Option<bool>) -> CmdResult<String> {
     let base = jellyfin::resolve_url(&state.http, &url).await;
-    let client_id = state.cfg().client_id;
-    let login = jellyfin::login(&state.http, &base, &client_id, username.trim(), &password).await?;
-    Ok(save_jellyfin(&state, base, login, emby.unwrap_or(false))?)
+    let device = device_for(&state.cfg().client_id, Some(&username));
+    let login = jellyfin::login(&state.http, &base, &device, username.trim(), &password).await?;
+    Ok(save_jellyfin(&state, base, login, emby.unwrap_or(false), device)?)
 }
 
 /// Quick Connect : demande un code à valider dans Jellyfin.
@@ -190,21 +261,24 @@ pub async fn jellyfin_login(state: State<'_, AppState>, url: String, username: S
 pub(crate) struct QuickCode {
     code: String,
     secret: String,
+    /// Appareil qui a demandé le code : le même vient chercher la réponse.
+    device: String,
 }
 
 #[tauri::command]
 pub async fn jellyfin_quick_start(state: State<'_, AppState>, url: String) -> CmdResult<QuickCode> {
-    let qc = jellyfin::quick_connect_start(&state.http, &jellyfin::resolve_url(&state.http, &url).await, &state.cfg().client_id).await?;
-    Ok(QuickCode { code: qc.code, secret: qc.secret })
+    let device = device_for(&state.cfg().client_id, None);
+    let qc = jellyfin::quick_connect_start(&state.http, &jellyfin::resolve_url(&state.http, &url).await, &device).await?;
+    Ok(QuickCode { code: qc.code, secret: qc.secret, device })
 }
 
 /// Le code Quick Connect est-il validé ? Si oui, Maku se connecte (renvoie `true`).
 #[tauri::command]
-pub async fn jellyfin_quick_poll(state: State<'_, AppState>, url: String, secret: String) -> CmdResult<bool> {
+pub async fn jellyfin_quick_poll(state: State<'_, AppState>, url: String, secret: String, device: String) -> CmdResult<bool> {
     let base = jellyfin::resolve_url(&state.http, &url).await;
-    match jellyfin::quick_connect_poll(&state.http, &base, &state.cfg().client_id, &secret).await? {
+    match jellyfin::quick_connect_poll(&state.http, &base, &device, &secret).await? {
         Some(login) => {
-            save_jellyfin(&state, base, login, false)?;
+            save_jellyfin(&state, base, login, false, device)?;
             Ok(true)
         }
         None => Ok(false),
@@ -213,11 +287,10 @@ pub async fn jellyfin_quick_poll(state: State<'_, AppState>, url: String, secret
 
 #[tauri::command]
 pub async fn plex_logout(state: State<'_, AppState>) -> CmdResult<()> {
-    // Les sessions Jellyfin (serveur en cours et connexion gardée) sont fermées côté serveur.
+    // Les sessions Jellyfin et Emby (compte en cours et comptes gardés) sont fermées côté serveur.
     let c = state.cfg();
-    for s in c.server.iter().chain(&c.jellyfin_saved).chain(&c.emby_saved).chain(&c.unified.others).filter(|s| s.is_jellyfin()) {
-        jellyfin::logout(&state.http, &s.uri, &c.client_id, &s.token).await;
-    }
+    let open = c.server.iter().chain(c.kept()).filter(|s| s.is_jellyfin() && !s.token.is_empty());
+    futures::future::join_all(open.map(|s| jellyfin::logout(&state.http, &s.uri, s.device(&c.client_id), &s.token))).await;
     state.choosing.store(false, std::sync::atomic::Ordering::Relaxed);
     state.unified.forget();
     state.update_cfg(|c| {
@@ -320,7 +393,7 @@ pub async fn plex_select_server(state: State<'_, AppState>, machine_id: String) 
         uri,
         token: res.access_token.unwrap_or(token),
         kind: String::new(),
-        user_id: None,
+        ..Default::default()
     };
     state.update_cfg(|c| c.server = Some(saved))?;
     Ok(name)
@@ -375,4 +448,19 @@ pub async fn reconnect_server(app: AppHandle, state: State<'_, AppState>) -> Cmd
         return Ok(false);
     }
     Ok(refresh_connection(&state, true).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un appareil par compte : le même à chaque connexion de ce compte, sans son nom en clair.
+    #[test]
+    fn each_account_has_its_own_device() {
+        let camille = device_for("maku", Some("Camille"));
+        assert_eq!(camille, device_for("maku", Some(" camille ")));
+        assert_ne!(camille, device_for("maku", Some("leo")));
+        assert!(camille.starts_with("maku-") && !camille.to_lowercase().contains("camille"));
+        assert_ne!(device_for("maku", None), device_for("maku", None));
+    }
 }
