@@ -407,7 +407,7 @@ class DiagCleanTest {
 
   @Test
   fun `jetons masqués sous toutes leurs formes`() {
-    for (line in listOf("api_key=abc123SECRET", "X-Plex-Token=abc123SECRET&x=1", "X-Plex-Token: abc123SECRET", "{\"AccessToken\":\"abc123SECRET\"}", "Authorization: abc123SECRET", "X-Emby-Token : 'abc123SECRET'")) {
+    for (line in listOf("api_key=abc123SECRET", "ApiKey=abc123SECRET", "X-Plex-Token=abc123SECRET&x=1", "X-Plex-Token: abc123SECRET", "{\"AccessToken\":\"abc123SECRET\"}", "Authorization: abc123SECRET", "X-Emby-Token : 'abc123SECRET'")) {
       assertFalse(line, clean(line).contains("abc123SECRET"))
     }
   }

@@ -303,6 +303,9 @@ fn prefer_tracks(prefs: &crate::tracks::Prefs, v: &mut Value) {
     }
 }
 
+/// Son d'une vidéo convertie (AAC stéréo), pris sur le débit choisi.
+const AUDIO_KBPS: u32 = 192;
+
 /// Serveur Jellyfin ou Emby connecté.
 #[derive(Clone)]
 pub struct JellyfinServer {
@@ -1332,20 +1335,26 @@ impl JellyfinServer {
 
     // ---------- Lecture ----------
 
+    /// Jeton dans l'adresse, pour ce que lit le lecteur vidéo ou la page, sans en-tête possible. `ApiKey` : Jellyfin, qui
+    /// ne lit plus l'ancien nom par défaut ; `api_key` : Emby, et les Jellyfin anciens.
+    fn key_query(&self) -> String {
+        format!("ApiKey={0}&api_key={0}", self.token)
+    }
+
     fn stream_url(&self, id: &str, source: &str) -> String {
         format!("{}/Videos/{id}/stream?static=true&mediaSourceId={source}&api_key={}", self.base, self.token)
     }
 
     /// Adresse de téléchargement du fichier d'origine, celle de l'interface web du serveur : il y vérifie lui-même le
     /// droit de télécharger, et un proxy inverse peut limiter ces téléchargements sans toucher aux lectures. Un film ou
-    /// un épisode : sa première version, comme pour la lecture.
+    /// un épisode : sa première version, comme pour la lecture. Le jeton n'y est pas : il va dans l'en-tête (`auth`).
     pub async fn download_url(&self, id: &str, music: bool) -> Result<String> {
         let source = if music { None } else { self.item(id).await?["MediaSources"][0]["Id"].as_str().map(str::to_owned) };
         let source = source.as_deref().unwrap_or(id);
         // Jellyfin : chaque version est un titre, à demander par son identifiant. Emby (titres numérotés) : par `mediaSourceId`.
         let guid = |s: &str| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit());
         let path = if guid(id) && guid(source) { source } else { id };
-        Ok(format!("{}/Items/{path}/Download?mediaSourceId={}&api_key={}", self.base, urlencoding::encode(source), self.token))
+        Ok(format!("{}/Items/{path}/Download?mediaSourceId={}", self.base, urlencoding::encode(source)))
     }
 
     /// Lecture directe : le fichier d'origine et ses pistes (numérotées comme dans mpv).
@@ -1365,8 +1374,8 @@ impl JellyfinServer {
         Ok(Some(crate::plex::Previews {
             kind: "tiles",
             url: format!(
-                "{}/Videos/{id}/Trickplay/{width}/{{index}}.jpg?MediaSourceId={source_id}&api_key={}",
-                self.base, self.token
+                "{}/Videos/{id}/Trickplay/{width}/{{index}}.jpg?MediaSourceId={source_id}&{}",
+                self.base, self.key_query()
             ),
             interval_ms: info["Interval"].as_u64().unwrap_or(10_000),
             width: n("Width"),
@@ -1529,10 +1538,10 @@ impl JellyfinServer {
         // choisi un. Emby lit les mêmes paramètres.
         if copy_video {
             let mut url = format!(
-                "{}/Videos/{id}/master.m3u8?MediaSourceId={source_id}&PlaySessionId={session}&DeviceId={}&api_key={}\
+                "{}/Videos/{id}/master.m3u8?MediaSourceId={source_id}&PlaySessionId={session}&DeviceId={}&{}\
                  &VideoCodec=hevc,h264,av1,vp9&AllowVideoStreamCopy=true&EnableAutoStreamCopy=true&AllowAudioStreamCopy=false\
                  &AudioCodec=ac3,aac&TranscodingMaxAudioChannels=6&MaxStreamingBitrate=200000000&SegmentContainer=mp4",
-                self.base, self.client_id, self.token
+                self.base, self.client_id, self.key_query()
             );
             if let Some(a) = audio {
                 url.push_str(&format!("&AudioStreamIndex={a}"));
@@ -1549,14 +1558,18 @@ impl JellyfinServer {
                 duration_ms: info.duration_ms,
             });
         }
+        // À cette adresse, Jellyfin ne lit pas `MaxStreamingBitrate` (gardé pour Emby) : sans `VideoBitRate`, il convertit
+        // à 1 kbit/s, ce que le codeur d'une carte graphique refuse.
         let mut url = format!(
-            "{}/Videos/{id}/master.m3u8?MediaSourceId={source_id}&PlaySessionId={session}&DeviceId={}&api_key={}\
-             &VideoCodec=h264&AudioCodec=aac&MaxStreamingBitrate={}&MaxWidth={width}&TranscodingMaxAudioChannels=2\
+            "{}/Videos/{id}/master.m3u8?MediaSourceId={source_id}&PlaySessionId={session}&DeviceId={}&{}\
+             &VideoCodec=h264&AudioCodec=aac&MaxStreamingBitrate={}&VideoBitRate={}&AudioBitRate={}&MaxWidth={width}&TranscodingMaxAudioChannels=2\
              &SegmentContainer=ts&SubtitleMethod=Encode",
             self.base,
             self.client_id,
-            self.token,
-            kbps * 1000
+            self.key_query(),
+            kbps * 1000,
+            kbps.saturating_sub(AUDIO_KBPS).max(200) * 1000,
+            AUDIO_KBPS * 1000
         );
         if let Some(a) = audio {
             url.push_str(&format!("&AudioStreamIndex={a}"));

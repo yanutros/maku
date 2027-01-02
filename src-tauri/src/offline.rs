@@ -223,6 +223,15 @@ async fn original_url(server: &MediaServer, d: &Download) -> Result<String> {
     }
 }
 
+/// La demande du fichier. Jellyfin et Emby vérifient le compte à l'adresse de téléchargement, ce qu'ils ne font pas à celle
+/// de lecture ; Jellyfin n'y lit plus le jeton sous son ancien nom (`api_key`) : il est donné en en-tête.
+fn original_request(http: &reqwest::Client, server: &MediaServer, url: &str) -> reqwest::RequestBuilder {
+    match server {
+        MediaServer::Jellyfin(j) => http.get(url).headers(crate::jellyfin::auth(&j.client_id, Some(&j.token))),
+        _ => http.get(url),
+    }
+}
+
 /// Refus à expliquer : le droit de télécharger a été retiré depuis, ou le titre n'est pas un simple fichier (dossier de
 /// DVD, adresse Internet).
 fn refusal(server: &MediaServer, status: u16) -> Option<&'static str> {
@@ -634,7 +643,7 @@ impl Offline {
         let path = self.dir.join(&file);
         let mut have = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
         let (mut resp, resumed) = loop {
-            let mut req = http.get(&url);
+            let mut req = original_request(http, server, &url);
             if have > 0 {
                 req = req.header("Range", format!("bytes={have}-"));
                 // Le fichier a changé sur le serveur depuis : il le renvoie alors en entier, au lieu d'une suite
@@ -800,11 +809,15 @@ mod tests {
         let lines = seen.clone();
         tokio::spawn(async move {
             while let Ok((mut s, _)) = listener.accept().await {
-                let mut buf = [0u8; 4096];
+                let mut buf = [0u8; 8192];
                 let n = s.read(&mut buf).await.unwrap_or(0);
                 lines.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().to_owned());
-                let body = format!(r#"{{"MediaSources":[{{"Id":"{first}"}},{{"Id":"autre"}}]}}"#);
-                let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+                let body = format!(r#"{{"MediaSources":[{{"Id":"{first}"}},{{"Id":"autre"}}],"Trickplay":{{"{first}":{{"320":{{"Interval":1000}}}}}}}}"#);
+                // La règle de Jellyfin aujourd'hui : le jeton dans « Authorization » ou `ApiKey`, rien d'autre.
+                let text = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let header = text.lines().any(|l| l.to_ascii_lowercase().starts_with("authorization: mediabrowser ") && l.contains("Token=\"t\""));
+                let status = if header || text.lines().next().unwrap_or_default().contains("ApiKey=t") { "200 OK" } else { "401 Unauthorized" };
+                let _ = s.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
             }
         });
         let j = crate::jellyfin::JellyfinServer { http: reqwest::Client::new(), base, token: "t".into(), user_id: "u".into(), client_id: "c".into(), tracks: Default::default() };
@@ -827,18 +840,44 @@ mod tests {
         // Jellyfin ne lit que l'identifiant du chemin : celui de la version.
         let (server, _) = two_versions(VERSION).await;
         let url = super::original_url(&server, &wanted(FILM, "movie", None)).await.unwrap();
-        assert_eq!(path(url), format!("{VERSION}/Download?mediaSourceId={VERSION}&api_key=t"));
+        assert_eq!(path(url), format!("{VERSION}/Download?mediaSourceId={VERSION}"));
         // Emby : le titre dans le chemin, la version en paramètre, même quand elle ressemble à un identifiant de Jellyfin.
         for version in ["mediasource_12", VERSION] {
             let (server, _) = two_versions(version).await;
             let url = super::original_url(&server, &wanted("1234", "episode", None)).await.unwrap();
-            assert_eq!(path(url), format!("1234/Download?mediaSourceId={version}&api_key=t"));
+            assert_eq!(path(url), format!("1234/Download?mediaSourceId={version}"));
         }
         // Musique : l'adresse de lecture gardée dans la file ne sert pas, et sa fiche n'est pas redemandée.
         let (server, seen) = two_versions(VERSION).await;
         let url = super::original_url(&server, &wanted(FILM, "track", Some("http://x/Audio/1/stream?static=true"))).await.unwrap();
-        assert_eq!(path(url), format!("{FILM}/Download?mediaSourceId={FILM}&api_key=t"));
+        assert_eq!(path(url), format!("{FILM}/Download?mediaSourceId={FILM}"));
         assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn jellyfin_recoit_le_jeton_la_ou_il_le_lit() {
+        let (server, _) = two_versions("v").await;
+        let http = reqwest::Client::new();
+        let url = super::original_url(&server, &wanted("1234", "track", None)).await.unwrap();
+        assert!(!url.contains("=t"), "jeton dans l'adresse : {url}");
+        assert_eq!(super::original_request(&http, &server, &url).send().await.unwrap().status(), 200);
+        // Sans cela, le faux serveur ne prouverait rien.
+        assert_eq!(http.get(format!("{url}&api_key=t")).send().await.unwrap().status(), 401);
+        // Conversion (qualité réduite, et son seul) : lue par le lecteur vidéo, sans en-tête.
+        for copy in [false, true] {
+            let stream = server.web_stream("1234", None, None, None, None, "s", copy).await.unwrap();
+            assert!(stream.url.contains("/master.m3u8?") && stream.url.contains("&api_key=t&"), "{}", stream.url);
+            assert_eq!(http.get(&stream.url).send().await.unwrap().status(), 200, "{}", stream.url);
+        }
+        // Qualité choisie : Jellyfin la lit dans le débit de la vidéo, et le son compris ne la dépasse pas.
+        let chosen = server.web_stream("1234", None, None, None, Some(4000), "s", false).await.unwrap().url;
+        assert!(chosen.contains("&VideoBitRate=3808000&AudioBitRate=192000&"), "{chosen}");
+        // Son seul converti : la vidéo est copiée. Un débit demandé ferait convertir celle dont Jellyfin ignore le débit.
+        let copied = server.web_stream("1234", None, None, None, None, "s", true).await.unwrap().url;
+        assert!(!copied.contains("VideoBitRate"), "{copied}");
+        // Miniatures d'aperçu : des images, demandées par la page.
+        let previews = server.previews("1234", None).await.unwrap().unwrap();
+        assert_eq!(http.get(previews.url.replace("{index}", "0")).send().await.unwrap().status(), 200, "{}", previews.url);
     }
 
     #[tokio::test]

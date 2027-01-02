@@ -339,7 +339,7 @@ object BridgeRules {
 object DiagClean {
   private val URL = Regex("""https?://[^/\s"'<>]+(/[^\s"'<>?]*)?(\?[^\s"'<>]*)?""")
   private val FILE = Regex("""file://[^\s"'<>]+""")
-  private val SECRET = Regex("""(?i)(api_key|x-plex-token|token|accesstoken|deviceid|userid|playsessionid|mediasourceid)=[^&\s"']+""")
+  private val SECRET = Regex("""(?i)(api_?key|x-plex-token|token|accesstoken|deviceid|userid|playsessionid|mediasourceid)=[^&\s"']+""")
   /** Un jeton écrit autrement qu'en « clé=valeur » : en-tête (« X-Plex-Token: … ») ou JSON (« "AccessToken":"…" »). */
   private val HEADER = Regex("""(?i)(x-plex-token|x-emby-token|x-mediabrowser-token|x-maku-token|access_?token|api_?key|authorization)["']?\s*:\s*["']?[^\s"',;}]+""")
   private val IP = Regex("""\b\d{1,3}(\.\d{1,3}){3}\b""")
