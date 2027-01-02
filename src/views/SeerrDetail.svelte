@@ -37,6 +37,17 @@
 
   const label = $derived(item ? seerrStatusLabel(item.status) : null);
   const progress = $derived(item ? mediaProgress(item) : null);
+  // Comme Seerr : sans les épisodes spéciaux, ni une saison annoncée qui n'a encore aucun épisode.
+  const seasons = $derived(item?.seasonList.filter((s) => s.seasonNumber > 0 && s.episodeCount > 0) ?? []);
+  const owned = $derived(seasons.filter((s) => s.status === 5).length);
+  const seasonLabel = (status: number) =>
+    status === 2 ? t("seerr.detail.seasonRequested") : status === 4 ? t("seerr.detail.seasonPartial") : (seerrStatusLabel(status) ?? t("seerr.detail.notRequested"));
+  // Les premières, sur une ligne quand la largeur le permet (quatre, deux ou une colonne) ; le reste à la demande.
+  const FIRST_SEASONS = 4;
+  let allSeasons = $state(false);
+  let mainWidth = $state(0);
+  const columns = $derived(mainWidth >= 900 ? 4 : mainWidth >= 480 ? 2 : 1);
+  const SEASON_ICON: Record<number, "clock" | "download" | "check"> = { 2: "clock", 3: "download", 4: "check", 5: "check" };
   watchProgress(() => (item ? [item] : []));
   // Comme sur les jaquettes : en cours, partiellement disponible ou disponible, rien de plus à demander.
   const requestable = $derived(!!item && (item.status === 0 || item.status === 1));
@@ -120,7 +131,9 @@
         <div class="meta">
           {#if item.certification}<span class="badge outline">{item.certification}</span>{/if}
           {#if item.runtime}<span>{t("seerr.detail.runtime", { minutes: item.runtime })}</span>{/if}
-          {#if item.mediaType === "tv" && item.seasons}
+          {#if owned && owned < seasons.length}
+            <span>{t("seerr.detail.seasonsAvailable", { count: owned, total: seasons.length })}</span>
+          {:else if item.mediaType === "tv" && item.seasons}
             <span>{t("seerr.detail.seasons", { count: item.seasons })}</span>
           {/if}
           {#if item.genres.length}
@@ -151,7 +164,7 @@
     {#if progress}<ProgressBox {progress} />{/if}
 
     <div class="body">
-      <div class="main">
+      <div class="main" bind:clientWidth={mainWidth}>
         {#if item.tagline}<p class="tagline">{item.tagline}</p>{/if}
         <h2 class="section-title">{t("seerr.detail.overview")}</h2>
         <p class="overview">{item.overview ?? t("seerr.detail.noOverview")}</p>
@@ -166,6 +179,29 @@
 
         {#if item.keywords.length}
           <div class="keywords">{#each item.keywords as k (k)}<span>{k}</span>{/each}</div>
+        {/if}
+
+        {#if seasons.length}
+          <div class="seasons-head" data-nav-row>
+            <h2 class="section-title">{t("request.seasons")}</h2>
+            {#if seasons.length > FIRST_SEASONS}
+              <button class="btn see-all" aria-expanded={allSeasons} onclick={() => (allSeasons = !allSeasons)}>
+                {allSeasons ? t("books.summaryLess") : `${t("discover.seeAll")} (${seasons.length})`}
+                <Icon name={allSeasons ? "chevronUp" : "chevronDown"} size={16} />
+              </button>
+            {/if}
+          </div>
+          <ul class="seasons" style:grid-template-columns="repeat({columns}, minmax(0, 1fr))">
+            {#each allSeasons ? seasons : seasons.slice(0, FIRST_SEASONS) as s (s.seasonNumber)}
+              <li class:ok={s.status === 5} class:partial={s.status === 4} class:asked={s.status === 2 || s.status === 3}>
+                <span class="state"><Icon name={SEASON_ICON[s.status] ?? "tv"} size={16} /></span>
+                <span class="s-text">
+                  <strong>{s.name}</strong>
+                  <span class="s-line">{t("request.episodes", { count: s.episodeCount })} · <em>{seasonLabel(s.status)}</em></span>
+                </span>
+              </li>
+            {/each}
+          </ul>
         {/if}
       </div>
 
@@ -422,6 +458,92 @@
     border-radius: 999px;
     color: var(--text-dim);
     font-size: 12px;
+  }
+
+  .seasons-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 34px;
+    margin: 24px 0 10px;
+  }
+
+  .seasons-head h2 {
+    margin: 0;
+  }
+
+  .see-all {
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px 0 16px;
+    font-size: 13px;
+  }
+
+  /* Une pilule par saison : son état en couleur, à l'icône comme au texte. */
+  .seasons {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .seasons li {
+    --state: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 8px 16px 8px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
+  }
+
+  .seasons .ok {
+    --state: var(--ok);
+  }
+
+  .seasons .partial {
+    --state: var(--accent);
+  }
+
+  .seasons .asked {
+    --state: var(--info);
+  }
+
+  .state {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--state) 20%, transparent);
+    color: var(--state);
+  }
+
+  .s-text {
+    min-width: 0;
+  }
+
+  .s-text strong,
+  .s-line {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .s-line {
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+
+  .s-line em {
+    color: var(--state);
+    font-style: normal;
+    font-weight: 600;
   }
 
   .facts {

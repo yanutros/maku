@@ -446,32 +446,7 @@ impl Seerr {
             .await?
             .json()
             .await?;
-        let info = tv.media_info.unwrap_or_default();
-        let season_status = |n: u32| -> u8 {
-            if let Some(s) = info.seasons.iter().find(|s| s.season_number == n) {
-                return s.status;
-            }
-            let requested = info
-                .requests
-                .iter()
-                .filter(|r| r.status == 1 || r.status == 2)
-                .any(|r| r.seasons.iter().any(|s| s.season_number == n));
-            if requested {
-                STATUS_PENDING
-            } else {
-                0
-            }
-        };
-        Ok(tv
-            .seasons
-            .into_iter()
-            .map(|s| SeerrSeason {
-                status: season_status(s.season_number),
-                name: s.name.unwrap_or_else(|| crate::i18n::tr_with("seerr.season", &[("number", &s.season_number.to_string())])),
-                episode_count: s.episode_count.unwrap_or(0),
-                season_number: s.season_number,
-            })
-            .collect())
+        Ok(seasons_of(tv))
     }
 
     pub async fn create_request(&self, media_type: &str, tmdb_id: u64, seasons: Option<Vec<u32>>, options: RequestOptions) -> Result<()> {
@@ -561,6 +536,8 @@ pub struct SeerrDetail {
     pub budget: Option<u64>,
     pub revenue: Option<u64>,
     pub seasons: Option<u64>,
+    /// Chaque saison et son état (séries).
+    pub season_list: Vec<SeerrSeason>,
     pub episodes: Option<u64>,
     pub crew: Vec<Person>,
     pub cast: Vec<Person>,
@@ -804,6 +781,36 @@ fn with_kind(results: &Value, kind: Option<&str>) -> Vec<RawResult> {
         .collect()
 }
 
+/// Les saisons d'une série et leur état : celui du serveur, sinon celui d'une demande en cours.
+fn seasons_of(tv: RawTv) -> Vec<SeerrSeason> {
+    let info = tv.media_info.unwrap_or_default();
+    let season_status = |n: u32| -> u8 {
+        // Un état inconnu ou « supprimée » ne dit rien : la saison n'est pas là, et peut être (re)demandée.
+        if let Some(s) = info.seasons.iter().find(|s| s.season_number == n && (2..=5).contains(&s.status)) {
+            return s.status;
+        }
+        let requested = info
+            .requests
+            .iter()
+            .filter(|r| r.status == 1 || r.status == 2)
+            .any(|r| r.seasons.iter().any(|s| s.season_number == n));
+        if requested {
+            STATUS_PENDING
+        } else {
+            0
+        }
+    };
+    tv.seasons
+        .into_iter()
+        .map(|s| SeerrSeason {
+            status: season_status(s.season_number),
+            name: s.name.unwrap_or_else(|| crate::i18n::tr_with("seerr.season", &[("number", &s.season_number.to_string())])),
+            episode_count: s.episode_count.unwrap_or(0),
+            season_number: s.season_number,
+        })
+        .collect()
+}
+
 impl Seerr {
     async fn json(&self, path: &str) -> Result<Value> {
         Ok(self.request(Method::GET, path, None).await?.json().await?)
@@ -926,6 +933,7 @@ impl Seerr {
             budget: d["budget"].as_u64().filter(|b| *b > 0),
             revenue: d["revenue"].as_u64().filter(|b| *b > 0),
             seasons: d["numberOfSeasons"].as_u64(),
+            season_list: if movie { Vec::new() } else { RawTv::deserialize(&d).map(seasons_of).unwrap_or_default() },
             episodes: d["numberOfEpisodes"].as_u64(),
             crew,
             cast,
@@ -1891,6 +1899,24 @@ mod tests {
     }
 
     /// Un Seerr qui répond à la page Découvrir, et les adresses qu'il a reçues.
+    #[test]
+    fn etat_de_chaque_saison() {
+        let season = |n: u32| json!({ "seasonNumber": n, "name": format!("Saison {n}"), "episodeCount": 8 });
+        let tv = json!({
+            "seasons": [season(1), season(2), season(3), season(4), season(5), season(6)],
+            "mediaInfo": {
+                "status": 4,
+                "seasons": [{ "seasonNumber": 1, "status": 5 }, { "seasonNumber": 2, "status": 4 }, { "seasonNumber": 3, "status": 1 }, { "seasonNumber": 5, "status": 7 }],
+                "requests": [{ "status": 1, "seasons": [{ "seasonNumber": 3 }, { "seasonNumber": 4 }] }, { "status": 3, "seasons": [{ "seasonNumber": 6 }] }]
+            }
+        });
+        let found = |v: &Value| RawTv::deserialize(v).map(seasons_of).unwrap().iter().map(|s| (s.season_number, s.status)).collect::<Vec<_>>();
+        // Disponible, partielle, demandée (état inconnu ou absent) ; supprimée du serveur ou refusée : à demander.
+        assert_eq!(found(&tv), [(1, 5), (2, 4), (3, 2), (4, 2), (5, 0), (6, 0)]);
+        // Série inconnue de Seerr.
+        assert_eq!(found(&json!({ "seasons": [season(1)] })), [(1, 0)]);
+    }
+
     async fn fake_discover() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

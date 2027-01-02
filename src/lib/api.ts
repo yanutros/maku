@@ -565,6 +565,8 @@ export interface SeerrDetail extends SeerrMedia {
   budget: number | null;
   revenue: number | null;
   seasons: number | null;
+  /** Chaque saison et son état (séries). */
+  seasonList: SeerrSeason[];
   episodes: number | null;
   crew: SeerrPerson[];
   cast: SeerrPerson[];

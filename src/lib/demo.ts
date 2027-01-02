@@ -708,8 +708,10 @@ function seerrDetail(tmdbId: number): SeerrDetail {
     studios: twice([{ id: 1, name: COMPANIES[0] }, { id: 90, name: "Coproduction du Lac" }]),
     budget: m.mediaType === "movie" ? 18_000_000 : null,
     revenue: m.mediaType === "movie" ? 54_300_000 : null,
-    seasons: m.mediaType === "tv" ? 2 : null,
-    episodes: m.mediaType === "tv" ? 16 : null,
+    seasons: m.mediaType === "tv" ? 4 : null,
+    // Les épisodes spéciaux et une saison annoncée sans épisode ne sont pas montrés. `&saisons` : une longue série.
+    seasonList: m.mediaType === "tv" ? [0, 5, 4, 2, 0, 0, ...(new URLSearchParams(location.search).has("saisons") ? Array<number>(21).fill(0) : [])].map((status, n) => ({ seasonNumber: n, name: n ? `Saison ${n}` : "Épisodes spéciaux", episodeCount: n === 5 ? 0 : 8, status })) : [],
+    episodes: m.mediaType === "tv" ? 32 : null,
     crew: [
       { id: null, name: "Claire Vasseur", role: "Réalisation", photo: null },
       { id: null, name: "Antoine Rey", role: "Scénario", photo: null },
@@ -2251,6 +2253,11 @@ export async function installDemo(view: string): Promise<() => Promise<void>> {
       case "seerr":
         go({ name: "seerr", mediaType: "movie", tmdbId: seerr[0].tmdbId });
         break;
+      case "seerr-serie": {
+        const m = seerr.find((s) => s.mediaType === "tv")!;
+        go({ name: "seerr", mediaType: "tv", tmdbId: m.tmdbId });
+        break;
+      }
       case "stats":
         go({ name: "stats" });
         break;
