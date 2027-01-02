@@ -19,18 +19,27 @@ test("fiche Seerr d'une série : l'état de chaque saison", async ({ page }, inf
 });
 
 test("fiche Seerr d'une longue série : quatre saisons, et les autres sur demande", async ({ page }, info) => {
-  // La largeur où chaque pilule est la plus étroite avec quatre colonnes.
-  if (appareil(info) === "pc") await page.setViewportSize({ width: 1600, height: 1000 });
+  const bureau = appareil(info) === "pc" || appareil(info) === "safari";
+  if (bureau) await page.setViewportSize({ width: 1920, height: 1000 });
   await ouvrir(page, info, "seerr-serie&saisons");
   const saisons = page.locator(".seasons li");
   const bouton = page.locator(".see-all");
   await expect(saisons).toHaveCount(4);
   await expect(bouton).toHaveText("Tout voir (25)");
-  if (appareil(info) !== "telephone") {
-    const hauts = await saisons.evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(hauts).size, "les quatre premières sur une ligne").toBe(1);
+  // Lettres plus larges, comme celles d'un autre système : le texte tient quand même.
+  await page.addStyleTag({ content: ".s-line { letter-spacing: 0.8px }" });
+  const lignes = () => saisons.evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  const coupe = () => saisons.locator(".s-line").evaluateAll((l) => Math.max(...l.map((e) => e.scrollWidth - e.clientWidth)));
+  await expect.poll(lignes).toBe(appareil(info) === "telephone" ? 4 : 1);
+  expect(await coupe()).toBeLessThanOrEqual(0);
+  if (bureau) {
+    // Fenêtre plus étroite : deux par ligne, jamais trois et une seule en dessous.
+    for (const width of [1600, 1100]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect.poll(lignes).toBe(2);
+      expect(await coupe()).toBeLessThanOrEqual(0);
+    }
   }
-  for (const el of await saisons.locator(".s-line").all()) expect(await el.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   if (appareil(info) === "tv") {
     // Télécommande : le bouton est sur le chemin, entre ceux du haut et le casting.
     await touche(page, "ArrowDown");

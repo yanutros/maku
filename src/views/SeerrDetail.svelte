@@ -42,11 +42,11 @@
   const owned = $derived(seasons.filter((s) => s.status === 5).length);
   const seasonLabel = (status: number) =>
     status === 2 ? t("seerr.detail.seasonRequested") : status === 4 ? t("seerr.detail.seasonPartial") : (seerrStatusLabel(status) ?? t("seerr.detail.notRequested"));
-  // Les premières, sur une ligne quand la largeur le permet (quatre, deux ou une colonne) ; le reste à la demande.
+  // Les premières, sur une ligne quand la largeur le permet (quatre, deux ou une colonne, sans couper le texte dans la langue la plus longue) ; le reste à la demande.
   const FIRST_SEASONS = 4;
   let allSeasons = $state(false);
   let mainWidth = $state(0);
-  const columns = $derived(mainWidth >= 900 ? 4 : mainWidth >= 480 ? 2 : 1);
+  const columns = $derived(mainWidth >= 1120 ? 4 : mainWidth >= 560 ? 2 : 1);
   const SEASON_ICON: Record<number, "clock" | "download" | "check"> = { 2: "clock", 3: "download", 4: "check", 5: "check" };
   watchProgress(() => (item ? [item] : []));
   // Comme sur les jaquettes : en cours, partiellement disponible ou disponible, rien de plus à demander.
