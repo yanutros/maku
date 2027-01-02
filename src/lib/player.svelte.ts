@@ -1413,6 +1413,37 @@ listen<{ session: string; text: string }>("player-terminated", ({ payload }) => 
   if (player.active && payload.session === player.session) terminated(payload.text);
 }).catch(() => {});
 
+type ServerCommand =
+  | { kind: "message"; server: string; title: string | null; text: string; ms: number | null }
+  | { kind: "media"; action: string; other: boolean };
+
+/** Message de l'administrateur : une carte pendant la durée qu'il a choisie ; sans durée, un panneau qui attend « OK ». */
+function serverMessage(m: Extract<ServerCommand, { kind: "message" }>) {
+  const { ms } = m;
+  if (!ms) {
+    nav.serverMessages.push({ server: m.server, title: m.title, text: m.text });
+    return;
+  }
+  const show = () =>
+    notify({ kind: "info", icon: "message", title: m.title ?? t("player.serverMessage", { server: m.server }), text: m.text, stay: ms });
+  if (document.visibilityState === "visible") return show();
+  // Maku n'est pas à l'écran (musique de fond) : le message attend qu'on y revienne.
+  const back = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", back);
+    show();
+  };
+  document.addEventListener("visibilitychange", back);
+}
+
+// Tableau de bord d'un serveur Jellyfin ou Emby (jellyfin_remote.rs).
+listen<ServerCommand>("server-command", ({ payload: c }) => {
+  if (c.kind === "message") serverMessage(c);
+  else if (!player.active) return;
+  else if (c.action === "stop" && c.other) terminated("");
+  else mediaCommand(c.action);
+}).catch(() => {});
+
 listen<string>("media-command", (e) => mediaCommand(e.payload)).catch(() => {});
 
 /**

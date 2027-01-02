@@ -263,7 +263,7 @@
    * « Passer » (intro, générique), lui, reste à un seul OK.
    */
   function onKeyCapture(e: KeyboardEvent) {
-    if (!device.tv || visible || player.endScreen || player.stalled || nav.reporting) return;
+    if (!device.tv || visible || player.endScreen || player.stalled || nav.reporting || nav.serverMessages.length) return;
     if (e.key !== "Enter" && e.key !== " " && !e.key.startsWith("Arrow")) return;
     if (skipEl && document.activeElement === skipEl && e.key === "Enter") return;
     e.preventDefault();
@@ -508,8 +508,9 @@
   });
 
   function onKey(e: KeyboardEvent) {
-    // « Signaler un problème » ouvert : les touches sont pour lui (une espace tapée ne relance pas la vidéo).
-    if (nav.reporting) return;
+    // « Signaler un problème » ouvert : les touches sont pour lui (une espace tapée ne relance pas la vidéo). De même
+    // pour un message du serveur.
+    if (nav.reporting || nav.serverMessages.length) return;
     poke();
     // Écran de fin : ses boutons seulement ; Échap le ferme (fin de la lecture).
     if (player.endScreen) {

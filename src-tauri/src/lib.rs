@@ -10,6 +10,7 @@ mod i18n;
 #[cfg(target_os = "ios")]
 mod ios_player;
 mod jellyfin;
+mod jellyfin_remote;
 mod kavita;
 mod allocine;
 mod book_art;
@@ -94,6 +95,8 @@ struct AppState {
     relays: maku_server::Known,
     /// Mode unifié : listes communes et serveurs injoignables, gardés d'un appel à l'autre.
     unified: Arc<unified::Shared>,
+    /// La configuration a changé : peut-être un autre compte Jellyfin ou Emby à écouter (jellyfin_remote.rs).
+    account_changed: Arc<tokio::sync::Notify>,
 }
 
 impl AppState {
@@ -111,6 +114,7 @@ impl AppState {
             self.seerr_stale.store(true, std::sync::atomic::Ordering::Relaxed);
             self.tracearr_stale.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        self.account_changed.notify_one();
         config.save(&self.config_path)
     }
 
@@ -431,6 +435,7 @@ pub fn run() {
                 cast: std::sync::Mutex::new(None),
                 relays: maku_server::Known::default(),
                 unified: Default::default(),
+                account_changed: Default::default(),
                 overlay,
             });
             // Mode unifié : un serveur est revenu, ou sa bibliothèque est arrivée après les autres.
@@ -440,6 +445,14 @@ pub fn run() {
                 let _ = page.emit("unified-changed", ());
             }));
             tauri::async_runtime::spawn(commands::watch_unified(app.handle().clone()));
+            // Messages et commandes de l'administrateur d'un serveur Jellyfin ou Emby.
+            let (http, changed) = (app.state::<AppState>().http.clone(), app.state::<AppState>().account_changed.clone());
+            let (asked, page) = (app.handle().clone(), app.handle().clone());
+            let wanted = move || jellyfin_remote::links(&asked.state::<AppState>().cfg());
+            tauri::async_runtime::spawn(jellyfin_remote::watch(http, changed, wanted, move |command| {
+                use tauri::Emitter;
+                let _ = page.emit("server-command", command);
+            }));
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let _ = refresh_connection(&handle.state::<AppState>(), false).await;

@@ -31,7 +31,7 @@ pub(crate) fn authorization(client_id: &str, token: Option<&str>) -> String {
 
 /// En-têtes d'authentification : `Authorization` pour Jellyfin, `X-Emby-Authorization` et `X-Emby-Token`
 /// pour Emby. Chacun ignore ceux de l'autre.
-fn auth(client_id: &str, token: Option<&str>) -> HeaderMap {
+pub(crate) fn auth(client_id: &str, token: Option<&str>) -> HeaderMap {
     let mut headers = HeaderMap::new();
     if let Ok(value) = HeaderValue::from_str(&authorization(client_id, token)) {
         headers.insert("Authorization", value.clone());

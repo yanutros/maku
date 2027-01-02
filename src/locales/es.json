@@ -1156,6 +1156,8 @@
     "unplayableTitle": "No se puede reproducir",
     "unplayableText": "Este dispositivo no puede reproducir este archivo.",
     "unreachableText": "El servidor ha dejado de enviar el archivo. Comprueba la conexión y vuelve a reproducirlo.",
+    "ok": "OK",
+    "serverMessage": "Mensaje de {{server}}",
     "terminatedTitle": "Reproducción detenida por el servidor",
     "terminatedText": "Su administrador ha finalizado esta reproducción.",
     "qualityConverted": "Convertida",

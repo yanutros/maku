@@ -1156,6 +1156,8 @@
     "unplayableTitle": "Lecture impossible",
     "unplayableText": "Cet appareil n'arrive pas à lire ce fichier.",
     "unreachableText": "Le serveur ne donne plus le fichier. Vérifiez la connexion, puis relancez la lecture.",
+    "ok": "OK",
+    "serverMessage": "Message de {{server}}",
     "terminatedTitle": "Lecture arrêtée par le serveur",
     "terminatedText": "Son administrateur a mis fin à cette lecture.",
     "qualityConverted": "Convertie",

@@ -685,7 +685,7 @@ html.tv.tv-listening .content > .page:not(.calendar) {
   padding-bottom: 170px;
 }
 
-html.tv *:not(.update-backdrop) {
+html.tv *:not(.update-backdrop, .server-backdrop) {
   backdrop-filter: none !important;
 }
 

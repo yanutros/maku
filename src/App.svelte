@@ -64,6 +64,7 @@ import { linkDevices } from "./lib/remoteLink.svelte";
   import TvMenu from "./components/TvMenu.svelte";
   import EditDialog from "./components/EditDialog.svelte";
   import FixMatchDialog from "./components/FixMatchDialog.svelte";
+  import ServerMessage from "./components/ServerMessage.svelte";
   import UpdateDialog from "./components/UpdateDialog.svelte";
   import TrailerOverlay from "./components/TrailerOverlay.svelte";
   import AddToCollection from "./components/AddToCollection.svelte";
@@ -829,7 +830,9 @@ import { linkDevices } from "./lib/remoteLink.svelte";
 
 <UpdateDialog />
 
-<Toasts raised={barred && !device.phone} />
+<ServerMessage film={watching} />
+
+<Toasts raised={barred && !device.phone} film={watching} />
 
 <style>
   /* La barre musique, quand elle est affichée, prend sa hauteur sous l'application. */

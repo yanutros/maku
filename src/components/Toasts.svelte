@@ -12,7 +12,8 @@
   import { t } from "../lib/i18n";
 
   /** Au-dessus de la barre musique, quand elle est affichée. */
-  let { raised = false }: { raised?: boolean } = $props();
+  /** `film` : un film est à l'écran ; en haut, elles ne couvrent ni ses commandes ni ses sous-titres. */
+  let { raised = false, film = false }: { raised?: boolean; film?: boolean } = $props();
 
   const ICONS: Record<Toast["kind"], IconName> = { success: "checkCircle", error: "alert", info: "info" };
   /** Détails techniques dépliés, par notification. */
@@ -31,7 +32,7 @@
 
 </script>
 
-<div class="toasts" class:raised role="region" aria-label={t("toast.region")}>
+<div class="toasts" class:raised class:film role="region" aria-label={t("toast.region")}>
   {#each nav.toasts as n (n.id)}
     <div
       class="toast notice is-{n.kind}"
@@ -100,5 +101,35 @@
   :global(html.tv) .toasts {
     right: 40px;
     bottom: 40px;
+  }
+
+  /* Pendant un film : entre son titre, à gauche, et l'heure, à droite ; au téléphone, sous le titre. */
+  .toasts.film {
+    top: 40px;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  :global(html.phone) .toasts.film {
+    top: calc(var(--safe-top) + 72px);
+    right: 12px;
+    left: 12px;
+    translate: none;
+  }
+
+  /* Lu du canapé. */
+  :global(html.tv) .toasts.film {
+    width: 720px;
+  }
+
+  :global(html.tv) .toasts.film .title {
+    font-size: 24px;
+  }
+
+  :global(html.tv) .toasts.film .text {
+    font-size: 22px;
+    line-height: 1.4;
   }
 </style>

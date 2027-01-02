@@ -1156,6 +1156,8 @@
     "unplayableTitle": "Wiedergabe nicht möglich",
     "unplayableText": "Dieses Gerät kann diese Datei nicht abspielen.",
     "unreachableText": "Der Server liefert die Datei nicht mehr. Prüfe die Verbindung und starte die Wiedergabe erneut.",
+    "ok": "OK",
+    "serverMessage": "Nachricht von {{server}}",
     "terminatedTitle": "Wiedergabe vom Server beendet",
     "terminatedText": "Der Administrator hat diese Wiedergabe beendet.",
     "qualityConverted": "Umgewandelt",

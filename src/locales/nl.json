@@ -1156,6 +1156,8 @@
     "unplayableTitle": "Afspelen lukt niet",
     "unplayableText": "Dit apparaat kan dit bestand niet afspelen.",
     "unreachableText": "De server stuurt het bestand niet meer. Controleer de verbinding en speel het opnieuw af.",
+    "ok": "OK",
+    "serverMessage": "Bericht van {{server}}",
     "terminatedTitle": "Afspelen gestopt door de server",
     "terminatedText": "De beheerder heeft deze weergave beëindigd.",
     "qualityConverted": "Omgezet",

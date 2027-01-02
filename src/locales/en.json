@@ -1156,6 +1156,8 @@
     "unplayableTitle": "Can't play this video",
     "unplayableText": "This device can't play this file.",
     "unreachableText": "The server stopped sending the file. Check the connection, then play it again.",
+    "ok": "OK",
+    "serverMessage": "Message from {{server}}",
     "terminatedTitle": "Playback stopped by the server",
     "terminatedText": "Its administrator ended this playback.",
     "qualityConverted": "Converted",

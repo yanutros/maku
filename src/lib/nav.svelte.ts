@@ -20,6 +20,8 @@ export type Toast = {
   action?: { label: string; run: () => void };
   /** Icône à la place de celle du type (nom d'Icon.svelte). */
   icon?: string;
+  /** Temps d'affichage, en millisecondes, à la place de celui du type. */
+  stay?: number;
 };
 
 /** Où une recherche se limite : une bibliothèque, ou Seerr seul (`kind` « seerr », depuis Découvrir). */
@@ -142,6 +144,8 @@ export const nav = $state({
   authUrl: null as string | null,
   /** Notifications affichées, la plus récente en dernier (voir `notify`). */
   toasts: [] as Toast[],
+  /** Messages d'un serveur qui attendent « OK », le plus ancien d'abord (ServerMessage.svelte). */
+  serverMessages: [] as { server: string; title: string | null; text: string }[],
   /** Film ou série à ranger dans une collection (fenêtre « Ajouter à la collection » ouverte). */
   collectionFor: null as Item | null,
   /** « Ajouter à une collection » pour tous les titres de la bibliothèque filtrée (`keys` les rassemble). */
@@ -453,10 +457,11 @@ const backHandlers: (() => boolean)[] = [];
 
 /**
  * Le gestionnaire renvoie true quand il a fermé quelque chose (lecteur, menu…) : on reste sur la page.
- * Renvoie de quoi le retirer.
+ * `first` : il passe avant tous les autres (ce qui s'affiche par-dessus tout le reste). Renvoie de quoi le retirer.
  */
-export function onBack(handler: () => boolean) {
-  backHandlers.push(handler);
+export function onBack(handler: () => boolean, first = false) {
+  if (first) backHandlers.unshift(handler);
+  else backHandlers.push(handler);
   return () => {
     const i = backHandlers.indexOf(handler);
     if (i >= 0) backHandlers.splice(i, 1);
@@ -651,7 +656,7 @@ export function notify(toast: Omit<Toast, "id">): number {
   const list = [...nav.toasts, { ...toast, id }];
   for (const old of list.slice(0, -MAX_TOASTS)) clearTimeout(toastTimers.get(old.id));
   nav.toasts = list.slice(-MAX_TOASTS);
-  scheduleToast(id, toastDelay(toast.kind));
+  scheduleToast(id, toast.stay ?? toastDelay(toast.kind));
   return id;
 }
 
