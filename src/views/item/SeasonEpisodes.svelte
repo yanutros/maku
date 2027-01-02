@@ -1,5 +1,5 @@
 <!-- Saison : les épisodes de haut en bas, chacun avec ses informations à droite. La vignette (ou OK) le lance ;
-     l'épisode ouvert est mis en avant. -->
+     l'épisode ouvert est mis en avant. Ceux qui ne sont pas encore sortis suivent, avec leur date. -->
 <script lang="ts">
   import Icon from "../../components/Icon.svelte";
   import Stars from "../../components/Stars.svelte";
@@ -8,10 +8,12 @@
   import { device } from "../../lib/device";
   import { menuable } from "../../lib/longpress";
   import { t } from "../../lib/i18n";
+  import { releaseLabel, type Upcoming } from "../../lib/upcoming";
 
   /** `list` : la liste, pour que la fiche y retrouve la vignette d'un épisode (sélection, défilement). */
   let {
     episodes,
+    upcoming = [],
     target,
     server,
     onplay,
@@ -19,6 +21,7 @@
     list = $bindable(),
   }: {
     episodes: Item[];
+    upcoming?: Upcoming[];
     target: string | null;
     /** Mode unifié : le serveur de la saison ; un épisode pris sur un autre le dit. */
     server?: string;
@@ -68,6 +71,25 @@
           <Icon name="more" size={18} />
         </button>
       {/if}
+    </div>
+  {/each}
+  {#each upcoming as ep (ep.episode)}
+    <div class="episode soon" data-nav-row>
+      <!-- Télécommande : rien à lancer, mais la sélection s'y arrête pour faire défiler la liste. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="thumb" tabindex={device.tv ? 0 : undefined} data-key={device.tv ? `soon-${ep.episode}` : undefined}>
+        {#if ep.still}<img src={ep.still} alt="" loading="lazy" />{:else}<span class="blank"><Icon name="calendar" size={28} /></span>{/if}
+        <span class="ep-badge">{t("item.episodeShort", { number: ep.episode })}</span>
+      </div>
+      <div class="ep-body">
+        <div class="ep-title">
+          <span class="ep-num">{ep.episode}</span>
+          {ep.title ?? t("item.episodeNumber", { number: ep.episode })}
+          <span class="badge">{t("item.upcoming")}</span>
+        </div>
+        <div class="ep-meta"><span class="date"><Icon name="calendar" size={14} /> {releaseLabel(ep)}</span></div>
+        {#if ep.summary}<p class="ep-summary">{ep.summary}</p>{/if}
+      </div>
     </div>
   {/each}
 </div>
@@ -181,6 +203,31 @@
 
   :global(html:not(.tv)) .thumb:hover .play {
     opacity: 1;
+  }
+
+  /* Pas encore sorti : la même ligne, en retrait ; seule la date garde la couleur de l'application. */
+  .soon .thumb img {
+    opacity: 0.5;
+  }
+
+  .soon .blank {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    color: var(--text-faint);
+  }
+
+  .soon .ep-title {
+    color: var(--text-dim);
+  }
+
+  .date {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-weight: 600;
   }
 
   .ep-body {

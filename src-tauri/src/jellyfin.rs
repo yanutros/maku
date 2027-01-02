@@ -306,6 +306,14 @@ fn prefer_tracks(prefs: &crate::tracks::Prefs, v: &mut Value) {
 /// Son d'une vidéo convertie (AAC stéréo), pris sur le débit choisi.
 const AUDIO_KBPS: u32 = 192;
 
+/// Numéro, titre, résumé, image et date de sortie.
+pub type MissingEpisode = (u32, Option<String>, Option<String>, Option<String>, Option<String>);
+
+/// Épisode connu du serveur, sans fichier : pas encore sorti, ou manquant.
+fn is_missing(v: &Value) -> bool {
+    v["Type"] == "Episode" && v["LocationType"] == "Virtual"
+}
+
 /// Serveur Jellyfin ou Emby connecté.
 #[derive(Clone)]
 pub struct JellyfinServer {
@@ -631,7 +639,25 @@ impl JellyfinServer {
     async fn items(&self, path: &str) -> Result<Vec<Item>> {
         let v = self.json(path).await?;
         let list = if v.is_array() { v.as_array().cloned() } else { v["Items"].as_array().cloned() };
-        Ok(list.unwrap_or_default().iter().filter(|i| kind_of(i["Type"].as_str().unwrap_or("")) != "folder").map(|i| self.to_item(i)).collect())
+        // Un épisode sans fichier (« Afficher les épisodes manquants » du compte) ne se lit pas : voir `missing_episodes`.
+        let shown = |i: &&Value| kind_of(i["Type"].as_str().unwrap_or("")) != "folder" && !is_missing(i);
+        Ok(list.unwrap_or_default().iter().filter(shown).map(|i| self.to_item(i)).collect())
+    }
+
+    /// Les épisodes d'une saison que le serveur connaît sans en avoir le fichier : numéro, titre, résumé, image et date
+    /// de sortie. Jellyfin ne les donne qu'aux comptes qui affichent les épisodes manquants.
+    pub async fn missing_episodes(&self, show: &str, season: u32) -> Result<Vec<MissingEpisode>> {
+        let path = format!("/Shows/{show}/Episodes?UserId={}&Season={season}&IsMissing=true&Fields=Overview,PremiereDate", self.uid());
+        let v = self.json(&path).await?;
+        let list = v["Items"].as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(list
+            .iter()
+            .filter(|e| is_missing(e))
+            .filter_map(|e| {
+                let image = str_of(&e["ImageTags"]["Primary"]).and_then(|tag| Some(self.image(e["Id"].as_str()?, "Primary", &tag, 500)));
+                Some((e["IndexNumber"].as_u64()? as u32, str_of(&e["Name"]), str_of(&e["Overview"]), image, str_of(&e["PremiereDate"])))
+            })
+            .collect())
     }
 
     fn uid(&self) -> &str {
@@ -2090,6 +2116,32 @@ Connection: close
         assert_eq!(before.keys().collect::<Vec<_>>(), ["*"]);
         assert_eq!(before, marks(&["Le Phare"]).await);
         assert_ne!(before, marks(&["Le Phare", "La Digue"]).await);
+    }
+
+    #[tokio::test]
+    async fn episodes_sans_fichier() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (mut server, _) = fake_library(Vec::new()).await;
+        server.base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let _ = s.read(&mut [0u8; 8192]).await;
+                let body = serde_json::json!({ "Items": [
+                    { "Id": "e1", "Name": "Le Phare", "Type": "Episode", "IndexNumber": 1, "LocationType": "FileSystem" },
+                    { "Id": "e2", "Name": "La Digue", "Type": "Episode", "IndexNumber": 2, "LocationType": "Virtual", "PremiereDate": "2027-01-07T00:00:00.0000000Z", "ImageTags": { "Primary": "x" } }
+                ] })
+                .to_string();
+                let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+            }
+        });
+        // La liste de la saison : seulement ce qui se lit.
+        assert_eq!(server.items("/x").await.unwrap().iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Le Phare"]);
+        let missing = server.missing_episodes("s", 1).await.unwrap();
+        assert_eq!(missing.len(), 1);
+        let (number, title, _, image, date) = &missing[0];
+        assert_eq!((*number, title.as_deref(), date.as_deref()), (2, Some("La Digue"), Some("2027-01-07T00:00:00.0000000Z")));
+        assert!(image.as_deref().unwrap().contains("/Items/e2/Images/Primary"));
     }
 
     #[tokio::test]

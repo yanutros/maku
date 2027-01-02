@@ -1971,6 +1971,22 @@ function handle(cmd: string, a: Args): unknown {
       return kavitaUrl;
     case "kavita_libraries":
       return kavitaLibraries;
+    // `&avenir` : des saisons en cours. Le premier épisode rendu est déjà sur le serveur, le dernier n'a pas de date.
+    case "upcoming_episodes": {
+      if (!new URLSearchParams(location.search).has("avenir")) return [];
+      const in_ = (days: number, hour: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        d.setHours(hour, 0, 0, 0);
+        return d;
+      };
+      const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const next = (episode: number, title: string | null, d: Date | null, hour = false) => ({
+        episode, title, summary: episode === 11 ? "La station retrouve le contact, mais la voix au bout du fil n'est pas celle qu'on attendait." : null,
+        still: episode === 11 ? scene("À venir 11", 480, 270) : null, date: d && day(d), at: d && hour ? d.toISOString() : null,
+      });
+      return [next(10, "Équinoxe", in_(1, 21)), next(11, "Rivage", in_(1, 21), true), next(12, "Les Veilleurs", in_(8, 21), true), next(13, "Contre-jour", in_(15, 21)), next(14, null, null)];
+    }
     // `?demo=calendrier` ou `&calendrier` : un Maku Server qui propose le calendrier des sorties. `&calendriervide` :
     // rien de prévu ; `&calendrierpanne` : Sonarr ne répond pas. `&calendrierplex` : seulement avec le serveur Plex.
     case "calendar": {

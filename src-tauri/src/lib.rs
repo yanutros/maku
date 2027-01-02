@@ -638,6 +638,7 @@ pub fn run() {
             seerr_watchlist,
             seerr_progress,
             seerr_title,
+            upcoming_episodes,
             seerr_issue_rights,
             seerr_issues,
             seerr_open_issues,

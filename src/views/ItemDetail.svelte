@@ -47,6 +47,7 @@
   import { reveal } from "../lib/spatial";
   import DetailPanels from "./item/DetailPanels.svelte";
   import SeasonEpisodes from "./item/SeasonEpisodes.svelte";
+  import { loadUpcoming, toCome, type Upcoming } from "../lib/upcoming";
   import CastRow from "./item/CastRow.svelte";
   import SiteRatings from "../components/SiteRatings.svelte";
   import Stars from "../components/Stars.svelte";
@@ -175,6 +176,22 @@
       toast(errorText(e), true);
     }
   }
+
+  /** Saison en cours : ses épisodes pas encore sortis, demandés une fois la saison affichée. */
+  let known = $state<{ season: string; list: Upcoming[] } | null>(null);
+  const season = $derived(item?.kind === "season" && item.showKey && item.index ? { key: item.ratingKey, show: item.showKey, number: item.index } : null);
+  const seasonKey = $derived(season?.key);
+  $effect(() => {
+    if (!seasonKey) return;
+    const { key, show, number } = untrack(() => season)!;
+    loadUpcoming(show, number).then(
+      (list) => {
+        if (seasonKey === key) known = { season: key, list };
+      },
+      () => {},
+    );
+  });
+  const upcoming = $derived(known && known.season === seasonKey ? toCome(known.list, children.map((c) => c.index ?? 0)) : []);
 
   /** Mode unifié : les serveurs qui ont ce titre, et la copie choisie pour cette page (sinon celle du serveur préféré). */
   let sources = $state<TitleSource[]>([]);
@@ -817,7 +834,7 @@
         </div>
       </div>
     {:else if item.kind === "season"}
-      <SeasonEpisodes episodes={children} {target} server={item.origin?.id} onplay={startEpisode} onmenu={(e, ep) => openMenu(e, ep, false)} bind:list={listEl} />
+      <SeasonEpisodes episodes={children} {upcoming} {target} server={item.origin?.id} onplay={startEpisode} onmenu={(e, ep) => openMenu(e, ep, false)} bind:list={listEl} />
     {/if}
 
     <CastRow cast={item.cast} whole={!!cached} />

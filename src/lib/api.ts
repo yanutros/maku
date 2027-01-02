@@ -5,6 +5,7 @@ import { device } from "./device";
 import { nav } from "./nav.svelte";
 import { t } from "./i18n";
 import type { CalendarData } from "./calendar";
+import type { Upcoming } from "./upcoming";
 import type { YearPlay } from "./yearStats";
 
 export type ServerKinds = "plex" | "jellyfin" | "both";
@@ -1209,6 +1210,8 @@ export const api = {
     invoke<BookDetails>("kavita_details", { volumeId: target.volumeId ?? null, chapterId: target.chapterId ?? null }),
   kavitaRelay: () => invoke<{ admin: boolean; changed: boolean } | null>("kavita_relay"),
   /** Calendrier des sorties (Radarr et Sonarr, par Maku Server), du `start` au `end` (« AAAA-MM-JJ ») ; rien sans lui. */
+  upcomingEpisodes: (showKey: string, season: number, start: string, end: string) =>
+    invoke<Upcoming[] | null>("upcoming_episodes", { showKey, season, start, end }),
   calendar: (start: string, end: string) => invoke<CalendarData | null>("calendar", { start, end }),
   kavitaAdmin: () => invoke<KavitaAdmin>("kavita_admin"),
   kavitaAdminSet: (id: string, name: string, libraries: number[]) =>

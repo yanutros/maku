@@ -809,6 +809,11 @@ impl Seerr {
         Ok(self.request(Method::GET, path, None).await?.json().await?)
     }
 
+    /// Une saison et ses épisodes, sortis ou non, tels que TMDB les donne.
+    pub async fn tv_season(&self, tmdb_id: u64, season: u32) -> Result<Value> {
+        self.json(&format!("/tv/{tmdb_id}/season/{season}?language={}", crate::i18n::language())).await
+    }
+
     /// Fiche complète d'un film ou d'une série, avec les notes Rotten Tomatoes / IMDb.
     pub async fn details(&self, media_type: &str, tmdb_id: u64) -> Result<SeerrDetail> {
         let kind = if media_type == "tv" { "tv" } else { "movie" };
