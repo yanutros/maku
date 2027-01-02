@@ -225,6 +225,7 @@
     "interrupted": "download interrupted",
     "noStream": "the server did not provide a converted version",
     "notFound": "file not found on the server",
+    "notDownloadable": "the server doesn't allow this title to be downloaded",
     "notAllowed": "the server admin doesn't allow downloads for this account"
   },
   "users": {

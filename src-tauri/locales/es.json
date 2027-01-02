@@ -225,6 +225,7 @@
     "interrupted": "descarga interrumpida",
     "noStream": "el servidor no proporcionó una versión convertida",
     "notFound": "archivo no encontrado en el servidor",
+    "notDownloadable": "el servidor no permite descargar este título",
     "notAllowed": "el administrador del servidor no permite descargas para esta cuenta"
   },
   "users": {

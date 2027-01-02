@@ -225,6 +225,7 @@
     "interrupted": "download onderbroken",
     "noStream": "de server heeft geen geconverteerde versie geleverd",
     "notFound": "bestand niet gevonden op de server",
+    "notDownloadable": "de server staat het downloaden van deze titel niet toe",
     "notAllowed": "de serverbeheerder staat geen downloads toe voor dit account"
   },
   "users": {

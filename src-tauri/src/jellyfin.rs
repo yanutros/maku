@@ -1336,6 +1336,18 @@ impl JellyfinServer {
         format!("{}/Videos/{id}/stream?static=true&mediaSourceId={source}&api_key={}", self.base, self.token)
     }
 
+    /// Adresse de téléchargement du fichier d'origine, celle de l'interface web du serveur : il y vérifie lui-même le
+    /// droit de télécharger, et un proxy inverse peut limiter ces téléchargements sans toucher aux lectures. Un film ou
+    /// un épisode : sa première version, comme pour la lecture.
+    pub async fn download_url(&self, id: &str, music: bool) -> Result<String> {
+        let source = if music { None } else { self.item(id).await?["MediaSources"][0]["Id"].as_str().map(str::to_owned) };
+        let source = source.as_deref().unwrap_or(id);
+        // Jellyfin : chaque version est un titre, à demander par son identifiant. Emby (titres numérotés) : par `mediaSourceId`.
+        let guid = |s: &str| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit());
+        let path = if guid(id) && guid(source) { source } else { id };
+        Ok(format!("{}/Items/{path}/Download?mediaSourceId={}&api_key={}", self.base, urlencoding::encode(source), self.token))
+    }
+
     /// Lecture directe : le fichier d'origine et ses pistes (numérotées comme dans mpv).
     /// Segments du serveur (Jellyfin 10.10 et plus, remplis par exemple par le plugin Intro Skipper) :
     /// intro et générique (« Outro »). Sans segments, rien.

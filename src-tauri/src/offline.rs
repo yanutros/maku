@@ -213,6 +213,26 @@ fn hls_resume(segments_done: usize, bytes_done: u64, file_len: u64, segments: us
     }
 }
 
+/// Adresse du fichier d'origine. Jellyfin et Emby : celle du téléchargement, y compris pour une musique ajoutée à la file
+/// avec l'adresse de sa lecture.
+async fn original_url(server: &MediaServer, d: &Download) -> Result<String> {
+    match (server, &d.url) {
+        (MediaServer::Jellyfin(j), _) => j.download_url(&d.rating_key, d.kind == "track").await,
+        (_, Some(url)) => Ok(url.clone()),
+        _ => Ok(server.play_info(&d.rating_key, None, None, None).await?.url),
+    }
+}
+
+/// Refus à expliquer : le droit de télécharger a été retiré depuis, ou le titre n'est pas un simple fichier (dossier de
+/// DVD, adresse Internet).
+fn refusal(server: &MediaServer, status: u16) -> Option<&'static str> {
+    match (server, status) {
+        (MediaServer::Jellyfin(_), 403) => Some("offline.notAllowed"),
+        (MediaServer::Jellyfin(_), 400) => Some("offline.notDownloadable"),
+        _ => None,
+    }
+}
+
 /// Ce que la réponse du serveur permet, quand `have` octets sont déjà sur l'appareil.
 #[derive(Debug, PartialEq)]
 enum Resume {
@@ -608,11 +628,7 @@ impl Offline {
 
     /// Fichier d'origine, d'un trait, repris là où il s'était arrêté.
     async fn fetch_original(&self, app: &AppHandle, http: &reqwest::Client, server: &MediaServer, d: &Download) -> Result<()> {
-        let url = if let Some(url) = d.url.clone() {
-            url
-        } else {
-            server.play_info(&d.rating_key, None, None, None).await?.url
-        };
+        let url = original_url(server, d).await?;
         let file = if d.file.is_empty() { format!("{}{}", d.id, extension(&url)) } else { d.file.clone() };
         self.update(&d.id, |x| x.file = file.clone());
         let path = self.dir.join(&file);
@@ -628,6 +644,9 @@ impl Offline {
                 }
             }
             let resp = req.send().await?;
+            if let Some(why) = refusal(server, resp.status().as_u16()) {
+                bail!(crate::i18n::tr(why));
+            }
             let total = range_total(resp.headers().get("content-range").and_then(|v| v.to_str().ok()));
             match original_resume(resp.status().as_u16(), have, total) {
                 // Le fichier était déjà entier (arrêt juste après le dernier octet) : rien à redemander.
@@ -772,6 +791,69 @@ impl Offline {
 
 #[cfg(test)]
 mod tests {
+    /// Serveur Jellyfin ou Emby dont chaque titre a deux versions ; rend aussi les demandes reçues.
+    async fn two_versions(first: &'static str) -> (super::MediaServer, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let lines = seen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                lines.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().to_owned());
+                let body = format!(r#"{{"MediaSources":[{{"Id":"{first}"}},{{"Id":"autre"}}]}}"#);
+                let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+            }
+        });
+        let j = crate::jellyfin::JellyfinServer { http: reqwest::Client::new(), base, token: "t".into(), user_id: "u".into(), client_id: "c".into(), tracks: Default::default() };
+        (super::MediaServer::Jellyfin(j), seen)
+    }
+
+    fn wanted(key: &str, kind: &str, url: Option<&str>) -> super::Download {
+        serde_json::from_value(serde_json::json!({
+            "id": "x", "server": "jellyfin:a", "ratingKey": key, "kind": kind, "title": "Titre", "quality": "original",
+            "durationMs": 1, "file": "", "size": 0, "done": 0, "status": "queued", "positionMs": 0, "watched": false, "pending": false, "added": 0, "url": url,
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn jellyfin_et_emby_par_l_adresse_de_telechargement() {
+        const FILM: &str = "0123456789abcdef0123456789abcdef";
+        const VERSION: &str = "fedcba9876543210fedcba9876543210";
+        let path = |url: String| url.split_once("/Items/").map(|(_, p)| p.to_owned()).expect("pas un téléchargement");
+        // Jellyfin ne lit que l'identifiant du chemin : celui de la version.
+        let (server, _) = two_versions(VERSION).await;
+        let url = super::original_url(&server, &wanted(FILM, "movie", None)).await.unwrap();
+        assert_eq!(path(url), format!("{VERSION}/Download?mediaSourceId={VERSION}&api_key=t"));
+        // Emby : le titre dans le chemin, la version en paramètre, même quand elle ressemble à un identifiant de Jellyfin.
+        for version in ["mediasource_12", VERSION] {
+            let (server, _) = two_versions(version).await;
+            let url = super::original_url(&server, &wanted("1234", "episode", None)).await.unwrap();
+            assert_eq!(path(url), format!("1234/Download?mediaSourceId={version}&api_key=t"));
+        }
+        // Musique : l'adresse de lecture gardée dans la file ne sert pas, et sa fiche n'est pas redemandée.
+        let (server, seen) = two_versions(VERSION).await;
+        let url = super::original_url(&server, &wanted(FILM, "track", Some("http://x/Audio/1/stream?static=true"))).await.unwrap();
+        assert_eq!(path(url), format!("{FILM}/Download?mediaSourceId={FILM}&api_key=t"));
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn refus_du_serveur_explique() {
+        let (jellyfin, _) = two_versions("v").await;
+        assert_eq!(super::refusal(&jellyfin, 403), Some("offline.notAllowed"));
+        assert_eq!(super::refusal(&jellyfin, 400), Some("offline.notDownloadable"));
+        for other in [200, 206, 401, 404, 416, 500] {
+            assert_eq!(super::refusal(&jellyfin, other), None);
+        }
+        for key in ["offline.notAllowed", "offline.notDownloadable"] {
+            assert_ne!(crate::i18n::tr(key), key);
+        }
+    }
+
     #[test]
     fn extension_du_fichier() {
         assert_eq!(super::extension("http://x/library/parts/1/2/file.mkv?X-Plex-Token=a"), ".mkv");
