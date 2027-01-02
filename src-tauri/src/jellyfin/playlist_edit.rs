@@ -18,7 +18,7 @@ fn known(id: &str) -> Result<()> {
 }
 
 /// Type d'une image d'après ses premiers octets (seuls ceux que `read_image` laisse passer).
-fn mime(bytes: &[u8]) -> &'static str {
+pub(super) fn mime(bytes: &[u8]) -> &'static str {
     match bytes {
         [0xFF, 0xD8, ..] => "image/jpeg",
         [0x89, b'P', ..] => "image/png",

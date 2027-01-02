@@ -21,6 +21,8 @@ mod net;
 mod playlist_search;
 mod plex;
 mod plex_admin;
+#[cfg(test)]
+mod test_http;
 mod seerr;
 mod subtitles;
 mod tracearr;

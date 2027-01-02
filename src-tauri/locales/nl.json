@@ -1,4 +1,9 @@
 {
+  "photo": {
+    "denied": "De beheerder van deze server staat niet toe dat je account zijn foto wijzigt.",
+    "deniedPlex": "Plex staat niet toe dat dit profiel zijn foto wijzigt.",
+    "refused": "Plex heeft deze afbeelding geweigerd. Probeer een andere."
+  },
   "app": {
     "relayNobody": "Er reageert geen Maku Server op dit adres. Controleer het adres en of hij draait.",
     "relayOther": "Er reageert een Maku Server op dit adres, maar die hoort bij een andere server dan {{server}}.",

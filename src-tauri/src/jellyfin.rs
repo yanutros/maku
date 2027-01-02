@@ -14,6 +14,7 @@ use crate::plex::{FilterField, FilterValue, LetterCount, Marker, PRODUCT, Sectio
 
 /// Administration du serveur (catégorie Admin du compte administrateur).
 pub mod admin;
+mod photo;
 mod playlist_edit;
 
 /// En-tête d'authentification de Jellyfin : l'application, l'appareil et, une fois connecté, le jeton.
@@ -390,6 +391,7 @@ impl JellyfinServer {
                 .map(|tag| user_image(&self.base, &self.user_id, tag)),
             plex_pass: false,
             admin: Some(v["Policy"]["IsAdministrator"].as_bool().unwrap_or(false)),
+            can_change_photo: photo::photo_right(&v["Policy"]),
         })
     }
 

@@ -172,6 +172,8 @@ export const nav = $state({
   profiles: false,
   /** Le Plex Home du compte a plusieurs profils : la carte du profil ouvre leur choix. */
   homeProfiles: 0,
+  /** Augmente quand le compte a changé de photo : le menu la redemande. */
+  accountChanges: 0,
 });
 
 // Chaque page ouverte ajoute une entrée à l'historique du navigateur : le bouton Retour d'Android

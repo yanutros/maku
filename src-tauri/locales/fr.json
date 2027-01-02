@@ -1,4 +1,9 @@
 {
+  "photo": {
+    "denied": "L'administrateur de ce serveur ne permet pas à ton compte de changer sa photo.",
+    "deniedPlex": "Plex ne permet pas à ce profil de changer sa photo.",
+    "refused": "Plex a refusé cette image. Essaie avec une autre."
+  },
   "app": {
     "relayNobody": "Aucun Maku Server ne répond à cette adresse. Vérifie-la, et qu'il est bien démarré.",
     "relayOther": "Un Maku Server répond à cette adresse, mais il est relié à un autre serveur que {{server}}.",

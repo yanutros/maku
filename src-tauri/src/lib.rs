@@ -31,6 +31,8 @@ mod mpris;
 mod player;
 mod plex;
 mod plex_admin;
+#[cfg(test)]
+mod test_http;
 mod relay;
 mod offline;
 mod overlay;
@@ -589,6 +591,7 @@ pub fn run() {
             plex_switch_user,
             set_auto_sign_in,
             plex_account,
+            set_profile_photo,
             plex_edit_info,
             plex_edit,
             plex_images,

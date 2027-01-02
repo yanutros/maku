@@ -1082,6 +1082,12 @@ function demoSeerr() {
   return { seerrUrl: invitedSeerr.url ?? (plugin ? "http://jellyfin.local:8096/Maku/seerr" : "https://seerr.exemple.fr"), seerrPending: invitedSeerr.pending };
 }
 
+const demoPhotoMode = new URLSearchParams(location.search).get("photo");
+let demoPhoto: string | null = null;
+const demoAccount = () => ({
+  username: "Camille", email: null, thumb: demoPhoto && `data:image/jpeg;base64,${demoPhoto}`, plexPass: false, admin: null, canChangePhoto: demoPhotoMode !== "non",
+});
+
 function handle(cmd: string, a: Args): unknown {
   switch (cmd) {
     // `?demo=…&plugin` : un serveur Jellyfin avec le plugin Maku, par lequel passe Seerr. `&jellyfin` : sans le plugin.
@@ -1099,6 +1105,15 @@ function handle(cmd: string, a: Args): unknown {
     case "plex_poll_login":
     case "jellyfin_quick_poll":
       return false;
+    // `&photo` : un compte avec son nom, qui peut changer sa photo ; `&photo=non` : son serveur ne le permet pas ;
+    // `&photo=refus` : le serveur dit non à l'envoi. Les tests relisent l'image envoyée.
+    case "plex_account":
+      return demoPhotoMode === null ? null : demoAccount();
+    case "set_profile_photo":
+      if (demoPhotoMode === "refus") throw new Error("Plex a refusé cette image. Essaie avec une autre.");
+      demoPhoto = a.data as string | null;
+      (window as unknown as { __photos: unknown[] }).__photos = [...((window as unknown as { __photos?: unknown[] }).__photos ?? []), demoPhoto];
+      return demoAccount();
     case "get_session": {
       const plugin = new URLSearchParams(location.search).has("plugin");
       const emby = new URLSearchParams(location.search).has("emby");

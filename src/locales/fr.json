@@ -1742,6 +1742,21 @@
     "openTitle": "Voir les titres du mix {{names}}",
     "gone": "Ce mix n'existe plus : il disparaît deux jours après sa dernière écoute."
   },
+  "photo": {
+    "change": "Changer la photo de profil",
+    "choose": "Choisir une image",
+    "other": "Autre image",
+    "remove": "Retirer",
+    "save": "Enregistrer",
+    "saving": "Envoi…",
+    "zoom": "Agrandir",
+    "move": "Déplacer l'image",
+    "plex": "Elle change sur ton compte Plex, donc dans toutes tes applications Plex.",
+    "server": "Elle change sur {{server}} seulement.",
+    "saved": "Photo de profil changée",
+    "removed": "Photo de profil retirée",
+    "unreadable": "Cette image ne s'ouvre pas. Essaie avec une autre."
+  },
   "admin": {
     "dashboard": "Dashboard",
     "serverSettings": "Réglages serveur",

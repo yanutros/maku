@@ -952,6 +952,8 @@ export interface Account {
   plexPass: boolean;
   /** Jellyfin : administrateur du serveur (Plex : voir `nav.admin`). */
   admin: boolean | null;
+  /** Le serveur laisse ce compte changer sa photo de profil. */
+  canChangePhoto: boolean;
 }
 
 /** Maku Server trouvé sur la machine du serveur : son adresse, ses services, et s'il les a configurés tout seul. */
@@ -1089,6 +1091,8 @@ export const api = {
 
   isAdmin: () => invoke<boolean>("plex_is_admin"),
   account: () => invoke<Account>("plex_account"),
+  /** Photo de profil du compte : une image en base64, ou `null` pour la retirer. Renvoie le compte à jour. */
+  setProfilePhoto: (data: string | null) => invoke<Account>("set_profile_photo", { data }),
   /** L'adresse du serveur répond-elle encore ? Sinon Maku en cherche une autre (vrai si elle a changé). */
   reconnect: () => invoke<boolean>("reconnect_server"),
   homeUsers: () => invoke<{ users: HomeUser[]; current: string | null }>("plex_home_users"),

@@ -1742,6 +1742,21 @@
     "openTitle": "Titel des Mix {{names}} ansehen",
     "gone": "Diesen Mix gibt es nicht mehr: Er verschwindet zwei Tage nach dem letzten Abspielen."
   },
+  "photo": {
+    "change": "Profilfoto ändern",
+    "choose": "Bild auswählen",
+    "other": "Anderes Bild",
+    "remove": "Entfernen",
+    "save": "Speichern",
+    "saving": "Wird gesendet…",
+    "zoom": "Vergrößern",
+    "move": "Bild verschieben",
+    "plex": "Es ändert sich in deinem Plex-Konto, also in allen deinen Plex-Apps.",
+    "server": "Es ändert sich nur auf {{server}}.",
+    "saved": "Profilfoto geändert",
+    "removed": "Profilfoto entfernt",
+    "unreadable": "Dieses Bild lässt sich nicht öffnen. Versuch es mit einem anderen."
+  },
   "admin": {
     "dashboard": "Dashboard",
     "serverSettings": "Servereinstellungen",

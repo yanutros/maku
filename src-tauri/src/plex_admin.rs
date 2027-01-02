@@ -1101,6 +1101,8 @@ pub struct Account {
     pub plex_pass: bool,
     /// Jellyfin : le compte administre-t-il le serveur ? (Plex : voir `is_admin`.)
     pub admin: Option<bool>,
+    /// Le compte peut changer sa photo de profil (Plex : toujours proposé, plex.tv décide à l'envoi).
+    pub can_change_photo: bool,
 }
 
 /// Compte plex.tv connecté (nom, adresse, Plex Pass).
@@ -1117,7 +1119,31 @@ pub async fn account(http: &reqwest::Client, client_id: &str, token: &str) -> Re
         thumb: v["thumb"].as_str().map(str::to_owned),
         plex_pass: v["subscription"]["active"].as_bool().unwrap_or(false),
         admin: None,
+        can_change_photo: true,
     })
+}
+
+/// Photo du compte Plex, comme dans l'application web de Plex : elle suit le compte, pas le serveur. `None` la retire.
+/// `api` : l'adresse de plex.tv.
+pub async fn set_photo(http: &reqwest::Client, api: &str, client_id: &str, token: &str, image: Option<&[u8]>) -> Result<()> {
+    let req = match image {
+        Some(bytes) => {
+            let boundary = format!("maku-{}", uuid::Uuid::new_v4().simple());
+            let mime = if bytes.starts_with(b"\x89PNG") { "image/png" } else if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
+            let mut body = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"blob\"\r\nContent-Type: {mime}\r\n\r\n").into_bytes();
+            body.extend_from_slice(bytes);
+            body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+            http.put(format!("{api}/user")).header(reqwest::header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}")).body(body)
+        }
+        None => http.delete(format!("{api}/user/avatar")),
+    };
+    match crate::plex::with_plex_headers(req, client_id, Some(token)).send().await?.status() {
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => bail!(crate::i18n::tr("photo.deniedPlex")),
+        // Plex vérifie les images de profil et peut en écarter une.
+        StatusCode::BAD_REQUEST | StatusCode::PAYLOAD_TOO_LARGE | StatusCode::UNPROCESSABLE_ENTITY if image.is_some() => bail!(crate::i18n::tr("photo.refused")),
+        s if !s.is_success() => bail!(crate::i18n::tr_with("admin.serverReplied", &[("status", &s.to_string())])),
+        _ => Ok(()),
+    }
 }
 
 // ---------- Corriger l'association, dissocier (films et séries) ----------
@@ -1520,5 +1546,31 @@ mod tests {
         assert_eq!(type_id("playlist"), None);
         assert!(fields_for("movie").iter().any(|f| f.0 == "summary"));
         assert!(has_genres("album") && !has_genres("episode"));
+    }
+
+    /// La photo part en pièce jointe « avatar », telle quelle ; la retirer a sa propre adresse.
+    #[tokio::test]
+    async fn photo_du_compte_plex() {
+        let (api, seen) = crate::test_http::fake(|_| 200).await;
+        let http = reqwest::Client::new();
+        let image = [0xFF, 0xD8, 0xFF, 0, 13, 10, 1];
+        set_photo(&http, &api, "c", "t", Some(&image)).await.unwrap();
+        set_photo(&http, &api, "c", "t", None).await.unwrap();
+        let sent = seen.lock().unwrap().clone();
+        assert_eq!((sent[0].0.as_str(), sent[1].0.as_str()), ("PUT /user", "DELETE /user/avatar"));
+        let boundary = sent[0].1.strip_prefix("multipart/form-data; boundary=").unwrap();
+        let mut want = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"blob\"\r\nContent-Type: image/jpeg\r\n\r\n").into_bytes();
+        want.extend_from_slice(&image);
+        want.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        assert_eq!(sent[0].2, want);
+    }
+
+    #[tokio::test]
+    async fn photo_refusee_par_plex() {
+        for (answer, key) in [((|_| 403) as fn(&str) -> u16, "photo.deniedPlex"), (|_| 422, "photo.refused"), (|_| 413, "photo.refused")] {
+            let (api, _) = crate::test_http::fake(answer).await;
+            let e = set_photo(&reqwest::Client::new(), &api, "c", "t", Some(b"\x89PNG")).await.unwrap_err();
+            assert_eq!(e.to_string(), crate::i18n::tr(key));
+        }
     }
 }

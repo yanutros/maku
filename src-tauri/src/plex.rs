@@ -9,7 +9,7 @@ pub const PRODUCT: &str = "Maku";
 /// Titres demandés d'un coup, au plus : au-delà de 1 000, ou sans taille indiquée, Plex avertit qu'il refusera la demande
 /// dans une prochaine version (erreur 400).
 const MAX_PAGE: usize = 1000;
-const PLEX_TV: &str = "https://plex.tv/api/v2";
+pub(crate) const PLEX_TV: &str = "https://plex.tv/api/v2";
 
 /// En-têtes attendus par plex.tv et par les serveurs Plex.
 pub fn with_plex_headers(rb: RequestBuilder, client_id: &str, token: Option<&str>) -> RequestBuilder {

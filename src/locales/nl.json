@@ -1742,6 +1742,21 @@
     "openTitle": "Nummers van de mix {{names}} bekijken",
     "gone": "Deze mix bestaat niet meer: hij verdwijnt twee dagen na de laatste keer afspelen."
   },
+  "photo": {
+    "change": "Profielfoto wijzigen",
+    "choose": "Afbeelding kiezen",
+    "other": "Andere afbeelding",
+    "remove": "Verwijderen",
+    "save": "Opslaan",
+    "saving": "Verzenden…",
+    "zoom": "Vergroten",
+    "move": "Afbeelding verplaatsen",
+    "plex": "Hij verandert in je Plex-account, dus in al je Plex-apps.",
+    "server": "Hij verandert alleen op {{server}}.",
+    "saved": "Profielfoto gewijzigd",
+    "removed": "Profielfoto verwijderd",
+    "unreadable": "Deze afbeelding kan niet worden geopend. Probeer een andere."
+  },
   "admin": {
     "dashboard": "Dashboard",
     "serverSettings": "Serverinstellingen",

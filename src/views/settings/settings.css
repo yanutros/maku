@@ -580,6 +580,43 @@ html.tv .settings .card {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent), 0 10px 30px #0008;
 }
 
+.settings .photo {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+}
+
+.settings .photo .avatar {
+  display: block;
+}
+
+.settings .photo .avatar.ph {
+  display: grid;
+}
+
+.settings .photo .pen {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-elev);
+  color: var(--text);
+  transition: background 0.15s, color 0.15s;
+}
+
+.settings .photo:hover .pen {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
 .settings .list:where(.card) {
   gap: 0;
   padding: 4px 20px;

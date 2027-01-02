@@ -338,6 +338,26 @@ pub async fn plex_forget_server(state: State<'_, AppState>) -> CmdResult<()> {
     Ok(())
 }
 
+/// Photo de profil du compte affiché dans les Réglages : `data` en base64, ou rien pour la retirer. Plex : celle du
+/// compte ; Jellyfin et Emby : celle de ce serveur. Renvoie le compte à jour.
+#[tauri::command]
+pub async fn set_profile_photo(state: State<'_, AppState>, data: Option<String>) -> CmdResult<plex_admin::Account> {
+    let image = data.map(|d| read_image(Some(d), None)).transpose()?;
+    let c = state.cfg();
+    if let Ok(media::MediaServer::Jellyfin(j)) = state.main_server() {
+        j.set_photo(image.as_deref()).await?;
+        let account = j.account().await?;
+        // L'écran « Qui regarde ? » garde la photo de chaque compte.
+        if let Some(key) = c.account_key() {
+            state.update_cfg(|c| update_account(c, &key, |s| s.thumb = account.thumb.clone()))?;
+        }
+        return Ok(account);
+    }
+    let token = c.plex_token.ok_or_else(|| anyhow!(crate::i18n::tr("app.notLoggedIn")))?;
+    plex_admin::set_photo(&state.http, plex::PLEX_TV, &c.client_id, &token, image.as_deref()).await?;
+    Ok(plex_admin::account(&state.http, &c.client_id, &token).await?)
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ServerSummary {

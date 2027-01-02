@@ -5,6 +5,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
   import QrCode from "../../components/QrCode.svelte";
+  import PhotoDialog from "../../components/PhotoDialog.svelte";
   import KofiLogo from "../../components/KofiLogo.svelte";
   import Icon from "../../components/Icon.svelte";
   import ActionButton from "./ActionButton.svelte";
@@ -30,6 +31,7 @@
 
   const KOFI = "https://ko-fi.com/yanutros";
   let account = $state<Account | null>(null);
+  let photo = $state(false);
 
   // Serveurs utilisés : choisir Plex ou Jellyfin seul y bascule aussitôt (connexion gardée si possible).
   let serverKinds = $state<ServerKinds>("both");
@@ -140,10 +142,24 @@
 {/snippet}
 
 {#if !inFold()}
+{#if photo && account}
+  <PhotoDialog {account} {session} onclose={() => (photo = false)} onchange={(a) => ((account = a), nav.accountChanges++)} />
+{/if}
 <!-- En-tête du profil, aux couleurs du thème : photo, nom, badges, et le serveur en cours. -->
 <section class="card hero">
   <div class="hero-row">
-    {#if account?.thumb}<img class="avatar" src={account.thumb} alt="" />{:else}<span class="avatar ph"><Icon name="user" size={34} /></span>{/if}
+    {#snippet face()}
+      {#if account?.thumb}<img class="avatar" src={account.thumb} alt="" />{:else}<span class="avatar ph"><Icon name="user" size={34} /></span>{/if}
+    {/snippet}
+    <!-- Pas au téléviseur, qui n'a pas d'images à choisir, ni sans le droit donné par le serveur. -->
+    {#if account?.canChangePhoto && !device.tv}
+      <button class="photo" onclick={() => (photo = true)} aria-label={t("photo.change")} title={t("photo.change")}>
+        {@render face()}
+        <span class="pen"><Icon name="edit" size={14} /></span>
+      </button>
+    {:else}
+      {@render face()}
+    {/if}
     <div class="hero-text">
       <div class="big">{account?.username ?? "…"}</div>
       {#if account?.email}<div class="muted">{account.email}</div>{/if}

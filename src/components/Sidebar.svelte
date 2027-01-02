@@ -32,6 +32,7 @@
   let serverBrand = $state("Plex");
   $effect(() => {
     if (!desk || !serverName) return;
+    void nav.accountChanges;
     api.account().then((a) => (account = a), () => (account = null));
     api.session().then((s) => (serverBrand = s.serverBrand), () => {});
   });
